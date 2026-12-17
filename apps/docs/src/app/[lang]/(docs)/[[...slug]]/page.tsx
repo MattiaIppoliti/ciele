@@ -28,6 +28,8 @@ type DocsPageProps = {
   params: Promise<{ lang: string; slug?: string[] }>;
 };
 
+export const dynamic = 'force-static';
+
 export default async function Page(props: DocsPageProps) {
   const params = await props.params;
   const page = source.getPage(params.slug, params.lang);
@@ -50,6 +52,7 @@ export default async function Page(props: DocsPageProps) {
                 <Link
                   key={`${operation.method} ${operation.path}`}
                   href={`${page.url}/${apiOperationSlug(operation.method, operation.path)}`}
+                  prefetch={false}
                   className="ciele-api-operation-link flex items-center gap-4 rounded-xl border border-fd-border px-6 py-5 hover:bg-fd-accent"
                 >
                   <span className="w-14 shrink-0 font-mono text-xs font-semibold uppercase text-fd-primary">
@@ -75,11 +78,21 @@ export default async function Page(props: DocsPageProps) {
         </DocsPage>
       );
     }
+    // The OpenAPI renderer is a client component. Send the referenced path
+    // items and shared components instead of serializing every API path into
+    // the prerendered HTML and React Server Component payload.
+    const { bundled } = apiProps.payload;
+    const paths = Object.fromEntries(
+      (apiProps.operations ?? []).map(({ path }) => [path, bundled.paths?.[path]]),
+    );
     return (
       <DocsPage toc={page.data.toc} full tableOfContent={{ style: 'clerk' }}>
         <DocsTitle>{page.data.title}</DocsTitle>
         <DocsBody>
-          <OpenAPIPage {...apiProps} />
+          <OpenAPIPage
+            {...apiProps}
+            payload={{ ...apiProps.payload, bundled: { ...bundled, paths } }}
+          />
         </DocsBody>
       </DocsPage>
     );
@@ -125,7 +138,12 @@ export default async function Page(props: DocsPageProps) {
 }
 
 export async function generateStaticParams() {
-  return source.generateParams();
+  // Keep the guides and API overviews in the build. Generate individual
+  // operations on first request and keep them in the static route cache.
+  return source.generateParams().filter(({ lang, slug }) => {
+    const page = source.getPage(slug, lang);
+    return page && (!('getOpenAPIPageProps' in page.data) || page.path.endsWith('/index.mdx'));
+  });
 }
 
 export async function generateMetadata(

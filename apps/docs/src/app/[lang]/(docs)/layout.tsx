@@ -19,7 +19,7 @@ export default async function Layout({
   const { lang } = await params;
 
   return (
-    <DocsLayout tree={source.getPageTree(lang)} {...baseOptions()}>
+    <DocsLayout tree={source.getPageTree(lang)} sidebar={{ prefetch: false }} {...baseOptions()}>
       {children}
       <SidebarActivePageScroll />
       {/* Reuse the published Ciele assistant's own chat panel (floating
