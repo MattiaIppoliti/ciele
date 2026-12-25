@@ -1066,7 +1066,7 @@ export function AiSettingsClient({
                   id="compat-name"
                   label="Display name (optional)"
                   {...compatField("displayName")}
-                  placeholder="e.g. Campus Ollama"
+                  placeholder="e.g. Office Ollama"
                 />
               </DialogSection>
               <DialogSection>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useMemo, useState, useTransition } from "react";
 import { LayoutGrid, List, Lock, Plus, Search, Star } from "lucide-react";
 import { Badge, Button, Card, Input } from "@agent-hub/ui";
@@ -202,12 +202,12 @@ function ProjectCard({ project, progress }: { project: Project; progress?: { don
             <ProjectGlyph icon={project.icon} color={project.color} />
           </span>
           <div className="min-w-0 flex-1">
-            <Link href={`/projects/${project.id}/list`} className="flex items-center gap-1.5 font-semibold after:absolute after:inset-0">
+            <IntentLink href={`/projects/${project.id}/list`} className="flex items-center gap-1.5 font-semibold after:absolute after:inset-0">
               <span className="truncate">
                 <RollInText text={project.name} />
               </span>
               {project.visibility === "private" && <Lock aria-label="Private" className="text-muted-foreground size-3.5 shrink-0" />}
-            </Link>
+            </IntentLink>
             <span className="text-muted-foreground font-mono text-xs">{project.key}</span>
           </div>
           <span className="relative z-10">
@@ -238,12 +238,12 @@ function ProjectRow({ project, progress }: { project: Project; progress?: { done
   return (
     <div className="press hover:bg-alpha-lighter relative flex items-center gap-3 px-3 py-2">
       <ProjectGlyph icon={project.icon} color={project.color} />
-      <Link href={`/projects/${project.id}/list`} className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium after:absolute after:inset-0">
+      <IntentLink href={`/projects/${project.id}/list`} className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium after:absolute after:inset-0">
         <span className="truncate">
           <RollInText text={project.name} />
         </span>
         {project.visibility === "private" && <Lock aria-label="Private" className="text-muted-foreground size-3.5 shrink-0" />}
-      </Link>
+      </IntentLink>
       <span className="text-muted-foreground hidden font-mono text-xs @md:inline">{project.key}</span>
       <Badge tone={PROJECT_STATUS_TONE[project.status]}>{PROJECT_STATUS_LABELS[project.status]}</Badge>
       <span className="hidden w-32 @lg:block">

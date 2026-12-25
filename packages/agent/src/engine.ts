@@ -845,7 +845,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
       emit({
         type: "notice",
         label:
-          "No AI provider credential configured for this organization, using keyword matching (add a provider connection in Settings → AI)",
+          "No AI provider credential configured for this organization, using keyword matching (add a provider connection in Settings → AI Provider)",
       });
     }
     const flow = resumedFlow ?? requestedStudyFlow ?? matchFlow(message, flows, routing);
@@ -1116,7 +1116,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
         type: "text",
         action: "fallback",
         text: diagnostic
-          ? `The "${action}" step failed (${errorMessageOf(error)}). Check the provider configuration in Settings → AI.`
+          ? `The "${action}" step failed (${errorMessageOf(error)}). Check the provider configuration in Settings → AI Provider.`
           : "Sorry, I ran into a problem answering that. Please try again in a moment.",
       };
     },

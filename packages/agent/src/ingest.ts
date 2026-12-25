@@ -23,6 +23,7 @@ import {
   checkpointSourceGeneration,
   clearSourceGenerationCheckpoint,
   commitSourceGeneration,
+  discardSourceGeneration,
   openSourceGeneration,
   replaceSourceGeneration,
   sourceGenerationCheckpoint,
@@ -212,7 +213,28 @@ async function enqueueActiveSourceMemories(
   }
 }
 
-/** (Re)indexes a Concept body: chunk → embed → store, title-prefixed. */
+/**
+ * An embedding provider failure while replacing knowledge that already answers.
+ * The caller keeps the live generation and tries again later: swapping it for
+ * chunks without vectors would hide the Source from semantic search.
+ */
+class EmbeddingUnavailableError extends Error {
+  override name = "EmbeddingUnavailableError";
+  constructor() {
+    super("The embedding provider failed, so the previous version stays live.");
+  }
+}
+
+/** Whether the Source has a live version that a failed refresh must not replace. */
+async function hasLiveKnowledge(db: Db, sourceId: string): Promise<boolean> {
+  return (await db.listSourceDocuments(sourceId, { page: 1, pageSize: 1 })).total > 0;
+}
+
+/**
+ * (Re)indexes a Concept body: chunk → embed → store, title-prefixed. With
+ * `replacesLive`, a provider failure throws {@link EmbeddingUnavailableError}
+ * and stores nothing.
+ */
 export async function embedConcept(options: {
   db: Db;
   assistantId: string;
@@ -229,6 +251,8 @@ export async function embedConcept(options: {
    * surface caused a re-embed, so the credits name the caller.
    */
   usage?: { spenders?: UsageSpenders; surface?: UsageSurface };
+  /** Set while staging the replacement of a Source that already has live knowledge. */
+  replacesLive?: boolean;
 }): Promise<void> {
   const chunks = timedSync("chunk", () => chunkMarkdown(options.body));
   // Resolved up-front for usage attribution (the embedding call below is
@@ -305,19 +329,22 @@ export async function embedConcept(options: {
   // embedding failed carries no space, and gets both when re-embedded
   // (#801, CYB-14).
   const embeddingSpace = embeddingSpaceId(options.connections);
-  await options.db.saveChunks(
-    chunks.map((content, i) => ({
-      conceptId: options.conceptId,
-      collectionId: options.collectionId,
-      sourceId,
-      content: `${options.title}\n\n${content}`,
-      // Body order, stated here where the body was cut (#929) rather than
-      // inferred from call order in the adapter.
-      position: i,
-      embedding: embeddings[i],
-      embeddingSpace: embeddings[i] ? embeddingSpace : null,
-    }))
-  );
+  const keepsLive = mode === "error" && options.replacesLive === true;
+  if (!keepsLive) {
+    await options.db.saveChunks(
+      chunks.map((content, i) => ({
+        conceptId: options.conceptId,
+        collectionId: options.collectionId,
+        sourceId,
+        content: `${options.title}\n\n${content}`,
+        // Body order, stated here where the body was cut (#929) rather than
+        // inferred from call order in the adapter.
+        position: i,
+        embedding: embeddings[i],
+        embeddingSpace: embeddings[i] ? embeddingSpace : null,
+      }))
+    );
+  }
   // An embedding *failure* (provider outage, not mere absence of a provider)
   // silently downgrades the content to lexical-only retrieval, raise an
   // ingestion Alert so it's operationally visible, and auto-resolve it on the
@@ -336,14 +363,16 @@ export async function embedConcept(options: {
             alert: {
               type: "ingestion",
               title: "Knowledge embedding failed",
-              detail:
-                "The embedding provider call failed while indexing knowledge; the affected content is searchable only lexically until it is re-embedded (Knowledge → Re-embed).",
+              detail: keepsLive
+                ? "The embedding provider call failed while refreshing knowledge; the previous version stays live and the refresh is tried again automatically."
+                : "The embedding provider call failed while indexing knowledge; the affected content is searchable only lexically until it is re-embedded (Knowledge → Re-embed).",
             },
           }
         : { key, healthy: true },
       "ingest"
     );
   }
+  if (keepsLive) throw new EmbeddingUnavailableError();
 }
 
 /**
@@ -364,6 +393,8 @@ export async function persistConcept(options: {
   connections: ProviderConnection[];
   /** Who asked, when a surface did rather than the ingestion pipeline (#849). */
   usage?: { spenders?: UsageSpenders; surface?: UsageSurface };
+  /** See {@link embedConcept}. */
+  replacesLive?: boolean;
 }): Promise<Concept> {
   const concept = await options.db.createConcept({
     collectionId: options.collectionId,
@@ -388,6 +419,7 @@ export async function persistConcept(options: {
     body: options.body,
     connections: options.connections,
     usage: options.usage,
+    replacesLive: options.replacesLive,
   });
   return concept;
 }
@@ -805,6 +837,39 @@ export async function finalizeWebsiteCrawl(options: {
     return "error";
   };
 
+  /**
+   * Ends a refresh whose embeddings failed with the previous version still live.
+   * The Source goes back to `ready`, not `error`, because the scheduled sweep
+   * claims only `ready` Sources, and `lastCrawledAt` stays old, so a Source with
+   * a schedule is due again on the next sweep. `embedConcept` raised the Alert.
+   */
+  const keepLiveVersion = async (error: Error): Promise<SourceStatus> => {
+    if (!(await renewLease())) return "processing";
+    const [source, assistant] = await Promise.all([
+      db.getSource(sourceId),
+      db.getAssistant(assistantId),
+    ]);
+    if (!source) return "error";
+    const generationId = source.config.crawlIngestGenerationId;
+    if (generationId) {
+      await discardSourceGeneration({ db, sourceId, generation: { generationId } });
+    }
+    await db.updateSource(sourceId, {
+      status: "ready",
+      error: "",
+      config: clearSourceGenerationCheckpoint(source.config),
+    });
+    if (assistant) {
+      await emitCrawlTelemetry({
+        organizationId: assistant.organizationId,
+        status: "failed",
+        errorClass: error.name,
+        errorMessage: error.message,
+      });
+    }
+    return "ready";
+  };
+
   try {
     const knownSource = await db.getSource(sourceId);
     if (!knownSource) return "error";
@@ -969,6 +1034,7 @@ export async function finalizeWebsiteCrawl(options: {
     const cutoverAlreadyCommitted = generation.alreadyCommitted;
     if (!cutoverAlreadyCommitted) {
       const timestamp = new Date().toISOString();
+      const replacesLive = await hasLiveKnowledge(db, sourceId);
       let staged = alreadyIngested;
       for (const page of pages) {
         if (!(await renewLease())) return "processing";
@@ -991,6 +1057,7 @@ export async function finalizeWebsiteCrawl(options: {
           },
           body: page.text.slice(0, MAX_CONCEPT_BODY_CHARS),
           connections,
+          replacesLive,
         });
         staged += 1;
         // One write per stride, next to a per-page lease renewal that already
@@ -1055,6 +1122,7 @@ export async function finalizeWebsiteCrawl(options: {
     return "ready";
   } catch (error) {
     if (!claimed) return "error";
+    if (error instanceof EmbeddingUnavailableError) return keepLiveVersion(error);
     // Staged generations are inactive, so a mid-ingest failure cannot replace
     // last-good retrieval. The next retry can resume or reap the staging rows.
     return fail(
@@ -1167,6 +1235,7 @@ export async function ingestSource(options: {
               ? async () => options.renewLease!()
               : undefined,
             persistNewSet: async (stagedGenerationId) => {
+              const replacesLive = await hasLiveKnowledge(db, source.id);
               for (let index = cursor; index < concepts.length; index += 1) {
                 if (options.renewLease && !(await options.renewLease())) {
                   return "aborted";
@@ -1182,6 +1251,7 @@ export async function ingestSource(options: {
                   frontmatter: draft.frontmatter,
                   body: draft.body,
                   connections,
+                  replacesLive,
                 });
                 cursor = index + 1;
                 activeTurnClock()?.countConcepts(1);

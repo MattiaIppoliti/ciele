@@ -66,6 +66,7 @@ import { ArrowRight, ExternalLink, DraftingCompass } from "lucide-react";
 import { Headphones, HelpCircle, Maximize2, Paperclip } from "lucide-react";
 import { EmojiFeedback } from "@/components/chat/emoji-feedback";
 import { sentAtLabel } from "@/lib/format";
+import { startPolling } from "@/lib/poll-loop";
 import { visitorId } from "./visitor-id";
 import {
   mergeById,
@@ -330,7 +331,7 @@ function BotMessageView({
                 <p className="mt-1.5">{part.question}</p>
                 {part.found && part.found.length > 0 && (
                   <div className="text-muted-foreground mt-2 text-xs">
-                    <span>Here&apos;s what I did find:</span>
+                    <span>Here&apos;s what I found so far:</span>
                     <ul className="mt-1 list-disc space-y-0.5 pl-4">
                       {part.found.map((f) => (
                         <li key={f}>{f}</li>
@@ -462,6 +463,9 @@ interface NoticeMsg {
 }
 
 type Msg = { role: "user"; id?: string; text: string; sentAt: string | null } | BotMsg | NoticeMsg;
+
+/** What a Visitor reads when the request itself failed and no turn answered. */
+const TURN_FAILED = "I can't answer right now. Try again in a moment.";
 
 function emptyBot(): BotMsg {
   return {
@@ -854,9 +858,7 @@ export function WidgetChat({
     abortRef.current = controller;
 
     try {
-      // The Visitor sees no toast either way: an abort is theirs, and a
-      // network failure leaves the bubble with nothing more to say.
-      await runTurn<BotMsg>({
+      const outcome = await runTurn<BotMsg>({
         signal: controller.signal,
         request: (signal, turnId) =>
           fetch(`/api/widget/${assistantId}/chat`, {
@@ -883,7 +885,6 @@ export function WidgetChat({
             signal,
           }),
         update: updateLastBot,
-        failure: () => "Chat unavailable",
         onEvent: (event) => {
           if (event.type !== "operator") return;
           // A person answers here, or is on the way: no AI reply is coming,
@@ -905,6 +906,21 @@ export function WidgetChat({
           playFeedback("reply");
         },
       });
+      // An abort is the Visitor's own. A failure has no toast here, so the
+      // bubble says it: left alone, it renders as nothing at all. The last
+      // row is not a bubble when a person took over mid-turn, and then an
+      // older answer must not be the one that apologises.
+      if (outcome.status === "failed") {
+        setMessages((prev) =>
+          prev.at(-1)?.role === "bot"
+            ? patchLastBot(prev, (bot) => ({
+                ...bot,
+                phase: "done",
+                parts: [...bot.parts, { type: "text", action: "fallback", text: TURN_FAILED }],
+              }))
+            : prev
+        );
+      }
     } finally {
       abortRef.current = null;
       setPending(false);
@@ -1057,25 +1073,23 @@ export function WidgetChat({
   const liveState = live?.state ?? null;
   useEffect(() => {
     if (!conversationId) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const schedule = (state: WidgetLiveState["state"] | null) => {
-      const delay = nextLivePollDelay({
+    const nextDelay = (state: WidgetLiveState["state"] | null) =>
+      nextLivePollDelay({
         state,
         lastVisitorMessageAt: lastVisitorMessageAt.current,
         now: Date.now(),
       });
-      if (delay !== null && !cancelled) timer = setTimeout(poll, delay);
-    };
-    const poll = async () => {
-      if (pending) return schedule(liveState);
+    const firstDelay = nextDelay(liveState);
+    if (firstDelay === null) return;
+    return startPolling(async (signal) => {
+      if (pending) return nextDelay(liveState);
       try {
         const after = liveCursor.current ?? new Date(Date.now() - 60_000).toISOString();
         const response = await fetch(
           `/api/widget/${assistantId}/live?visitorId=${visitorId()}&conversationId=${encodeURIComponent(conversationId)}&after=${encodeURIComponent(after)}`,
           { cache: "no-store" }
         );
-        if (!response.ok || cancelled) return schedule(liveState);
+        if (!response.ok || signal.aborted) return nextDelay(liveState);
         const data = (await response.json()) as { live: WidgetLiveState; messages: StoredMessage[] };
         // Only what a person or the system wrote arrives this way: the
         // Visitor's own words and the AI's answers are already on screen.
@@ -1096,21 +1110,16 @@ export function WidgetChat({
           // desk's other ways to get in touch (#1083).
           setMessages((prev) => [
             ...prev,
-            { role: "notice", text: "Nobody from the team was free in time. The assistant will answer from here, or choose another way to get in touch." },
+            { role: "notice", text: "No one on the team was free. You can keep chatting with the assistant or choose another way to reach us." },
           ]);
           if (data.live.helpDeskId) openSupport(data.live.helpDeskId);
         }
         setLive(data.live);
-        if (!cancelled) schedule(data.live.state);
+        return nextDelay(data.live.state);
       } catch {
-        schedule(liveState);
+        return nextDelay(liveState);
       }
-    };
-    schedule(liveState);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
+    }, firstDelay);
   }, [assistantId, conversationId, liveState, pending]);
 
   async function vote(bot: BotMsg, reaction: FeedbackReactionId | null) {
@@ -1507,7 +1516,7 @@ export function WidgetChat({
             onPaste={attachmentsEnabled ? attachments.onPaste : undefined}
             placeholder={
               composerClosed
-                ? "This message doesn't take replies"
+                ? "Replies are off for this message"
                 : live?.state === "waiting"
                   ? "Waiting for someone from the team to join…"
                   : live?.state === "held"

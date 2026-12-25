@@ -2,7 +2,7 @@ import type { OrgRole, Role } from "@agent-hub/core";
 import {
   BUILTIN_ROLE_NAMES,
   builtinRoleDefaults,
-  capabilitiesForLadderRole,
+  heldCapabilities,
   isBuiltinRoleKey,
   isCapability,
   isEditedBuiltin,
@@ -55,7 +55,7 @@ const LEVEL_MESSAGE = "Make the Role available at Organization level, Assistant 
 
 /** The caller's own Capabilities, as the auth seam resolved them. */
 function callerCapabilities(ctx: OperationContext): ReadonlySet<string> {
-  return new Set(ctx.capabilities ?? capabilitiesForLadderRole(ctx.role));
+  return new Set(heldCapabilities(ctx));
 }
 
 /** Refuses a Role that carries a Capability the caller lacks. Owners are exempt. */

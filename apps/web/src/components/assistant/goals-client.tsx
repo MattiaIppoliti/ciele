@@ -253,7 +253,7 @@ export function GoalsClient({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="min-w-0 font-medium break-words">{goal.question}</span>
-                          {goal.status === "quarantined" && <StatusPill status="warning" primaryText="Quarantined" />}
+                          {goal.status === "quarantined" && <StatusPill status="warning" primaryText="Paused" />}
                           {goal.lastResult === "pass" && <StatusPill status="online" primaryText="Passing" />}
                           {goal.lastResult === "fail" && <StatusPill status="error" primaryText="Failing" />}
                           {goal.lastResult === null && <StatusPill status="offline" primaryText="Not run yet" />}
@@ -297,11 +297,11 @@ export function GoalsClient({
                                   updateGoalAction(assistantId, goal.id, {
                                     status: goal.status === "active" ? "quarantined" : "active",
                                   }),
-                                goal.status === "active" ? "Goal quarantined" : "Goal reactivated"
+                                goal.status === "active" ? "Goal paused" : "Goal resumed"
                               )
                             }
                           >
-                            <RollInText text={goal.status === "active" ? "Quarantine" : "Reactivate"} />
+                            <RollInText text={goal.status === "active" ? "Pause" : "Resume"} />
                           </Button>
                           <Button
                             size="sm"
@@ -363,7 +363,7 @@ export function GoalsClient({
               <li>Every run checks that the answer is not the &ldquo;couldn&apos;t find an answer&rdquo; fallback.</li>
               <li>The expectations you add on a goal are checked on top of that.</li>
               <li>A failing goal raises an Alert, which clears when the goal passes again.</li>
-              <li>A goal that keeps failing to run is quarantined, never deleted. Reactivate it once it is fixed.</li>
+              <li>A goal that keeps failing to run is paused, never deleted. Resume it once it is fixed.</li>
             </ul>
           </Card>
         </TimelineSection>

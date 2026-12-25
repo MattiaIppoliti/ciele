@@ -57,7 +57,7 @@ export function useImprovementLanes(
           delete next[id];
           return next;
         });
-        toast.error("Could not move this improvement. Please try again.");
+        toast.error("Could not move this improvement. Try again.");
       }
     });
   }

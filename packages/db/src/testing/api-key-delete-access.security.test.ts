@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { actingAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 /**
@@ -63,17 +64,13 @@ async function seedKey(org: string, revoked: boolean): Promise<string> {
 
 /** Deletes a key as `userId` and returns how many rows went. */
 async function deleteAs(userId: string, keyId: string): Promise<number> {
-  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
-  await pg.exec("set role authenticated");
-  try {
+  return actingAs(pg, userId, async () => {
     const { rows } = await pg.query(
       `delete from public.organization_api_keys where id = $1 returning id`,
       [keyId]
     );
     return rows.length;
-  } finally {
-    await pg.exec("reset role");
-  }
+  });
 }
 
 async function stillThere(keyId: string): Promise<boolean> {

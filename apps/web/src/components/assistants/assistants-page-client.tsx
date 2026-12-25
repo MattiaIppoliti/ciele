@@ -142,7 +142,7 @@ export function AssistantsPageClient({
             ))}
           </div>
 
-          {canCreate && <CreateAssistantDialog triggerLabel="Add New…" />}
+          {canCreate && <CreateAssistantDialog triggerLabel="New assistant" />}
         </div>
 
         {/* What a sighted reader sees change as they type. */}
@@ -192,7 +192,7 @@ export function AssistantsPageClient({
           <EmptyState
             title={assistants.length === 0 ? "No assistants yet" : "No matching assistants"}
 
-            action={assistants.length > 0 ? <Button variant="outline" onClick={() => setQuery("")}>Clear search</Button> : undefined}
+            action={assistants.length > 0 ? <Button variant="outline" onClick={() => setQuery("")}>Clear search</Button> : canCreate ? <CreateAssistantDialog triggerLabel="Create assistant" /> : undefined}
           />
         )}
       </div>

@@ -492,6 +492,8 @@ export function InboxClient({
   const [filters, setFilters] = useState<InboxFilters>(
     initialFilters ?? defaultInboxFilters,
   );
+  const filtersChanged =
+    search !== "" || JSON.stringify(filters) !== JSON.stringify(defaultInboxFilters());
   // The address bar follows the filters and the search, so a reload or a copied
   // link lands on the same view; `?conversation=` rides along untouched.
   useEffect(() => {
@@ -1078,7 +1080,7 @@ export function InboxClient({
               <FilterSelect
                 label="Locations"
                 value={filters.location}
-                placeholder="All Locations"
+                placeholder="All locations"
                 options={options.locations.map((v) => ({ value: v, label: v }))}
                 onChange={(location) => setFilters({ ...filters, location })}
                 allowCustom
@@ -1086,7 +1088,7 @@ export function InboxClient({
               <FilterSelect
                 label="Cities"
                 value={filters.city}
-                placeholder="All Cities"
+                placeholder="All cities"
                 options={options.cities.map((v) => ({ value: v, label: v }))}
                 onChange={(city) => setFilters({ ...filters, city })}
                 allowCustom
@@ -1094,7 +1096,7 @@ export function InboxClient({
               <FilterSelect
                 label="Roles"
                 value={filters.role}
-                placeholder="All Roles"
+                placeholder="All roles"
                 options={options.roles.map((v) => ({ value: v, label: v }))}
                 onChange={(role) => setFilters({ ...filters, role })}
                 allowCustom
@@ -1106,14 +1108,14 @@ export function InboxClient({
               <FilterSelect
                 label="Assistants"
                 value={filters.assistantId}
-                placeholder="All Assistants"
+                placeholder="All assistants"
                 options={assistants.map((a) => ({ value: a.id, label: a.title }))}
                 onChange={(assistantId) => setFilters({ ...filters, assistantId })}
               />
               <FilterSelect
                 label="Languages"
                 value={filters.language}
-                placeholder="All Languages"
+                placeholder="All languages"
                 options={options.languages.map((v) => ({ value: v, label: v }))}
                 onChange={(language) => setFilters({ ...filters, language })}
                 allowCustom
@@ -1121,7 +1123,7 @@ export function InboxClient({
               <FilterSelect
                 label="Workflows"
                 value={filters.workflow}
-                placeholder="All Workflows"
+                placeholder="All workflows"
                 options={options.workflows.map((v) => ({ value: v, label: v }))}
                 onChange={(workflow) => setFilters({ ...filters, workflow })}
                 allowCustom
@@ -1150,7 +1152,7 @@ export function InboxClient({
               <FilterSelect
                 label="Feedback"
                 value={filters.feedback}
-                placeholder="All Feedbacks"
+                placeholder="All feedback"
                 options={[
                   { value: "up", label: "Positive 🎉" },
                   { value: "neutral", label: "Neutral 😶‍🌫️" },
@@ -1163,7 +1165,7 @@ export function InboxClient({
               <FilterSelect
                 label="Escalation"
                 value={filters.escalation}
-                placeholder="All Escalations"
+                placeholder="All escalations"
                 options={[
                   { value: "escalated", label: "Escalated" },
                   { value: "not_escalated", label: "Not escalated" },
@@ -1176,7 +1178,7 @@ export function InboxClient({
                 }
               />
               <FilterSelect label="Answer moderation" value={filters.answerModeration} placeholder="Any" options={[{ value: "flagged", label: "Flagged answers" }]} onChange={value => setFilters({ ...filters, answerModeration: value === "flagged" ? "flagged" : "" })} />
-              {!moderationAvailable && <p className="text-muted-foreground text-xs">Answer moderation filtering needs the latest database migration.</p>}
+              {!moderationAvailable && <p className="text-muted-foreground text-xs">This filter isn&apos;t available yet. Try again in a few minutes.</p>}
               <FilterSelect
                 label="Human review"
                 value={filters.review}
@@ -1250,10 +1252,10 @@ export function InboxClient({
           {!loadingList && conversations.length === 0 && (
             <EmptyState
               size="sm"
-              title="No conversations"
+              title={filtersChanged ? "No matching conversations" : "No conversations in the last 30 days"}
               icon={<MessageSquareDashed size={24} />}
 
-              action={<Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilters(defaultInboxFilters()); }}>Reset filters</Button>}
+              action={filtersChanged ? <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilters(defaultInboxFilters()); }}>Reset filters</Button> : undefined}
             />
           )}
           <ThreadListControls value={threadView} onChange={setThreadView} />
@@ -1523,7 +1525,7 @@ export function InboxClient({
                           onClick={() => setImproveMessageId(m.id)}
                           className="text-primary hover:bg-primary/15 bg-primary/10 focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         >
-                          <WandSparkles aria-hidden="true" className="size-3.5" /> Improve Answer
+                          <WandSparkles aria-hidden="true" className="size-3.5" /> Improve answer
                         </Button>
                       )}
                       {(m.content as ChatReplyPart[]).some(

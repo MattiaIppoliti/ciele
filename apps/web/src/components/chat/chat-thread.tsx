@@ -234,7 +234,7 @@ function PartView({
         <p className="mt-1.5">{part.question}</p>
         {part.found && part.found.length > 0 && (
           <div className="text-muted-foreground mt-2 text-xs">
-            <span>Here&apos;s what I did find:</span>
+            <span>Here&apos;s what I found so far:</span>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               {part.found.map((f) => (
                 <li key={f}>{f}</li>

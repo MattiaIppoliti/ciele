@@ -2408,7 +2408,7 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
     flex-direction: column;
     min-height: 44px;
     justify-content: center;
-    padding-right: 4.5rem;
+    padding-right: 3.25rem;
   }
   html[data-app-surface="admin"] [data-slot="table-open-cell"] > :first-child { min-width: 0; }
   html[data-app-surface="admin"] :is([data-slot="table-open-action"], [data-slot="table-open-fade"], [data-resource-actions]) { opacity: 1; }

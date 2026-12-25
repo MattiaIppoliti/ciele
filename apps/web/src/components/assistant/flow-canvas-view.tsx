@@ -700,7 +700,7 @@ function FlowCanvasInner({
     }
     entries.push({
       key: "preview",
-      label: "Open Preview",
+      label: "Open preview",
       icon: ExternalLink,
       run: onOpenPreview,
     });
@@ -1139,7 +1139,7 @@ function CanvasContextMenu({
         <Workflow className="size-4" />
         {direction === "vertical" ? "Switch to horizontal layout" : "Switch to vertical layout"}
       </ContextMenuItem>
-      <ContextMenuItem textValue="Open Preview" onSelect={onOpenPreview}>
+      <ContextMenuItem textValue="Open preview" onSelect={onOpenPreview}>
         <ExternalLink className="size-4" /> Open Preview
       </ContextMenuItem>
 

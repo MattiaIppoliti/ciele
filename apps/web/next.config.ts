@@ -117,6 +117,9 @@ const nextConfig: NextConfig = {
         destination: "/library/:tab",
         permanent: true,
       },
+      // Renamed to "General". Redirecting from a page under a loading boundary
+      // crashed the client ("Rendered more hooks"), so the server answers it.
+      { source: "/settings/organization", destination: "/settings/general", permanent: true },
     ];
   },
   experimental: {
@@ -128,8 +131,14 @@ const nextConfig: NextConfig = {
     // mutated data immediately (revalidatePath bypasses this window). A
     // signed-out user can soft-navigate back into cached segments for up to
     // 30s — middleware still gates every hard navigation and server request.
+    //
+    // `static` is the same window for a page that IntentLink fetched before
+    // the click (components/ui/intent-link.tsx). Its default is five minutes,
+    // which would open the Inbox as it was five minutes ago. Pages that
+    // prerender carry their own lifetime and are not affected.
     staleTimes: {
       dynamic: 30,
+      static: 30,
     },
     serverActions: {
       // Images (assistant avatars, org logos, profile photos) no longer travel

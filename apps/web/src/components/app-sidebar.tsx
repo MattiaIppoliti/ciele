@@ -1,7 +1,8 @@
 "use client";
 
 import { prefetchFind } from "@/lib/find-client";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useState, useTransition } from "react";
 import type { Organization, Profile, Role } from "@agent-hub/core";
 import { Bot, ChevronsUpDown, LifeBuoy, Search, Settings, type LucideIcon } from "lucide-react";
@@ -40,7 +41,7 @@ import { useUnderlyingPathname } from "@/components/shell/use-underlying-pathnam
 import {
   PERSONAL_SETTINGS_HOME,
   SETTINGS_HOME,
-  SIDEBAR_SETTINGS_ITEMS,
+  sidebarSettingsItems,
   sidebarSettingsActiveIndex,
 } from "@/components/settings/settings-nav";
 import {
@@ -110,7 +111,7 @@ function rowClass(collapsed: boolean) {
  * The row dims instead: the same thing every other pending control in the
  * console does, and it says "working" without claiming to be selected.
  *
- * `useLinkStatus` has to be called from inside the <Link>, which is why this
+ * `useLinkStatus` has to be called from inside the <IntentLink>, which is why this
  * is its own component rather than a flag on NavRow.
  */
 function NavRowPending() {
@@ -137,7 +138,7 @@ function NavRow({
 }) {
   const localGlyph = localGlyphFor(Icon);
   const row = (
-    <Link
+    <IntentLink
       href={href}
       // The label overrides the row's text, so the count has to be in it too.
       aria-label={badge > 0 ? `${label} (${formatCount(badge)})` : label}
@@ -173,7 +174,7 @@ function NavRow({
         </span>
       )}
       <NavRowPending />
-    </Link>
+    </IntentLink>
   );
   if (!collapsed) return row;
   return (
@@ -355,7 +356,7 @@ function OrgAvatarSwitcher({
                 )}
                 {active && canManage && (
                   <Hint label="Manage members">
-                    <CieleButton variant="ghost" size="icon-sm" render={<Link href="/settings/members" />}
+                    <CieleButton variant="ghost" size="icon-sm" render={<IntentLink href="/settings/members" />}
 
                       aria-label="Manage members"
                       onClick={() => setOpen(false)}
@@ -432,6 +433,7 @@ function SidebarContent({
       navVisibleTo({ role, capabilities }, item)
   );
   const workNav = WORK.map((id) => navItem(id)).filter((item) => navVisibleTo({ role, capabilities }, item));
+  const settingsItems = sidebarSettingsItems({ role: role ?? null, capabilities });
   const starred = work?.starredProjects ?? [];
   const observabilityNav = GLOBAL_NAV.filter(
     (item) => OBSERVABILITY.includes(item.id) && navVisibleTo({ role, capabilities }, item)
@@ -772,12 +774,12 @@ function SidebarContent({
                   active={navItemActive(settingsNav, pathname)}
                 />
               }
-              items={SIDEBAR_SETTINGS_ITEMS.map((tab) => ({
+              items={settingsItems.map((tab) => ({
                 label: tab.label,
                 href: tab.href,
                 icon: tab.icon,
               }))}
-              activeIndex={sidebarSettingsActiveIndex(pathname)}
+              activeIndex={sidebarSettingsActiveIndex(pathname, settingsItems)}
             />
           )}
         </NavSection>

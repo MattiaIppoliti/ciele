@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { DEFAULT_AUDIT_RETENTION_DAYS } from "@agent-hub/core";
 import { listAuditLogOp } from "@ciele/ops";
 import { auditEntityLinks } from "@/lib/audit-entity-links";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
 import { AuditLogClient } from "@/components/settings/audit-log-client";
-import { requirePageMember } from "@/lib/authz";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { runOperation } from "@/lib/operations";
 import { auditLogFilter, parseAuditLogView } from "@/lib/settings/audit-log";
 import { describeDays } from "@/lib/settings/data-retention";
@@ -18,8 +17,7 @@ export default async function AuditLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { role, db, organizationId, session } = await requirePageMember();
-  if (role !== "owner" && role !== "admin") redirect("/settings/profile");
+  const { db, organizationId, session } = await requireSettingsTab("audit-log");
   const view = parseAuditLogView(await searchParams);
   const [entries, members, apiKeys, teammates] = await Promise.all([
     runOperation(listAuditLogOp, auditLogFilter(view)),

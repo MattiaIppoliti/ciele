@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { OperatorStatus } from "@agent-hub/core";
 import { Button } from "@agent-hub/ui";
 import { RollInText } from "@/components/motion/roll-in-text";
+import { startPolling } from "@/lib/poll-loop";
 import { toast } from "@/lib/toast";
 import {
   getOperatorStatusAction,
@@ -44,29 +45,21 @@ export function OperatorStatusToggle({ memberId }: { memberId: string }) {
   // This heartbeat never revives an explicit Away status.
   useEffect(() => {
     if (status !== "available") return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const check = async () => {
+    return startPolling(async (signal) => {
       const presence = await renewOperatorPresenceAction().catch(() => null);
-      if (cancelled) return;
+      if (signal.aborted) return null;
       if (!presence?.ok) {
         setReconnecting(true);
-        timer = setTimeout(check, PRESENCE_HEARTBEAT_MS);
-        return;
+        return PRESENCE_HEARTBEAT_MS;
       }
       setReconnecting(false);
-      if (presence.value.status !== "available") { setStatus("away"); return; }
+      if (presence.value.status !== "available") { setStatus("away"); return null; }
       if (presence.value.notificationIds) {
         if (presence.value.notificationIds.some(id => !seen.current.has(id))) router.refresh();
         seen.current = new Set(presence.value.notificationIds);
       }
-      timer = setTimeout(check, PRESENCE_HEARTBEAT_MS);
-    };
-    void check();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
+      return PRESENCE_HEARTBEAT_MS;
+    });
   }, [status, memberId, router]);
 
   if (!status) return null;

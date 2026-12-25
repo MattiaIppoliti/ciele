@@ -403,7 +403,7 @@ function MemoriesEmpty({
       {state.kind === "no_provider" && (
         <EmptyState size="sm" title="Memories need a Provider Connection"
           description="Connect a model and the next crawl of this source extracts its memories."
-          action={<Link href="/settings/ai" className="press-text text-primary underline underline-offset-4">Settings → AI</Link>}
+          action={<Link href="/settings/ai" className="press-text text-primary underline underline-offset-4">Settings → AI Provider</Link>}
         />
       )}
       {state.kind === "not_extracted" && (

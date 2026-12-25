@@ -983,7 +983,7 @@ const basicReply: ActionHandler = async ({
     // Provider internals are admin diagnostics, never shown to a Visitor.
     if (previewSurface && !text.trim()) {
       return verbatim(
-        `${DEFAULT_BASIC_REPLY} (Basic reply generation failed: ${errorMessageOf(error)}. Check the provider configuration in Settings → AI.)`
+        `${DEFAULT_BASIC_REPLY} (Basic reply generation failed: ${errorMessageOf(error)}. Check the provider configuration in Settings → AI Provider.)`
       );
     }
   }

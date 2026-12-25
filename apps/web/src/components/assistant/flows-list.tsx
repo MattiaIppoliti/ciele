@@ -3,7 +3,7 @@
 import { RollInText } from "@/components/motion/roll-in-text";
 
 import { useId, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { studyModeFlow, type Flow, type FlowTrust, type StudyModeSettings } from "@agent-hub/core";
 import {
   GripVertical,
@@ -155,10 +155,10 @@ export function FlowsList({
         Use the up and down arrow keys to move.
       </p>
       {/* The page's one committing action, in the top bar beside the
-          breadcrumb it belongs to (as Help Desks' "Add Help Desk" is). */}
+          breadcrumb it belongs to (as Help Desks' "Add help desk" is). */}
       <SlotPortal id={TOP_BAR_SLOT}>
         <Button
-          render={<Link href={`/assistants/${assistantId}/flows/new`} />}
+          render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
           nativeButton={false}
           className="h-8 rounded-lg px-3 font-semibold"
         >
@@ -178,7 +178,7 @@ export function FlowsList({
               <p className="mt-1 text-sm text-muted-foreground">Interactive exercises. Enabled and managed in Tools &amp; Skills.</p>
             </div>
             <Hint label="Configure Study Mode in Tools & Skills">
-              <Button variant="ghost" size="icon" aria-label="Configure Study Mode in Tools & Skills" nativeButton={false} render={<Link href={`/assistants/${assistantId}/tools#study-mode`} />}>
+              <Button variant="ghost" size="icon" aria-label="Configure Study Mode in Tools & Skills" nativeButton={false} render={<IntentLink href={`/assistants/${assistantId}/tools#study-mode`} />}>
                 <Settings className="size-4" />
               </Button>
             </Hint>
@@ -271,7 +271,7 @@ export function FlowsList({
                   size="icon"
                   aria-label="Edit flow"
                   render={
-                    <Link href={`/assistants/${assistantId}/flows/${flow.id}`} />
+                    <IntentLink href={`/assistants/${assistantId}/flows/${flow.id}`} />
                   }
                   nativeButton={false}
                 >
@@ -290,7 +290,7 @@ export function FlowsList({
           ))}
         </SortableList>
 
-        <Button variant="secondary" size="lg" render={<Link href={`/assistants/${assistantId}/flows/new`} />}
+        <Button variant="secondary" size="lg" render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
 
           className="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3.5 text-sm font-medium transition-colors"
         >
@@ -327,7 +327,7 @@ export function FlowsList({
                 aria-label="Edit default behavior"
                 className="shrink-0"
                 render={
-                  <Link
+                  <IntentLink
                     href={`/assistants/${assistantId}/flows/${defaultFlow.id}`}
                   />
                 }

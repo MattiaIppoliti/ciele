@@ -1,16 +1,14 @@
-import { redirect } from "next/navigation";
 import { ApiKeysClient } from "@/components/settings/api-keys-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { capabilitiesAllow } from "@agent-hub/core";
-import { requirePageMember } from "@/lib/authz";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { roleChoices } from "@/lib/member-rows";
 import { docsOrigin } from "@/lib/origins";
 
 export const dynamic = "force-dynamic";
 
 export default async function ApiKeysPage() {
-  const { session, organizationId, role, capabilities, db } = await requirePageMember();
-  if (!capabilitiesAllow(capabilities, "apiKeys:manage")) redirect("/settings/profile");
+  const { session, organizationId, role, capabilities, db } = await requireSettingsTab("api-keys");
 
   const [keys, roles] = await Promise.all([db.listApiKeys(organizationId), db.listOrgRoles(organizationId)]);
 

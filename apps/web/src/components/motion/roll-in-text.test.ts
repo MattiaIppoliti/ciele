@@ -14,7 +14,7 @@ describe("rollsInAt", () => {
   });
 });
 
-it("keeps Scritto enabled inside table cells when entrance is disabled", () => {
+it("renders plain text until the value changes when entrance is disabled", () => {
   const html = renderToStaticMarkup(
     createElement(Table, null,
       createElement(TableBody, null,
@@ -24,5 +24,6 @@ it("keeps Scritto enabled inside table cells when entrance is disabled", () => {
       ),
     ),
   );
-  expect(html).toContain('<scritto-text role="img" aria-label="Updated title">Updated title</scritto-text>');
+  expect(html).toContain("<span>Updated title</span>");
+  expect(html).not.toContain("scritto-text");
 });

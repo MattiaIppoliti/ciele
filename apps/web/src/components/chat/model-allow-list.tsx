@@ -188,7 +188,7 @@ export function modelAllowListSummary(
       ? ""
       : ` ${names} ${names.includes(" and ") ? "have" : "has"} no credential yet, so ${
           waiting.length === 1 ? "that model stays" : "those models stay"
-        } out of the picker. Add one in Settings → AI.`;
+        } out of the picker. Add one in Settings → AI Provider.`;
   const picker =
     count < 2
       ? "No picker: everyone runs the configured model."

@@ -291,6 +291,7 @@ export {
   builtinRoleDefaults,
   capabilitiesAllow,
   capabilitiesForLadderRole,
+  heldCapabilities,
   capabilitiesRelyingOn,
   capabilityDefinition,
   capabilityTier,

@@ -1507,7 +1507,7 @@ export async function reprocessSourceAction(
     );
   }
   const storage = objectStorageClient();
-  if (!storage) throw new Error("Object storage is not configured");
+  if (!storage) throw new Error("File storage isn't set up. Contact your administrator.");
 
   const bytes = await downloadKnowledgeOriginal(storage, source.originalObjectPath);
   const extracted = await extractSourceText({
@@ -1548,7 +1548,7 @@ export async function retrySourceIngestAction(
     )?.payload.rawText as string | undefined;
   }
   if (!rawText) {
-    throw new Error("Retry metadata is not available for this source");
+    throw new Error("This source can't be retried. Delete it and add it again.");
   }
 
   await requeueIngest(db, organizationId, assistantId, collectionId, sourceId, rawText);

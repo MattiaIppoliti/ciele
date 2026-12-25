@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import type { Flow, InboxConversation, Source, SourceKind } from "@agent-hub/core";
 import { BookOpen, FileText, Globe, HelpCircle, MessagesSquare, Plug, ThumbsDown, ThumbsUp, Type, Workflow } from "lucide-react";
 import { Badge, Button } from "@agent-hub/ui";
@@ -45,7 +45,7 @@ export function OverviewFlows({ flows, base }: { flows: Flow[]; base: string }) 
             <EmptyLine
               title="No flows yet"
               action={
-                <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`${base}/flows`} />}>
+                <Button size="sm" variant="outline" nativeButton={false} render={<IntentLink href={`${base}/flows`} />}>
                   Create a flow
                 </Button>
               }
@@ -56,7 +56,7 @@ export function OverviewFlows({ flows, base }: { flows: Flow[]; base: string }) 
             <ul>
               {shownFlows.map((flow) => (
                 <li key={flow.id}>
-                  <Link
+                  <IntentLink
                     href={`${base}/flows/${flow.id}`}
                     className="press hover:bg-muted flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm"
                   >
@@ -67,7 +67,7 @@ export function OverviewFlows({ flows, base }: { flows: Flow[]; base: string }) 
                       <Badge variant="secondary">Built-in</Badge>
                     ) : null}
                     <StatusPill status={flow.enabled ? "online" : "offline"} primaryText={flow.enabled ? "Enabled" : "Off"} />
-                  </Link>
+                  </IntentLink>
                 </li>
               ))}
               {orderedFlows.length > shownFlows.length && (
@@ -105,7 +105,7 @@ export function OverviewKnowledge({ sources, sourceCount, collectionCount, base,
             <EmptyLine
               title="No knowledge sources"
               action={
-                <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`${base}/knowledge`} />}>
+                <Button size="sm" variant="outline" nativeButton={false} render={<IntentLink href={`${base}/knowledge`} />}>
                   Add knowledge
                 </Button>
               }
@@ -118,7 +118,7 @@ export function OverviewKnowledge({ sources, sourceCount, collectionCount, base,
                 const Icon = SOURCE_ICONS[source.kind] ?? FileText;
                 return (
                   <li key={source.id}>
-                    <Link
+                    <IntentLink
                       href={`/library/${knowledgeTabForKind(source.kind)}/${source.id}`}
                       className="press hover:bg-muted flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm"
                     >
@@ -128,7 +128,7 @@ export function OverviewKnowledge({ sources, sourceCount, collectionCount, base,
                       <span className="text-muted-foreground w-24 shrink-0 text-right text-xs" title={formatDay(source.createdAt)}>
                         {relativeTimeLabel(source.createdAt, nowDate)}
                       </span>
-                    </Link>
+                    </IntentLink>
                   </li>
                 );
               })}
@@ -157,7 +157,7 @@ export function OverviewConversations({ conversations, assistantId, now, classNa
           <ul className="divide-border divide-y">
             {conversations.map((conversation) => (
               <li key={conversation.id}>
-                <Link
+                <IntentLink
                   href={`/inbox?conversation=${encodeURIComponent(conversation.id)}`}
                   className="press hover:bg-muted flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-3 py-3 text-sm"
                 >
@@ -179,7 +179,7 @@ export function OverviewConversations({ conversations, assistantId, now, classNa
                   <span className="text-muted-foreground w-24 text-right text-xs" title={formatDay(conversation.updatedAt)}>
                     {relativeTimeLabel(conversation.updatedAt, nowDate)}
                   </span>
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>

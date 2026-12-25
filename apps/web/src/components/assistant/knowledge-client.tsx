@@ -330,8 +330,8 @@ function WebsiteConfigFields({
 
       <Collapsible title="Advanced settings">
         <div className="space-y-2">
-          <Label htmlFor={`${id}-include`}>Positive Search Filters</Label>
-          <p className="text-muted-foreground text-xs">Only crawl URLs matching these globs (one per line).</p>
+          <Label htmlFor={`${id}-include`}>Pages to include</Label>
+          <p className="text-muted-foreground text-xs">Only crawl addresses that match these patterns, one per line.</p>
           <Textarea
             id={`${id}-include`}
             spellCheck={false}
@@ -345,8 +345,8 @@ function WebsiteConfigFields({
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${id}-exclude`}>Negative Search Filters</Label>
-          <p className="text-muted-foreground text-xs">Skip URLs matching these globs (one per line).</p>
+          <Label htmlFor={`${id}-exclude`}>Pages to skip</Label>
+          <p className="text-muted-foreground text-xs">Skip addresses that match these patterns, one per line.</p>
           <Textarea
             id={`${id}-exclude`}
             spellCheck={false}
@@ -370,9 +370,9 @@ function WebsiteConfigFields({
             className="mt-0.5 size-4"
           />
           <span>
-            <span className="font-semibold">Throttle requests</span>
+            <span className="font-semibold">Slow down crawling</span>
             <span className="text-muted-foreground block text-xs">
-              Wait between requests. Use it only if the site rate-limits crawlers.
+              Wait between requests. Use it only if the site blocks fast crawlers.
             </span>
           </span>
         </label>
@@ -452,7 +452,7 @@ function WebsiteConfigFields({
           className="mt-0.5 size-4"
         />
         <span>
-          <span className="text-primary font-semibold">Includes log-in protected content</span>
+          <span className="text-primary font-semibold">Includes content behind a login</span>
           <span className="text-muted-foreground block text-xs">
             Noted on the source: authenticated crawling isn&apos;t supported yet.
           </span>
@@ -868,7 +868,7 @@ function WebsitesTab({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!confirmed) {
-      toast.error("Please confirm the copyright checkbox first");
+      toast.error("Confirm you have the right to use this content");
       return;
     }
     startTransition(async () => {
@@ -984,8 +984,8 @@ function WebsitesTab({
           noun="website"
           deleteEffect={(one) =>
             one
-              ? "The website and every page crawled from it go."
-              : "The websites and every page crawled from them go."
+              ? "The website and every page crawled from it are deleted."
+              : "The websites and every page crawled from them are deleted."
           }
         />
         <Table fixed empty={websiteSources.length === 0}>
@@ -1074,7 +1074,7 @@ function WebsitesTab({
                     sharedWith: sharedWith[source.id],
                     deleteLabel: "Delete website",
                     deleteEffect:
-                      "The website and every page crawled from it go.",
+                      "The website and every page crawled from it are deleted.",
                   }),
                 );
               return (
@@ -1084,7 +1084,7 @@ function WebsitesTab({
                   onOpen={() => selection.selectForMenu(source.id)}
                   actions={[
                     {
-                      label: "Open Documents",
+                      label: "Open documents",
                       icon: Maximize2,
                       href: assistantDocumentsHref(assistantId, source.id),
                     },
@@ -1464,8 +1464,8 @@ function DocumentsTab({
           noun="file"
           deleteEffect={(one) =>
             one
-              ? "The file and everything indexed from it go."
-              : "The files and everything indexed from them go."
+              ? "The file and everything indexed from it are deleted."
+              : "The files and everything indexed from them are deleted."
           }
         />
         <Table fixed empty={documents.length === 0}>
@@ -1533,7 +1533,7 @@ function DocumentsTab({
                     sharedWith: sharedWith[source.id],
                     deleteLabel: "Delete document",
                     deleteEffect:
-                      "The document and everything indexed from it go.",
+                      "The document and everything indexed from it are deleted.",
                   }),
                 );
               return (
@@ -1543,7 +1543,7 @@ function DocumentsTab({
                   onOpen={() => selection.selectForMenu(source.id)}
                   actions={[
                     {
-                      label: "Open Documents",
+                      label: "Open documents",
                       icon: Maximize2,
                       href: assistantDocumentsHref(assistantId, source.id),
                     },
@@ -1977,7 +1977,7 @@ function ImportFaqsDialog({
   function pick(candidate: File | undefined) {
     if (!candidate) return;
     if (!/\.csv$/i.test(candidate.name) && candidate.type !== "text/csv") {
-      toast.error("Please choose a CSV file");
+      toast.error("Choose a CSV file");
       return;
     }
     if (candidate.size > FAQ_CSV_MAX_BYTES) {
@@ -2176,14 +2176,14 @@ function FaqsTab({
           name: faq.frontmatter.title || "this FAQ",
           sharedWith: shared,
           deleteLabel: "Delete FAQ",
-          deleteEffect: "The question and its answer go.",
+          deleteEffect: "The question and its answer are deleted.",
         })
       );
       return;
     }
     confirmDelete({
       title: "Delete this FAQ?",
-      description: `“${faq.frontmatter.title || "This FAQ"}” and its answer go. This cannot be undone.`,
+      description: `“${faq.frontmatter.title || "This FAQ"}” and its answer are deleted. This can't be undone.`,
       confirmLabel: "Delete FAQ",
       // Returned, not wrapped in a transition: the modal awaits it to show
       // progress and to toast a failure.
@@ -2312,8 +2312,8 @@ function FaqsTab({
                 pluralNoun: "FAQs",
                 deleteLabel: one ? "Delete FAQ" : "Delete FAQs",
                 deleteEffect: one
-                  ? "The question and its answer go."
-                  : "The questions and their answers go.",
+                  ? "The question and its answer are deleted."
+                  : "The questions and their answers are deleted.",
               });
               const remove = async () => {
                 // Deleting a FAQ Concept retires the `faq` Source it owns, so
@@ -2689,12 +2689,12 @@ export function KnowledgeClient({
     startTransition(async () => {
       try {
         const { pending, reembedded } = await reembedKnowledgeAction(assistantId);
-        const noun = (n: number) => `concept${n === 1 ? "" : "s"}`;
+        const noun = (n: number) => `item${n === 1 ? "" : "s"}`;
         if (reembedded === pending) {
-          toast.success(`Re-embedded ${formatCount(reembedded)} ${noun(reembedded)}`);
+          toast.success(`Search updated for ${formatCount(reembedded)} ${noun(reembedded)}`);
         } else {
           toast.warning(
-            `Re-embedded ${formatCount(reembedded)} of ${formatCount(pending)} ${noun(pending)}`
+            `Search updated for ${formatCount(reembedded)} of ${formatCount(pending)} ${noun(pending)}`
           );
         }
       } catch (error) {

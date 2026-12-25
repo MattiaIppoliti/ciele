@@ -1,15 +1,13 @@
-import { redirect } from "next/navigation";
 import { MembersClient } from "@/components/settings/members-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { capabilitiesAllow } from "@agent-hub/core";
-import { requirePageMember } from "@/lib/authz";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { roleChoices } from "@/lib/member-rows";
 
 export const dynamic = "force-dynamic";
 
 export default async function MembersPage() {
-  const { session, organizationId, role, capabilities, db } = await requirePageMember();
-  if (!capabilitiesAllow(capabilities, "members:view")) redirect("/settings/profile");
+  const { session, organizationId, role, capabilities, db } = await requireSettingsTab("members");
 
   // Invites are for whoever manages Members (RLS enforces it too).
   const canManage = capabilitiesAllow(capabilities, "members:manage");

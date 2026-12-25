@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import type { UsageDashboard } from "@agent-hub/core";
 import { Activity, ShieldCheck, ArrowUpRight, Circle, CircleCheck, ClipboardCheck } from "lucide-react";
 import { ArcFrame } from "@/components/charts/arc/arc-frame";
@@ -26,7 +26,7 @@ function ChecklistRow({
   href: string;
 }) {
   return (
-    <Link
+    <IntentLink
       href={href}
       className={`press hover:bg-muted flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-ring/50 outline-none focus-visible:ring-2 ${
         done ? "text-muted-foreground line-through decoration-1" : ""
@@ -43,7 +43,7 @@ function ChecklistRow({
         <Circle className="text-muted-foreground size-4 shrink-0" />
       )}
       {label}
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -100,14 +100,14 @@ export function OverviewCard({
         </div>
         {actions}
         {href && (
-          <Link
+          <IntentLink
             href={href}
             aria-label={`${title}: ${hrefLabel || "Open"}`}
             className="overview-card-link press-text text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex shrink-0 items-center gap-1.5 rounded-sm text-xs font-medium outline-none focus-visible:ring-2"
           >
             {hrefLabel}
             <ArrowUpRight className="overview-card-arrow size-4" aria-hidden />
-          </Link>
+          </IntentLink>
         )}
       </footer>
     </section>
@@ -211,9 +211,9 @@ export function OverviewQuality({ totals, previous, href, costsHref, periodLabel
 }) {
   return <OverviewCard title="Quality" icon={<ShieldCheck className="size-4" />} meta={periodLabel} href={href} hrefLabel="Details">
     {qualityRows(totals, previous).map((row) => <OverviewQualityRow key={row.key} row={row} />)}
-    <Link href={costsHref} className="press hover:bg-muted mt-1 flex items-center justify-between gap-3 rounded-lg border-t px-3 py-2.5 text-sm">
+    <IntentLink href={costsHref} className="press hover:bg-muted mt-1 flex items-center justify-between gap-3 rounded-lg border-t px-3 py-2.5 text-sm">
       <span className="text-muted-foreground">Estimated spend</span>
       <span className="font-medium tabular-nums"><RollInText text={formatEur(totals.spendEur)} /></span>
-    </Link>
+    </IntentLink>
   </OverviewCard>;
 }

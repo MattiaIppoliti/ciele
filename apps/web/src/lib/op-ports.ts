@@ -39,6 +39,7 @@ import { listPlatformEvalModels } from "@/lib/platform";
 import { improvementAssignedEmail, improvementClosedEmail } from "@/lib/notify";
 import { raiseWorkNotifications, recordWorkActivity } from "@/lib/work-notify";
 import { getWidgetDb, invalidatePublication } from "@/lib/widget-db";
+import { orgOwnedRows } from "@/lib/org-owned-rows";
 import { getSsoProvider } from "@/lib/sso";
 import { discoverScopesKeepingCredentials } from "@/lib/application-discovery";
 import { removeKnowledgeOriginals } from "@/lib/storage/assets";
@@ -83,6 +84,7 @@ export function webOperationPorts(
   const memberId = opts.memberId ?? opts.apiKey?.memberId;
   const readDb = memberId ? withMemberAssistantAccess(db,opts.organizationId,{ memberId }) : db;
   const apiKey = opts.apiKey;
+  const own = orgOwnedRows(opts.organizationId, getWidgetDb);
   /**
    * The system Db, but only for a row of this Organization: the gate tables
    * have no member write policy, so their writes run here, and the operation's
@@ -92,9 +94,8 @@ export function webOperationPorts(
     table: "reviewRequests" | "actionApprovals",
     id: string
   ): Promise<Db | null> => {
-    const system = getWidgetDb();
-    const current = await system.table(table).get(id);
-    return current?.organizationId === opts.organizationId ? system : null;
+    const current = await own.row<{ organizationId: string }>((system) => system.table(table).get(id));
+    return current ? getWidgetDb() : null;
   };
   return {
     remoteMcp: {
@@ -104,10 +105,9 @@ export function webOperationPorts(
       },
       refresh: async serverId => {
         const { discoverRemoteMcpTools } = await import("@agent-hub/agent");
-        const service = getWidgetDb();
-        const server = await service.table("mcpServerConnections").get(serverId);
-        if (!server || server.organizationId !== opts.organizationId) throw new Error("MCP server not found");
-        const sealed = await service.getMcpServerToken(serverId);
+        const server = await own.row((system) => system.table("mcpServerConnections").get(serverId));
+        if (!server) throw new Error("MCP server not found");
+        const sealed = await getWidgetDb().getMcpServerToken(serverId);
         return discoverRemoteMcpTools({ url: server.url, token: sealed ? openSecret(sealed) : null });
       },
     },
@@ -123,10 +123,8 @@ export function webOperationPorts(
      */
     applicationImports: {
       discoverScopes: async (connectionId) => {
-        const connection = await getWidgetDb().getApplicationConnection(connectionId);
-        if (!connection || connection.organizationId !== opts.organizationId) {
-          throw new Error("Application Connection not found");
-        }
+        const connection = await own.row((system) => system.getApplicationConnection(connectionId));
+        if (!connection) throw new Error("Application Connection not found");
         return discoverScopesKeepingCredentials(connection);
       },
       enqueueSync: async (input) => {
@@ -150,14 +148,12 @@ export function webOperationPorts(
      */
     afterActionApprovalDecided: async (approval, result) => {
       const { recordRemoteMcpApprovalOutcome } = await import("@agent-hub/agent");
-      if (approval.organizationId !== opts.organizationId) throw new Error("Approval Organization mismatch");
+      own.assert("afterActionApprovalDecided", approval);
       await recordRemoteMcpApprovalOutcome(getWidgetDb(), approval.id, result);
     },
     runApprovedTeammateAction: async ({ teammateId, operation, input, requestedBy }) => {
-      const { getServiceRoleDb } = await import("@/lib/service-db");
       const { resolveTeammateActions } = await import("@/lib/teammates/actions");
-      const serviceDb = getServiceRoleDb();
-      const teammate = await serviceDb.table("teammates").get(teammateId);
+      const teammate = await own.row((system) => system.table("teammates").get(teammateId));
       if (!teammate) throw new Error("That colleague no longer exists");
       const tools = await resolveTeammateActions({
         teammate,
@@ -203,9 +199,7 @@ export function webOperationPorts(
           const publication = await getLatestPublicationCached(assistantId);
           if (!publication) return null;
           const config = publication.config;
-          if (config.assistant.organizationId !== opts.organizationId) {
-            throw new Error("askAssistant: organization mismatch");
-          }
+          own.assert("askAssistant", config.assistant);
           const continued = conversationId ? await db.getConversation(conversationId) : null;
           const ownThread =
             continued?.metadata?.apiKeyId === apiKey.keyId ? continued.id : null;
@@ -261,10 +255,7 @@ export function webOperationPorts(
     searchKnowledge: async ({ query, assistantId }) => {
       const { searchKnowledge } = await import("@agent-hub/agent");
       if (assistantId) {
-        const assistant = await db.getAssistant(assistantId);
-        if (!assistant || assistant.organizationId !== opts.organizationId) {
-          throw new Error("searchKnowledge: organization mismatch");
-        }
+        own.assert("searchKnowledge", await db.getAssistant(assistantId));
       }
       return searchKnowledge({
         db: readDb,
@@ -307,9 +298,7 @@ export function webOperationPorts(
     // the operation passed, so a port wired with the wrong org cannot grant
     // across tenants.
     grantSystemTeammate: async (grant) => {
-      if (grant.organizationId !== opts.organizationId) {
-        throw new Error("grantSystemTeammate: organization mismatch");
-      }
+      own.assert("grantSystemTeammate", grant);
       await db.table("teammateGrants").insert(grant);
     },
     // The webhook gate's exit on delete (#842): the subscription table has no
@@ -317,16 +306,13 @@ export function webOperationPorts(
     // Db. The operation already checked the Conversation's Organization; the
     // read here checks it again before anything leaves.
     unsubscribeAssistantWebhooks: async (assistantId) => {
-      const system = getWidgetDb();
-      if ((await system.getAssistant(assistantId))?.organizationId !== opts.organizationId) return;
-      await unsubscribePendingWebhooks({ db: system }, { assistantId });
+      if (!(await own.row((system) => system.getAssistant(assistantId)))) return;
+      await unsubscribePendingWebhooks({ db: getWidgetDb() }, { assistantId });
     },
     unsubscribeWebhooks: async (conversationId) => {
       const system = getWidgetDb();
-      const conversation = await system.getConversation(conversationId);
-      if (!conversation?.assistantId) return;
-      const assistant = await system.getAssistant(conversation.assistantId);
-      if (assistant?.organizationId !== opts.organizationId) return;
+      const assistantId = (await system.getConversation(conversationId))?.assistantId;
+      if (!assistantId || !(await own.row((db) => db.getAssistant(assistantId)))) return;
       await unsubscribePendingWebhooks({ db: system }, conversationId);
     },
     // Knowledge originals live in a private bucket written with the service
@@ -334,8 +320,7 @@ export function webOperationPorts(
     // Organization's prefix by the operation; re-checked here.
     removeKnowledgeOriginals: async (paths) => {
       if (!isSupabaseServiceConfigured()) return;
-      const own = paths.filter((path) => path.startsWith(`org/${opts.organizationId}/`));
-      await removeKnowledgeOriginals(createSupabaseServiceClient(), own);
+      await removeKnowledgeOriginals(createSupabaseServiceClient(), own.paths(paths));
     },
     // The decision write (#841): a compare-and-set on the system Db, because
     // the table has no member write policy; the operation already checked the
@@ -365,9 +350,7 @@ export function webOperationPorts(
     // the caller wired here: the resumption is a Conversation Turn on a
     // Conversation the deciding Member does not own.
     afterReviewDecided: async (review) => {
-      if (review.organizationId !== opts.organizationId) {
-        throw new Error("afterReviewDecided: organization mismatch");
-      }
+      own.assert("afterReviewDecided", review);
       if (review.simulated) {
         return resumeReviewedConversation({ db: getWidgetDb() }, review.id);
       }
@@ -449,11 +432,11 @@ export function webOperationPorts(
     // is re-asked here, as every other system-Db port in this file does.
     workLog: {
       recordActivity: (rows) =>
-        recordWorkActivity(getWidgetDb(), rows.filter((row) => row.organizationId === opts.organizationId)),
+        recordWorkActivity(getWidgetDb(), own.only(rows)),
       notify: (rows) =>
         raiseWorkNotifications(
           getWidgetDb(),
-          rows.filter((row) => row.organizationId === opts.organizationId),
+          own.only(rows),
           sendEmail
         ),
     },
@@ -461,10 +444,7 @@ export function webOperationPorts(
     // Organization's prefix is removed, whatever path a row carried.
     workFiles: {
       remove: (paths) =>
-        removeWorkFiles(
-          objectStorageClient(),
-          paths.filter((path) => path.startsWith(`org/${opts.organizationId}/`))
-        ),
+        removeWorkFiles(objectStorageClient(), own.paths(paths)),
     },
     // ADR-0027 rule 3 on the system Db: the caller completed a Task, which an
     // Editor-only Improvement write must not stop, and "every linked Task"
@@ -472,20 +452,14 @@ export function webOperationPorts(
     // re-ask the Organization on the Db that bypasses RLS.
     improvementSettlement: {
       read: async (improvementId) => {
-        const system = getWidgetDb();
-        const improvement = await system.getImprovement(improvementId);
-        if (!improvement || improvement.organizationId !== opts.organizationId) return null;
-        const linkedTasks = await system.table("tasks").list({ improvementId });
-        return {
-          improvement,
-          linkedTasks: linkedTasks.filter((task) => task.organizationId === opts.organizationId),
-        };
+        const improvement = await own.row((system) => system.getImprovement(improvementId));
+        if (!improvement) return null;
+        const linkedTasks = await getWidgetDb().table("tasks").list({ improvementId });
+        return { improvement, linkedTasks: own.only(linkedTasks) };
       },
       setStatus: async (improvementId, status) => {
-        const system = getWidgetDb();
-        const improvement = await system.getImprovement(improvementId);
-        if (improvement?.organizationId !== opts.organizationId) return;
-        await system.updateImprovement(improvementId, { status });
+        if (!(await own.row((system) => system.getImprovement(improvementId)))) return;
+        await getWidgetDb().updateImprovement(improvementId, { status });
       },
     },
     notifyImprovementUpdate: async ({ before, updated, patch }) => {

@@ -180,7 +180,7 @@ export function SavedViewMenu({
             onClick={() =>
               confirmDelete({
                 title: `Delete “${view.name}”?`,
-                description: "The tab goes for everyone. The tasks it showed are not touched.",
+                description: "This removes the view for everyone. Its tasks aren't affected.",
                 onConfirm: async () => {
                   const result = await deleteSavedViewAction(view.id);
                   if (!result.ok) throw new Error(result.error);

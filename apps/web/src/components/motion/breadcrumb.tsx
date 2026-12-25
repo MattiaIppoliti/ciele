@@ -9,7 +9,7 @@ import {
   useReducedMotion,
   type HTMLMotionProps,
 } from "motion/react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import {
   Children,
   forwardRef,
@@ -114,11 +114,11 @@ export const BreadcrumbItem = forwardRef<HTMLLIElement, BreadcrumbItemProps>(
   },
 );
 
-export type BreadcrumbLinkProps = ComponentProps<typeof Link>;
+export type BreadcrumbLinkProps = ComponentProps<typeof IntentLink>;
 
 export function BreadcrumbLink({ className, ...props }: BreadcrumbLinkProps) {
   return (
-    <Link
+    <IntentLink
       {...props}
       className={cn(
         "inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-md px-2 font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&>svg]:size-3.5 [&>svg]:shrink-0",

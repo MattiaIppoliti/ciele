@@ -21,7 +21,7 @@ export function McpServersClient({ servers, available }: { servers: McpServerCon
   const close = () => { if (!pending) leave(() => { setOpen(false); setDraft({ name: "", url: "", token: "" }); }); };
   return <div className="space-y-4">
     <Button disabled={!available || pending} onClick={() => { setError(null); setOpen(true); }}>Add server</Button>
-    {!available && <p className="text-muted-foreground text-sm">MCP server setup is available after the database migration is applied.</p>}
+    {!available && <p className="text-muted-foreground text-sm">MCP servers aren&apos;t available yet. Try again in a few minutes.</p>}
     {available && !servers.length && <EmptyState size="sm" title="No MCP servers yet" />}
     {servers.map((server, index) => <RollRow key={server.id} index={index}><Card size="sm" className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium"><RollInText text={server.name} /></p><p className="text-muted-foreground break-all text-xs"><RollInText text={server.url} /></p></div>

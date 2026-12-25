@@ -228,7 +228,7 @@ function OAuthSetupDialog({
           },
         );
         if (!response.ok || response.redirected) {
-          throw new Error("Could not start authorization. Please try again.");
+          throw new Error("Could not start authorization. Try again.");
         }
         const result: unknown = await response.json();
         if (
@@ -237,7 +237,7 @@ function OAuthSetupDialog({
           !("authorizationUrl" in result) ||
           typeof result.authorizationUrl !== "string"
         ) {
-          throw new Error("Could not start authorization. Please try again.");
+          throw new Error("Could not start authorization. Try again.");
         }
         popup.location.href = result.authorizationUrl;
         onClose();
@@ -1395,8 +1395,8 @@ export function ApplicationKnowledgePanel({
                           <TableOpenCell
                             href={href}
                             label={item.name}
-                            className="flex items-start gap-2"
                           >
+                            <div className="flex w-full min-w-0 items-start gap-2">
                             {connection ? (
                               <AppBrandMark
                                 provider={connection.provider}
@@ -1406,7 +1406,7 @@ export function ApplicationKnowledgePanel({
                             ) : (
                               <AppWindow className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                             )}
-                            <span className="min-w-0">
+                            <span className="min-w-0 flex-1">
                               <Link
                                 href={href}
                                 className="press-text block truncate font-medium hover:underline"
@@ -1426,6 +1426,7 @@ export function ApplicationKnowledgePanel({
                                 </span>
                               )}
                             </span>
+                            </div>
                           </TableOpenCell>
                         </TableCell>
                         <TableCell className="align-top">

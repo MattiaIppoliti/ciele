@@ -256,7 +256,7 @@ export function ImprovementDetail({
         // The field already shows the new value, so put back what the server
         // still has and say so, rather than leave a change that never landed.
         revert();
-        toast.error(`Could not update ${key}. Please try again.`);
+        toast.error(`Could not update ${key}. Try again.`);
         router.refresh();
       }
     });
@@ -1021,7 +1021,7 @@ export function ImprovementDetail({
             </FieldPill>
 
             {/* Due Date */}
-            <FieldPill label="Due Date">
+            <FieldPill label="Due date">
               <DatePicker label="Due date" value={dueDate} disabled={!canEdit} allowClear
                 onChange={value => changeDueDate(value || null)} className="max-w-full" />
             </FieldPill>
@@ -1236,7 +1236,7 @@ function SuggestedFix({
         // Accepted into Knowledge: an outcome, and the toast carries its cue (#817).
         toast.success("Fix accepted and added as an FAQ.");
       } catch {
-        toast.error("Could not accept the fix. Please try again.");
+        toast.error("Could not accept the fix. Try again.");
       }
     });
   const dismiss = () =>
@@ -1250,7 +1250,7 @@ function SuggestedFix({
         setDismissing(false);
         toast.success("Fix dismissed.");
       } catch {
-        toast.error("Could not dismiss the fix. Please try again.");
+        toast.error("Could not dismiss the fix. Try again.");
       }
     });
 

@@ -52,7 +52,7 @@ export default async function ImprovementsPage({
     return (
       <div className="space-y-3 p-6">
         <h1 className="text-2xl font-semibold">Improvements</h1>
-        <p>Filtered views are unavailable until the database upgrade completes.</p>
+        <p>Filtered views aren&apos;t available yet. Try again in a few minutes.</p>
         <Link href="/improvements" className="press-text underline">
           Open all improvements
         </Link>

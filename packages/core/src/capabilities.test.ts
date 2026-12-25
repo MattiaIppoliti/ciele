@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  heldCapabilities,
+  capabilitiesForLadderRole,
   BUILTIN_ROLE_KEYS,
   CAPABILITIES,
   CAPABILITY_CATALOG,
@@ -153,5 +155,21 @@ describe("effectiveAssistantCapabilities", () => {
   it("keeps a key under its own Role on the Assistant", () => {
     const caps = effectiveAssistantCapabilities({ base: viewer, isOwner: false, scope: "all", override: { role: "admin" }, ceiling: viewer });
     expect(caps).not.toContain("flows:edit");
+  });
+});
+
+describe("heldCapabilities", () => {
+  it("is the resolved list whenever there is one, an empty one included", () => {
+    expect(heldCapabilities({ role: "owner", capabilities: ["inbox:view"] })).toEqual(["inbox:view"]);
+    expect(heldCapabilities({ role: "owner", capabilities: [] })).toEqual([]);
+  });
+
+  it("is the ladder Role's defaults when no list was resolved", () => {
+    for (const capabilities of [undefined, null]) {
+      expect(heldCapabilities({ role: "editor", capabilities })).toEqual(
+        capabilitiesForLadderRole("editor")
+      );
+    }
+    expect(heldCapabilities({ role: null })).toEqual([]);
   });
 });

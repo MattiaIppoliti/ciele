@@ -154,7 +154,7 @@ export function ImproveAnswerDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">
-            Improve Answer
+            Improve answer
           </DialogTitle>
 
         </DialogHeader>

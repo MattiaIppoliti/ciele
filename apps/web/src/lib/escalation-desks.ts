@@ -99,7 +99,7 @@ function toEscalationChannel(
     const fields = visibleFormFields(c);
     if (fields.length > 0) {
       form = {
-        title: c.formTitle.trim() || "Helpdesk form",
+        title: c.formTitle.trim() || "Contact form",
         fields,
         confirmationMessage: c.confirmationMessage,
       };
@@ -124,7 +124,7 @@ function toEscalationChannel(
     // API-endpoint channels submit their form to the configured endpoint
     // (#315). A form with no visible fields still renders a submit action.
     form = {
-      title: c.formTitle.trim() || "Helpdesk form",
+      title: c.formTitle.trim() || "Contact form",
       fields: visibleFormFields(c),
       confirmationMessage: c.confirmationMessage,
     };

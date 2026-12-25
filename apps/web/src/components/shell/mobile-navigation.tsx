@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { House, MessageCircle, Settings } from "lucide-react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
@@ -43,9 +43,9 @@ export function MobileDock({ settingsHref, onHome, onNavigate }: {
   const indicator = (active: boolean) => active && <motion.span aria-hidden initial={false} layoutId="mobile-navigation-pill" style={{ borderRadius: 9999 }} className="absolute inset-0 bg-white/12" />;
   return <MotionConfig transition={reduce ? { duration: 0 } : SPRING_LAYOUT}>
     <nav aria-label="Primary navigation" className="mobile-dock touch-navigation fixed z-[70] flex gap-1 rounded-full p-1">
-      {onHome ? <button type="button" aria-label="Home" aria-current={home ? "page" : undefined} onClick={onHome} className={cls(home)}>{indicator(home)}<House size={22} className="relative" /></button> : <Link href="/?navigation=home" aria-label="Home" aria-current={home ? "page" : undefined} className={cls(home)} onClick={e => onNavigate?.(e, "/?navigation=home")}>{indicator(home)}<House size={22} className="relative" /></Link>}
-      <Link href="/teammates" aria-label="Chat" aria-current={chat ? "page" : undefined} className={cls(chat)} onClick={e => onNavigate?.(e, "/teammates")}>{indicator(chat)}<MessageCircle size={22} className="relative" /></Link>
-      <Link href={settingsHref} aria-label="Settings" aria-current={settings ? "page" : undefined} className={cls(settings)} onClick={e => onNavigate?.(e, settingsHref)}>{indicator(settings)}<Settings size={22} className="relative" /></Link>
+      {onHome ? <button type="button" aria-label="Home" aria-current={home ? "page" : undefined} onClick={onHome} className={cls(home)}>{indicator(home)}<House size={22} className="relative" /></button> : <IntentLink href="/?navigation=home" aria-label="Home" aria-current={home ? "page" : undefined} className={cls(home)} onClick={e => onNavigate?.(e, "/?navigation=home")}>{indicator(home)}<House size={22} className="relative" /></IntentLink>}
+      <IntentLink href="/teammates" aria-label="Chat" aria-current={chat ? "page" : undefined} className={cls(chat)} onClick={e => onNavigate?.(e, "/teammates")}>{indicator(chat)}<MessageCircle size={22} className="relative" /></IntentLink>
+      <IntentLink href={settingsHref} aria-label="Settings" aria-current={settings ? "page" : undefined} className={cls(settings)} onClick={e => onNavigate?.(e, settingsHref)}>{indicator(settings)}<Settings size={22} className="relative" /></IntentLink>
     </nav>
   </MotionConfig>;
 }

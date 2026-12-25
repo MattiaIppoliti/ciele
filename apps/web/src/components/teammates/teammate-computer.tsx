@@ -36,6 +36,7 @@ import {
   type ComputerScreen,
   type ComputerStatus,
 } from "@/lib/teammates/computer-view";
+import { startPolling } from "@/lib/poll-loop";
 
 const tabs = [
   { id: "browser", label: "Browser", icon: Globe },
@@ -189,9 +190,7 @@ export function TeammateComputer({
   });
   useEffect(() => {
     if (!open && !screenExpanded && !enabled) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
+    return startPolling(async (signal) => {
       const visible =
         open ||
         screenExpanded ||
@@ -199,21 +198,16 @@ export function TeammateComputer({
           cardRef.current.getBoundingClientRect().bottom > 0 &&
           cardRef.current.getBoundingClientRect().top < window.innerHeight);
       if (document.visibilityState === "visible" && visible) {
-        const state = await refresh(controller.signal);
+        const state = await refresh(signal);
         // Nothing changes on its own while the service is missing or the
         // computer is off and no turn is running: only a turn or Reconnect can
         // start it, and both re-run this effect. Polling every 2.5s there
         // billed a function call per tick for a screen that stays blank.
-        if (state === "not_configured") return;
-        if (state === "stopped" && !busy) return;
+        if (state === "not_configured") return null;
+        if (state === "stopped" && !busy) return null;
       }
-      if (!controller.signal.aborted) timer = setTimeout(poll, 2500);
-    };
-    void poll();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
+      return 2500;
+    });
   }, [enabled, open, screenExpanded, teammate.id, reconnect, latestActivityId, busy]);
 
   async function lifecycle(action: "start" | "stop") {

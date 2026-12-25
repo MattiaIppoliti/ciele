@@ -97,7 +97,7 @@ export function HumanReviewConfig({
           id={id("message")}
           value={settings?.message ?? ""}
           onChange={(e) => onChange({ message: e.target.value })}
-          placeholder="A student is asking for a refund on {{workflow.message}}. Approve if the policy allows it."
+          placeholder="A customer is asking for a refund on {{workflow.message}}. Approve if the policy allows it."
           rows={3}
           className="bg-background"
         />
@@ -114,7 +114,7 @@ export function HumanReviewConfig({
           autoComplete="off"
           values={settings?.assignees}
           onChange={(assignees) => onChange({ assignees })}
-          placeholder="ann@campus.edu, bob@campus.edu"
+          placeholder="ann@example.com, bob@example.com"
           className="bg-background"
         />
         <p className="text-muted-foreground text-xs">

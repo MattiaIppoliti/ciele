@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 /**
@@ -55,15 +56,7 @@ async function actingAs(
   sql: string,
   params: unknown[] = []
 ): Promise<{ rows: unknown[] }> {
-  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [
-    userId,
-  ]);
-  await pg.exec("set role authenticated");
-  try {
-    return (await pg.query(sql, params)) as { rows: unknown[] };
-  } finally {
-    await pg.exec("reset role");
-  }
+  return queryAs(pg, userId, sql, params);
 }
 
 /** Same, for the trigger tests, which fire whatever role is asking. */

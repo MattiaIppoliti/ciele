@@ -210,7 +210,7 @@ export function KnowledgeHubClient({
     confirmDelete({
       title: `Delete “${item.name}”?`,
       description:
-        "This removes it for every linked assistant at once, including its indexed content.",
+        "Every linked assistant loses this source and its content.",
       onConfirm: async () => {
         await deleteOrgSourceAction(item.id);
         toast.success("Deleted.");
@@ -388,7 +388,7 @@ export function KnowledgeHubClient({
             filters={<>
               <TableFilter label="Status" value={filters.status} anyLabel="All statuses" options={SOURCE_STATUS_OPTIONS}
                 onChange={(value) => apply({ status: value as "" | SourceStatus, page: 1 })} />
-              {qualityAvailable && <TableFilter label="Usage" value={filters.unused ? "unused" : ""} anyLabel="All Sources" options={[{ value: "unused", label: "Unused in 90 days" }]} onChange={value => apply({ unused: value === "unused", page: 1 })} />}
+              {qualityAvailable && <TableFilter label="Usage" value={filters.unused ? "unused" : ""} anyLabel="All sources" options={[{ value: "unused", label: "Unused in 90 days" }]} onChange={value => apply({ unused: value === "unused", page: 1 })} />}
               <TableFilter label="Assistant" value={filters.assistant} anyLabel="All assistants"
                 options={assistants.map((assistant) => ({ value: assistant.id, label: assistant.title }))}
                 onChange={(value) => apply({ assistant: value, page: 1 })} />
@@ -422,8 +422,8 @@ export function KnowledgeHubClient({
                   confirmDelete({
                     title: `Delete ${countLabel(ids.length, TAB_ROW_NOUN[tab])}?`,
                     description: one
-                      ? "This removes it for every linked assistant at once, including its indexed content."
-                      : "This removes them for every linked assistant at once, including their indexed content.",
+                      ? "Every linked assistant loses this source and its content."
+                      : "Every linked assistant loses these sources and their content.",
                     onConfirm: async () => {
                       await deleteOrgSourcesAction(ids);
                       selection.clear();
@@ -679,8 +679,8 @@ export function KnowledgeHubClient({
                         <TableOpenCell
                           href={libraryDocumentsHref(item.kind, item.id)}
                           label={item.name}
-                          className="flex items-start gap-2"
                         >
+                          <div className="flex w-full min-w-0 items-start gap-2">
                           {item.kind === "website" ? (
                             <Globe className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                           ) : item.kind === "url" ? (
@@ -692,7 +692,8 @@ export function KnowledgeHubClient({
                           )}
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium"><RollInText text={item.name} /></span>
-                            </span>
+                          </span>
+                          </div>
                         </TableOpenCell>
                       </TableEditableCell>
                     )}
@@ -810,7 +811,7 @@ export function KnowledgeHubClient({
                                 confirmDelete({
                                   title: `Delete “${item.name}”?`,
                                   description:
-                                    "This removes it for every linked assistant at once, including its indexed content.",
+                                    "Every linked assistant loses this source and its content.",
                                   onConfirm: async () => {
                                     await deleteOrgSourceAction(item.id);
                                     toast.success("Deleted.");

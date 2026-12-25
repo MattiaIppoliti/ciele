@@ -23,6 +23,11 @@ import { runOperation } from "@/lib/operations";
 import { listChannelMentionsOp, listWaitingConversationsOp, notificationTriageOp } from "@ciele/ops";
 import type { AssistantSummary } from "@/components/shell/nav";
 import type { Role } from "@agent-hub/core";
+// The charts' own stylesheets, loaded with the shell. Left to the pages that
+// draw charts, they are fetched during the navigation there, and React keeps
+// the page behind its skeleton until they apply, even when it was prefetched.
+import "@/components/charts/arc/theme.css";
+import "@/components/insights/analytics-card.module.css";
 
 /**
  * Groups where somebody named this Member (#778), read once per request.

@@ -2,7 +2,7 @@
 
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import type { Assistant } from "@agent-hub/core";
@@ -177,7 +177,7 @@ export function AssistantCard({
           isPending && "opacity-50"
         )}
       >
-        <Link
+        <IntentLink
           href={`/assistants/${assistant.id}`}
           aria-label={`Open ${assistant.title}`}
           // The row clips overflow, so the ring is drawn inside it.
@@ -224,7 +224,7 @@ export function AssistantCard({
         isPending && "opacity-50"
       )}
     >
-      <Link
+      <IntentLink
         href={`/assistants/${assistant.id}`}
         aria-label={`Open ${assistant.title}`}
         // The card clips overflow, so the ring is drawn inside it.

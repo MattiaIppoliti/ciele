@@ -3,7 +3,7 @@
 import { RollInText } from "@/components/motion/roll-in-text";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { usePathname } from "next/navigation";
 import { ChevronsUpDown, LayoutGrid, Search, X } from "lucide-react";
 import { Check } from "lucide-react";
@@ -112,7 +112,7 @@ export function ScopeSwitcher() {
           />
         </div>
         <HoverHighlight className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
-          <Link
+          <IntentLink
             href="/"
             onClick={close}
             aria-current={!scoped ? "page" : undefined}
@@ -127,9 +127,9 @@ export function ScopeSwitcher() {
             />
             <span className="flex-1 truncate">All Assistants</span>
             {!scoped && <Check aria-hidden className="size-4 shrink-0" />}
-          </Link>
+          </IntentLink>
           {filtered.map((assistant) => (
-            <Link
+            <IntentLink
               key={assistant.id}
               href={
                 currentSection
@@ -162,7 +162,7 @@ export function ScopeSwitcher() {
               {assistant.id === scopedId && (
                 <Check aria-hidden className="size-4 shrink-0" />
               )}
-            </Link>
+            </IntentLink>
           ))}
           {filtered.length === 0 && (
             <p className="text-muted-foreground px-3 py-6 text-center text-sm break-words">
@@ -177,7 +177,7 @@ export function ScopeSwitcher() {
         <>
           <div className="bg-border h-5 w-px shrink-0" />
           <Hint label="Back to all assistants">
-            <CieleButton variant="ghost" size="icon-sm" render={<Link href="/" />}
+            <CieleButton variant="ghost" size="icon-sm" render={<IntentLink href="/" />}
 
               aria-label="Back to all assistants"
               className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"

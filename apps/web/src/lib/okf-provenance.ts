@@ -24,7 +24,7 @@ import {
   type OkfTrustTier,
 } from "@agent-hub/core";
 
-const TRUST_LABELS: Record<OkfTrustTier, string> = {
+export const TRUST_LABELS: Record<OkfTrustTier, string> = {
   unverified: "Unverified",
   "machine-confirmed": "Machine-confirmed",
   "human-reviewed": "Human-reviewed",

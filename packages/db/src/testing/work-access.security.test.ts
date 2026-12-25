@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 /**
@@ -43,13 +44,7 @@ async function seedUser(email: string, org: string, role: string): Promise<strin
 
 /** Run one statement the way PostgREST does: as `authenticated`, as this user. */
 async function actingAs(userId: string, sql: string, params: unknown[] = []): Promise<{ rows: unknown[] }> {
-  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
-  await pg.exec("set role authenticated");
-  try {
-    return (await pg.query(sql, params)) as { rows: unknown[] };
-  } finally {
-    await pg.exec("reset role");
-  }
+  return queryAs(pg, userId, sql, params);
 }
 
 async function visibleIds(userId: string, table: string): Promise<string[]> {

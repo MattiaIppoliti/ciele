@@ -1,5 +1,3 @@
-import "./change-log.css";
-
 import { marketingMetadata } from "@/lib/marketing/seo";
 import { MarketingHero } from "@/components/marketing/marketing-hero";
 

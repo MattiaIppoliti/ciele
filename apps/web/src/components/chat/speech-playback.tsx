@@ -86,7 +86,7 @@ function SpeechPlaybackSession({ endpoint, assistantId, visitorId, text, convers
           if (url.current) URL.revokeObjectURL(url.current);
           url.current = null;
           setState("idle");
-          toast.error("This audio could not be played. Please try again.");
+          toast.error("This audio could not be played. Try again.");
         };
       }
       if (playingAudio && playingAudio !== audio.current) playingAudio.pause();

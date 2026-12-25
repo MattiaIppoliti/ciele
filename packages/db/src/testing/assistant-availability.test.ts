@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 let pg: PGlite;
@@ -37,15 +38,7 @@ afterAll(async () => {
   await pg?.close();
 });
 async function asMember(sql: string, params: unknown[] = []) {
-  await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [
-    member,
-  ]);
-  await pg.exec("set role authenticated");
-  try {
-    return await pg.query(sql, params);
-  } finally {
-    await pg.exec("reset role");
-  }
+  return queryAs(pg, member, sql, params);
 }
 describe("availability isolation", () => {
   it("enforces member reads on the table and aggregate function", async () => {

@@ -72,7 +72,7 @@ export function StudyProvider({
 
   async function submit(studyAnswer: StudySubmission) {
     if (!endpoint || submitting.current || disabled)
-      throw new Error("Please wait for the current reply.");
+      throw new Error("Wait for the current reply to finish.");
     submitting.current = true;
     setBusy(true);
     try {

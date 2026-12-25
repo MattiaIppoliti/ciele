@@ -37,6 +37,15 @@ twenty. The one-second cold ceiling keeps a cold Insights load, which runs the
   fails the `test` task when one is missing), so a navigation paints the destination
   skeleton while the page's server component runs. Inbox, Improvements and
   Insights carry hand-drawn skeletons that mirror their layout.
+- Navigation links fetch the whole destination page while the pointer, finger
+  or focus rests on them (`components/ui/intent-link.tsx`, 40 ms dwell, no wait
+  on a press), so a click with the page fetched shows no skeleton. A skeleton
+  that is shown costs at least 300 ms, because React holds it that long. A
+  fetched page is reused for 30 s at most (`staleTimes.static`).
+- Text and counters are plain DOM until they change; only a list's first ten
+  rows and page titles roll in.
+- `get_inbox_page` picks the page before it reads any message, so the Inbox
+  list no longer slows down with the length of the history.
 - Transcript-only Inbox UI (markdown with syntax highlighting, citations,
   thinking panel), the Inbox date-picker calendar (react-day-picker, about
   5 KB gzip, imported through `@agent-hub/ui/calendar` because a dynamic import
@@ -140,3 +149,13 @@ the original name with a second confirmed action.
   with the database suite missed the cold Insights and profile p95 budgets;
   run timing probes separately from builds and test suites. These mock-mode
   timings do not measure the new SQL read's production latency.
+- On 2026-12-25, before and after the change to intent links, on one cloud
+  machine against the self-host database (400 Conversations, 80 Improvements),
+  production builds, 40 ms added per browser request and 5 ms per database
+  call, 150 ms of hover, a fresh page load before each click. Click to content,
+  median of the p50 of 11 sidebar routes: 372 ms before, 89 ms after (routes
+  range from 1.9 to 6.3 times faster; Improvements, 824 to 429 ms, is now
+  mostly the browser rendering 80 rows). With no hover, five routes: 367 to
+  200 ms. On the public site the content was already there in about 100 ms; the
+  page finished fading in after 1,073 ms before and 326 ms after, over 8 routes.
+  The Inbox query alone: 271 to 52 ms.

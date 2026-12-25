@@ -150,7 +150,9 @@ a count, a timestamp, a name that can be renamed, a label that switches (Save â†
 (descriptions, help text, paragraphs) stays plain, because every glyph becomes its own span and a
 paragraph loses its kerning and wraps only between words. In a table, list or card grid wrap each
 row in `<RollRow index={i}>`: the first `ROLL_ENTRANCE_ROWS` (10) roll in when the list appears, later
-rows render plainly, and every cell rolls whenever its value changes. The shared `motion/table.tsx`
+rows render plainly, and every cell rolls whenever its value changes. Text that does not roll in stays plain
+DOM until its value changes, because Scritto and Torph measure the layout per element and a board of
+80 rows blocked the main thread for over half a second on opening. The shared `motion/table.tsx`
 does this for its rows and rolls a plain `accessor` value on its own.
 
 Reduced motion substitutes, it does not delete: the sheet cross-fades instead of sliding, `press`
@@ -188,6 +190,20 @@ denominator exists that progress can actually reach, so a windowed provider show
 until its final pass. `crawlStagedPages` is display-only and deliberately separate from
 `crawlIngestedPages`: that one is the resume arithmetic, and moving it mid-window would make a
 crash resume double-count.
+
+## Navigation links are IntentLinks
+
+A link to a console page is `components/ui/intent-link.tsx`, not `next/link`: it fetches the whole
+page while the pointer, finger or focus rests on it, so the click shows the page and not its
+`loading.tsx`, which React holds for 300 ms once shown. Three rules follow.
+
+- **A page render must not write.** A hover starts one. Read first and call the operation only when
+  there is something to change, as `lib/teammates/ciele-ai.ts` does.
+- **A stylesheet only one page imports undoes it.** The browser fetches it during the navigation and
+  the skeleton comes back; import it from the route group's layout instead (`(admin)/layout.tsx` does
+  for the chart styles, `(marketing)/layout.tsx` for the change log).
+- **An entrance animation counts as navigation time.** The page is there but cannot be read:
+  `page-reveal-timing.ts` and `TITLE_ROLL_MS` are short for that reason.
 
 ## Every route has its own loading.tsx
 

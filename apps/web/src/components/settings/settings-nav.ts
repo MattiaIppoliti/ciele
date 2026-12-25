@@ -1,3 +1,5 @@
+import type { Capability } from "@agent-hub/core";
+import { can, canManageMembers, type Access } from "@/lib/rbac";
 import type { ApiV1Domain } from "@/lib/api-v1/meta";
 import { ScanTextIcon } from "@/components/ui/icons/scan-text";
 import {
@@ -31,10 +33,9 @@ import {
  * ordering, the scopes and the cross-links are testable (vitest ignores `.tsx`).
  *
  * There are **two scopes**, and the split is a permission boundary, not a
- * grouping: the Organization tabs configure the tenant and are owner/admin only,
- * except the two an Editor may open (Members to read, Business hours to edit),
- * while the personal tabs belong to the signed-in person and every role may open
- * them. Each scope's rail ends with a link into the other one.
+ * grouping: the Organization tabs configure the tenant, and each declares what
+ * opens it, while the personal tabs belong to the signed-in person and every
+ * role may open them. Each scope's rail ends with a link into the other one.
  */
 export interface SettingsTab {
   label: string;
@@ -43,55 +44,80 @@ export interface SettingsTab {
   icon: LucideIcon;
 }
 
+/**
+ * What opens an Organization tab: the Capability of the operations behind it,
+ * or `administrator`, the Owner/Admin tier. General is the only tier one: the
+ * console's Settings entry is offered by that tier and lands there.
+ */
+export type SettingsTabRule = Capability | "administrator";
+
+export interface OrgSettingsTab extends SettingsTab {
+  opens: SettingsTabRule;
+}
+
 export type SettingsScope = "organization" | "personal";
 
-/** Organization-wide tabs, the reason that scope is admin-only. */
-export const ORG_SETTINGS_TABS: SettingsTab[] = [
+/**
+ * Organization-wide tabs. `opens` is the one rule for who may open each: the
+ * rail, the sidebar group and the page's own guard (`requireSettingsTab`) read
+ * it here, so none of them can offer a tab another refuses.
+ */
+const ORG_TABS = [
   {
     label: "General",
     slug: "general",
     href: "/settings/general",
     icon: Building2,
+    opens: "administrator",
   },
-  { label: "Members", slug: "members", href: "/settings/members", icon: Users },
-  { label: "Roles", slug: "roles", href: "/settings/roles", icon: ShieldCheck },
-  { label: "Audit log", slug: "audit-log", href: "/settings/audit-log", icon: ScrollText },
-  { label: "Data retention", slug: "data-retention", href: "/settings/data-retention", icon: Database },
-  { label: "Business hours", slug: "business-hours", href: "/settings/business-hours", icon: CalendarClock },
-  { label: "MCP servers", slug: "mcp-servers", href: "/settings/mcp-servers", icon: Plug },
-  { label: "Webhooks", slug: "webhooks", href: "/settings/webhooks", icon: Webhook },
+  { label: "Members", slug: "members", href: "/settings/members", icon: Users, opens: "members:view" },
+  { label: "Roles", slug: "roles", href: "/settings/roles", icon: ShieldCheck, opens: "members:view" },
+  { label: "Audit log", slug: "audit-log", href: "/settings/audit-log", icon: ScrollText, opens: "audit:view" },
+  { label: "Data retention", slug: "data-retention", href: "/settings/data-retention", icon: Database, opens: "organization:edit" },
+  { label: "Business hours", slug: "business-hours", href: "/settings/business-hours", icon: CalendarClock, opens: "businessHours:edit" },
+  { label: "MCP servers", slug: "mcp-servers", href: "/settings/mcp-servers", icon: Plug, opens: "mcpServers:manage" },
+  { label: "Webhooks", slug: "webhooks", href: "/settings/webhooks", icon: Webhook, opens: "webhooks:manage" },
   {
     label: "Quick Texts",
     slug: "quick-texts",
     href: "/settings/quick-texts",
     icon: MessageSquareText,
+    opens: "quickTexts:edit",
   },
   {
     label: "AI Provider",
     slug: "ai",
     href: "/settings/ai",
     icon: Sparkles,
+    opens: "providers:manage",
   },
   {
     label: "Crawling",
     slug: "crawling",
     href: "/settings/crawling",
     icon: Globe,
+    opens: "crawlers:manage",
   },
   {
     label: "API Keys",
     slug: "api-keys",
     href: "/settings/api-keys",
     icon: KeyRound,
+    opens: "apiKeys:manage",
   },
-  { label: "Usage", slug: "usage", href: "/settings/usage", icon: Gauge },
+  { label: "Usage", slug: "usage", href: "/settings/usage", icon: Gauge, opens: "usage:view" },
   {
     label: "Billing",
     slug: "billing",
     href: "/settings/billing",
     icon: CreditCard,
+    opens: "billing:manage",
   },
-];
+] as const satisfies readonly OrgSettingsTab[];
+
+export type OrgSettingsSlug = (typeof ORG_TABS)[number]["slug"];
+
+export const ORG_SETTINGS_TABS: readonly (OrgSettingsTab & { slug: OrgSettingsSlug })[] = ORG_TABS;
 
 /** The signed-in person's own settings, open to every role. */
 export const PERSONAL_SETTINGS_TABS: SettingsTab[] = [
@@ -154,29 +180,29 @@ export const SETTINGS_API_DOMAINS: Record<string, ApiV1Domain[]> = {
 };
 
 /**
- * The rows the sidebar's Settings group unfolds: every Organization tab, then
- * one row into the personal scope, last because it leaves the tenant's
- * configuration for the signed-in person's own. The row is the scope, not its
- * three tabs, so it stays lit on any personal route.
+ * The rows the sidebar's Settings group unfolds: the Organization tabs this
+ * Member may open, then one row into the personal scope, last because it leaves
+ * the tenant's configuration for the signed-in person's own. The row is the
+ * scope, not its tabs, so it stays lit on any personal route.
  */
-export const SIDEBAR_SETTINGS_ITEMS: SettingsTab[] = [
-  ...ORG_SETTINGS_TABS,
-  {
-    label: "Personal settings",
-    slug: "personal-scope",
-    href: PERSONAL_SETTINGS_HOME,
-    icon: Fingerprint,
-  },
-];
+export function sidebarSettingsItems(access: Access): SettingsTab[] {
+  return [
+    ...tabsForScope("organization", access),
+    {
+      label: "Personal settings",
+      slug: "personal-scope",
+      href: PERSONAL_SETTINGS_HOME,
+      icon: Fingerprint,
+    },
+  ];
+}
 
-/** Which sidebar Settings row the pathname lights, or -1 outside Settings. */
-export function sidebarSettingsActiveIndex(pathname: string): number {
+/** Which of those rows the pathname lights, or -1 outside Settings. */
+export function sidebarSettingsActiveIndex(pathname: string, items: readonly SettingsTab[]): number {
   const slug = settingsTabFromPath(pathname);
   if (!slug) return -1;
-  if (settingsScopeFromPath(pathname) === "personal") {
-    return SIDEBAR_SETTINGS_ITEMS.length - 1;
-  }
-  return SIDEBAR_SETTINGS_ITEMS.findIndex((tab) => tab.slug === slug);
+  if (settingsScopeFromPath(pathname) === "personal") return items.length - 1;
+  return items.findIndex((tab) => tab.slug === slug);
 }
 
 /** The tab a pathname is inside, or null when it is not a settings route. */
@@ -204,16 +230,10 @@ export function settingsScopeFromPath(pathname: string): SettingsScope {
   return slug && PERSONAL_SLUGS.has(slug) ? "personal" : "organization";
 }
 
-/**
- * What the signed-in Member may open in the Organization scope, from the
- * settings layout's session. Each flag mirrors the check its route enforces:
- * `manageOrg` every tab, `viewMembers` the Members roster (Editors read it),
- * `editBusinessHours` Business hours.
- */
-export interface SettingsAccess {
-  manageOrg: boolean;
-  viewMembers: boolean;
-  editBusinessHours: boolean;
+/** Whether this Member may open an Organization tab. */
+export function settingsTabOpens(slug: OrgSettingsSlug, access: Access): boolean {
+  const { opens } = ORG_SETTINGS_TABS.find((tab) => tab.slug === slug)!;
+  return opens === "administrator" ? canManageMembers(access.role) : can(access, opens);
 }
 
 /**
@@ -223,14 +243,10 @@ export interface SettingsAccess {
  * render is what crashed `/settings/members`. A role that may open nothing in
  * the scope gets an empty list, which the rail must render.
  */
-export function tabsForScope(scope: SettingsScope, access?: SettingsAccess | null): SettingsTab[] {
+export function tabsForScope(scope: SettingsScope, access?: Access | null): readonly SettingsTab[] {
   if (scope === "personal") return PERSONAL_SETTINGS_TABS;
-  if (!access || access.manageOrg) return ORG_SETTINGS_TABS;
-  return ORG_SETTINGS_TABS.filter(
-    (tab) =>
-      (tab.slug === "members" && access.viewMembers) ||
-      (tab.slug === "business-hours" && access.editBusinessHours),
-  );
+  if (!access) return ORG_SETTINGS_TABS;
+  return ORG_SETTINGS_TABS.filter((tab) => settingsTabOpens(tab.slug, access));
 }
 
 /** Heading over a scope's rail. */
@@ -243,7 +259,7 @@ export function scopeTitle(scope: SettingsScope): string {
  * always reachable; the Organization link is only offered to roles that can
  * change something there (and the routes redirect anyway).
  */
-export function crossScopeLink(scope: SettingsScope, access?: SettingsAccess | null): SettingsTab {
+export function crossScopeLink(scope: SettingsScope, access?: Access | null): SettingsTab {
   return scope === "personal"
     ? {
         label: "Organization",

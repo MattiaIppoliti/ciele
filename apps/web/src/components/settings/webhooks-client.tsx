@@ -8,6 +8,7 @@ import { Badge, Card, CardContent, Button, Input, Label, Dialog, DialogContent, 
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { startPolling } from "@/lib/poll-loop";
 import { toast } from "@/lib/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,20 +38,16 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
   useEffect(() => {
     if (!logId || !waitingFor) return;
     const subscriptionId = logId;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 30_000;
-    async function poll() {
+    return startPolling(async (signal) => {
       const result = await webhookDeliveriesAction(subscriptionId);
-      if (cancelled) return;
-      if (!result.ok) { toast.error(result.error); setLog(null); return; }
+      if (signal.aborted) return null;
+      if (!result.ok) { toast.error(result.error); setLog(null); return null; }
       const attempted = result.value.some((delivery) => delivery.event.id === waitingFor && delivery.attempts > 0);
       const finished = attempted || Date.now() >= deadline;
       setLog({ id: subscriptionId, deliveries: result.value, ...(finished ? {} : { waitingFor }) });
-      if (!finished) timer = setTimeout(poll, 1_000);
-    }
-    timer = setTimeout(poll, 500);
-    return () => { cancelled = true; clearTimeout(timer); };
+      return finished ? null : 1_000;
+    }, 500);
   }, [logId, waitingFor]);
 
   function edit(subscription?: OutboundWebhookSubscription) {

@@ -17,7 +17,7 @@ const MAX_SECONDS = 60;
 
 function microphoneError(error: unknown, acquired: boolean) {
   // Recorder setup can fail after access succeeded; it is not a permission denial.
-  if (acquired) return "Microphone access succeeded, but recording could not start. Please try again or use another browser.";
+  if (acquired) return "Microphone access succeeded, but recording could not start. Try again or use another browser.";
   const name = error instanceof Error ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
     const systemSettings = /Mac/i.test(navigator.userAgent)
@@ -108,7 +108,7 @@ export function VoiceInputButton({
         bytes += event.data.size;
         if (bytes > MAX_BYTES) {
           cancel();
-          toast.error("Recording is too large. Please record a shorter question.");
+          toast.error("Recording is too large. Record a shorter question.");
           return;
         }
         chunks.push(event.data);
@@ -116,7 +116,7 @@ export function VoiceInputButton({
       recording.onerror = () => {
         if (token !== session.current) return;
         cancel();
-        toast.error("The microphone recording failed. Please try again.");
+        toast.error("The microphone recording failed. Try again.");
       };
       recording.onstop = async () => {
         if (token !== session.current) return;
@@ -126,7 +126,7 @@ export function VoiceInputButton({
         request.current = controller;
         try {
           const audio = new Blob(chunks, { type: recording.mimeType || chunks[0]?.type || "audio/webm" });
-          if (!audio.size) throw new Error("No audio was recorded. Please try again.");
+          if (!audio.size) throw new Error("No audio was recorded. Try again.");
           const form = new FormData();
           const extension = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
           form.set("file", audio, `question.${extension}`);
@@ -135,7 +135,7 @@ export function VoiceInputButton({
           const response = await fetch(endpoint, { method: "POST", body: form, signal: controller.signal });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "Could not transcribe this recording.");
-          if (typeof result.text !== "string" || !result.text.trim()) throw new Error("No speech was detected. Please try again.");
+          if (typeof result.text !== "string" || !result.text.trim()) throw new Error("No speech was detected. Try again.");
           if (token === session.current) callbacks.current.onTranscript(result.text.trim());
         } catch (error) {
           if (token === session.current && !controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not transcribe this recording.");

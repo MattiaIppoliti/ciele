@@ -296,9 +296,9 @@ export function ApiIntegrationEditor({
             catalogue, asks for the contract of the endpoints it needs, then calls
             them with the path values it learned in the conversation.{" "}
             <strong className="font-medium">
-              Only a described endpoint can be reached
+              Only a described endpoint can be reached.
             </strong>{" "}
-, a path this catalogue does not cover is refused before any request
+            A path this catalogue does not cover is refused before any request
             is made.
           </p>
         </div>

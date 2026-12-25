@@ -191,7 +191,7 @@ export function ChannelWorkspace({
         }
       );
       if (!response.ok || !response.body) {
-        throw new Error(`Channel message failed (${response.status})`);
+        throw new Error("Couldn't send your message. Try again.");
       }
       delivered = true;
       const postedId = response.headers.get("X-Channel-Message-Id") ?? optimistic.id;
@@ -243,7 +243,7 @@ export function ChannelWorkspace({
       });
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Channel message failed"
+        error instanceof Error ? error.message : "Couldn't send your message. Try again."
       );
       if (!delivered) {
         setMessages((prev) => prev.filter((entry) => entry !== optimistic));

@@ -235,7 +235,7 @@ export function WidgetEscalation({
         return;
       }
       if (data.ticketPending) {
-        setSubmissionError("Your ticket is still processing. Select Submit again to check its status.");
+        setSubmissionError("We're still creating your ticket. Select Submit again to check. You won't create a duplicate.");
         return;
       }
       if (data.ticketFailed) {
@@ -268,7 +268,7 @@ export function WidgetEscalation({
     } catch {
       // Keep the same submission id: the server may have filed the ticket
       // even when the response never reached this browser.
-      setSubmissionError("We couldn't confirm your request. Select Submit again to check its status.");
+      setSubmissionError("We couldn't confirm that your request arrived. Select Submit again to check.");
     } finally {
       setSubmitting(false);
     }
@@ -436,8 +436,7 @@ export function WidgetEscalation({
                       )}
                       {!actionable && (
                         <p className="text-muted-foreground mt-1.5 text-sm">
-                          Not yet available in chat, ask the team about this
-                          option.
+                          This option can&apos;t be used from the chat yet.
                         </p>
                       )}
                     </div>

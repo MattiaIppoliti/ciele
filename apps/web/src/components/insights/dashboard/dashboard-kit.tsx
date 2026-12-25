@@ -232,8 +232,7 @@ export function DashboardFrame({
         <div className="mx-4 mb-4 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm sm:mx-6">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <span>
-            The dashboards&apos; database functions are not installed yet. This usually clears within minutes of
-            a deploy, once its migration runs.
+            The dashboards aren&apos;t ready yet. Try again in a few minutes.
           </span>
         </div>
       )}

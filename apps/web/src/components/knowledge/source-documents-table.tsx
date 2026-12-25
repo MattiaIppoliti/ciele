@@ -2,7 +2,7 @@
 import { StatusBadge as StatusPill, statusFromTone } from "@/components/spaceui/status-badge";
 
 import { useTransition } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 import { Copy, RotateCcw } from "lucide-react";
 import { EyeOff, Maximize2 } from "lucide-react";
@@ -32,6 +32,7 @@ import {
   useRowSelection,
 } from "@/components/ui/table-selection";
 import { TableFilter } from "@/components/ui/table-filters";
+import { TRUST_LABELS } from "@/lib/okf-provenance";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { setDocumentsExcludedAction } from "@/app/actions";
@@ -334,12 +335,12 @@ export function SourceDocumentsTable({
                     href={sourceDocumentHref(basePath, document.id, params)}
                     label={document.title}
                   >
-                    <Link
+                    <IntentLink
                       href={sourceDocumentHref(basePath, document.id, params)}
                       className="press-text block truncate font-medium hover:underline"
                     >
                       <RollInText text={document.title} />
-                    </Link>
+                    </IntentLink>
                   </TableOpenCell>
                 </TableCell>
                 <TableCell>
@@ -368,7 +369,7 @@ export function SourceDocumentsTable({
                     primaryText={<RollInText text={sourceDocumentStatusLabel(status)} />}
                   />
                 </TableCell>
-                <TableCell><RollInText text={document.trustTier ?? "Unavailable"} /></TableCell>
+                <TableCell><RollInText text={document.trustTier ? TRUST_LABELS[document.trustTier] : "Unavailable"} /></TableCell>
                 <TableCell
                   className="text-muted-foreground"
                   title={new Date(document.createdAt).toISOString()}
@@ -383,7 +384,7 @@ export function SourceDocumentsTable({
                   <TableActions>
                     <Hint label="Open document">
                       <Button variant="ghost" size="icon-sm" nativeButton={false}
-                        render={<Link href={sourceDocumentHref(basePath, document.id, params)} />}
+                        render={<IntentLink href={sourceDocumentHref(basePath, document.id, params)} />}
                         aria-label={`Open ${document.title}`}>
                         <Maximize2 className="size-4" />
                       </Button>

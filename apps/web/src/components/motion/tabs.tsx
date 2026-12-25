@@ -1,7 +1,7 @@
 "use client";
 // beui.dev/components/motion/tabs
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cancelFrame, frame, motion, MotionConfig, useReducedMotion, type Transition } from "motion/react";
 import {
@@ -437,7 +437,7 @@ export function TabsTrigger({
     } as const;
     if (href && !disabled) {
       return (
-        <Link
+        <IntentLink
           {...shared}
           href={href}
           aria-current={!isTablist && active ? "page" : undefined}
@@ -452,7 +452,7 @@ export function TabsTrigger({
           }}
         >
           {content}
-        </Link>
+        </IntentLink>
       );
     }
     return (

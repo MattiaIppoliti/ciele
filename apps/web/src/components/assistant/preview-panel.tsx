@@ -781,8 +781,8 @@ export function PreviewPanel({
       banner={
         assistant.chatLauncherEnabled ? null : (
           <p className="text-muted-foreground bg-muted mb-3 rounded-lg px-3 py-2 text-xs">
-            Chat launcher is disabled, users won&apos;t see the chat button, but
-            you can still test the assistant here.
+            The chat launcher is off, so visitors won&apos;t see the chat button.
+            You can still test here.
           </p>
         )
       }
@@ -925,7 +925,7 @@ export function PreviewPanel({
                             confirmDelete({
                               title: "Delete this conversation?",
                               description:
-                                "The test conversation and its messages go. This cannot be undone.",
+                                "The test conversation and its messages are deleted. This can't be undone.",
                               confirmLabel: "Delete conversation",
                               onConfirm: async () => {
                                 await deleteConversationAction(conversation.id);
@@ -1153,7 +1153,7 @@ export function PreviewPanel({
             // stored for a device that is not currently paired, and then the
             // choice here is what runs.
             <p className="text-muted-foreground mt-1 text-2xs">
-              Your connected subscription answers the Preview instead. Change it in Settings → AI.
+              Your connected subscription answers the Preview instead. Change it in Settings → AI Provider.
             </p>
           ) : null}
           {/* Always mounted, so a screen reader hears the queue change. */}

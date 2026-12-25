@@ -1,10 +1,10 @@
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { requirePageMember } from "@/lib/authz";
-import { can, canManageMembers } from "@/lib/rbac";
+import { canManageMembers } from "@/lib/rbac";
 
 /**
  * Every `/settings/*` route renders inside the Settings modal. The tabs the rail
- * offers are role-gated here; each page still enforces its own access (a direct
+ * offers follow each tab's `opens`, and its page enforces the same rule (a direct
  * URL must not be readable just because the rail hid the link).
  */
 export default function SettingsLayout({
@@ -30,9 +30,7 @@ export default function SettingsLayout({
               traceRetentionDays: null,
               transcriptRetentionDays: null,
             },
-        canManageOrg,
-        canViewMembers: can({ role, capabilities }, "members:view"),
-        canEditBusinessHours: can({ role, capabilities }, "businessHours:edit"),
+        access: { role, capabilities },
         demo: session.demo,
       };
     },

@@ -116,7 +116,7 @@ export async function runVoiceRequest(input: {
     const mime = file.type.split(";")[0];
     if (!["audio/webm", "audio/mp4", "audio/m4a", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/ogg"].includes(mime)) throw new VoiceRequestError("Unsupported audio format", 415);
     const text = (await transcribeVoice(connections, model, file, signal, settings?.inputLanguage ?? "auto")).trim();
-    if (!text) throw new VoiceRequestError("No speech detected. Please try again.", 422);
+    if (!text) throw new VoiceRequestError("No speech detected. Try again.", 422);
     return Response.json({ text: text.slice(0, 10000) }, { headers });
   }
   if (!catalog.voices.some((v) => v.provider === model.provider && v.id === voiceId && (!v.modelIds || v.modelIds.includes(model.modelId)))) throw new VoiceRequestError("The voice is unavailable", 422);

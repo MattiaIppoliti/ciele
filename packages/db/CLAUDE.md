@@ -53,9 +53,9 @@ Narrow the facade rather than widening it where you can (ADR-0016).
 
 - pglite tests carry real Postgres semantics, and a failure in `table-access.test.ts` means a
   tenancy leak, not a fixture problem. **RLS is the exception**: PGlite connects as a superuser, so
-  policies are bypassed unless a test asks for them. `channel-access.test.ts` is the pattern, grant
-  what Supabase grants out of band, then `set role authenticated` with the caller's id in the JWT
-  claim. A policy no test switches role for is unasserted, however many pglite tests touch the table.
+  policies are bypassed unless a test asks for them. Grant what Supabase grants out of band, then
+  ask through `queryAs` / `actingAs` (`src/testing/acting-as.ts`), which switch to `authenticated`
+  with the caller's id in the JWT claim and always switch back. A policy no test switches role for is unasserted, however many pglite tests touch the table.
 - `mock.ts` ships demo data (`DEMO_ORG`, `DEMO_MEMBER`, colleagues like `u-valeria`, not to be
   confused with an **AI Teammate**, which is an entity of its own); the contract
   suite depends on those seeds existing.

@@ -125,10 +125,13 @@ projects on a legacy symmetric JWT secret transparently fall back to the server 
   client-side data mutation path, the client calls actions.
 - Client Components handle interactivity (drag-reorder, dialogs, the streaming chat) and call server
   actions or the streaming API routes.
-- **Navigation prefetch boundary**: the shared `components/ui/Link` uses intent prefetching on
-  hover/focus by default and deduplicates each destination in a short intent window. Viewport
-  prefetch is opt-in with `prefetch={true}`; `false` disables both modes. Navigation itself stays on
-  Next.js' standard click path: there is no early `mousedown` router push.
+- **Navigation prefetch boundary**: console navigation uses `components/ui/intent-link.tsx`. A plain
+  `next/link` to a dynamic route prefetches only its `loading.tsx`, and React holds that skeleton for
+  300 ms once shown; `IntentLink` fetches the whole page when the pointer or focus rests on the link
+  (or on press), so the click shows no skeleton. A fetched page is reused for at most 30 s
+  (`staleTimes` in `next.config.ts`), and a Server Action's revalidation discards it. A page render is
+  therefore also started by a hover: it must not write. Navigation itself stays on Next.js' standard
+  click path: there is no early `mousedown` router push.
 
 **Application diagnostics** (ADR-0026) sit at execution seams rather than in
 business logic. `defineOperation` observes every operation's work; API admission,

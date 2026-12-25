@@ -91,7 +91,7 @@ export async function uploadPublicImageFromForm(
   }
   const validation = validatePublicImageFile(file);
   if (!validation.ok) return { error: validation.error };
-  if (!client) return { error: "Object storage is not configured" };
+  if (!client) return { error: "File storage isn't set up. Contact your administrator." };
   const { publicUrl } = await uploadPublicImageAsset(client, { ...input, file });
   return { publicUrl };
 }

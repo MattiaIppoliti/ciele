@@ -1317,7 +1317,7 @@ export function dbConnectorRuntime(
       await db.raiseAlert(organizationId, {
         type: "integration",
         title: `${connection.name} needs to be reconnected`,
-        detail: `A Flow's Connector action could not use the ${connection.provider} connection "${connection.name}": ${message}. Reconnect it under Knowledge → Applications; Flows using it will fail until then.`,
+        detail: `A Flow's Connector action could not use the ${connection.provider} connection "${connection.name}": ${message}. Reconnect it under Library → Applications; Flows using it will fail until then.`,
         sourceKey: connectorAlertKey(connection.id),
       });
     },

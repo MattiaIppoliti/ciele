@@ -98,6 +98,13 @@ without ingesting. Previous Concepts are replaced only after the new crawl
 returns ≥1 usable page and the finalizer owns the lease, so a failed refresh
 leaves the prior ready knowledge in place.
 
+**Embedding outage during a re-crawl.** If the embedding provider fails while a
+Source that already has live knowledge is refreshed, the staged pages are
+discarded and the previous version keeps answering. The Source returns to `ready`
+with its old `lastCrawledAt`, so a scheduled Source is due again on the next
+sweep, and the embedding Alert clears on the next batch that embeds. A first
+crawl still publishes, searchable only lexically.
+
 ---
 
 ## 3. Environment & configuration

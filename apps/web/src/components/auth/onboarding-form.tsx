@@ -15,7 +15,7 @@ export function OnboardingForm() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error("Organization name is required");
+      toast.error("Enter your organization's name");
       return;
     }
     startTransition(async () => {
@@ -43,8 +43,7 @@ export function OnboardingForm() {
         {isPending ? "Creating…" : "Create organization"}
       </Button>
       <p className="text-muted-foreground text-center text-xs">
-        Got an invite link instead? Just open it, you&apos;ll join that
-        organization automatically.
+        Have an invite link? Open it to join that organization.
       </p>
     </form>
   );

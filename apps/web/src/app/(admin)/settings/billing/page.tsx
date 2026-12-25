@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -6,8 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@agent-hub/ui";
-import { requirePageMember } from "@/lib/authz";
-import { can } from "@/lib/rbac";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { selfServeTiers } from "@/lib/plan-pricing";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
 import { usageLimitsView } from "@/lib/usage-meters";
@@ -52,9 +50,7 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, organizationId, role, capabilities: held } = await requirePageMember();
-  const access = { role, capabilities: held };
-  if (!can(access, "billing:manage")) redirect("/settings/profile");
+  const { session, organizationId } = await requireSettingsTab("billing");
 
   const capabilities = getEnterpriseCapabilities();
   const params = await searchParams;

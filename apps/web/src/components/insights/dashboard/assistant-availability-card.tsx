@@ -46,7 +46,7 @@ export function AssistantAvailabilityCard({
         if (!response.ok)
           throw new Error(
             response.status === 503
-              ? "Availability monitoring is awaiting its database migration."
+              ? "Availability monitoring isn't ready yet. Try again in a few minutes."
               : "Could not load availability checks.",
           );
         const data: AvailabilityView = await response.json();
@@ -90,7 +90,7 @@ export function AssistantAvailabilityCard({
             {error.message}
           </p>
         ) : !data ? (
-          <StatusBars label="Published Assistants" days={[]} loading />
+          <StatusBars label="Published assistants" days={[]} loading />
         ) : assistants.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No published Assistants in this selection.

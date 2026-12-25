@@ -64,9 +64,9 @@ const ANSWERING_STYLE_MAX = 10000;
 const QUICK_REPLY_MAX = 50;
 
 const QUICK_REPLY_TYPES: Array<{ value: QuickReplyType; label: string }> = [
-  { value: "send_text", label: "Send Text Into Chat" },
+  { value: "send_text", label: "Send text into chat" },
   { value: "escalation", label: "Escalation" },
-  { value: "external_link", label: "Open External Link" },
+  { value: "external_link", label: "Open external link" },
   { value: "faq", label: "FAQ" },
 ];
 
@@ -373,7 +373,7 @@ function GeneralFormBody({
       {/* Welcome message */}
       <div className="space-y-2">
         <FieldHeader
-          title="Welcome Message"
+          title="Welcome message"
           htmlFor={`${fieldId}-welcome`}
 
         />

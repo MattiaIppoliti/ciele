@@ -22,7 +22,6 @@ import {
   settingsScopeFromPath,
   settingsTabFromPath,
   tabsForScope,
-  type SettingsAccess,
   type SettingsTab,
   SETTINGS_HOME,
   PERSONAL_SETTINGS_HOME,
@@ -37,6 +36,7 @@ import {
 } from "@/components/settings/settings-session";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { discardChangesRequest } from "@/components/ui/use-unsaved-changes";
+import type { Access } from "@/lib/rbac";
 import { isPlainClick } from "@/lib/plain-click";
 
 /**
@@ -59,8 +59,8 @@ export function SettingsDialog({
   children,
 }: {
   /** The signed-in person, for the tabs that need only that, and for whether
-   * they may open the Organization scope (owners and admins; the org routes
-   * redirect everyone else back). A promise so the layout never awaits it: an
+   * they may open in the Organization scope (each tab's own rule; its page
+   * redirects everyone else back). A promise so the layout never awaits it: an
    * await there sits above every settings tab's loading.tsx and would hold the
    * dialog shut until it lands. */
   session: Promise<SettingsSessionData | null>;
@@ -72,7 +72,7 @@ export function SettingsDialog({
   const scope = settingsScopeFromPath(pathname);
   // Null until the layout's read lands: an unknown role is not a role with no
   // access, and reading it as one emptied the Organization rail.
-  const [access, setAccess] = useState<SettingsAccess | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
   const tabs = tabsForScope(scope, access);
   const cross = crossScopeLink(scope, access);
   const activeTab = tabs.find((tab) => tab.slug === active);
@@ -87,11 +87,7 @@ export function SettingsDialog({
     session.then(
       (data) =>
         live &&
-        setAccess({
-          manageOrg: data?.canManageOrg ?? false,
-          viewMembers: data?.canViewMembers ?? false,
-          editBusinessHours: data?.canEditBusinessHours ?? false,
-        }),
+        setAccess(data?.access ?? { role: null, capabilities: [] }),
     );
     return () => {
       live = false;
@@ -268,7 +264,7 @@ function RailMenu({
   onNavigate,
 }: {
   onNavigate: RailNavigate;
-  tabs: SettingsTab[];
+  tabs: readonly SettingsTab[];
   active: SettingsTab | undefined;
   /** The other scope, or null where it is not offered. */
   cross: SettingsTab | null;
@@ -298,6 +294,7 @@ function RailMenu({
             key={tab.slug}
             render={
               <IntentLink
+                prefetch={false}
                 href={tab.href}
                 replace
                 onClick={(event) => onNavigate(event, tab.href)}
@@ -316,6 +313,7 @@ function RailMenu({
             <DropdownMenuItem
               render={
                 <IntentLink
+                  prefetch={false}
                   href={cross.href}
                   replace
                   onClick={(event) => onNavigate(event, cross.href)}
@@ -348,6 +346,7 @@ function RailRow({
 }) {
   return (
     <IntentLink
+      prefetch={false}
       href={tab.href}
       // Tabs replace rather than push: a modal is one place, so browsing it must
       // not stack history entries that the close button then has to unwind one

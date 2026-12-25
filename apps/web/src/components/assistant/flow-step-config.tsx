@@ -705,10 +705,9 @@ function SearchKnowledgeAdvanced({
               className="mt-0.5"
             />
             <span className="text-sm">
-              <span className="font-medium">Override answering style</span>
+              <span className="font-medium">Replace the answering style</span>
               <span className="text-muted-foreground block text-xs">
-                If unchecked, your instructions will be added to the global
-                instructions.
+                When off, these instructions are added to it.
               </span>
             </span>
           </label>
@@ -2474,7 +2473,7 @@ export function FlowActionConfig({
       return (
         <div className="space-y-3">
           <SettingToggle
-            title="Prompt user to escalate to for unresolved queries"
+            title="Offer a help desk when there's no answer"
             description="Show a Contact support button when the assistant doesn't know the answer."
             checked={settings.search_knowledge?.escalatePrompt ?? false}
             onCheckedChange={(escalatePrompt) =>
@@ -2482,7 +2481,7 @@ export function FlowActionConfig({
             }
           />
           <SettingToggle
-            title="Create Knowledge Improvement Items for unresolved queries"
+            title="Create an improvement when there's no answer"
             description="Add an Improvement item when the assistant doesn't know the answer."
             checked={settings.search_knowledge?.improvementItems ?? false}
             onCheckedChange={(improvementItems) =>

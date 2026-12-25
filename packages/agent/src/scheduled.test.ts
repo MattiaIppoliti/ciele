@@ -276,6 +276,38 @@ describe("finalizeDueCrawls", () => {
     });
   });
 
+  // Each of these once relied on its after-response run alone; 68 document
+  // extractions sat queued for weeks because no tick claimed their kind.
+  it.each(["extract_document_memories", "draft_goal_proposal", "score_assistant_answer"])(
+    "claims %s jobs their after-response run left behind",
+    async (kind) => {
+      const claimBackgroundJobs = vi.fn().mockResolvedValue([]);
+
+      await finalizeDueCrawls({ db: stubDb({ claimBackgroundJobs }) });
+
+      expect(claimBackgroundJobs).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+    }
+  );
+
+  it("leaves document extractions for the next tick once this one has run too long", async () => {
+    const claimBackgroundJobs = vi.fn().mockResolvedValue([]);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const claimProcessingCrawlSources = vi.fn(async () => {
+      clock.mockReturnValue(1_000_000 + 200_000);
+      return [];
+    });
+
+    const report = await finalizeDueCrawls({
+      db: stubDb({ claimBackgroundJobs, claimProcessingCrawlSources }),
+    });
+    clock.mockRestore();
+
+    expect(claimBackgroundJobs).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "extract_document_memories" })
+    );
+    expect(report.memoryExtractions).toEqual({ claimed: 0 });
+  });
+
   it("runs bounded runtime-ledger retention on every durable queue tick", async () => {
     const sweepRuntimeLedgers = vi.fn().mockResolvedValue({
       backgroundJobs: 3,

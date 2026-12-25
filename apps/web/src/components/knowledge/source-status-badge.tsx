@@ -13,10 +13,11 @@ const LABEL: Record<SourceStatus, string> = {
   error: "Error",
 };
 
-export function SourceStatusBadge({ status, error }: { status: SourceStatus; error?: string }) {
+export function SourceStatusBadge({ status, error, className }: { status: SourceStatus; error?: string; className?: string }) {
   return (
     <StatusBadge
       status={STATUS[status]}
+      className={className}
       animated={status === "processing"}
       title={status === "error" ? error : undefined}
       primaryText={<RollInText text={LABEL[status]} />}

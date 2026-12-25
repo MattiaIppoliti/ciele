@@ -151,7 +151,9 @@ export const GLOBAL_NAV: GlobalNavItem[] = [
     id: "library", capability: "knowledge:view",
     label: "Library",
     icon: BookText,
-    href: "/library",
+    // The page itself, not the `/library` index, which only redirects to it.
+    href: "/library/websites",
+    match: "/library",
     apiDomains: ["knowledge"],
   },
   // The work section (#1053): its own "Work" group, below Observability.

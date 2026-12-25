@@ -3,6 +3,9 @@ import { HomeShell } from "@/components/home/home-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { FeedbackProvider } from "@agent-hub/ui/feedback";
 import "./home.css";
+// Here and not on its page: a stylesheet only one page loads is fetched during
+// the navigation to it, and the page sits behind its skeleton until it lands.
+import "./change-log.css";
 
 /* Every public page, the home, the Enterprise and Pricing pitches, security
    and legal, shares one chrome: the themed sky shell (day sky in light mode,

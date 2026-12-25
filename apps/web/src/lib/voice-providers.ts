@@ -75,7 +75,7 @@ async function request(provider: VoiceProvider, url: string, init: RequestInit):
     response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
   } catch {
     if (init.signal?.aborted) throw new Error("The voice request was cancelled or timed out.");
-    throw new Error(`${NAMES[provider]} could not be reached. Please try again.`);
+    throw new Error(`${NAMES[provider]} could not be reached. Try again.`);
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -86,7 +86,7 @@ async function request(provider: VoiceProvider, url: string, init: RequestInit):
     if (response.status === 400 || response.status === 404 || response.status === 422) {
       throw new Error(`${NAMES[provider]} could not process this voice request. Refresh the available models and check the audio format.`);
     }
-    throw new Error(`${NAMES[provider]} is temporarily unavailable. Please try again.`);
+    throw new Error(`${NAMES[provider]} is temporarily unavailable. Try again.`);
   }
   return response;
 }
@@ -94,7 +94,7 @@ async function request(provider: VoiceProvider, url: string, init: RequestInit):
 async function json(provider: VoiceProvider, url: string, init: RequestInit): Promise<unknown> {
   const response = await request(provider, url, init);
   try { return await response.json(); }
-  catch { throw new Error(`${NAMES[provider]} returned an unreadable response. Please try again.`); }
+  catch { throw new Error(`${NAMES[provider]} returned an unreadable response. Try again.`); }
 }
 
 function modelKind(provider: VoiceProvider, id: string): VoiceCatalogModel["kind"] | undefined {
@@ -285,7 +285,7 @@ export async function transcribeVoice(connections: ProviderConnection[], model: 
     const data = object(await json(model.provider, model.provider === "openai" ? `${OPENAI}/audio/transcriptions` : `${ELEVEN}/v1/speech-to-text`, { ...init, method: "POST", body: form }));
     text = string(data.text);
   }
-  if (!text.trim()) throw new Error("No speech was detected. Please record your question again.");
+  if (!text.trim()) throw new Error("No speech was detected. Record your question again.");
   return text.trim();
 }
 
@@ -321,7 +321,7 @@ export async function synthesizeVoice(connections: ProviderConnection[], model: 
       audio = { data: inline.data, mime_type: inline.mimeType };
     }
     const data = string(audio.data);
-    if (!data) throw new Error("Google AI Studio did not return audio. Please try again.");
+    if (!data) throw new Error("Google AI Studio did not return audio. Try again.");
     const bytes = Buffer.from(data, "base64");
     const mimeType = string(audio.mime_type) || "audio/wav";
     if (/audio\/(?:L16|pcm)/i.test(mimeType)) {
@@ -337,6 +337,6 @@ export async function synthesizeVoice(connections: ProviderConnection[], model: 
       : { model_id: model.modelId, text, ...(language !== "auto" && model.modelId !== "eleven_multilingual_v2" ? { language_code: language } : {}) }),
   });
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (!bytes.length) throw new Error(`${NAMES[model.provider]} did not return audio. Please try again.`);
+  if (!bytes.length) throw new Error(`${NAMES[model.provider]} did not return audio. Try again.`);
   return { bytes, mimeType: "audio/mpeg" };
 }

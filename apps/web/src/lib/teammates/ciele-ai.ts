@@ -27,6 +27,14 @@ async function ensureCieleAiUncached(organizationId: string, userId: string): Pr
   // The pinned service view, because a Viewer's first visit must be able to
   // create the row and RLS lets only Editors insert Teammates. The operation is
   // what keeps that to one row of one shape.
+  const db = createOrgPinnedDb(getServiceRoleDb(), organizationId, { memberId: userId });
+  // A plain read first. The operation records an audit entry on every run, and
+  // this is called by a page render, which a hover on the sidebar row starts
+  // too: only a row that is missing, or private and to be put back, is a write.
+  const [existing] = await db
+    .table("teammates")
+    .list({ organizationId, systemKind: "ciele_ai" });
+  if (existing && existing.visibility !== "private") return existing;
   return ensureCieleAiOp.run(
     {
       organizationId,
@@ -34,7 +42,7 @@ async function ensureCieleAiUncached(organizationId: string, userId: string): Pr
       // Not the caller's Role and not read: the operation is `member`, so the
       // lowest rung is the honest claim for a create that any Role triggers.
       role: "viewer",
-      db: createOrgPinnedDb(getServiceRoleDb(), organizationId, { memberId: userId }),
+      db,
     },
     {}
   );

@@ -308,7 +308,7 @@ describe("uploadPublicImageFromForm", () => {
     ).toEqual({ error: "Choose a PNG, JPEG, GIF, or WebP image" });
     expect(
       await uploadPublicImageFromForm(null, form(new Blob(["x"], { type: "image/png" })), input),
-    ).toEqual({ error: "Object storage is not configured" });
+    ).toEqual({ error: "File storage isn't set up. Contact your administrator." });
     expect(uploads).toEqual([]);
   });
 });

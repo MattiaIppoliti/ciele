@@ -80,9 +80,9 @@ const CHANNELS_WITH_CONVERSATION_DATA: ChannelKind[] = [
 ];
 
 const ALL_EDIT_TABS: Array<{ key: EditTab; label: string }> = [
-  { key: "setup", label: "Channel Setup" },
+  { key: "setup", label: "Channel setup" },
   { key: "form", label: "Form" },
-  { key: "conversation", label: "Conversation Data" },
+  { key: "conversation", label: "Conversation data" },
   { key: "availability", label: "Availability" },
 ];
 
@@ -696,7 +696,7 @@ function FieldEditor({
   );
 }
 
-/** "Conversation Data" tab: which conversation details ride along the escalation. */
+/** "Conversation data" tab: which conversation details ride along the escalation. */
 function ConversationDataTab({
   data,
   onChange,

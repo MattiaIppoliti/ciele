@@ -105,6 +105,7 @@ export function NavTree({
           <IntentLink
             key={item.href}
             href={item.href}
+            prefetch={false}
             data-highlight-row
             // Drawn at the connector's own pitch rather than at `h-8 gap-0.5`:
             // the same 34px, but one number the elbows can be placed against

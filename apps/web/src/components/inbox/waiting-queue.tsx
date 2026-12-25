@@ -5,6 +5,7 @@ import type { WaitingConversation } from "@ciele/ops";
 import { Headphones } from "lucide-react";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { listWaitingConversationsAction } from "@/app/(admin)/inbox/operator-actions";
+import { startPolling } from "@/lib/poll-loop";
 import { waitedLabel } from "@/lib/inbox/waiting";
 
 const REFRESH_MS = 10_000;
@@ -25,20 +26,13 @@ export function WaitingQueue({
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const load = async () => {
+    return startPolling(async (signal) => {
       const result = await listWaitingConversationsAction().catch(() => null);
-      if (cancelled) return;
+      if (signal.aborted) return null;
       if (result?.ok) setRows(result.value);
       setNow(Date.now());
-      timer = setTimeout(load, REFRESH_MS);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
+      return REFRESH_MS;
+    });
   }, []);
 
   if (rows.length === 0) return null;

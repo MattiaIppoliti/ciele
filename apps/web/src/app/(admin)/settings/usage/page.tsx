@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import type {
   UsageResource,
   UsageSpenderRow,
@@ -12,8 +11,7 @@ import {
   CardTitle,
 } from "@agent-hub/ui";
 import { DailyUsageTable, UsageOperationsTable } from "@/components/settings/usage-tables";
-import { requirePageMember } from "@/lib/authz";
-import { can } from "@/lib/rbac";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
 import { formatCredits, summarizeUsage } from "@/lib/usage-summary";
 import { formatCount } from "@/lib/format";
@@ -108,11 +106,9 @@ async function resolveSpenderLabels(
 }
 
 export default async function UsageSettingsPage() {
-  const { session, organizationId, role, db, capabilities } = await requirePageMember();
-  const access = { role, capabilities };
+  const { session, organizationId, db } = await requireSettingsTab("usage");
   // Usage is org-wide operational data, admins and owners only, like the
   // provider/budget settings it complements.
-  if (!can(access, "usage:view")) redirect("/settings/profile");
 
   // The plan's meters, the 30-day ledger, and the org's own daily ceiling: the
   // three things that can pause an assistant, read together so the page can

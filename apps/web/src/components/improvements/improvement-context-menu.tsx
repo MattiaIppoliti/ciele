@@ -135,7 +135,7 @@ export function ImprovementContextMenu({
         onUpdated(updated);
         toast.success(`${key}, ${done}`);
       } catch {
-        toast.error(`Could not update ${key}. Please try again.`);
+        toast.error(`Could not update ${key}. Try again.`);
       }
     });
   }

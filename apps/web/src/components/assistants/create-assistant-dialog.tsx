@@ -14,7 +14,7 @@ import { RollInText } from "@/components/motion/roll-in-text";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
 
 export function CreateAssistantDialog({
-  triggerLabel = "Create New Assistant",
+  triggerLabel = "Create assistant",
 }: {
   triggerLabel?: string;
 }) {
@@ -89,7 +89,7 @@ export function CreateAssistantDialog({
         </DialogTrigger>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create New Assistant</DialogTitle>
+            <DialogTitle>Create assistant</DialogTitle>
 
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">

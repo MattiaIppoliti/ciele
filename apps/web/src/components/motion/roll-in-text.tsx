@@ -2,16 +2,17 @@
 
 import type { Scritto } from "@scritto/core";
 import { useReducedMotion } from "motion/react";
-import { createContext, createElement, useContext, useLayoutEffect, useRef } from "react";
+import { createContext, createElement, useContext, useLayoutEffect, useRef, useState } from "react";
 import { isInitialCommit } from "./page-reveal";
 import { fitRollingText } from "./fit-rolling-text";
 
 /**
- * Slower than Scritto's 550ms default, so a title visibly builds letter by
- * letter instead of landing almost in one piece. A caller whose value changes
- * often (a count that follows typing) passes a shorter one.
+ * Titles and the first rows of a list cannot be read until their letters have
+ * arrived, on every navigation, so this is as short as still reads as a roll.
+ * A caller whose value changes often (a count that follows typing) passes a
+ * shorter one.
  */
-const TITLE_ROLL_MS = 900;
+const TITLE_ROLL_MS = 250;
 
 /**
  * Scritto is loaded on demand, never imported statically. A static import put
@@ -61,13 +62,7 @@ export function RollRow({ index, children }: { index: number; children: React.Re
   );
 }
 
-export function RollInText({
-  text,
-  className,
-  duration = TITLE_ROLL_MS,
-  entrance: entranceProp,
-  truncate,
-}: {
+interface RollInTextProps {
   text: string;
   className?: string;
   /** Roll length in ms; read once, when the element takes over. */
@@ -79,12 +74,36 @@ export function RollInText({
   entrance?: boolean;
   /** Pass the current mode when a responsive label switches truncation on/off. */
   truncate?: boolean;
+}
+
+/**
+ * Text that does not roll in is plain until its value changes: Scritto costs a
+ * span, a measurement and a shadow root per label, and a board of 80 rows spent
+ * over half a second on labels nobody saw move. The change itself still rolls,
+ * from the value that was showing.
+ */
+export function RollInText({ entrance, ...props }: RollInTextProps) {
+  const inherited = useContext(RollEntrance);
+  const [first] = useState({ text: props.text, enters: entrance ?? inherited });
+  const [rolling, setRolling] = useState(first.enters);
+  if (!rolling && props.text !== first.text) setRolling(true);
+  if (!rolling) return <span className={props.className}>{props.text}</span>;
+  return <RollingText {...props} from={first.enters ? undefined : first.text} />;
+}
+
+function RollingText({
+  text,
+  className,
+  duration = TITLE_ROLL_MS,
+  truncate,
+  from,
+}: Omit<RollInTextProps, "entrance"> & {
+  /** The value to roll away from. Absent, it rolls in from blank on mount. */
+  from?: string;
 }) {
   const host = useRef<HTMLSpanElement>(null);
   const latest = useRef(text);
   const reduce = useReducedMotion() ?? false;
-  const inherited = useContext(RollEntrance);
-  const mayEnter = entranceProp ?? inherited;
   /** Whether the element has taken over drawing the text. */
   const live = useRef(false);
   const initialized = useRef(false);
@@ -102,7 +121,7 @@ export function RollInText({
     // rolling it in would flash. The exception is a page still hidden by a
     // pending PageReveal: nobody has seen the title yet.
     const entrance =
-      mayEnter &&
+      from === undefined &&
       !initialized.current &&
       !reduce &&
       !(isInitialCommit() && !span.closest('[data-page-reveal="pending"]'));
@@ -181,13 +200,14 @@ export function RollInText({
             });
           }
         }
+        const start = entrance ? "" : initialized.current || reduce ? undefined : from;
         live.current = true;
         initialized.current = true;
-        if (!entrance) {
+        if (start === undefined) {
           el.update(displayText.current(latest.current), false);
           return;
         }
-        el.update("", false);
+        el.update(displayText.current(start), false);
         frame = requestAnimationFrame(() => el.update(displayText.current(latest.current), true));
       },
       // Offline or blocked: the plain text child is still there to read.

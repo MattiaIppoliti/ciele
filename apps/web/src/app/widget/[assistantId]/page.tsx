@@ -27,7 +27,7 @@ export default async function WidgetPage({
     return (
       <div className="flex h-screen items-center justify-center bg-background px-6 text-center">
         <p className="text-muted-foreground text-sm">
-          This assistant hasn&apos;t been published yet.
+          This chat isn&apos;t available right now.
         </p>
       </div>
     );

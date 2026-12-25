@@ -92,7 +92,7 @@ export function KnowledgeScopePicker({
 
   return (
     <div className="space-y-2">
-      <Label>Knowledge</Label>
+      <Label>What it can search</Label>
 
       {/* One row of tabs rather than one long list: a Library with sixty
           websites in it would bury the Collections a Member usually wants.

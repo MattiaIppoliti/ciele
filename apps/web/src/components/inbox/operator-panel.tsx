@@ -13,6 +13,7 @@ import {
   replyToConversationAction,
   takeOverConversationAction,
 } from "@/app/(admin)/inbox/operator-actions";
+import { startPolling } from "@/lib/poll-loop";
 import { LIVE_POLL_MS } from "@/lib/widget-live";
 import { ReplyBox } from "@/components/inbox/reply-box";
 
@@ -52,25 +53,21 @@ export function OperatorPanel({
 
   // First read, then a poll while somebody answers it or is awaited.
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const poll = async () => {
+    // What this effect started from; a failed read keeps it, so one lost
+    // request never ends the poll while somebody waits for an answer.
+    let live = state;
+    return startPolling(async (signal) => {
       const result = await readConversationLiveAction(conversationId, cursor.current).catch(() => null);
-      if (cancelled) return;
+      if (signal.aborted) return null;
       if (result?.ok) {
         setOperator(result.value.operator ?? null);
         const latest = result.value.messages.at(-1)?.createdAt;
         if (latest) cursor.current = latest;
         if (result.value.messages.length > 0) onMessagesRef.current(result.value.messages);
-        const live = effectiveOperatorState(result.value.operator, new Date());
-        if (live !== "ai") timer = setTimeout(poll, LIVE_POLL_MS);
+        live = effectiveOperatorState(result.value.operator, new Date());
       }
-    };
-    void poll();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
+      return live === "ai" ? null : LIVE_POLL_MS;
+    });
   }, [conversationId, state]);
 
   async function takeOver() {

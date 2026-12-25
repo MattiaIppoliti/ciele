@@ -857,7 +857,7 @@ export function ImprovementsBoard({
                 description={
                   filterActive
                     ? "No improvement matches these filters."
-                    : "Flag an AI answer in the Inbox with Improve Answer. Its conversation becomes the evidence for the fix."
+                    : "Flag an AI answer in the Inbox with Improve answer. Its conversation becomes the evidence for the fix."
                 }
               />
             )}

@@ -499,7 +499,7 @@ async function markConnectionBroken(
   await db.raiseAlert(connection.organizationId, {
     type: "integration",
     title: `${connection.name} needs to be reconnected`,
-    detail: `A Slack mention could not be answered through the Slack connection "${connection.name}": ${message}. Reconnect it under Knowledge → Applications; mentions will not be answered until then.`,
+    detail: `A Slack mention could not be answered through the Slack connection "${connection.name}": ${message}. Reconnect it under Library → Applications; mentions will not be answered until then.`,
     sourceKey: connectorAlertKey(connection.id),
   });
 }

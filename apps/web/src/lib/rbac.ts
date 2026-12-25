@@ -9,8 +9,8 @@ import { capabilitiesAllow, memberRoleRank, roleLabel } from "@agent-hub/core";
  * Pages pass {@link Access} from `requirePageMember` (or, on an Assistant's
  * pages, `requireAssistantPageAccess`, which applies the Member's Role on that
  * Assistant). The ladder helpers below it are what is left of the tier model
- * and gate only navigation into Settings, which follows the tier because the
- * Settings rail is the Organization scope.
+ * and gate only the console's Settings entry; which tabs open behind it is
+ * each tab's own rule (`settings-nav.ts`).
  */
 
 /** How a Role reads in the console; the one copy lives in `@agent-hub/core`. */
@@ -27,9 +27,8 @@ export function can(access: Access | null | undefined, capability: CapabilityReq
 }
 
 /**
- * Whether the Organization-scoped Settings tabs are offered at all. A tier on
- * purpose: those tabs are the Organization's administration, and each page
- * still checks its own Capability.
+ * Whether the console offers its Organization Settings entry, and General, the
+ * tab it lands on. A tier on purpose; every other tab names its Capability.
  */
 export function canManageMembers(role: Role | null): boolean {
   return memberRoleRank(role) >= 3;

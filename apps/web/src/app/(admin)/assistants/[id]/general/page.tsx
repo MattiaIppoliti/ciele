@@ -24,7 +24,7 @@ export default async function GeneralPage({
   return (
     <div className="mx-auto max-w-3xl px-5 py-6 @xl:px-8 @xl:py-10">
       <SectionHeading
-        title="General Settings"
+        title="General settings"
 
       />
       <GeneralForm

@@ -447,7 +447,7 @@ export function AddWebsiteDialog({
                   checked={throttle}
                   onCheckedChange={(v) => setThrottle(v === true)}
                 />
-                Throttle requests (for rate-limited sites)
+                Slow down crawling, for sites that block fast crawlers
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">

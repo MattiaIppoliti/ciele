@@ -227,14 +227,14 @@ export function AssistantHelpDesks({
 
       <Card size="sm" className="mt-4 gap-0 p-4">
         <SettingToggle
-          title="AI recommended help desk"
+          title="Let AI suggest a help desk"
 
           checked={settings.aiRecommended ?? false}
           disabled={!canEdit}
           onCheckedChange={(aiRecommended) =>
             save(
               { aiRecommended },
-              `AI recommended help desk ${aiRecommended ? "enabled" : "disabled"}`
+              `AI help desk suggestions ${aiRecommended ? "on" : "off"}`
             )
           }
         />
@@ -243,27 +243,27 @@ export function AssistantHelpDesks({
       <Card size="sm" className="mt-4 gap-4 p-4">
         <div className="rounded-lg border bg-muted/30 p-3.5">
           <SettingToggle
-            title="Hide Always Available Escalation Button"
+            title="Hide the contact support button"
 
             checked={settings.hideEscalationButton ?? false}
             disabled={!canEdit}
             onCheckedChange={(hideEscalationButton) =>
               save(
                 { hideEscalationButton },
-                `Escalation button ${hideEscalationButton ? "hidden" : "shown"}`
+                `Contact support button ${hideEscalationButton ? "hidden" : "shown"}`
               )
             }
           />
         </div>
         <div>
           <p className="font-semibold">
-            Contact Support Button Name{" "}
+            Contact button label{" "}
             <span className="text-destructive">*</span>
           </p>
 
           <Input
             value={buttonLabel}
-            aria-label="Contact support button name"
+            aria-label="Contact button label"
             autoComplete="off"
             onChange={(e) => onButtonLabelChange(e.target.value)}
             onBlur={onButtonLabelBlur}

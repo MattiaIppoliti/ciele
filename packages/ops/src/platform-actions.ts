@@ -1,6 +1,6 @@
 import * as exportSchedules from "./export-schedules";
 import * as assistantBundles from "./assistant-bundles";
-import { capabilitiesAllow, capabilitiesForLadderRole, type Role } from "@agent-hub/core";
+import { capabilitiesAllow, heldCapabilities, type Role } from "@agent-hub/core";
 import { z } from "zod";
 
 import * as actionApprovals from "./action-approvals";
@@ -328,10 +328,8 @@ export interface PlatformOperationSummary {
 export type PlatformAccess = Role | null | { role: Role; capabilities?: readonly string[] };
 
 function accessAllows(access: PlatformAccess, required: PlatformOperation["capability"]): boolean {
-  if (access && typeof access === "object") {
-    return capabilitiesAllow(access.capabilities ?? capabilitiesForLadderRole(access.role), required as never);
-  }
-  return capabilitiesAllow(capabilitiesForLadderRole(access), required as never);
+  const holder = access && typeof access === "object" ? access : { role: access };
+  return capabilitiesAllow(heldCapabilities(holder), required as never);
 }
 
 /**

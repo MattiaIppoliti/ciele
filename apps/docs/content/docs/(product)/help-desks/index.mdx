@@ -25,9 +25,9 @@ The **Create a ticket** channel files a record in the system that the Help Desk 
 
 ### Set the ticketing target
 
-1. Connect Salesforce or ServiceNow under **Knowledge → Applications**. The connection must belong to the Organization. A personal connection is not shown.
+1. Connect Salesforce or ServiceNow under **Library → Applications**. The connection must belong to the Organization. A personal connection is not shown.
 2. Open the Help Desk.
-3. In **Ticketing Integration**, select **Choose a connection**.
+3. In **Ticketing integration**, select **Choose a connection**.
 4. Select the connection.
 5. For ServiceNow, enter the **Table**. The default is `incident`. You can also enter a **Requester email column**. It cannot be `description` or `short_description`, because those columns hold ticket content.
 6. Select **Save**.
@@ -42,7 +42,7 @@ The channel form starts with three fields: Email, Subject, and Description.
 | Subject | Subject | `short_description` |
 | Description | Description | `description` |
 
-Other fields that the Visitor fills in go into the description as `Label: value` lines. If the channel's **Conversation Data** includes the full chat history, the transcript follows the description. A Salesforce Case gets the origin `Web`.
+Other fields that the Visitor fills in go into the description as `Label: value` lines. If the channel's **Conversation data** includes the full chat history, the transcript follows the description. A Salesforce Case gets the origin `Web`.
 
 The subject limit is 255 characters. The description limit is 32,000 characters, including form values, the summary and the transcript. Ciele asks you to shorten an oversized request before it files a ticket. It does not cut off the text. The external system can enforce lower limits.
 
@@ -61,11 +61,11 @@ The subject limit is 255 characters. The description limit is 32,000 characters,
 
 ### ServiceNow with a password
 
-Earlier, a Help Desk could connect ServiceNow with a username and password. That integration no longer files tickets. A Help Desk that still has it shows an alert. Connect ServiceNow under **Knowledge → Applications** and select that connection as the ticketing target.
+Earlier, a Help Desk could connect ServiceNow with a username and password. That integration no longer files tickets. A Help Desk that still has it shows an alert. Connect ServiceNow under **Library → Applications** and select that connection as the ticketing target.
 
 ## Chat summary
 
-The **Conversation Data** tab of an Email, API endpoint or Create a ticket channel has a **Chat summary** setting. When it is on, Ciele writes a short summary of the Conversation when a Visitor escalates. The summary tells your team what the Visitor asked and what the Assistant already answered.
+The **Conversation data** tab of an Email, API endpoint or Create a ticket channel has a **Chat summary** setting. When it is on, Ciele writes a short summary of the Conversation when a Visitor escalates. The summary tells your team what the Visitor asked and what the Assistant already answered.
 
 - An email escalation shows the summary above the form fields. If **Full chat history** is also on, the transcript comes after the form fields.
 - An API endpoint escalation sends the summary in the `summary` field of the payload.

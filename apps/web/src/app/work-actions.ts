@@ -86,7 +86,7 @@ async function attempt<In, Out>(op: Operation<In, Out>, input: In): Promise<Work
   } catch (error) {
     if (error instanceof OperationError) return { ok: false, error: error.message };
     if (error instanceof ZodError) {
-      return { ok: false, error: error.issues[0]?.message ?? "That input is not valid." };
+      return { ok: false, error: error.issues[0]?.message ?? "Something in this form isn't valid. Check it and try again." };
     }
     if (error instanceof CapabilityRefusedError) {
       return { ok: false, error: "Your role cannot change this. Ask an Editor or an Admin." };

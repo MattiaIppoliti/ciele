@@ -31,7 +31,7 @@ export function IdentityGate({
     <div className="bg-background/70 absolute inset-0 z-20 flex items-center justify-center px-6 backdrop-blur-sm">
       <div className="bg-card ring-border w-full max-w-sm rounded-2xl p-7 text-center shadow-strong ring-1">
         <h2 className="text-foreground text-xl font-semibold">
-          Verify your identity to continue
+          Sign in to start chatting
         </h2>
 
         <SkeletonReveal
@@ -48,11 +48,11 @@ export function IdentityGate({
               className="border-border text-foreground flex h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition hover:bg-muted"
               style={{ ["--brand" as string]: brandColor }}
             >
-              Log in with {label}
+              Sign in with {label}
             </CieleButton>
           ) : (
             <p className="text-muted-foreground text-sm">
-              Sign-in isn&apos;t available yet, please check back soon.
+              Sign-in isn&apos;t set up for this chat yet. Try again later.
             </p>
           )}
         </SkeletonReveal>

@@ -1,3 +1,4 @@
+import { ORG_SETTINGS_TABS } from "@/components/settings/settings-nav";
 import { ASSISTANT_SECTIONS } from "@/components/shell/nav";
 import { FIND_KIND_INFO, type FindKind } from "@/lib/find-kinds";
 
@@ -141,22 +142,7 @@ const entries = {
     live: true,
     shortcuts: {
       label: "Open",
-      links: [
-        { title: "General", href: "/settings/general" },
-        { title: "Members", href: "/settings/members" },
-        { title: "Roles", href: "/settings/roles" },
-        { title: "Audit log", href: "/settings/audit-log" },
-        { title: "Data retention", href: "/settings/data-retention" },
-        { title: "Business hours", href: "/settings/business-hours" },
-        { title: "MCP servers", href: "/settings/mcp-servers" },
-        { title: "Webhooks", href: "/settings/webhooks" },
-        { title: "Quick Texts", href: "/settings/quick-texts" },
-        { title: "AI Provider", href: "/settings/ai" },
-        { title: "Crawling", href: "/settings/crawling" },
-        { title: "API Keys", href: "/settings/api-keys" },
-        { title: "Usage", href: "/settings/usage" },
-        { title: "Billing", href: "/settings/billing" },
-      ],
+      links: ORG_SETTINGS_TABS.map((tab) => ({ title: tab.label, href: tab.href })),
     },
   },
   preview: {

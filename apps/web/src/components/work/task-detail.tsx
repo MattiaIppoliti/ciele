@@ -371,8 +371,8 @@ function TaskHeader({
                   confirmDelete({
                     title: `Delete ${key}?`,
                     description: subtasks.length
-                      ? `Its ${subtasks.length} subtask${subtasks.length === 1 ? "" : "s"} and every comment go with it.`
-                      : "Its comments go with it. Archive instead to keep it restorable.",
+                      ? `Its ${subtasks.length} subtask${subtasks.length === 1 ? "" : "s"} and every comment are deleted too.`
+                      : "Its comments are deleted too. Archive it instead if you may need it again.",
                     onConfirm: async () => {
                       const result = await deleteTaskAction(task.id);
                       if (!result.ok) throw new Error(result.error);

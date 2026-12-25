@@ -10,6 +10,7 @@ import { ChevronDown, LoaderCircle } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useFeedback } from "@agent-hub/ui/feedback";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
+import { startPolling } from "@/lib/poll-loop";
 import { setIngestionListener } from "@/lib/ingestion-bus";
 import {
   dismissIngestionActivity,
@@ -84,8 +85,6 @@ export function IngestionActivityCard({
 
   useEffect(() => {
     if (watch === 0) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
     let idle = 0;
     let unchanged = 0;
     let lastKey = "";
@@ -103,12 +102,11 @@ export function IngestionActivityCard({
       return (await response.json()) as IngestionActivitySnapshot;
     };
 
-    const tick = async () => {
+    return startPolling(async (signal) => {
       // A background tab neither polls nor expires: coming back to a card
       // frozen at the last thing you saw beats coming back to an empty corner.
       if (typeof document !== "undefined" && document.hidden) {
-        timer = setTimeout(tick, IDLE_MS);
-        return;
+        return IDLE_MS;
       }
 
       const now = Date.now();
@@ -116,12 +114,12 @@ export function IngestionActivityCard({
       let next = expireIngestionActivity(before, now);
       try {
         const snapshot = await poll();
-        if (cancelled) return;
+        if (signal.aborted) return null;
         if (snapshot) next = mergeIngestionSnapshot(next, snapshot, now);
       } catch {
         // Transient; the next tick asks again.
       }
-      if (cancelled) return;
+      if (signal.aborted) return null;
 
       const busy = ingestionActivityBusy(next);
       if (busy) idle = 0;
@@ -140,19 +138,13 @@ export function IngestionActivityCard({
       if (!busy && (next.items.length === 0 || idle >= IDLE_ATTEMPTS)) {
         // Nothing left to follow. Any rows still on screen (a failure waits to
         // be dismissed) stay exactly as they are.
-        return;
+        return null;
       }
       const key = ingestionProgressKey(next);
       unchanged = key === lastKey ? unchanged + 1 : 0;
       lastKey = key;
-      timer = setTimeout(tick, busy ? ingestionPollDelay(unchanged) : IDLE_MS);
-    };
-
-    void tick();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+      return busy ? ingestionPollDelay(unchanged) : IDLE_MS;
+    });
   }, [watch, commit, play, router]);
 
   const card = ingestionActivityCard(state);

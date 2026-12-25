@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 /**
@@ -42,13 +43,7 @@ async function actingAs<Row>(
   sql: string,
   params: unknown[] = []
 ): Promise<Row[]> {
-  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
-  await pg.exec("set role authenticated");
-  try {
-    return (await pg.query<Row>(sql, params)).rows;
-  } finally {
-    await pg.exec("reset role");
-  }
+  return (await queryAs<Row>(pg, userId, sql, params)).rows;
 }
 
 const countOf = async (table: string) =>

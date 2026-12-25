@@ -29,7 +29,7 @@ import type {
 } from "@agent-hub/core";
 import {
   capabilitiesAllow,
-  capabilitiesForLadderRole,
+  heldCapabilities,
   effectiveAssistantCapabilities,
   isAssistantLevelCapability,
   type CapabilityRequirement,
@@ -488,11 +488,6 @@ export type OperationCapability = CapabilityRequirement;
  */
 export type OperationTier = CapabilityTier;
 
-/**
- * Whether the caller may run an operation requiring this. A context without a
- * resolved Capability set (a test, an internal path) stands for its ladder
- * Role's built-in defaults, so the absence of a set never widens anything.
- */
 /** The Assistant an operation acts on, if it acts on exactly one. */
 export async function operationAssistantId<In>(
   ctx: OperationContext,
@@ -519,7 +514,7 @@ export async function operationCapabilities<In>(
   op: Pick<Operation<In, unknown>, "name" | "capability" | "assistant">,
   input: In
 ): Promise<readonly string[]> {
-  const base = ctx.capabilities ?? capabilitiesForLadderRole(ctx.role);
+  const base = heldCapabilities(ctx);
   if (op.capability === "member" || !isAssistantLevelCapability(op.capability) || !ctx.userId || ctx.teammate) return base;
   const assistantId = await operationAssistantId(ctx, op, input);
   if (!assistantId) return base;
@@ -546,8 +541,13 @@ export async function authorizeOperation<In>(
   return { allowed: capabilitiesAllow(capabilities, op.capability), capabilities };
 }
 
+/**
+ * Whether the caller may run an operation requiring this. A context without a
+ * resolved Capability set (a test, an internal path) stands for its ladder
+ * Role's built-in defaults, so the absence of a set never widens anything.
+ */
 export function contextAllows(ctx: Pick<OperationContext, "role" | "capabilities">, required: OperationCapability): boolean {
-  return capabilitiesAllow(ctx.capabilities ?? capabilitiesForLadderRole(ctx.role), required);
+  return capabilitiesAllow(heldCapabilities(ctx), required);
 }
 
 // Its own module so `remote.ts` can throw one without importing this file.
@@ -607,7 +607,7 @@ export function defineOperation<In, Out>(
           organizationId: ctx.organizationId,
           userId: ctx.userId,
           role: ctx.role,
-          capabilities: ctx.capabilities ?? capabilitiesForLadderRole(ctx.role),
+          capabilities: heldCapabilities(ctx),
           dbScope: ctx.dbScope,
           actorEmail: ctx.actorEmail,
           input,

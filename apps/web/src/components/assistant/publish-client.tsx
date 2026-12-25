@@ -280,7 +280,7 @@ export function PublishClient({
                 </div>
               ) : (
                 <Badge variant="secondary">
-                  Publishing requires admin/owner role
+                  Only owners and admins can publish
                 </Badge>
               )}
             </div>
@@ -324,11 +324,11 @@ export function PublishClient({
             </p>
             <div className="mt-4 space-y-5">
               <CopyBlock
-                label="Website, floating card (launcher opens a rounded panel)"
+                label="Website, floating card"
                 code={scriptSnippet}
               />
               <CopyBlock
-                label="Website, side drawer (launcher opens a flush full-height panel)"
+                label="Website, full height side panel"
                 code={drawerSnippet}
               />
               <CopyBlock label="iFrame (inline)" code={iframeSnippet} />
@@ -371,8 +371,8 @@ export function PublishClient({
             </div>
             <DialogBody>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                A new snapshot goes live to every page the widget is embedded
-                on. Slide to confirm.
+                Visitors will see your latest changes on every page with this
+                widget. Slide to confirm.
               </p>
               <div className="flex justify-center">
                 <SlideToConfirm
@@ -398,8 +398,9 @@ export function PublishClient({
             <DialogBody>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
                 The widget goes offline everywhere it is embedded
-                {latest ? ` (currently v${latest.version})` : ""} and previous
-                versions are removed. You can publish again at any time.
+                {latest ? ` (currently v${latest.version})` : ""}. This removes
+                all published versions, so you can&apos;t go back to one of
+                them. You can publish again at any time.
               </p>
             </DialogBody>
             <DialogFooter className="flex justify-end gap-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { ArrowRight } from "lucide-react";
 import { Button, Hint } from "@agent-hub/ui";
 import { EVALUATION_STAGES, type EvaluationDataset, type EvaluationRun, type EvaluationStage } from "@agent-hub/core";
@@ -38,7 +38,7 @@ export function EvaluationRunsTable({ runs, assistants, datasets, page, pageSize
     } },
     { key: "cost", header: "Model cost", cell: r => `€${r.results.reduce((sum, result) => sum + result.costEur, 0).toFixed(4)}`, align: "right" },
     { key: "status", header: "Status", cell: r => <StatusBadge status={r.status === "completed" ? "online" : r.status === "failed" ? "error" : r.status === "running" ? "info" : "away"} animated={r.status === "running"} primaryText={r.status} /> },
-    { key: "actions", header: "Actions", align: "right", width: "8rem", cell: r => <TableActions><Hint label="Open run"><Button render={<Link href={`/eval/${r.id}`} />} nativeButton={false} variant="ghost" size="icon-sm" aria-label={`Open run ${r.id}`}><ArrowRight className="size-4" /></Button></Hint></TableActions> },
+    { key: "actions", header: "Actions", align: "right", width: "8rem", cell: r => <TableActions><Hint label="Open run"><Button render={<IntentLink href={`/eval/${r.id}`} />} nativeButton={false} variant="ghost" size="icon-sm" aria-label={`Open run ${r.id}`}><ArrowRight className="size-4" /></Button></Hint></TableActions> },
   ];
   return <Table title="Recent runs" noun="run" data={runs} columns={columns} getRowId={r => r.id}
     onRowClick={r => router.push(`/eval/${r.id}`)} searchable={false}

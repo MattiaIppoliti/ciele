@@ -167,7 +167,7 @@ export function FlowsAgentPanel({
             signal,
           }),
         failure: (status) =>
-          status === 403 ? "Only editors can use the Flows Agent" : `Chat failed (${status})`,
+          status === 403 ? "Only editors can use the Flows Agent" : "The reply didn't come through. Try again.",
         update: updateLastBot,
         onStart: ({ conversationId }) => {
           holdConversation(conversationId);
@@ -378,7 +378,7 @@ export function FlowsAgentPanel({
             >
               {messages.length === 0 && !providerReady && (
                 <p className="text-muted-foreground text-sm">
-                  No AI provider is connected. An Owner can add one in Settings → AI.
+                  No AI provider is connected. An Owner can add one in Settings → AI Provider.
                 </p>
               )}
               {messages.length === 0 && providerReady && (
@@ -386,7 +386,7 @@ export function FlowsAgentPanel({
                   <p>Describe what this flow should do. For example:</p>
                   <ul className="list-disc space-y-1 pl-5">
                     <li>
-                      “When a student asks about refunds, answer from our knowledge and offer
+                      “When a visitor asks about refunds, answer from our knowledge and offer
                       the finance desk.”
                     </li>
                     <li>“Post a Slack message when a visitor asks for a callback.”</li>
@@ -415,7 +415,7 @@ export function FlowsAgentPanel({
             >
               {!providerReady && (
                 <p className="text-muted-foreground mb-2 text-xs">
-                  Connect an AI provider under Settings → AI to use the Flows Agent.
+                  Connect an AI provider under Settings → AI Provider to use the Flows Agent.
                 </p>
               )}
               <PromptInput

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { actingAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 let pg: PGlite;
@@ -43,24 +44,20 @@ afterAll(async () => { await pg?.close(); });
 describe("harness authorization", () => {
   for (const [table, id] of [["assistants", "open-assistant"], ["conversations", "open-conversation"]] as const) {
     it(`cannot close ${table} gate admission through a direct member update`, async () => {
-      await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [participant]);
-      await pg.exec("set role authenticated");
-      try {
+      await actingAs(pg, participant, async () => {
         await expect(pg.query(`update public.${table} set gate_admission_closed = true where id = $1`, [id])).rejects.toThrow("Only the runtime");
         expect((await pg.query<{ gate_admission_closed: boolean }>(`select gate_admission_closed from public.${table} where id = $1`, [id])).rows).toEqual([{ gate_admission_closed: false }]);
-      } finally { await pg.exec("reset role"); }
+      });
     });
   }
   for (const [table, id] of [["assistants", "harness-assistant"], ["conversations", "harness-conversation"]] as const) {
     it(`cannot reopen ${table} gate admission through an authorized member update`, async () => {
-      await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [participant]);
-      await pg.exec("set role authenticated");
-      try {
+      await actingAs(pg, participant, async () => {
         const result = await pg.query<{ gate_admission_closed: boolean }>(
           `update public.${table} set gate_admission_closed = false where id = $1 returning gate_admission_closed`, [id]
         );
         expect(result.rows).toEqual([{ gate_admission_closed: true }]);
-      } finally { await pg.exec("reset role"); }
+      });
     });
   }
   for (const role of ["anon", "authenticated"]) {
@@ -80,10 +77,7 @@ describe("harness authorization", () => {
     ["admin oversight", () => admin, 1], ["foreign admin", () => foreignAdmin, 0],
   ] as const) {
     it(`scopes Channel approval reads for ${name}`, async () => {
-      await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [getUser()]);
-      await pg.exec("set role authenticated");
-      try { expect((await pg.query("select id from public.action_approvals")).rows).toHaveLength(count); }
-      finally { await pg.exec("reset role"); }
+      await actingAs(pg, getUser(), async () => { expect((await pg.query("select id from public.action_approvals")).rows).toHaveLength(count); });
     });
   }
 });

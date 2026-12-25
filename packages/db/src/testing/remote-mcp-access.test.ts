@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 let pg: PGlite;
 const organizationId = randomUUID();
@@ -8,10 +9,7 @@ const adminId = randomUUID();
 const editorId = randomUUID();
 const foreignId = randomUUID();
 async function asMember(userId: string, sql: string, parameters: unknown[] = []) {
-  await pg.query("select set_config('request.jwt.claim.sub', $1, false)", [userId]);
-  await pg.exec("set role authenticated");
-  try { return await pg.query(sql, parameters); }
-  finally { await pg.exec("reset role"); }
+  return queryAs(pg, userId, sql, parameters);
 }
 beforeAll(async () => {
   pg = await createSchemaLoadedPglite();

@@ -39,7 +39,7 @@ export function ObservabilityDashboard({
   return (
     <DashboardFrame
       title="Observability"
-      hint="Histogram-estimated latency. Accuracy and autonomy cover Assistants only."
+      hint="Latency is an estimate. Accuracy and autonomy cover assistants only."
       filter={filter}
       setFilter={setFilter}
       refreshing={refreshing}

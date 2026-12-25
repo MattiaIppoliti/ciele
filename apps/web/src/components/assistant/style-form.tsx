@@ -68,10 +68,10 @@ const FONT_FAMILIES = [
 const FONT_SIZES = [12, 13, 14, 15, 16, 18];
 
 const CORNERS: Array<{ value: WidgetCorner; label: string }> = [
-  { value: "bottom-right", label: "Bottom Right" },
-  { value: "bottom-left", label: "Bottom Left" },
-  { value: "top-right", label: "Top Right" },
-  { value: "top-left", label: "Top Left" },
+  { value: "bottom-right", label: "Bottom right" },
+  { value: "bottom-left", label: "Bottom left" },
+  { value: "top-right", label: "Top right" },
+  { value: "top-left", label: "Top left" },
 ];
 
 export function StyleForm({
@@ -275,7 +275,7 @@ export function StyleForm({
 
         <div className="mt-3 grid gap-4 @lg:grid-cols-2">
           <PxField
-            label="Bottom Padding"
+            label="Bottom padding"
             value={draft.paddingBottom}
             placeholder={WIDGET_STYLE_DEFAULTS.paddingBottom}
             limits={WIDGET_STYLE_LIMITS.padding}
@@ -283,7 +283,7 @@ export function StyleForm({
             onChange={(n) => patch({ paddingBottom: n })}
           />
           <PxField
-            label="Right Padding"
+            label="Right padding"
             value={draft.paddingRight}
             placeholder={WIDGET_STYLE_DEFAULTS.paddingRight}
             limits={WIDGET_STYLE_LIMITS.padding}

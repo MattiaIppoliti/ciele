@@ -110,7 +110,9 @@ export function LibraryHeader({
                   className="text-xs opacity-70"
                 />
                 {health && (
-                  <SourceStatusBadge status={health} />
+                  // The selected pill is inverted, so the badge takes the tab's
+                  // own text colour instead of the page's.
+                  <SourceStatusBadge status={health} className="bg-current/10 text-inherit" />
                 )}
               </TabsTrigger>
             );

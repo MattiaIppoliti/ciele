@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useLinkStatus } from "next/link";
 import { Loader2 } from "lucide-react";
 
@@ -22,7 +22,9 @@ import { cn } from "@/lib/utils";
  * It sits at the cell's right edge over a short gradient rather than beside
  * the title, because a control that appears inline reflows the text under the
  * pointer, and because a long URL should be covered rather than shortened.
- * Hidden until hover or keyboard focus; `group/row` is on the row.
+ * Hidden until hover or keyboard focus; `group/row` is on the row. A small
+ * screen has no hover, so there it always shows, as its icon alone, and the
+ * title keeps clear of it: a control that never hides must not cover the name.
  */
 export function TableOpenCell({
   href,
@@ -45,7 +47,7 @@ export function TableOpenCell({
         aria-hidden
         className="from-card pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l to-transparent opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100"
       />
-      <CieleButton variant="secondary" size="sm" data-slot="table-open-action" render={<Link href={href} />}
+      <CieleButton variant="secondary" size="sm" data-slot="table-open-action" render={<IntentLink href={href} />}
 
         aria-label={`Open ${label}`}
         // Once clicked it stays up: the next layer is a server render, and a
@@ -54,7 +56,7 @@ export function TableOpenCell({
         className="press-control bg-card hover:bg-accent focus-visible:outline-ring absolute top-1/2 right-0 inline-flex -translate-y-1/2 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.7rem] font-medium tracking-wide uppercase opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 has-[[data-pending]]:opacity-100"
       >
         <OpenGlyph />
-        Open
+        <span className="max-lg:hidden pointer-coarse:hidden">Open</span>
       </CieleButton>
     </div>
   );
@@ -63,7 +65,7 @@ export function TableOpenCell({
 /**
  * The pill's glyph: the console's animated maximize, which becomes a spinner
  * while the navigation is in flight. `useLinkStatus` only reports from inside
- * the `<Link>`, which is why this is a component rather than a flag.
+ * the `<IntentLink>`, which is why this is a component rather than a flag.
  */
 function OpenGlyph() {
   const { pending } = useLinkStatus();

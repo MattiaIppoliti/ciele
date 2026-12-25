@@ -2,7 +2,7 @@ import type { Role } from "@agent-hub/core";
 import {
   API_KEY_PREFIX,
   capabilitiesAllow,
-  capabilitiesForLadderRole,
+  heldCapabilities,
   hashApiKeySecret,
   intersectCapabilities,
   memberRoleRank,
@@ -93,7 +93,7 @@ export async function resolveApiKeyContext(
   const role = memberRoleRank(creatorRole) < memberRoleRank(key.role) ? creatorRole : key.role;
   // The same rule for Capabilities: what both the key's Role and its creator
   // hold. A key minted before Roles carried none reads its ladder Role.
-  const keyCapabilities = keyRoleCapabilities(key);
+  const keyCapabilities = heldCapabilities({ role: key.role, capabilities: key.roleCapabilities });
   const capabilities = intersectCapabilities(keyCapabilities, creator.capabilities);
 
   await db.touchApiKeyLastUsed(key.id).catch(() => {});
@@ -124,9 +124,4 @@ export function requireApiCapability(
     "forbidden",
     `This API key's role does not allow this operation: it needs ${capability}`
   );
-}
-
-/** The Capabilities of the Role a key carries; the built-in of its tier before Roles. */
-function keyRoleCapabilities(key: { roleCapabilities?: readonly string[]; role: Role }): readonly string[] {
-  return key.roleCapabilities ?? capabilitiesForLadderRole(key.role);
 }

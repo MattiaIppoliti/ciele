@@ -15,7 +15,7 @@ import {
  *
  * What stays with each surface is what genuinely differs: its message shape,
  * its request body, its sounds, and what it shows when a turn fails (the
- * Widget stays silent, the console toasts).
+ * Widget says so in the bubble, the console toasts).
  */
 
 /** A bot bubble a turn can stream into: any TurnView with a persisted id slot. */
@@ -64,7 +64,7 @@ export interface RunTurnOptions<B extends StreamingBot>
   signal?: AbortSignal;
   /** Fires after the persisted id has been swapped into the bot bubble. */
   onDone?: (done: { conversationId: string; messageId: string | null }) => void;
-  /** The failure text for a non-OK response. Default: "Chat failed (status)". */
+  /** The failure text for a non-OK response. The default is a generic retry. */
   failure?: (status: number) => string;
 }
 
@@ -84,14 +84,14 @@ export async function runTurn<B extends StreamingBot>(options: RunTurnOptions<B>
       const retryAfterMs = await retryAfterOf(response);
       await consumeTurnStream<B>(eventBody({
         type: "error",
-        message: "Too many messages",
+        message: "You've sent a lot of messages. Wait a moment, then try again.",
         code: "throttled",
         retryAfterMs,
       }), { update, errorText });
       return { status: "throttled", retryAfterMs };
     }
     if (!response.ok || !response.body) {
-      throw new Error(failure ? failure(response.status) : `Chat failed (${response.status})`);
+      throw new Error(failure ? failure(response.status) : "The reply didn't come through. Try again.");
     }
     await consumeTurnStream<B>(response.body, {
       update,

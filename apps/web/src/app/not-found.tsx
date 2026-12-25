@@ -16,7 +16,7 @@ export default function NotFound() {
         </p>
         <h1 id="not-found-title"><RollInText text="Page not found" /></h1>
         <Link className={styles.cta} href="/home">
-          Ask Ciele
+          Go to the home page
         </Link>
       </section>
 

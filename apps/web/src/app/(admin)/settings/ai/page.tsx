@@ -13,6 +13,7 @@ import { MemorySubjectsCard } from "@/components/settings/memory-subjects-card";
 import { EmbeddingConnectionCard } from "@/components/settings/embedding-connection-card";
 import { PlatformPromptCard } from "@/components/settings/platform-prompt-card";
 import { PlatformModelCatalogCard } from "@/components/settings/platform-model-catalog-card";
+import { settingsTabOpens } from "@/components/settings/settings-nav";
 import { requirePageMember } from "@/lib/authz";
 import {
   getStoredPlatformPrompt,
@@ -38,7 +39,7 @@ export default async function AiSettingsPage() {
   // Organization provider settings require its admin role. A platform admin
   // without it reaches this page only for the platform-wide cards: the shared
   // model catalog and the platform prompt, never this org's connections.
-  if (!canManage && !owner) redirect("/settings/profile");
+  if (!settingsTabOpens("ai", access) && !owner) redirect("/settings/profile");
 
   // Independent reads go out together: this page used to chain four to six
   // round trips where two were needed, and each one is a full database hop.

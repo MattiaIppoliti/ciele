@@ -158,7 +158,7 @@ export function TicketingIntegrationSection({
     <>
       <p className="text-muted-foreground -mt-3 mb-4 text-sm">
         Choose where the Create a ticket channel files records. Connect Salesforce or ServiceNow
-        under Knowledge → Applications first.
+        under Library → Applications first.
       </p>
 
       {legacyIntegration && !target && (
@@ -169,7 +169,7 @@ export function TicketingIntegrationSection({
           <p className="font-semibold">{legacyIntegration.name} no longer files tickets</p>
           <p className="text-muted-foreground mt-1">
             ServiceNow ticketing with a stored password is retired. Connect ServiceNow under
-            Knowledge → Applications and choose that connection here. The stored credentials
+            Library → Applications and choose that connection here. The stored credentials
             are deleted in a later release, or now with Remove.
           </p>
           {canEdit && (

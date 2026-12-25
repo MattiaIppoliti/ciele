@@ -8,6 +8,8 @@ import { can } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
+// Readable by every Member, since anyone who replies may insert one; the rail
+// lists the tab only for those who may edit it.
 export default async function QuickTextsSettingsPage() {
   const { role, capabilities } = await requirePageMember();
   const access = { role, capabilities };

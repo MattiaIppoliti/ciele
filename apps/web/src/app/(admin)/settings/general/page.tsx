@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { OrganizationClient } from "@/components/settings/organization-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { useSettingsSession } from "@/components/settings/settings-session";
-import { PERSONAL_SETTINGS_HOME } from "@/components/settings/settings-nav";
+import { PERSONAL_SETTINGS_HOME, settingsTabOpens } from "@/components/settings/settings-nav";
 
 /**
  * The dialog's first tab, rendered from the settings layout's session for the
@@ -17,7 +17,7 @@ import { PERSONAL_SETTINGS_HOME } from "@/components/settings/settings-nav";
 export default function GeneralSettingsPage() {
   const session = useSettingsSession();
   const router = useRouter();
-  const allowed = session?.canManageOrg ?? false;
+  const allowed = session !== null && settingsTabOpens("general", session.access);
   useEffect(() => {
     if (session && !allowed) router.replace(PERSONAL_SETTINGS_HOME);
   }, [session, allowed, router]);

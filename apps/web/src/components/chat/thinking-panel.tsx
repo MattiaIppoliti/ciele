@@ -135,7 +135,7 @@ export function ThinkingPanel({
         )}
         <span className="flex min-w-0 items-center text-sm leading-5 font-medium text-muted-foreground">
           {finished ? (
-            <RollInText text={summaryLabel ?? `Thought for ${seconds ?? "a few"}s`} />
+            <RollInText text={summaryLabel ?? (seconds ? `Thought for ${seconds}s` : "Thought for a few seconds")} />
           ) : (
             <span className="flex min-w-0 items-center gap-1.5">
               {/* The thinking orb (vendored thinking-orbs) sits between the

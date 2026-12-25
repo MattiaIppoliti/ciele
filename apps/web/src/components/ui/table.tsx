@@ -43,7 +43,7 @@ function TableCard({
         }} {...props}>
         <div data-slot="table-toolbar" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-2.5 @3xl/table-card:grid-cols-[minmax(8rem,1fr)_auto_auto]">
           <div className="min-w-0" data-slot="table-results">
-            <p className="text-muted-foreground text-xs font-medium">Total Results</p>
+            <p className="text-muted-foreground text-xs font-medium">Total</p>
             <p className="text-sm font-medium">
               {results ? <RollInText entrance={false} text={countLabel(results.total, results.noun, results.pluralNoun)} /> : title ?? "Results"}
             </p>

@@ -214,7 +214,7 @@ function AssistantsPane() {
           className="bg-primary text-primary-foreground flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-medium"
         >
           <PreviewIcon icon={Plus} size={15} />
-          Add New…
+          New assistant
         </CieleButton>
       </div>
 
@@ -263,7 +263,7 @@ function HelpDesksPane() {
           className="bg-primary text-primary-foreground flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-medium"
         >
           <PreviewIcon icon={Plus} size={15} />
-          New Help Desk
+          New help desk
         </CieleButton>
       </div>
 

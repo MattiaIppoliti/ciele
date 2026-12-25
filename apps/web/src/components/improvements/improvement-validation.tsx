@@ -146,7 +146,7 @@ export function ImprovementValidationPanel({
       )}
       {view?.available === false && (
         <p className="text-muted-foreground text-sm">
-          Validation recording is unavailable until the database upgrade completes.
+          Validation isn&apos;t available yet. Try again in a few minutes.
         </p>
       )}
       {view?.available && view.records.length === 0 && (

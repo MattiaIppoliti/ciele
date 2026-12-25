@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Copy, Lock, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
@@ -77,7 +77,7 @@ export function RolesListClient({
       cell: (role) => (
         <div className="min-w-0">
           <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium">
-            <span className="truncate"><RollInText text={role.name} /></span>
+            <RollInText text={role.name} />
             {role.locked ? (
               <Badge variant="outline" className="gap-1"><Lock aria-hidden className="size-3" />Locked</Badge>
             ) : role.builtIn ? (
@@ -127,6 +127,7 @@ export function RolesListClient({
         { value: "Organization, Assistant", label: "Both" },
       ],
       filterLabel: "Available on",
+      filterAnyLabel: "Available anywhere",
       width: "14%",
       hideBelowSm: true,
       cell: (role) => <span className="text-muted-foreground">{availability(role)}</span>,
@@ -144,12 +145,12 @@ export function RolesListClient({
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem render={<Link href={`/settings/roles/${role.id}`} />}>
+            <DropdownMenuItem render={<IntentLink href={`/settings/roles/${role.id}`} />}>
               <Pencil className="size-4" />
               {canManage && !role.locked && role.id !== heldRoleId ? "Edit" : "View"}
             </DropdownMenuItem>
             {canManage && (
-              <DropdownMenuItem render={<Link href={`/settings/roles/new?from=${role.id}`} />}>
+              <DropdownMenuItem render={<IntentLink href={`/settings/roles/new?from=${role.id}`} />}>
                 <Copy className="size-4" />
                 Duplicate
               </DropdownMenuItem>
@@ -173,7 +174,7 @@ export function RolesListClient({
           <Button variant="outline" className="h-9" onClick={() => setDefaultsOpen(true)}>
             Manage defaults
           </Button>
-          <Button className="h-9" render={<Link href="/settings/roles/new" />}>
+          <Button className="h-9" render={<IntentLink href="/settings/roles/new" />}>
             <Plus className="size-4" />
             New role
           </Button>

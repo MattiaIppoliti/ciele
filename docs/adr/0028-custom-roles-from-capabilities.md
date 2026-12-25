@@ -87,8 +87,9 @@ RLS under any option, so their Capability check lives in application code whatev
 - The console gates each control on the Capability of the operation behind it (`can(access, x)`
   in `lib/rbac.ts`); an Assistant's pages use the Member's Capabilities on that Assistant. Nav
   entries declare the Capability their page needs, and a direct URL to the rest shows the
-  permission page. Only the Settings rail still follows the tier, because it is the
-  Organization's administration and each tab checks its own Capability.
+  permission page. Each Settings tab names the Capability that opens it, once, and the
+  rail and the page both read it (`settings-nav.ts`). The sidebar's Settings entry and General, the
+  tab it lands on, still follow the tier.
 - The model's own reasoning is `inbox:reasoning`, stripped server-side for anyone without it.
 - One Role is the invitation default and one the Assistant default (Editor and Viewer at first),
   moved with **Manage defaults**. A default cannot be deleted or moved off its level.

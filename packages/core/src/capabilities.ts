@@ -327,6 +327,18 @@ export function capabilitiesForLadderRole(role: Role | null | undefined): Capabi
   return builtinRoleDefaults(role);
 }
 
+/**
+ * The Capabilities somebody holds: the resolved list when the seam carried
+ * one, the ladder Role's defaults when it did not. An empty list is a list,
+ * a Role that allows nothing, and never falls back to the ladder.
+ */
+export function heldCapabilities(holder: {
+  role: Role | null | undefined;
+  capabilities?: readonly string[] | null;
+}): readonly string[] {
+  return holder.capabilities ?? capabilitiesForLadderRole(holder.role);
+}
+
 /** What one Role may do on one Assistant: only the Capabilities that exist there. */
 export function assistantLevelCapabilities(capabilities: Iterable<string>): Capability[] {
   const chosen = new Set(capabilities);

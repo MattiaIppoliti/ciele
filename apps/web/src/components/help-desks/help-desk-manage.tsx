@@ -291,7 +291,7 @@ export function HelpDeskManage({
       confirmLabel: "Delete channel",
       onConfirm: async () => {
         await deleteSupportChannelAction(desk.id, channel.id);
-        toast.success("Escalation option deleted");
+        toast.success("Channel deleted");
       },
     });
   }
@@ -368,7 +368,7 @@ export function HelpDeskManage({
               )}
             </TimelineSection>
 
-            <TimelineSection title="Support Channels">
+            <TimelineSection title="Support channels">
 
               <section className="rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
@@ -531,7 +531,7 @@ export function HelpDeskManage({
               </TimelineSection>
             )}
 
-            <TimelineSection title="Answer Improvements">
+            <TimelineSection title="Answer improvements">
               <section className="rounded-xl border bg-card px-4 py-3.5">
                 <div className="flex items-start justify-between gap-6">
                   <div>
@@ -567,7 +567,7 @@ export function HelpDeskManage({
               </section>
             </TimelineSection>
 
-            <TimelineSection title="Ticketing Integration">
+            <TimelineSection title="Ticketing integration">
               <TicketingIntegrationSection
                 helpDeskId={desk.id}
                 target={desk.ticketingTarget}

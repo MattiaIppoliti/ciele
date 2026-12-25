@@ -136,7 +136,9 @@ describe("runTurn", () => {
       request: () => Promise.resolve(new Response(null, { status: 500 })),
       update: () => {},
     });
-    expect(outcome.status === "failed" && outcome.error.message).toBe("Chat failed (500)");
+    expect(outcome.status === "failed" && outcome.error.message).toBe(
+      "The reply didn't come through. Try again."
+    );
   });
 
   it("reports an aborted request as aborted, not as a failure", async () => {

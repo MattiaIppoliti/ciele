@@ -5,7 +5,7 @@ import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/c
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { useMemo, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Teammate } from "@agent-hub/core";
 import type { SidebarConversation } from "@/lib/chat-session";
@@ -126,7 +126,7 @@ function TeammateFace({
     confirmDelete({
       title: `Delete ${teammate.name}?`,
       description:
-        "Your conversations with it stay readable, but nobody can chat with it again.",
+        "You can still read past conversations, but no one can chat with this teammate again.",
       confirmLabel: "Delete teammate",
       onConfirm: async () => {
         try {
@@ -150,7 +150,7 @@ function TeammateFace({
               label={teammate.title ? `${teammate.name}, ${teammate.title}` : teammate.name}
               side={collapsed ? "right" : "bottom"}
             >
-              <Link
+              <IntentLink
                 href={href}
                 aria-label={teammate.name}
                 aria-current={active ? "page" : undefined}
@@ -170,7 +170,7 @@ function TeammateFace({
                     <RollInText text={teammate.name} />
                   </span>
                 )}
-              </Link>
+              </IntentLink>
             </Hint>
           </div>
         </ContextMenuTrigger>
@@ -315,7 +315,7 @@ export function ChatSidebarPanel({
       </span>
     ) : null;
     const row = (
-      <Link
+      <IntentLink
         key={channel.id}
         href={href}
         aria-current={active ? "page" : undefined}
@@ -338,7 +338,7 @@ export function ChatSidebarPanel({
             {unread}
           </>
         )}
-      </Link>
+      </IntentLink>
     );
     return collapsed ? (
       <Hint key={channel.id} label={channel.name} side="right">

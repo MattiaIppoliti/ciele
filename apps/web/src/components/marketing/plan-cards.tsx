@@ -27,7 +27,7 @@ export const ENTERPRISE = {
   /** What Stripe, support and the console all call it. */
   slug: "enterprise",
   name: "Enterprise",
-  tagline: "We run Ciele for you: institution-wide rollout, on your own cloud account and terms.",
+  tagline: "We run Ciele for you: rolled out to your whole organization, on your own cloud account and terms.",
   featuresLabel: "Everything in the open-source core, plus:",
   features: [
     "Hosting, upgrades and backups, operated by us",

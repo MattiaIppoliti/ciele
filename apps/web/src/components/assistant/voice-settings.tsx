@@ -168,7 +168,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
       </div>
       {loadError && <p role="alert" className="mt-2 text-sm text-destructive">{loadError}</p>}
       {catalog?.errors.map((error) => <p key={error} className="mt-2 text-sm text-muted-foreground">{error}</p>)}
-      {!loading && !connected && <p className="mt-3 text-sm text-muted-foreground">Connect a Google AI Studio, OpenAI or ElevenLabs API key in Settings → AI to make voice models available.</p>}
+      {!loading && !connected && <p className="mt-3 text-sm text-muted-foreground">Connect a Google AI Studio, OpenAI or ElevenLabs API key in Settings → AI Provider to make voice models available.</p>}
       {(value.enabled || connected) && !loading && (
         <div className="mt-4 space-y-5 border-t pt-4">
           {(["transcription", "speech"] as const).map((kind) => {

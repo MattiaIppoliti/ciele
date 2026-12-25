@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { queryAs } from "./acting-as";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
 /**
@@ -56,13 +57,7 @@ async function actingAs<Row = unknown>(
   sql: string,
   params: unknown[] = []
 ): Promise<{ rows: Row[] }> {
-  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
-  await pg.exec("set role authenticated");
-  try {
-    return (await pg.query<Row>(sql, params)) as { rows: Row[] };
-  } finally {
-    await pg.exec("reset role");
-  }
+  return queryAs<Row>(pg, userId, sql, params);
 }
 
 const RLS = /row-level security/;

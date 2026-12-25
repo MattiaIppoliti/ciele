@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Profile, Role } from "@agent-hub/core";
 import { ArrowRight, ArrowUpRight, Check, Fingerprint, House, Keyboard, LogOut, Settings, X, type LucideIcon } from "lucide-react";
@@ -124,7 +124,7 @@ export function QuickLinks({
             // row slides and the pill alone animates its size.
             <motion.div key={label} layout="position">
               <Hint label={label} side={collapsed ? "right" : "bottom"}>
-                <Link
+                <IntentLink
                   href={href}
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
@@ -155,7 +155,7 @@ export function QuickLinks({
                       {label}
                     </motion.span>
                   )}
-                </Link>
+                </IntentLink>
               </Hint>
             </motion.div>
           );
@@ -190,7 +190,7 @@ export function NewChatButton({
   );
   const link = (
     <Button variant="secondary" size={collapsed ? "icon-sm" : "sm"}
-      render={<Link href="/teammates" />}
+      render={<IntentLink href="/teammates" />}
       // The URL alone misses a first message that has no `?c=` yet.
       onClick={chatSession.requestNewChat}
       aria-label="New chat"
@@ -249,7 +249,7 @@ export function NewChatButton({
  * The round button beside New chat (Notion's): a chevron that turns into an X
  * while open, over who is signed in, profile, theme, sounds and Sign out. It
  * replaced the account row at the foot of the sidebar. Organization settings
- * stay in the top row; personal preferences and Logout live in this card.
+ * stay in the top row; personal preferences and Log out live in this card.
  */
 function ProfileQuickMenu({
   profile,
@@ -331,7 +331,7 @@ function ProfileQuickMenu({
               </p>
             </div>
           </DropdownMenuLabel>
-          <DropdownMenuItem className="group/profile press-control" render={<Link href="/settings/profile" />}>
+          <DropdownMenuItem className="group/profile press-control" render={<IntentLink href="/settings/profile" />}>
             <AnimatedIcon icon={Fingerprint} size={18} /> Profile
             <span className="ml-auto flex size-9 shrink-0 items-center justify-center">
               <ArrowUpRight aria-hidden className="size-4 transition-transform duration-150 group-hover/profile:translate-x-0.5 group-hover/profile:-translate-y-0.5 motion-reduce:transition-none" />
@@ -351,7 +351,7 @@ function ProfileQuickMenu({
             title={demo ? "No active session in demo mode" : undefined}
             onClick={() => signOutAction()}
           >
-            <LogOut className="size-4.5" /> Logout
+            <LogOut className="size-4.5" /> Log out
           </DropdownMenuItem>
         </div>
         <div className="px-3 pt-3 pb-1">
@@ -372,7 +372,7 @@ function ProfileQuickMenu({
           </div>
         </div>
         <DropdownMenuItem
-          render={<Link href="/settings/profile" />}
+          render={<IntentLink href="/settings/profile" />}
           className="press-control mx-1 mt-1 gap-1 rounded-xl px-2 py-2.5 text-sm"
         >
           {setup.done === setup.total ? (

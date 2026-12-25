@@ -125,7 +125,7 @@ export function AuthenticationClient({
       } catch (error) {
         if (isRedirectError(error)) throw error;
         toast.error(
-          error instanceof Error ? error.message : "Something went wrong. Please try again."
+          error instanceof Error ? error.message : "Something went wrong. Try again."
         );
       }
     });

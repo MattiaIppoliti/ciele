@@ -395,8 +395,16 @@ export function SelectValue({
         : children(ctx.value)
       : children ?? label ?? placeholder ?? "Select";
   return (
+    // The rolling text fits itself to the room it finds, and an auto-width
+    // trigger only gives it the room its text asked for: the two settled on a
+    // cut label ("All status…"). The pseudo element holds the full width.
     <span
-      className={cn("min-w-0 truncate", label ? "text-foreground" : "text-muted-foreground", className)}
+      data-label={typeof content === "string" || typeof content === "number" ? String(content) : undefined}
+      className={cn(
+        "min-w-0 truncate data-label:before:invisible data-label:before:block data-label:before:h-0 data-label:before:overflow-hidden data-label:before:pr-0.5 data-label:before:content-[attr(data-label)] data-label:before:[font-kerning:none]",
+        label ? "text-foreground" : "text-muted-foreground",
+        className,
+      )}
     >
       {typeof content === "string" || typeof content === "number" ? (
         <RollInText text={String(content)} entrance={false} duration={380} />

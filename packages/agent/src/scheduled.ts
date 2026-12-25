@@ -12,7 +12,7 @@
  * this package's tests rather than by a route.
  */
 
-import type { RetentionSweepEventInput, SourceStatus } from "@agent-hub/core";
+import type { BackgroundJobKind, RetentionSweepEventInput, SourceStatus } from "@agent-hub/core";
 import { thrownMessage } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import { reportError } from "@agent-hub/diagnostics";
@@ -28,6 +28,7 @@ import { runTrustMaterialization } from "./trust";
 import { drainTurnEffects } from "./effects";
 import { runDueAnswerVerifications } from "./verifier";
 import {
+  drainMemoryExtractions,
   enqueueDueApplicationSyncs,
   type RunDueJobsResult,
   runDueJobs,
@@ -126,6 +127,10 @@ export interface FinalizeDueCrawlsReport {
   effects: Awaited<ReturnType<typeof drainTurnEffects>>;
   jobs: RunDueJobsResult;
   proposals: RunDueJobsResult;
+  goalProposals: RunDueJobsResult;
+  answerScores: RunDueJobsResult;
+  /** Document memory extractions claimed after the crawls, on the time left. */
+  memoryExtractions: { claimed: number };
   memories: RunDueJobsResult;
   /** Teammate Agent-layer distillation (#771). */
   agentMemories: RunDueJobsResult;
@@ -202,6 +207,8 @@ const JOB_QUEUES = [
   { key: "jobs", kind: "ingest_source", suffix: "", limit: 10 },
   { key: "improvementReplays", kind: "replay_improvement", suffix: "-improvement-replay", limit: 2 },
   { key: "proposals", kind: "draft_improvement_proposal", suffix: "-proposals", limit: 10 },
+  { key: "goalProposals", kind: "draft_goal_proposal", suffix: "-goal-proposals", limit: 5 },
+  { key: "answerScores", kind: "score_assistant_answer", suffix: "-answer-scores", limit: 10 },
   { key: "memories", kind: "promote_memories", suffix: "-memories", limit: 20 },
   { key: "agentMemories", kind: "distill_agent_memory", suffix: "-agent-memory", limit: 20 },
   { key: "historySummaries", kind: "summarize_conversation", suffix: "-history-summary", limit: 20 },
@@ -209,6 +216,30 @@ const JOB_QUEUES = [
   // Five windows of five 10-second requests fit within the worker's 300-second budget.
   { key: "outboundWebhooks", kind: "deliver_outbound_webhook", suffix: "-outbound-webhooks", limit: 5 },
 ] as const;
+
+/**
+ * Every other job kind, and who drains it. The `satisfies` is the gate: a kind
+ * in neither list fails the typecheck, because a kind no cron drains sits
+ * queued for good once its after-response run is missed.
+ */
+export const DRAINED_OUTSIDE_JOB_QUEUES = {
+  extract_document_memories: "finalize-crawls, after the crawls (drainMemoryExtractions)",
+  deliver_review_request: "run-reviews",
+  resume_reviewed_conversation: "run-reviews",
+  resume_webhook_conversation: "run-webhooks",
+  answer_slack_mention: "run-slack",
+  notify_export_ready: "run-exports",
+} as const satisfies Record<
+  Exclude<BackgroundJobKind, (typeof JOB_QUEUES)[number]["kind"]>,
+  string
+>;
+
+/**
+ * When a tick stops claiming document memory extractions, measured from its
+ * start. Each one is a model call and one crawl queues one per page, so they
+ * run last, inside the route's 300 seconds; the rest waits for the next tick.
+ */
+const MEMORY_EXTRACTION_DEADLINE_MS = 200_000;
 
 /**
  * Background safety-net tick for website crawls and the durable job ledger.
@@ -226,6 +257,7 @@ export async function finalizeDueCrawls(
   options: { now?: Date; limit?: number; queuePasses?: number } = {}
 ): Promise<FinalizeDueCrawlsReport> {
   const { db } = deps;
+  const startedAt = Date.now();
   const workerId = FINALIZE_WORKER_ID;
   const observedAt = options.now ?? new Date();
   const emptyBacklog = () => ({
@@ -324,6 +356,10 @@ export async function finalizeDueCrawls(
   );
 
   const settled = results.filter((r) => r.status !== "processing").length;
+  const extractionsClaimed = await drainMemoryExtractions(
+    { db },
+    { budgetMs: startedAt + MEMORY_EXTRACTION_DEADLINE_MS - Date.now() }
+  );
   const backlog = await db
     .getWorkQueueHealth(observedAt.toISOString())
     .catch(emptyBacklog);
@@ -335,6 +371,9 @@ export async function finalizeDueCrawls(
     effects,
     jobs: totals.jobs,
     proposals: totals.proposals,
+    goalProposals: totals.goalProposals,
+    answerScores: totals.answerScores,
+    memoryExtractions: { claimed: extractionsClaimed },
     memories: totals.memories,
     agentMemories: totals.agentMemories,
     outboundWebhooks: totals.outboundWebhooks,

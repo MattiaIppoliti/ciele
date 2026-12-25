@@ -75,7 +75,7 @@ export function ImprovementTasks({
       const result = await getWorkContextAction().catch(() => null);
       setOpening(false);
       if (!result?.ok) {
-        toast.error(result?.error ?? "Could not open the new task form. Please try again.");
+        toast.error(result?.error ?? "Could not open the new task form. Try again.");
         return;
       }
       setWork(result.value);

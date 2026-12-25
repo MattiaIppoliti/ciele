@@ -1,18 +1,14 @@
-import { redirect } from "next/navigation";
 import { CrawlerConnectionCard } from "@/components/settings/crawler-connection-card";
 import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
 import { SettingsPanel } from "@/components/settings/settings-panel";
-import { requirePageMember } from "@/lib/authz";
-import { can } from "@/lib/rbac";
+import { requireSettingsTab } from "@/lib/settings/require-tab";
 import { websiteCrawlerCapabilities } from "@agent-hub/agent";
 
 export const dynamic = "force-dynamic";
 
 export default async function CrawlingSettingsPage() {
-  const { session, organizationId, role, db, capabilities } = await requirePageMember();
-  const access = { role, capabilities };
+  const { session, organizationId, db } = await requireSettingsTab("crawling");
   // Crawler accounts are org-wide credentials, admins and owners only.
-  if (!can(access, "crawlers:manage")) redirect("/settings/profile");
 
   const connection = await db
     .getCrawlerConnection(organizationId, "apify")

@@ -2,17 +2,15 @@
 
 import { createContext, use, useContext } from "react";
 import type { Organization, Profile } from "@agent-hub/core";
+import type { Access } from "@/lib/rbac";
 
 /** What the personal tabs need from the session, and nothing an admin would. */
 export interface SettingsSessionData {
   email: string;
   profile: Profile | null;
   organization: Organization;
-  /** Owner or admin: the tabs of the Organization scope are theirs alone. */
-  canManageOrg: boolean;
-  /** Editor and above: the Members roster is readable, managing it is not. */
-  canViewMembers?: boolean;
-  canEditBusinessHours?: boolean;
+  /** What the Organization rail filters its tabs by. */
+  access: Access;
   demo: boolean;
 }
 

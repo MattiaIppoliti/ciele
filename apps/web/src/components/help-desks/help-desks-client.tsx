@@ -2,7 +2,7 @@
 
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 import type { HelpDesk } from "@agent-hub/core";
 import { ArrowUpRight, Headset, Plus } from "lucide-react";
@@ -277,7 +277,7 @@ export function HelpDesksClient({
             className="h-8 rounded-lg px-3 font-semibold"
             onClick={() => setCreateOpen(true)}
           >
-            Add Help Desk
+            Add help desk
           </Button>
         </SlotPortal>
       )}
@@ -297,7 +297,7 @@ export function HelpDesksClient({
               className="h-10 rounded-lg px-5 font-semibold"
               onClick={() => setCreateOpen(true)}
             >
-              Create New Help Desk
+              Create help desk
             </Button>
           )}
         </EmptyState>
@@ -305,7 +305,7 @@ export function HelpDesksClient({
       <div className="overview-panels grid grid-cols-1 gap-6 border-t px-6 py-6 lg:grid-cols-2">
         {desks.map((desk, index) => (
           <RollRow key={desk.id} index={index}>
-          <Link
+          <IntentLink
             href={`/help-desks/${desk.id}`}
             aria-label={`Manage ${desk.name}`}
             data-slot="overview-card"
@@ -336,11 +336,11 @@ export function HelpDesksClient({
                 </h2>
               </div>
               <span className="overview-card-link text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs font-medium">
-                Manage Desk
+                Manage desk
                 <ArrowUpRight className="overview-card-arrow size-4" aria-hidden="true" />
               </span>
             </div>
-          </Link>
+          </IntentLink>
           </RollRow>
         ))}
 
@@ -368,7 +368,7 @@ export function HelpDesksClient({
               >
                 <Plus className="size-4" />
               </span>
-              <span className="min-w-0 flex-1">Create New Help Desk</span>
+              <span className="min-w-0 flex-1">Create help desk</span>
               <ArrowUpRight className="overview-card-arrow size-4" aria-hidden="true" />
             </span>
           </button>

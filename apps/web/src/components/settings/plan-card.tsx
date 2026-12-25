@@ -117,8 +117,7 @@ export function PlanSummaryCard({
         <CardDescription>
           {comped ? (
             <>
-              An evaluation grant with {name}-sized limits, nothing is being
-              charged yet.
+              You have the {name} limits for free while you evaluate Ciele.
             </>
           ) : /* A sales-led tier's published price is a floor, not what this
                 organization pays, so their own billing page must not print it

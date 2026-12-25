@@ -75,7 +75,7 @@ export async function serveAdminDownload(
     return new Response("Not found", { status: 404 });
   }
   if (!isSupabaseConfigured() || !isSupabaseServiceConfigured()) {
-    return new Response("Object storage is not configured", { status: 503 });
+    return new Response("File storage isn't set up. Contact your administrator.", { status: 503 });
   }
 
   const response = await deliverObject({

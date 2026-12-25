@@ -97,10 +97,10 @@ const SERIES_COLORS: Record<string, string> = {
   "AI answers": CHART_SERIES[2],
   "User messages": CHART_SERIES[3],
   "Unique users": CHART_SERIES[4],
-  "Conversations / User": CHART_SERIES[0],
-  "Answers / Conversation": CHART_SERIES[1],
+  "Conversations / user": CHART_SERIES[0],
+  "Answers / conversation": CHART_SERIES[1],
   "Messages / Conversation": CHART_SERIES[2],
-  "Questions / Conversation": CHART_SERIES[3],
+  "Questions / conversation": CHART_SERIES[3],
   "Avg. conversation time": CHART_SERIES[4],
   "Resolution rate": CHART_SERIES[0],
   "Shortcut click": CHART_SERIES[1],
@@ -265,7 +265,7 @@ export function InsightsClient({
                   >
                     Date Range
                   </span>
-                  <DateRangePicker label="Date Range" from={filters.from} to={filters.to}
+                  <DateRangePicker label="Date range" from={filters.from} to={filters.to}
                     onChange={(from, to) => setFilters({ ...filters, from, to })} className="w-full" />
                 </div>
                 <label className="block">
@@ -298,14 +298,14 @@ export function InsightsClient({
                 <FilterSelect
                   label="Help Desks"
                   value={filters.helpDesk}
-                  placeholder="All Help Desks"
+                  placeholder="All help desks"
                   options={[]}
                   onChange={(helpDesk) => setFilters({ ...filters, helpDesk })}
                 />
                 <FilterSelect
                   label="Feedback"
                   value={filters.feedback}
-                  placeholder="All Feedbacks"
+                  placeholder="All feedback"
                   options={[
                     { value: "up", label: "Positive 🎉" },
                     { value: "down", label: "Negative 🤬" },
@@ -320,7 +320,7 @@ export function InsightsClient({
                 <FilterSelect
                   label="Escalation"
                   value={filters.escalation}
-                  placeholder="All Escalations"
+                  placeholder="All escalations"
                   options={[
                     { value: "escalated", label: "Escalated" },
                     { value: "not_escalated", label: "Not escalated" },
@@ -335,14 +335,14 @@ export function InsightsClient({
                 <FilterSelect
                   label="Channels"
                   value={filters.channel}
-                  placeholder="All Channels"
+                  placeholder="All channels"
                   options={options.channels}
                   onChange={(channel) => setFilters({ ...filters, channel })}
                 />
                 <FilterSelect
                   label="Roles"
                   value={filters.role}
-                  placeholder="All Roles"
+                  placeholder="All roles"
                   options={options.roles.map((v) => ({ value: v, label: v }))}
                   onChange={(role) => setFilters({ ...filters, role })}
                 />
@@ -427,41 +427,41 @@ export function InsightsClient({
         }`}
       >
         <StatCard
-          title="AI Resolution Rate"
+          title="AI resolution rate"
           value={
             stats.resolutionRate === null
-              ? "N/A"
+              ? "—"
               : formatPercent(stats.resolutionRate)
           }
           numericValue={stats.resolutionRate ?? undefined}
           suffix="%"
-          valueClass="text-green-600"
+          valueClass={stats.resolutionRate === null ? undefined : "text-green-600"}
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
-          title="Answer Rating"
+          title="Answer rating"
           subtitle={`${formatStat(stats.positive)} positive and ${formatStat(stats.negative)} negative`}
           value={
             stats.positive + stats.negative > 0
               ? formatPercent(stats.answerRating)
-              : "N/A"
+              : "—"
           }
           numericValue={
             stats.positive + stats.negative > 0 ? stats.answerRating : undefined
           }
           suffix="%"
-          valueClass="text-green-600"
+          valueClass={stats.positive + stats.negative > 0 ? "text-green-600" : undefined}
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
           icon={Activity}
-          title="Number of Conversations"
+          title="Number of conversations"
           value={formatStat(stats.total)}
           numericValue={stats.total}
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
-          title="Escalated to Human"
+          title="Escalated to human"
           value={formatStat(stats.escalated)}
           numericValue={stats.escalated}
           className="col-span-6 @5xl:col-span-3"
@@ -471,7 +471,7 @@ export function InsightsClient({
             a card reading 0% on a week the shadow did not run would be read as
             a terrible week rather than as no data. */}
         <StatCard
-          title="Escalation Intent"
+          title="Escalation intent"
           value={
             stats.escalationIntentRate === null
               ? "—"
@@ -483,7 +483,7 @@ export function InsightsClient({
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
-          title="Implicit Satisfaction"
+          title="Implicit satisfaction"
           value={
             stats.implicitSatisfaction === null
               ? "—"
@@ -491,15 +491,15 @@ export function InsightsClient({
           }
           numericValue={stats.implicitSatisfaction ?? undefined}
           suffix="%"
-          subtitle="Unrated conversations ending calm"
+          subtitle="Unrated conversations that ended well"
           className="col-span-6 @5xl:col-span-3"
         />
 
         <StatCard
-          title="Languages Spoken"
+          title="Languages spoken"
           value={formatStat(stats.languages.length)}
           numericValue={stats.languages.length}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
           action={
             <Dialog>
               <DialogTrigger
@@ -543,17 +543,17 @@ export function InsightsClient({
           }
         />
         <StatCard
-          title="Number of AI Answers"
+          title="Number of AI answers"
           subtitle={`${formatStat(stats.userMessages)} user messages`}
           value={formatStat(stats.aiAnswers)}
           numericValue={stats.aiAnswers}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
         />
         {/* Proactive nudges are counted on their own, never as answers (#546):
             switching proactive flows on must not move the answer KPIs. */}
         <StatCard
           icon={BellRing}
-          title="Notifications Sent"
+          title="Notifications sent"
           subtitle="Proactive messages."
           value={formatStat(stats.notifications)}
           numericValue={stats.notifications}
@@ -561,7 +561,7 @@ export function InsightsClient({
         />
         <StatCard
           icon={UserRound}
-          title="Unique Users"
+          title="Unique users"
 
           value={formatStat(stats.uniqueUsers)}
           numericValue={stats.uniqueUsers}
@@ -570,37 +570,37 @@ export function InsightsClient({
 
         <StatCard
           icon={Activity}
-          title="Conversations / User"
+          title="Conversations / user"
 
           value={formatStat(stats.conversationsPerUser)}
           numericValue={stats.conversationsPerUser}
           decimals={1}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
         <StatCard
-          title="Answers / Conversation"
+          title="Answers / conversation"
           value={formatStat(stats.answersPerConversation)}
           numericValue={stats.answersPerConversation}
           decimals={1}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
         <StatCard
-          title="Questions / Conversation"
+          title="Questions / conversation"
           subtitle="Messages the Visitor sent in each conversation"
           value={formatStat(questionsPerConversation)}
           numericValue={questionsPerConversation ?? undefined}
           decimals={1}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
         <StatCard
-          title="Avg. Conversation Time"
+          title="Avg. conversation time"
           subtitle="From the start to the last message"
           value={formatDuration(
             avgConversationSeconds === null
               ? null
               : avgConversationSeconds * 1000,
           )}
-          className="col-span-12 @md:col-span-6 @5xl:col-span-3"
+          className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
 
         <div className="col-span-12">

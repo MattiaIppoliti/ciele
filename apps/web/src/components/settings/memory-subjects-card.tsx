@@ -103,7 +103,7 @@ export function MemorySubjectsCard({
   function wipeAll(subjectId: string) {
     confirmDelete({
       title: "Delete every memory for this user?",
-      description: "Everything the assistant remembers about this user goes. This cannot be undone.",
+      description: "Everything the assistant remembers about this user is deleted. This can't be undone.",
       confirmLabel: "Delete all",
       onConfirm: () => wipeAllNow(subjectId),
     });
