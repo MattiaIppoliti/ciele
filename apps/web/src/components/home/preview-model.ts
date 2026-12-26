@@ -17,7 +17,6 @@ import { IMPROVEMENT_WORKFLOW } from "@agent-hub/core";
    here has no entry in GLOBAL_PANES and the mock renders `undefined` (React
    #130). preview-nav.test.ts pins the two lists together. */
 export const GLOBAL_VIEWS = [
-  "Dashboard",
   "Assistants",
   "Help Desks",
   "Inbox",
@@ -216,17 +215,6 @@ export const CONVERSATION_DETAILS: { title: string; fields: [string, string][] }
     ],
   },
   { title: "Escalation", fields: [["Status", "Not escalated"]] },
-];
-
-/* ---------------------------------------------------------------- */
-/* Dashboard                                                         */
-/* ---------------------------------------------------------------- */
-
-export const DASHBOARD_CARDS = [
-  { title: "Waiting for a person", value: "2", rows: ["VPN passphrase reset", "Refund for order 1042"] },
-  { title: "My Tasks", value: "3", rows: ["Write the launch brief", "Review the pricing page"] },
-  { title: "Alerts", value: "1", rows: ["Acme Docs could not be crawled"] },
-  { title: "Improvements", value: "5", rows: ["2 in triage", "3 being fixed or checked"] },
 ];
 
 /* ---------------------------------------------------------------- */

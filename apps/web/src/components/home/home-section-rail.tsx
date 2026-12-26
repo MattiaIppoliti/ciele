@@ -39,7 +39,7 @@ const SECTIONS: PreviewRailItem[] = [
     id: "contact",
     label: "Contact",
     href: "#contact",
-    description: "Request a demo or talk to us about your rollout.",
+    description: "Try the live demo, or log in to your console.",
   },
 ];
 

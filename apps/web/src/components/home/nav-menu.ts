@@ -13,6 +13,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { FEATURES, type FeatureEntry } from "@/components/marketing/feature-catalog";
+import { LIVE_DEMO_URL } from "@/lib/demo/mode";
 
 /**
  * What the marketing nav contains: the menu tree and the docs tile grid.
@@ -116,7 +117,7 @@ export const menuItems: MenuItem[] = [
         { name: "Privacy", href: "/policies/privacy" },
         { name: "Terms of Service", href: "/policies/terms-of-service" },
         { name: "Cookies", href: "/policies/cookies" },
-        { name: "Talk to sales", href: "/contact/sales" },
+        { name: "Live demo", href: LIVE_DEMO_URL, external: true },
       ],
     ],
     cards: [

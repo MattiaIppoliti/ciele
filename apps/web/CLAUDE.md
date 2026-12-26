@@ -366,7 +366,7 @@ Everything it adds is in `src/lib/demo/`. Four rules:
   a row that exists** (a status, a note, a rating): seed it by hand and look at the page with
   `NEXT_PUBLIC_CIELE_DEMO=1 pnpm exec next dev`. After each publication `scripts/check-demo.mjs`
   opens every page.
-- `NEXT_PUBLIC_DEMO_URL` belongs on the main deployment: it shows "Try the live demo" on the home page.
+- The public site links to it through `LIVE_DEMO_URL` in `lib/demo/mode.ts`, never a literal.
 
 ## Mutations
 

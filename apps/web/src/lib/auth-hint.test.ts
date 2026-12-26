@@ -10,7 +10,7 @@ import {
 
 /**
  * The one behaviour the whole prerendering change rests on: the marketing header
- * shows "Open app" to a signed-in visitor and "Log in / Get a demo" to everyone
+ * shows "Open app" to a signed-in visitor and "Log in / Live demo" to everyone
  * else. That used to be a server-side branch on a resolved Session, which a test
  * could reach by calling a function. It is now a three-part contract with no
  * single function in it, middleware writes a cookie, an inline script copies it

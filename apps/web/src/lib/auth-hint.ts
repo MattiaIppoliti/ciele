@@ -3,7 +3,7 @@
  * let a fully static page draw the right header CTA before first paint.
  *
  * Why it exists. The marketing pages are identical for every visitor except for
- * one button, "Open app" for a signed-in caller, "Log in / Get a demo"
+ * one button, "Open app" for a signed-in caller, "Log in / Live demo"
  * otherwise. Resolving that on the server meant reading the session cookie in
  * the (marketing) layout, and a layout that reads cookies makes every route
  * under it dynamic: seven pages re-rendered per request to decide one button.

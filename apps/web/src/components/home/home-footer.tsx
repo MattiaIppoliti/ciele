@@ -21,9 +21,8 @@ import { FEATURES } from "@/components/marketing/feature-catalog";
  * the home page and did nothing on the eleven other pages this footer renders
  * on, so it now points at the first catalogue page the way the nav does.
  * "Company" held two links, one of them Home, which the brand mark above
- * already is. Legal ran seven rows deep, twice the height of its neighbours. Account actions ("Sign in") and "Request a demo" left too: every
- * page ends on a CTA section that offers both, and the demo page is reachable
- * here as "Talk to sales", the label the nav uses.
+ * already is. Legal ran seven rows deep, twice the height of its neighbours. The contact
+ * page is reachable here as "Talk to sales", the label the nav uses.
  */
 const COLUMNS: Array<{
   title: string;

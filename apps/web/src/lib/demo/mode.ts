@@ -16,14 +16,8 @@ export function isPublicDemo(): boolean {
 /** What a visitor reads when they save something. */
 export const DEMO_NOTICE = "Demo: changes are not saved";
 
-/**
- * The demo's address, for the home page's "Try the live demo". Null until
- * `NEXT_PUBLIC_DEMO_URL` is set, so the button never leads to a page that is
- * not there yet, and a self-hosted copy never shows it.
- */
-export function liveDemoUrl(): string | null {
-  return process.env.NEXT_PUBLIC_DEMO_URL?.trim() || null;
-}
+/** Where the public site sends a visitor who wants to try the product. */
+export const LIVE_DEMO_URL = "https://demo.ciele.app";
 
 /** Where the demo's own bar sends a visitor who wants the real thing. */
 export const DEMO_CONTACT_URL = "https://ciele.app/contact/sales";

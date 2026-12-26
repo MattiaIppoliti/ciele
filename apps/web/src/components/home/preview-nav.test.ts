@@ -19,11 +19,17 @@ import { GLOBAL_VIEWS } from "@/components/home/preview-model";
  * choice each side may legitimately make differently.
  */
 describe("marketing app mock navigation", () => {
+  // Rows the console has and the mock leaves out on purpose.
+  const NOT_DRAWN = ["Dashboard"];
+
   it("draws the console's sidebar groups, in order", () => {
     expect(
       PREVIEW_NAV_GROUPS.map((group) => ({ label: group.label, items: group.items.map((item) => item.label) }))
     ).toEqual(
-      SIDEBAR_GROUPS.map((group) => ({ label: group.label, items: group.items.map(sidebarItemLabel) }))
+      SIDEBAR_GROUPS.map((group) => ({
+        label: group.label,
+        items: group.items.map(sidebarItemLabel).filter((label) => !NOT_DRAWN.includes(label)),
+      }))
     );
   });
 

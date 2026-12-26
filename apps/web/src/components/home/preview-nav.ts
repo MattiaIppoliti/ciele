@@ -9,7 +9,6 @@ import {
   Compass,
   ContactRound,
   FlaskConical,
-  LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
   Mailbox,
@@ -66,7 +65,6 @@ export const PREVIEW_NAV_GROUPS: PreviewNavGroup[] = [
   {
     label: "Workspace",
     items: [
-      { label: "Dashboard", icon: LayoutDashboard },
       { label: "Assistants", icon: LayoutGrid },
       { label: "Help Desks", icon: UsersRound },
       { label: "Inbox", icon: Mailbox },

@@ -1,4 +1,4 @@
-import { liveDemoUrl } from "@/lib/demo/mode";
+import { LIVE_DEMO_URL } from "@/lib/demo/mode";
 import { marketingMetadata } from "@/lib/marketing/seo";
 import { FeaturesSection, HeroSection } from "@/components/home/hero-section";
 import { HomeSectionRail } from "@/components/home/home-section-rail";
@@ -15,7 +15,6 @@ export const metadata = marketingMetadata({
 });
 
 export default function HomePage() {
-  const demoUrl = liveDemoUrl();
   return (
     <>
       <SiteStructuredData />
@@ -50,8 +49,8 @@ export default function HomePage() {
           <CtaSection
             lead="Built on your knowledge."
             trail="Answering today."
-            primary={{ label: "Request a demo", href: "/contact/sales" }}
-            secondary={demoUrl ? { label: "Try the live demo", href: demoUrl } : { label: "Log in", href: "/login" }}
+            primary={{ label: "Try the live demo", href: LIVE_DEMO_URL }}
+            secondary={{ label: "Log in", href: "/login" }}
           />
         </section>
       </main>

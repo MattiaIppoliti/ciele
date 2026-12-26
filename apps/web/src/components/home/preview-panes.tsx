@@ -59,7 +59,6 @@ import {
   CONTACTS,
   CONVERSATIONS,
   CONVERSATION_DETAILS,
-  DASHBOARD_CARDS,
   EVAL_RUNS,
   HELP_DESKS,
   IMPROVEMENT_LANES,
@@ -128,29 +127,6 @@ function AssistantCard({ title, nickname, description, id, wide }: PreviewAssist
         <span className="font-mono">{id}</span>
         <span className="bg-foreground/5 rounded-md px-2 py-1 whitespace-nowrap dark:bg-white/10">Updated 17 Jul</span>
       </div>
-    </div>
-  );
-}
-
-function DashboardPane() {
-  return (
-    <div className={cn(GUTTER, "grid auto-rows-max grid-cols-1 gap-4 @2xl:grid-cols-2")}>
-      {DASHBOARD_CARDS.map((card) => (
-        <div key={card.title} className="rounded-xl border p-5">
-          <p className="flex items-center justify-between gap-3 text-sm font-medium">
-            {card.title}
-            <ArrowUpRight className="text-muted-foreground size-3.5" />
-          </p>
-          <p className="mt-2 text-2xl font-medium tabular-nums">{card.value}</p>
-          <div className="mt-3 divide-y border-t text-sm">
-            {card.rows.map((row) => (
-              <p key={row} className="text-muted-foreground truncate py-2">
-                {row}
-              </p>
-            ))}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -1273,7 +1249,6 @@ export function PaneActions({ view }: { view: View }) {
 /* ---------------------------------------------------------------- */
 
 const GLOBAL_PANES: Record<GlobalView, () => ReactNode> = {
-  Dashboard: DashboardPane,
   Assistants: AssistantsPane,
   "Help Desks": HelpDesksPane,
   Inbox: InboxPane,

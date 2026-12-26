@@ -5,6 +5,7 @@ import React from "react";
 import dynamic from "next/dynamic";
 // Straight from the package, not through `NavIcon`: its map would put every
 // navigation drawing into the first load of each public page.
+import { LIVE_DEMO_URL } from "@/lib/demo/mode";
 import { IconMenu } from "@pixilui/icons/react/menu";
 import { IconMoon } from "@pixilui/icons/react/moon";
 import { IconSun } from "@pixilui/icons/react/sun";
@@ -52,7 +53,7 @@ function ThemeToggle() {
   return (
     <Button
       variant="ghost"
-      // icon-sm (28px) matches the h-7 of the sm Log in / Get a demo pills.
+      // icon-sm (28px) matches the h-7 of the sm Log in / Live demo pills.
       size="icon-sm"
       aria-label="Toggle theme"
       // Dark is the pressed state. The cue is `sweep` rather than on/off
@@ -272,9 +273,9 @@ export function HomeHeader({
                     <Button
                       size="sm"
                       nativeButton={false}
-                      render={<Link href="/contact/sales" />}
+                      render={<Link href={LIVE_DEMO_URL} />}
                     >
-                      <span>Get a demo</span>
+                      <span>Live demo</span>
                     </Button>
                   </Magnetic>
                 </div>
@@ -302,9 +303,9 @@ export function HomeHeader({
                     <Button
                       size="lg" className="w-full"
                       nativeButton={false}
-                      render={<Link href="/contact/sales" />}
+                      render={<Link href={LIVE_DEMO_URL} />}
                     >
-                      <span>Get a demo</span>
+                      <span>Live demo</span>
                     </Button>
                   </Reveal>
                   <Reveal delay={0.42}>

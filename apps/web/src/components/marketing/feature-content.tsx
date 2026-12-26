@@ -1,4 +1,5 @@
 import { CloudCallout } from "@/components/marketing/cloud-callout";
+import { LIVE_DEMO_URL } from "@/lib/demo/mode";
 import { CtaSection } from "@/components/marketing/cta-section";
 import type { FeatureEntry } from "@/components/marketing/feature-catalog";
 import { FeatureLinks } from "@/components/marketing/feature-links";
@@ -87,7 +88,7 @@ export function FeatureContent({ feature }: { feature: FeatureEntry }) {
         <CtaSection
           lead="Built on your knowledge."
           trail="Answering today."
-          primary={{ label: "Request a demo", href: "/contact/sales" }}
+          primary={{ label: "Try the live demo", href: LIVE_DEMO_URL }}
           secondary={{ label: "See pricing", href: "/pricing" }}
         />
       </div>

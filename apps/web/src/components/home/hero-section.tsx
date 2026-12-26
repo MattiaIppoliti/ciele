@@ -18,12 +18,10 @@ import {
 import { SkySceneTransition } from "@/components/home/sky-transition";
 import { HeroRotatingWord } from "@/components/home/hero-rotating-word";
 import { resolveSelfHostInstallCommand } from "@/lib/self-host-install";
-import { liveDemoUrl } from "@/lib/demo/mode";
 import { cn } from "@/lib/utils";
 
 export function HeroSection() {
   const installCommand = resolveSelfHostInstallCommand();
-  const demoUrl = liveDemoUrl();
 
   return (
     // The home page choreographs its own entrance (`home-reveal-*`, `Reveal`),
@@ -124,20 +122,6 @@ export function HeroSection() {
             Build, test and publish AI Teammates that answer from your own
             knowledge.
           </p>
-
-          {demoUrl && (
-            <div
-              className="home-reveal-hero mt-8 flex flex-wrap items-center justify-center gap-3"
-              style={{ "--reveal-delay": "0.25s" } as CSSProperties}
-            >
-              <Button size="lg" nativeButton={false} render={<a href={demoUrl} />}>
-                Try the live demo
-              </Button>
-              <Button size="lg" variant="ghost" nativeButton={false} render={<Link href="/contact/sales" />}>
-                Request a demo
-              </Button>
-            </div>
-          )}
 
           {/* The self-host one-liner, copyable on the spot. Same command the
               download page hands out, built by

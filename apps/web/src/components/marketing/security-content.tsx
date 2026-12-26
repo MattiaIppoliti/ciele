@@ -3,6 +3,7 @@ import { ArrowRight, DatabaseZap, Lock, ShieldCheck, type LucideIcon } from "luc
 import { FileSearch, KeyRound, Plug } from "lucide-react";
 import { BouncyAccordion, type BouncyAccordionItem } from "@/components/motion/bouncy-accordion";
 import { CloudCallout } from "@/components/marketing/cloud-callout";
+import { LIVE_DEMO_URL } from "@/lib/demo/mode";
 import { CtaSection } from "@/components/marketing/cta-section";
 import { MarketingHero } from "@/components/marketing/marketing-hero";
 import { SpotlightCard } from "@/components/marketing/spotlight-card";
@@ -358,7 +359,7 @@ export function SecurityContent() {
         <CtaSection
           lead="Grounded, isolated, traceable."
           trail="See it on your own content."
-          primary={{ label: "Request a demo", href: "/contact/sales" }}
+          primary={{ label: "Try the live demo", href: LIVE_DEMO_URL }}
           secondary={{ label: "Read the docs", href: "https://docs.ciele.app" }}
         />
       </div>
