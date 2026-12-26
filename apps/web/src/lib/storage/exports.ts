@@ -2,8 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ExportJobFormat } from "@agent-hub/core";
 
 /**
- * Private bucket for generated report artifacts (ADR-0010): reads go through
- * short-lived signed URLs and an org-membership policy, never a public URL.
+ * Private bucket for generated report artifacts (ADR-0010). Only the service
+ * role reads or writes it: the export runner writes, and the console download
+ * route delivers after its own check. No Member session reaches it, and it has
+ * no public URL.
  * Reuses the per-org path layout established by the public-assets bucket
  * (#33): org/{organizationId}/exports/{jobId}.{ext}.
  */

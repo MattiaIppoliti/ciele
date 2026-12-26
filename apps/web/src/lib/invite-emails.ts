@@ -50,27 +50,53 @@ export function parseInviteEmails(text: string): ParsedInviteEmails {
  * or already belongs to a member is skipped, so a submit retried after a
  * partial failure creates only what is missing instead of a second invite for
  * everyone the first attempt reached.
+ *
+ * An address whose invitation has expired is neither. With the Role chosen
+ * now, its invitation is sent again (`renew`), which gives the same link
+ * another 7 days. With a different Role it is replaced (`replace`): a renewal
+ * moves the expiry and nothing else, so it would hand out the old Role while
+ * the admin just picked another. Saying "already invited" about a link that no
+ * longer works would leave the admin with no way forward from this form.
  */
-export function planInvites(
+export function planInvites<Expired extends { email: string; roleId?: string | null }>(
   emails: readonly string[],
-  existing: { invited: readonly string[]; members: readonly string[] }
-): { create: string[]; alreadyInvited: string[]; alreadyMembers: string[] } {
+  existing: {
+    invited: readonly string[];
+    members: readonly string[];
+    /** Pending invitations that have expired; their addresses are in `invited`. */
+    expired?: readonly Expired[];
+  },
+  roleId: string
+): {
+  create: string[];
+  renew: Expired[];
+  replace: Expired[];
+  alreadyInvited: string[];
+  alreadyMembers: string[];
+} {
   const invited = new Set(existing.invited.map((email) => email.toLowerCase()));
   const members = new Set(existing.members.map((email) => email.toLowerCase()));
+  const expired = new Map((existing.expired ?? []).map((item) => [item.email.toLowerCase(), item]));
   const create: string[] = [];
+  const renew: Expired[] = [];
+  const replace: Expired[] = [];
   const alreadyInvited: string[] = [];
   const alreadyMembers: string[] = [];
   for (const email of emails) {
+    const stale = expired.get(email);
     if (members.has(email)) alreadyMembers.push(email);
+    else if (stale) (stale.roleId === roleId ? renew : replace).push(stale);
     else if (invited.has(email)) alreadyInvited.push(email);
     else create.push(email);
   }
-  return { create, alreadyInvited, alreadyMembers };
+  return { create, renew, replace, alreadyInvited, alreadyMembers };
 }
 
 /** What one submit did: the invites made, the addresses skipped, the ones that failed. */
 export interface InviteOutcome<Invite> {
   created: Invite[];
+  /** Expired invitations that were sent again instead of duplicated. */
+  renewed?: Invite[];
   alreadyInvited: string[];
   alreadyMembers: string[];
   failed: Array<{ email: string; message: string }>;
@@ -86,6 +112,7 @@ export function describeInviteOutcome(outcome: InviteOutcome<unknown>): {
   keep: string;
 } {
   const { created, alreadyInvited, alreadyMembers, failed } = outcome;
+  const renewed = outcome.renewed ?? [];
   const sentences: string[] = [];
   if (failed.length) {
     const [first] = failed;
@@ -97,6 +124,13 @@ export function describeInviteOutcome(outcome: InviteOutcome<unknown>): {
   }
   if (created.length) {
     sentences.push(created.length === 1 ? "1 invite created" : `${created.length} invites created`);
+  }
+  if (renewed.length) {
+    sentences.push(
+      renewed.length === 1
+        ? "1 expired invitation sent again"
+        : `${renewed.length} expired invitations sent again`
+    );
   }
   if (alreadyInvited.length) sentences.push(`Already invited: ${alreadyInvited.join(", ")}`);
   if (alreadyMembers.length) sentences.push(`Already members: ${alreadyMembers.join(", ")}`);

@@ -43,6 +43,15 @@ describe("orgMutation", () => {
     expect(revalidatePathMock).toHaveBeenCalledExactlyOnceWith("/", undefined);
   });
 
+  it("asks for the capability on the Assistant the mutation names", async () => {
+    const onAssistant = async () => "as_1";
+    await orgMutation(
+      { operation: { name: "test.mutation", effect: "write" }, capability: "knowledge:edit", assistantId: onAssistant, entities: [] },
+      async () => null,
+    );
+    expect(requireMemberMock).toHaveBeenCalledWith("knowledge:edit", { assistantId: onAssistant });
+  });
+
   it("propagates the capability rejection without running the mutation", async () => {
     requireMemberMock.mockRejectedValue(new Error("Not allowed"));
     const fn = vi.fn();

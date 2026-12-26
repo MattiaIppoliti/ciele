@@ -2,6 +2,7 @@
   "title": "Konto und Organisation",
   "pages": [
     "index",
+    "branding",
     "members-and-roles",
     "ai-providers",
     "data-retention"

@@ -4,10 +4,9 @@
   "icon": "BookOpen",
   "root": true,
   "pages": [
-    "index",
-    "editions",
     "---Start here---",
     "getting-started",
+    "editions",
     "---Build an assistant---",
     "assistants",
     "knowledge",

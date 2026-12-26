@@ -14,6 +14,7 @@ import type {
 import { Trash2, X } from "lucide-react";
 import { Calendar, ChevronLeft } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   createSupportChannelAction,
@@ -162,7 +163,6 @@ function KeyValueListEditor({
                 variant="outline"
                 size="icon"
                 aria-label="Remove row"
-                className="h-11 w-11 shrink-0"
                 // The placeholder row shown for an empty list is not a row yet.
                 disabled={items.length === 0}
                 onClick={() => removeRow(index)}
@@ -176,7 +176,7 @@ function KeyValueListEditor({
       <Button
         type="button"
         variant="outline"
-        className="mt-2 h-10 w-full font-semibold"
+        className="mt-2 w-full"
         onClick={() => onChange([...items, { id: crypto.randomUUID(), name: "", value: "" }])}
       >
         + {addLabel}
@@ -602,17 +602,16 @@ function FieldEditor({
             variant="ghost"
             size="icon"
             aria-label="Delete field"
-            className="text-destructive hover:text-destructive"
             onClick={onDelete}
           >
             <AnimatedIcon icon={Trash2} size={16} />
           </Button>
         </Hint>
         <div className="flex gap-2">
-          <Button variant="outline" className="h-9 px-4" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button className="h-9 px-4" onClick={onUpdate}>
+          <Button onClick={onUpdate}>
             Update
           </Button>
         </div>
@@ -983,7 +982,7 @@ export function ChannelPanel({
   function failedAction(err: unknown, fallback: string) {
     if (isRedirectError(err)) throw err;
     // The panel stays open with the draft intact, so a retry is one click.
-    toast.error(err instanceof Error ? err.message : fallback);
+    toast.error(actionErrorMessage(err, fallback));
   }
 
   function pickKind(kind: ChannelKind) {
@@ -1174,7 +1173,7 @@ export function ChannelPanel({
                   size="sm"
                   type="button"
                   onClick={requestBack}
-                  className="text-primary flex shrink-0 items-center gap-1 text-sm font-semibold hover:opacity-70"
+                  className="flex"
                 >
                   <ChevronLeft className="size-4" /> Back
                 </Button>
@@ -1186,7 +1185,7 @@ export function ChannelPanel({
                     variant="ghost"
                     size="icon"
                     aria-label="Close"
-                    className="ml-auto shrink-0"
+                    className="ml-auto"
                     onClick={requestClose}
                   >
                     <X className="size-5" />
@@ -1260,7 +1259,7 @@ export function ChannelPanel({
                 )}
                 <Button
                   loading={isPending}
-                  className="h-11 w-full rounded-xl font-semibold"
+                  className="w-full"
                   onClick={() => create(state.kind)}
                   disabled={isPending}
                 >
@@ -1277,7 +1276,7 @@ export function ChannelPanel({
             <div className="ui-modal-stack">
               <div className="ui-modal-header flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                  <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                     {canEdit ? "Edit escalation channel" : "Escalation channel"}
                   </p>
                   <h2 className="mt-1 text-2xl font-semibold break-words">
@@ -1288,7 +1287,6 @@ export function ChannelPanel({
                   {canEdit && (
                     <Button
                       loading={isPending}
-                      className="h-10 rounded-xl px-4 font-semibold"
                       onClick={saveAndClose}
                       disabled={isPending}
                     >
@@ -1423,8 +1421,8 @@ export function ChannelPanel({
                         {canEdit && (
                           <div className="mt-5 flex justify-end">
                             <Button
+                              size="sm"
                               variant="outline"
-                              className="h-9 px-4 font-semibold"
                               onClick={() => {
                                 const field = newFormField();
                                 patchChannel({ form: [...form, field] });

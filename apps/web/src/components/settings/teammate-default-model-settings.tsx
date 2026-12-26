@@ -6,6 +6,7 @@ import { Label } from "@agent-hub/ui";
 import { modelSelector, type Teammate } from "@agent-hub/core";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTeammateDefaultModelAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { EvaluationModelOption } from "@/lib/evaluation-models";
 import { toast } from "@/lib/toast";
 
@@ -30,11 +31,11 @@ export function TeammateDefaultModelSettings({ teammates, models }: {
       toast.show({ message: "Default model saved", state: "success" });
       router.refresh();
     } catch (error) {
-      toast.show({ message: error instanceof Error ? error.message : "Could not save the default model.", state: "error" });
+      toast.show({ message: actionErrorMessage(error, "Could not save the default model."), state: "error" });
     } finally { setSaving(false); }
   }
   return <section className="mt-4 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-lg font-medium">Teammate default model</h2>
+    <h2 className="text-base font-semibold">Teammate default model</h2>
 
     <div className="grid gap-4 md:grid-cols-2">
       <div className="space-y-1.5"><Label>Teammate</Label><Select value={teammateId} onValueChange={setTeammateId} disabled={saving || !teammates.length}>

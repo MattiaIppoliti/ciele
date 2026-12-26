@@ -9,6 +9,8 @@ The bootstrap script writes `deploy/.env`. Use `deploy/.env.example` as the curr
 
 Set `PUBLIC_URL` to the public application origin. Set `SUPABASE_PUBLIC_URL` to the browser-accessible database gateway origin.
 
+Use an `https` address for `SUPABASE_PUBLIC_URL` if you use [Branding](/organization/branding). Ciele leaves a logo out of an email when its address is not `https`.
+
 Rebuild the application after you change `SUPABASE_PUBLIC_URL`. The browser bundle contains this value at build time.
 
 ```bash
@@ -23,11 +25,44 @@ Do not change `JWT_SECRET`, `ANON_KEY`, or `SERVICE_ROLE_KEY` independently. The
 
 ## Accounts and email
 
-The first account becomes the Organization owner. Set `DISABLE_SIGNUP=true` after the required accounts exist.
+A self-hosted installation lets a person create an account at `/signup`. The sign-in page shows **Create account**. The first account creates the Organization and becomes its Owner.
 
-Without SMTP configuration, `MAILER_AUTOCONFIRM=true` confirms new accounts automatically.
+The stack sets `CIELE_SELF_HOSTED=1` on the application. This value opens account creation. Do not set it on an installation that must stay closed. Without this value, `/signup` shows no form.
+
+Set `DISABLE_SIGNUP=true` after the required accounts exist. The **Create account** link and the form go away. A person with an invitation for their address can still create an account from the invitation page.
+
+Without SMTP configuration, `MAILER_AUTOCONFIRM=true` confirms new accounts automatically. The application and the auth service read the same value.
+
+<Callout type="warn">
+With `MAILER_AUTOCONFIRM=true`, Ciele does not check who owns an address. A person who has an invitation link can create the account for the invited address and choose its password. Send each link only to its person.
+</Callout>
+
+After you set the `SMTP_*` values and a test message arrives, set `MAILER_AUTOCONFIRM=false`. Ciele then sends a message to the invited address, and the person chooses the password after they open the message.
+
+### Email from Flows and help desks
 
 Runtime email actions use `RESEND_API_KEY` and `EMAIL_FROM`. They report an unconfigured result when either value is absent.
+
+### Password recovery
+
+Password recovery sends an email. It works only after you set the `SMTP_*` values. Without them, the **Forgot password?** page accepts a request and no message arrives.
+
+The link in the message opens `/auth/confirm` on the address in `PUBLIC_URL`. Make sure that `PUBLIC_URL` is the address that people use in the browser.
+
+### Personal email addresses
+
+The database refuses a new account whose address is at a personal email provider, for example `gmail.com` or `outlook.com`. It accepts such an address in two cases:
+
+- The address has an invitation that has not expired, from any Organization on the installation.
+- The address is in the exception list.
+
+To add one address to the exception list, run this statement on the database. Write the address in lowercase letters.
+
+```sql
+insert into private.signup_email_exceptions (email) values ('person@gmail.com');
+```
+
+To accept all addresses, add `*` in place of an address.
 
 ## Model endpoints
 
@@ -54,6 +89,23 @@ A turn that gets no slot in the wait time does not run. The widget tells the Vis
 When a provider refuses a request because of its rate limit, the application tries the request again after a random delay. The widget shows the same message if all tries fail.
 
 The widget also limits each Visitor to 12 messages per minute. One network address can send 300 messages per minute to one Assistant. Many Visitors can share one address, for example on an office network.
+
+A message can have a maximum of 20,000 characters. Each Visitor can send 10 support requests in 10 minutes, and one network address can send 100 to one Assistant. Each Visitor can attach 15 files in 10 minutes, and one network address can attach 200 to one Assistant.
+
+The widget endpoints also limit the size of each request. These limits are fixed. The widget does not reach them in normal use. A request that is larger gets the HTTP status `413`, and the application does not process it.
+
+| Request | Maximum size |
+|---|---|
+| Chat message | 512 KB |
+| Proactive trigger | 16 KB |
+| Support request | 256 KB |
+| Feedback | 32 KB |
+| Attached file | 8 MB |
+| Voice recording | 4 MB |
+
+A support request form can have a maximum of 50 fields. One field can have a maximum of 20,000 characters, and all fields together 50,000 characters.
+
+If you use a reverse proxy, you can set its request size limit for `/api/widget/` to 9 MB. Then the proxy refuses a larger request before it reaches the application.
 
 The application reads the network address from the `X-Forwarded-For` header. By default, it uses the first address in the header. This is correct with no proxy and with the bundled TLS overlay, because Caddy removes the value that the client sent.
 

@@ -80,7 +80,6 @@ function CopyCodeButton({
       aria-label={copied ? "Code copied" : "Copy code"}
       onClick={onCopy}
       // The code is the thing being read; the control sits quiet beside it.
-      className="text-muted-foreground hover:text-foreground shrink-0"
     >
       <CopyFeedbackIcon copied={copied} className="size-4" />
     </Button>

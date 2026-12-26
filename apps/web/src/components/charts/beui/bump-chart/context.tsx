@@ -2,7 +2,7 @@
 // Vendored from beui, trimmed to what Ciele's callers use.
 
 import { createContext, useContext, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useHoverCapable } from "@/lib/hooks/use-hover-capable";
 import { buildBumpChart, type BumpSeries } from "./model";
 

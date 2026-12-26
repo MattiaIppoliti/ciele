@@ -5,8 +5,7 @@ import { StatusBadge as StatusPill, statusFromTone } from "@/components/spaceui/
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { formatDateTime } from "@/lib/format";
+import { usePathname, useRouter } from "next/navigation";
 import { useApplicationConnectedToast } from "@/components/knowledge/use-application-connected";
 import { IntegrationSettings } from "@/components/knowledge/integration-settings";
 import { SlackBotDialog } from "@/components/knowledge/slack-bot-dialog";
@@ -14,8 +13,9 @@ import type {
   ApplicationImport,
   ApplicationSyncRun,
   ApplicationProvider,
+  SelectedApplicationScope,
 } from "@agent-hub/core";
-import { applicationConnectionOwnerType } from "@agent-hub/core";
+import { MAX_SELECTED_SCOPES, applicationConnectionOwnerType, isSelectedScopeProvider } from "@agent-hub/core";
 import type { ApplicationScopeOption } from "@agent-hub/agent";
 import {
   AppWindow,
@@ -74,16 +74,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ingestionStarted } from "@/lib/ingestion-bus";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { countLabel } from "@/lib/pagination";
 import { copyToClipboard } from "@/lib/clipboard";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ApplicationOAuthAvailability } from "@/lib/application-oauth";
+import { APPLICATION_PROVIDER_SETUP } from "@/lib/application-provider-setup";
 import type { PublicApplicationConnection } from "@/lib/application-connections";
 import {
   APP_BRANDS,
   APP_BRAND_ORDER,
   AppBrandMark,
 } from "@/components/ui/app-brand";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
 
 interface ProviderDefinition {
   provider: ApplicationProvider;
@@ -91,7 +96,6 @@ interface ProviderDefinition {
    *  shot cannot drift apart on what a provider is called or looks like. */
   label: string;
   description: string;
-  auth: "oauth" | "configured_oauth";
 }
 
 const DESCRIPTIONS: Record<ApplicationProvider, string> = {
@@ -100,47 +104,109 @@ const DESCRIPTIONS: Record<ApplicationProvider, string> = {
   slack: "Import messages and threads from selected channels.",
   onedrive: "Import supported files from a drive or folder.",
   google_drive: "Import supported files from My Drive or a folder.",
+  sharepoint: "Import files and published pages from sites and libraries.",
+  confluence: "Import published pages and blog posts from selected spaces.",
+  notion: "Import selected pages and databases, with everything below them.",
+  zendesk: "Import public Help Center articles by category or section.",
+  microsoft_teams: "Import conversations from selected team channels.",
+  box: "Import supported files from selected folders.",
+  dropbox: "Import supported files from selected folders.",
+  jira: "Import issues and their public comments from selected projects.",
+  dynamics365: "Import published Customer Service knowledge articles.",
+  freshservice: "Import published solution articles from selected folders.",
+  sap_successfactors: "Import job postings, job classifications and competencies.",
+  sap_s4hana: "Import product descriptions and texts from selected groups.",
+  hubspot: "Import published blog posts and pages from selected domains.",
+  freshdesk: "Import published solution articles from selected folders.",
+  intercom: "Import published Help Center articles from selected collections.",
+  topdesk: "Import portal knowledge items in selected languages.",
+  zoho_desk: "Import published help center articles from selected categories.",
+  github: "Import documentation files from selected repositories.",
+  gitlab: "Import documentation and wiki pages from selected projects.",
+  guru: "Import verified cards from selected collections.",
   microsoft_mail: "Sends Human review requests from your mailbox; not a knowledge source.",
 };
-
-/** The two that authenticate against credentials an admin configured. */
-const CONFIGURED_OAUTH: ApplicationProvider[] = ["salesforce", "servicenow"];
 
 const PROVIDERS: ProviderDefinition[] = APP_BRAND_ORDER.map((provider) => ({
   provider,
   label: APP_BRANDS[provider].label,
   description: DESCRIPTIONS[provider],
-  auth: CONFIGURED_OAUTH.includes(provider) ? "configured_oauth" : "oauth",
 }));
 
 const PROVIDER_BY_ID = Object.fromEntries(
   PROVIDERS.map((definition) => [definition.provider, definition])
 ) as Record<ApplicationProvider, ProviderDefinition>;
 
-function when(value: string | null): string {
+function when(value: string | null, dates: Dates): string {
   if (!value) return "Never";
   // Same formatter as the rest of the Library: server and browser must agree
   // on the text or the row fails hydration.
-  return formatDateTime(value);
+  return dates.dateTime(value);
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "The operation failed.";
-}
-
-interface OAuthSetupForm {
-  connectionName: string;
-  baseUrl: string;
-  clientId: string;
-  clientSecret: string;
-}
-
-const EMPTY_OAUTH_SETUP: OAuthSetupForm = {
+const EMPTY_SETUP = {
   connectionName: "",
   baseUrl: "",
+  companyId: "",
+  username: "",
   clientId: "",
   clientSecret: "",
+  apiKey: "",
 };
+
+/** A credential the form never shows unless the person asks to see it. */
+function SecretField({
+  id,
+  label,
+  hint,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="space-y-2 p-5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="relative">
+        <Input
+          id={id}
+          type={visible ? "text" : "password"}
+          className="h-11 rounded-xl pr-11"
+          autoComplete="new-password"
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          required
+          disabled={disabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span className="absolute top-1/2 right-1 -translate-y-1/2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled}
+            aria-label={`${visible ? "Hide" : "Show"} ${label}`}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </Button>
+        </span>
+      </div>
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function OAuthSetupDialog({
   provider,
@@ -158,19 +224,18 @@ function OAuthSetupDialog({
   onClose: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [form, setForm] = useState(() => ({
-    ...EMPTY_OAUTH_SETUP,
+    ...EMPTY_SETUP,
     connectionName: initialName ?? "",
   }));
   const [isPending, startTransition] = useTransition();
-  const [secretVisible, setSecretVisible] = useState(false);
   const definition = provider ? PROVIDER_BY_ID[provider] : null;
-  const needsRegistration = definition?.auth === "configured_oauth";
-  const dirty =
-    form.connectionName !== (initialName ?? "") ||
-    form.baseUrl !== "" ||
-    form.clientId !== "" ||
-    form.clientSecret !== "";
+  const setup = provider ? APPLICATION_PROVIDER_SETUP[provider] : undefined;
+  const usesKey = setup?.some((field) => field.name === "apiKey") ?? false;
+  const dirty = Object.entries(form).some(
+    ([name, value]) => value !== (name === "connectionName" ? (initialName ?? "") : "")
+  );
   const { requestClose, confirmDeleteModal } = useDiscardGuard({
     open: provider !== null,
     dirty,
@@ -179,24 +244,42 @@ function OAuthSetupDialog({
     description: "This connection has not been set up yet.",
   });
 
-  const complete = needsRegistration
-    ? Boolean(
-        form.connectionName.trim() &&
-          form.clientId.trim() &&
-          form.clientSecret.trim() &&
-          form.baseUrl.trim(),
-      )
-    : configured;
+  const complete =
+    configured &&
+    (!setup ||
+      (Boolean(form.connectionName.trim()) &&
+        setup.every((field) => Boolean(form[field.name].trim()))));
+
+  /** An API key has no consent screen: the server checks it and answers. */
+  function submitApiKey() {
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/applications/connect/${provider}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...form, connectionId }),
+        });
+        const result = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (!response.ok) throw new Error(result?.error ?? "Could not connect. Try again.");
+        toast.success("Application connected.");
+        router.refresh();
+        onClose();
+      } catch (error) {
+        toast.error(actionErrorMessage(error, "Could not connect. Try again."));
+      }
+    });
+  }
 
   function submit() {
     if (!provider || isPending || !complete) return;
+    if (usesKey) return submitApiKey();
     const popup = window.open(
       "about:blank",
       "ciele-application-oauth",
       "popup,width=560,height=760",
     );
     if (!popup) {
-      if (!needsRegistration) {
+      if (!setup) {
         const params = new URLSearchParams({ returnTo: pathname });
         if (connectionId) params.set("connectionId", connectionId);
         window.location.assign(`/application-connect/${provider}?${params}`);
@@ -215,7 +298,7 @@ function OAuthSetupDialog({
             body: JSON.stringify({
               returnTo: pathname,
               connectionId,
-              ...(needsRegistration
+              ...(setup
                 ? {
                     connectionName: form.connectionName,
                     loginUrl: form.baseUrl,
@@ -243,7 +326,7 @@ function OAuthSetupDialog({
         onClose();
       } catch (error) {
         popup?.close();
-        toast.error(errorMessage(error));
+        toast.error(actionErrorMessage(error, "Could not start authorization. Try again."));
       }
     });
   }
@@ -271,7 +354,7 @@ function OAuthSetupDialog({
                 ) : null
               }
               title={
-                <DialogTitle className="text-lg">
+                <DialogTitle>
                   {connectionId ? "Reconnect" : "Connect"} {definition?.label}
                 </DialogTitle>
               }
@@ -293,10 +376,9 @@ function OAuthSetupDialog({
                       disabled={isPending}
                       onClick={() => {
                         setForm({
-                          ...EMPTY_OAUTH_SETUP,
+                          ...EMPTY_SETUP,
                           connectionName: initialName ?? "",
                         });
-                        setSecretVisible(false);
                       }}
                     >
                       Discard
@@ -304,7 +386,7 @@ function OAuthSetupDialog({
                   )}
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     disabled={isPending}
                     onClick={requestClose}
                   >
@@ -322,7 +404,7 @@ function OAuthSetupDialog({
                 </>
               }
             >
-              {needsRegistration ? (
+              {setup && configured ? (
                 <>
                   <div className="space-y-2 p-5">
                     <Label htmlFor="application-connection-name">
@@ -342,91 +424,50 @@ function OAuthSetupDialog({
                     />
 
                   </div>
-                  <div className="space-y-2 p-5">
-                    <Label htmlFor="application-base-url">Site address</Label>
-                    <Input
-                      id="application-base-url"
-                      className="h-11 rounded-xl"
-                      type="url"
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      required
-                      pattern="https://.+"
-                      disabled={isPending}
-                      aria-describedby="application-base-url-hint"
-                      value={form.baseUrl}
-                      onChange={(event) =>
-                        setForm({ ...form, baseUrl: event.target.value })
-                      }
-                      placeholder={
-                        provider === "salesforce"
-                          ? "https://login.salesforce.com"
-                          : "https://your-instance.service-now.com"
-                      }
-                    />
-                    <p
-                      id="application-base-url-hint"
-                      className="text-muted-foreground text-xs"
-                    >{provider === "salesforce" ? "login.salesforce.com, test.salesforce.com or your https:// My Domain URL." : "Your ServiceNow https:// instance URL."}</p>
-                  </div>
-                  <div className="space-y-2 p-5">
-                    <Label htmlFor="application-client-id">
-                      OAuth client ID
-                    </Label>
-                    <Input
-                      id="application-client-id"
-                      className="h-11 rounded-xl"
-                      spellCheck={false}
-                      autoComplete="off"
-                      required
-                      disabled={isPending}
-                      value={form.clientId}
-                      onChange={(event) =>
-                        setForm({ ...form, clientId: event.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2 p-5">
-                    <Label htmlFor="application-client-secret">
-                      OAuth client secret
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="application-client-secret"
-                        type={secretVisible ? "text" : "password"}
-                        className="h-11 rounded-xl pr-11"
-                        autoComplete="new-password"
-                        required
+                  {setup.map((field) =>
+                    field.secret ? (
+                      <SecretField
+                        key={field.name}
+                        id={`application-${field.name}`}
+                        label={field.label}
+                        hint={field.hint}
                         disabled={isPending}
-                        value={form.clientSecret}
-                        onChange={(event) =>
-                          setForm({ ...form, clientSecret: event.target.value })
-                        }
+                        value={form[field.name]}
+                        onChange={(value) => setForm({ ...form, [field.name]: value })}
                       />
-                      <span className="absolute top-1/2 right-1 -translate-y-1/2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
+                    ) : (
+                      <div key={field.name} className="space-y-2 p-5">
+                        <Label htmlFor={`application-${field.name}`}>{field.label}</Label>
+                        <Input
+                          id={`application-${field.name}`}
+                          className="h-11 rounded-xl"
+                          {...(field.name === "baseUrl"
+                            ? { type: "url", inputMode: "url" as const, pattern: "https://.+" }
+                            : {})}
+                          autoComplete="off"
+                          spellCheck={false}
+                          required
                           disabled={isPending}
-                          aria-label={
-                            secretVisible
-                              ? "Hide client secret"
-                              : "Show client secret"
+                          aria-describedby={
+                            field.hint ? `application-${field.name}-hint` : undefined
                           }
-                          onClick={() => setSecretVisible(!secretVisible)}
-                        >
-                          {secretVisible ? (
-                            <EyeOff className="size-4" />
-                          ) : (
-                            <Eye className="size-4" />
-                          )}
-                        </Button>
-                      </span>
-                    </div>
-
-                  </div>
+                          value={form[field.name]}
+                          onChange={(event) =>
+                            setForm({ ...form, [field.name]: event.target.value })
+                          }
+                          placeholder={field.placeholder}
+                        />
+                        {field.hint && (
+                          <p
+                            id={`application-${field.name}-hint`}
+                            className="text-muted-foreground text-xs"
+                          >
+                            {field.hint}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  )}
                 </>
               ) : (
                 <div className="space-y-3 p-5 text-sm">
@@ -457,12 +498,79 @@ function OAuthSetupDialog({
   );
 }
 
+/** The list every `scopeIds` provider picks from, searchable once it is long. */
+function ScopePicker({
+  scopes,
+  loading,
+  failed,
+  selected,
+  onToggle,
+}: {
+  scopes: ApplicationScopeOption[];
+  loading: boolean;
+  failed: boolean;
+  selected: Set<string>;
+  onToggle: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLocaleLowerCase();
+  const matching = scopes.filter((scope) => scope.label.toLocaleLowerCase().includes(needle));
+  return (
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="text-sm leading-none font-medium">
+        Content to import{selected.size > 0 ? ` (${selected.size} of ${MAX_SELECTED_SCOPES})` : ""}
+      </legend>
+      {scopes.length > 10 && (
+        <Input
+          type="search"
+          aria-label="Search content"
+          placeholder="Search"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      <div className="max-h-60 space-y-1 overflow-y-auto rounded-lg border p-2">
+        {loading && (
+          <p role="status" className="p-2 text-sm">
+            Loading content…
+          </p>
+        )}
+        {!loading && matching.length === 0 && (
+          <p className="text-muted-foreground p-2 text-sm">
+            {failed
+              ? "The list did not load. Close this dialog and open it again."
+              : scopes.length === 0
+              ? "This account has nothing to import. Check what it can open, then reopen this dialog."
+              : "No matches."}
+          </p>
+        )}
+        {matching.map((scope) => {
+          const checked = selected.has(scope.id);
+          return (
+            <label key={scope.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-sm">
+              <Checkbox
+                checked={checked}
+                disabled={!checked && selected.size >= MAX_SELECTED_SCOPES}
+                onCheckedChange={() => onToggle(scope.id)}
+              />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{scope.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 function providerConfigFields(
   provider: ApplicationProvider,
   config: Record<string, string>,
   setConfig: (next: Record<string, string>) => void,
+  stored: SelectedApplicationScope[],
   scopes: ApplicationScopeOption[],
   scopesLoading: boolean,
+  scopesFailed: boolean,
 ) {
   const update = (key: string, value: string) =>
     setConfig({ ...config, [key]: value });
@@ -475,6 +583,21 @@ function providerConfigFields(
     else ids.add(id);
     update(key, [...ids].join(","));
   };
+  if (isSelectedScopeProvider(provider)) {
+    // Scopes the account no longer lists stay visible, so they can be cleared.
+    const unlisted = stored
+      .filter((item) => !scopes.some((scope) => scope.id === item.id))
+      .map((item) => ({ ...item, label: `${item.label} (not listed now)`, parentId: null }));
+    return (
+      <ScopePicker
+        scopes={scopesLoading || scopesFailed ? [] : [...unlisted, ...scopes]}
+        loading={scopesLoading}
+        failed={scopesFailed}
+        selected={csvIds("scopeIds")}
+        onToggle={(id) => toggleCsv("scopeIds", id)}
+      />
+    );
+  }
   if (provider === "slack") {
     const selected = csvIds("channelIds");
     const channels = scopes.filter((scope) => scope.kind === "channel");
@@ -504,11 +627,10 @@ function providerConfigFields(
                   key={scope.id}
                   className="flex items-center gap-2 rounded px-2 py-1.5 text-sm"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={isSelected}
                     disabled={!isMember && !isSelected}
-                    onChange={() => toggleCsv("channelIds", scope.id)}
+                    onCheckedChange={() => toggleCsv("channelIds", scope.id)}
                   />
                   <span className="min-w-0 flex-1 truncate">{scope.label}</span>
                   {!isMember && (
@@ -646,10 +768,9 @@ function providerConfigFields(
                   key={scope.id}
                   className="flex items-center gap-2 rounded px-2 py-1.5 text-sm"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selected.has(scope.id)}
-                    onChange={() => toggleCsv("dataCategories", scope.id)}
+                    onCheckedChange={() => toggleCsv("dataCategories", scope.id)}
                   />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {scope.label}
@@ -682,10 +803,9 @@ function providerConfigFields(
             key={scope.id}
             className="flex items-center gap-2 rounded px-2 py-1.5 text-sm"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={selectedKnowledgeBases.has(scope.id)}
-              onChange={() => toggleCsv("knowledgeBaseIds", scope.id)}
+              onCheckedChange={() => toggleCsv("knowledgeBaseIds", scope.id)}
             />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {scope.label}
@@ -731,6 +851,7 @@ function ImportDialog({
   });
   const [scopes, setScopes] = useState<ApplicationScopeOption[]>([]);
   const [scopesLoading, setScopesLoading] = useState(connection !== null);
+  const [scopesFailed, setScopesFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
   // A flag rather than a diff against the opening values: the Salesforce
   // language is filled in by discovery, and that is not the reader's edit.
@@ -781,7 +902,9 @@ function ImportDialog({
         }
       })
       .catch((error) => {
-        if (!cancelled) toast.error(errorMessage(error));
+        if (cancelled) return;
+        setScopesFailed(true);
+        toast.error(actionErrorMessage(error, "Could not load the content of this Application."));
       })
       .finally(() => {
         if (!cancelled) setScopesLoading(false);
@@ -794,6 +917,9 @@ function ImportDialog({
   function submit() {
     if (!connection) return;
     const normalizedConfig: Record<string, unknown> = { ...config };
+    if (isSelectedScopeProvider(connection.provider)) {
+      normalizedConfig.scopeIds = (config.scopeIds ?? "").split(",").filter(Boolean);
+    }
     if (connection.provider === "slack") {
       normalizedConfig.channelIds = (config.channelIds ?? "")
         .split(",")
@@ -838,7 +964,9 @@ function ImportDialog({
         }
         onClose();
       } catch (error) {
-        toast.error(errorMessage(error));
+        toast.error(
+          actionErrorMessage(error, editingImport ? "Could not update the import." : "Could not create the import.")
+        );
       }
     });
   }
@@ -875,8 +1003,10 @@ function ImportDialog({
                 connection.provider,
                 config,
                 editConfig,
+                (editingImport?.config.selectedScopes ?? []) as SelectedApplicationScope[],
                 scopes,
                 scopesLoading,
+                scopesFailed,
               )}
             <div className="space-y-2">
               <Label>Synchronization</Label>
@@ -906,11 +1036,10 @@ function ImportDialog({
                       key={assistant.id}
                       className="hover:bg-muted flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm"
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
                         disabled={assistant.id === contextAssistantId}
-                        onChange={() => {
+                        onCheckedChange={() => {
                           setTouched(true);
                           setAssistantIds(
                             checked
@@ -933,7 +1062,7 @@ function ImportDialog({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={requestClose}>
+            <Button type="button" variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button
@@ -975,6 +1104,8 @@ const IMPORT_COLUMNS: TableColumnLayout[] = [
 function importScopeSummary(item: ApplicationImport): string {
   const config = item.config;
   const selected =
+    (Array.isArray(config.selectedScopes) &&
+      (config.selectedScopes as SelectedApplicationScope[]).map((scope) => scope.label)) ||
     (Array.isArray(config.channelIds) && config.channelIds) ||
     (Array.isArray(config.knowledgeBaseIds) && config.knowledgeBaseIds) ||
     (Array.isArray(config.dataCategories) && config.dataCategories) ||
@@ -1011,6 +1142,7 @@ export function ApplicationKnowledgePanel({
     { lastRun: ApplicationSyncRun | null; sourceCount: number }
   >;
 }) {
+  const dates = useDates();
   // The OAuth setup dialog: which provider, and the connection being
   // reconnected when it is not a new one.
   const [oauth, setOauth] = useState<{
@@ -1069,6 +1201,7 @@ export function ApplicationKnowledgePanel({
   function run(
     operation: () => Promise<void>,
     success: string,
+    failed: string,
     startsIngestion = false,
     control: string | null = null
   ) {
@@ -1079,7 +1212,7 @@ export function ApplicationKnowledgePanel({
         if (startsIngestion) ingestionStarted();
         toast.success(success);
       } catch (error) {
-        toast.error(errorMessage(error));
+        toast.error(actionErrorMessage(error, failed));
       } finally {
         setRowPending(null);
       }
@@ -1091,7 +1224,7 @@ export function ApplicationKnowledgePanel({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">Applications</h2>
+        <h2 className="text-base font-semibold">Applications</h2>
 
       </div>
 
@@ -1165,7 +1298,7 @@ export function ApplicationKnowledgePanel({
                             ? connection.scopes.join(", ")
                             : "No scopes reported"}
                           {connection.lastConnectedAt
-                            ? ` · Validated ${when(connection.lastConnectedAt)}`
+                            ? ` · Validated ${when(connection.lastConnectedAt, dates)}`
                             : ""}
                         </span>
                       </span>
@@ -1228,7 +1361,7 @@ export function ApplicationKnowledgePanel({
                                       },
                                     });
                                   } catch (error) {
-                                    toast.error(errorMessage(error));
+                                    toast.error(actionErrorMessage(error, "Could not check what this connection feeds."));
                                   }
                                 })
                               }
@@ -1267,7 +1400,7 @@ export function ApplicationKnowledgePanel({
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <h3 className="font-semibold">Configured imports</h3>
+          <h3 className="text-sm font-medium">Configured imports</h3>
           <Badge variant="secondary">
             <RollingNumber value={visibleImports.length} />
           </Badge>
@@ -1316,7 +1449,8 @@ export function ApplicationKnowledgePanel({
                   const toggleEnabled = () =>
                     run(
                       () => setApplicationImportEnabledAction(item.id, !item.enabled),
-                      item.enabled ? "Import paused." : "Import resumed."
+                      item.enabled ? "Import paused." : "Import resumed.",
+                      item.enabled ? "Could not pause the import." : "Could not resume the import."
                     );
                   // The toast only says the run was accepted; the activity
                   // card follows it from here on.
@@ -1324,6 +1458,7 @@ export function ApplicationKnowledgePanel({
                     run(
                       () => syncApplicationImportNowAction(item.id),
                       "Synchronization queued.",
+                      "Could not queue the synchronization.",
                       true
                     );
                   const deleteImport = () =>
@@ -1345,7 +1480,8 @@ export function ApplicationKnowledgePanel({
                                 item.id,
                                 item.assistantIds.filter((id) => id !== contextAssistantId)
                               ),
-                            "Import unlinked from this Assistant."
+                            "Import unlinked from this Assistant.",
+                            "Could not unlink the import."
                           )
                       : null;
                   const syncing = item.status === "syncing";
@@ -1438,7 +1574,7 @@ export function ApplicationKnowledgePanel({
                           />
                           {item.enabled && item.nextSyncAt && (
                             <span className="text-muted-foreground block text-xs">
-                              Next: {when(item.nextSyncAt)}
+                              Next: {when(item.nextSyncAt, dates)}
                             </span>
                           )}
                           {lastRun?.skippedReasons.length ? (
@@ -1470,7 +1606,7 @@ export function ApplicationKnowledgePanel({
                           {lastRun ? <RollingNumber value={lastRun.failed} /> : "—"}
                         </TableCell>
                         <TableCell className="text-muted-foreground align-top whitespace-nowrap">
-                          <RollInText text={when(item.lastSyncedAt)} />
+                          <RollInText text={when(item.lastSyncedAt, dates)} />
                         </TableCell>
                         <TableCell className="align-top text-right">
                           {canEdit && (
@@ -1510,7 +1646,7 @@ export function ApplicationKnowledgePanel({
 
       {contextAssistantId && availableImports.length > 0 && (
         <section className="space-y-3">
-          <h3 className="font-semibold">Available organization imports</h3>
+          <h3 className="text-sm font-medium">Available organization imports</h3>
           <div className="grid gap-2 md:grid-cols-2">
             {availableImports.map((item) => (
               <div
@@ -1541,6 +1677,7 @@ export function ApplicationKnowledgePanel({
                             contextAssistantId,
                           ]),
                         "Import linked to this Assistant.",
+                        "Could not link the import.",
                         false,
                         `link:${item.id}`
                       )

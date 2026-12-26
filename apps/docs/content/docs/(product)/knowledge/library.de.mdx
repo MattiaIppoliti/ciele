@@ -7,7 +7,7 @@ description: Verwalten Sie die Quellen der Organisation und wählen Sie aus, wel
 aufgelistet, die der Organisation gehören – über alle Assistants hinweg. Öffnen
 Sie es über die Hauptnavigation.
 
-Ein Assistant durchsucht eine Source nur, wenn eine Verknüpfung die beiden
+Ein Assistant durchsucht eine Source nur dann, wenn eine Verknüpfung die beiden
 verbindet. In der Library erstellen und ändern Sie diese Verknüpfungen.
 
 ## Registerkarten
@@ -20,8 +20,8 @@ verbindet. In der Library erstellen und ändern Sie diese Verknüpfungen.
 | FAQs | Kuratierte Frage-Antwort-Paare. |
 
 Jede Registerkarte zeigt einen Statuspunkt an. Der Punkt zeigt den schlechtesten
-Status in der Registerkarte an. Ein Fehler hat Vorrang vor Processing, und
-Processing hat Vorrang vor Ready.
+Status in der Registerkarte an. Ein Fehler hat Vorrang vor dem Status
+„Processing“, und „Processing“ hat Vorrang vor dem Status „Ready“.
 
 ## Statusspalte
 
@@ -36,7 +36,7 @@ Source einen von drei Werten an:
 
 ## Eine Source suchen
 
-Verwenden Sie das Suchfeld für den Namen der Quelle. Verwenden Sie die Filter,
+Verwenden Sie das Suchfeld für den Namen der Source. Verwenden Sie die Filter,
 um die Liste nach Status oder nach verknüpftem Assistant einzuschränken. Jeder
 Filter wird in der Seitenadresse gespeichert, sodass Sie die gefilterte Ansicht
 teilen können.
@@ -44,9 +44,9 @@ teilen können.
 ## Eine Spalte sortieren und filtern
 
 Wählen Sie eine Spaltenüberschrift aus. Es öffnet sich ein Menü mit den
-Sortierrichtungen für diese Spalte sowie – falls vorhanden – mit ihrem Filter.
-Eine sortierte Spalte zeigt einen Pfeil an. Eine gefilterte Spalte zeigt einen
-Punkt an.
+Sortierrichtungen für diese Spalte sowie – falls vorhanden – deren Filter. Eine
+sortierte Spalte zeigt einen Pfeil an. Eine gefilterte Spalte zeigt einen Punkt
+an.
 
 | Table | Sort | Filter |
 | --- | --- | --- |
@@ -56,32 +56,32 @@ Punkt an.
 
 Die Library und die Documents einer Source enthalten mehr Zeilen, als auf eine
 Seite passen. Ciele sortiert sie in der Datenbank, sodass die Reihenfolge alle
-Zeilen umfasst und nicht nur die Seite, die Sie gerade sehen. Die Auswahl
-befindet sich in der Seitenadresse, und Sie können sie teilen.
+Zeilen umfasst und nicht nur die Seite, die Sie gerade sehen. Die Auswahl ist in
+der Seitenadresse enthalten, und Sie können sie teilen.
 
 ## Das Zeilenmenü
 
 Klicken Sie mit der zweiten Maustaste auf eine Zeile. Es öffnet sich ein Menü
-mit den Aktionen für diese Zeile. Es enthält dieselben Aktionen wie die
-Steuerelemente am Ende der Zeile, jedoch an einer Stelle, die Sie erreichen
-können, ohne seitwärts zu scrollen.
+mit den Aktionen für diese Zeile. Es bietet dieselben Aktionen wie die
+Steuerelemente am Ende der Zeile – an einer Stelle, die Sie erreichen können,
+ohne seitwärts zu scrollen.
 
 | Table | Actions |
 | --- | --- |
-| A Library tab | Open, Copy ID, Manage linked assistants, Extract memories, Delete. Bei Dateien stehen außerdem Manage direct access und Download original zur Verfügung. Bei FAQs steht außerdem Edit FAQ zur Verfügung. |
+| Registerkarte „Library“ | Open, Copy ID, Manage linked assistants, Extract memories, Delete. Bei Dateien stehen außerdem Manage direct access und Download original zur Verfügung. Bei FAQs steht außerdem Edit FAQ zur Verfügung. |
 | The Documents of a Source | Open, Copy ID, Exclude from retrieval oder Restore. |
-| Assistant **Knowledge** | Open Documents, Copy ID, Re-crawl, Edit, Remove. Für FAQs stehen die Optionen Edit FAQ, Copy answer und Delete FAQ zur Verfügung. |
+| Assistant **Knowledge** | Open documents, Copy ID, Re-crawl, Edit, Remove. FAQs bieten die Optionen Edit FAQ, Copy answer und Delete FAQ. |
 | Die Memories eines Dokuments | Open memory, Copy text, Forget oder Restore. |
 
-Klicken Sie mit der rechten Maustaste auf eine Spaltenüberschrift, um nach
-derselben Spalte zu sortieren und zu filtern. Die Überschrift selbst öffnet
-sich, mit **Reset column width** darunter.
+Klicken Sie mit der rechten Maustaste auf eine Spaltenüberschrift, um die
+gleiche Sortierung und Filterung anzuwenden. Die Überschrift selbst öffnet sich,
+mit **Reset column width** darunter.
 
 ## Spaltenbreite ändern
 
 Ziehen Sie die Linie zwischen zwei Spaltenüberschriften. Doppelklicken Sie auf
 diese Linie, um die Spalte wieder auf ihre ursprüngliche Breite zurückzusetzen.
-Jeder Browser speichert für jede Tabelle eigene Spaltenbreiten.
+Jeder Browser speichert für jede Tabelle seine eigenen Spaltenbreiten.
 
 ## Eine Zeile öffnen
 
@@ -103,13 +103,13 @@ sehen die Spalte. Viewers sehen sie nicht.
    um die Auswahl aufzuheben.
 
 Die Auswahl umfasst nur die Zeilen auf der aktuellen Seite. Ein Seitenwechsel,
-eine Suche oder eine Änderung des Filters führt dazu, dass die Zeilen, die die
-Tabelle verlassen, verworfen werden.
+eine Suche oder eine Änderung des Filters entfernt die Zeilen, die die Tabelle
+verlassen.
 
 | Table | Verfügbare Aktionen |
 | --- | --- |
-| Die Registerkarte „Library“ | **Delete**, für jede Quelle und jeden verknüpften Assistant. |
-| Assistant **Knowledge**, Websites and Documents | **Remove**. Die Bestätigung bietet die Möglichkeit, das Element aus diesem Assistant zu entfernen oder es für die gesamte Organization zu löschen. |
+| Die Registerkarte „Library“ | **Delete**, für jede Quelle und jeden verknüpften Assistenten. |
+| Assistant **Knowledge**, Websites und Documents | **Remove**. Die Bestätigung bietet die Möglichkeit, das Element aus diesem Assistant zu entfernen oder es für die gesamte Organization zu löschen. |
 | Assistant **Knowledge**, FAQs | **Delete**. Die Aktion wird zu **Remove**, wenn ein anderer Assistant ebenfalls eine der ausgewählten FAQs verwendet. Die Bestätigung bietet dann die Möglichkeit, die Aktion aus diesem Assistant zu entfernen oder sie für die gesamte Organization zu löschen. |
 | Die Dokumente einer Quelle | **Exclude from retrieval** und **Restore**. |
 | Die Memories eines Dokuments | **Forget**. |
@@ -122,21 +122,21 @@ Content öffnet dieselbe Seite.
 
 | Column | Contents |
 | --- | --- |
-| Document | Der Titel des Dokuments, mit seiner Adresse oder seinem Pfad darunter. |
+| Document | Der Titel des Dokuments, darunter seine Adresse oder sein Pfad. |
 | Memories | Die Anzahl der Memories aus diesem Dokument. |
 | Status | Ready, Excluded oder Pending. |
 | Updated | Zeitpunkt, zu dem Ciele dieses Dokument zuletzt gespeichert hat. Wählen Sie die Spalte aus, um die Reihenfolge zu ändern. |
 
 **Pending** bedeutet, dass Ciele das Dokument gespeichert, aber nicht indexiert
-hat. Ein Pending Document ist für die Suche im Knowledge nicht verfügbar.
-**Excluded** bedeutet, dass ein Administrator das Document aus dem Suchindex
-ausgeschlossen hat.
+hat. Ein Dokument mit dem Status „Pending“ steht für die Wissenssuche nicht zur
+Verfügung. **Excluded** bedeutet, dass ein Administrator das Dokument aus dem
+Suchindex ausgeschlossen hat.
 
-Die Seite zeigt jeweils 50 Dokumente an. Verwenden Sie die Seitensteuerelemente
-unterhalb der Tabelle, um zu den anderen Dokumenten zu gelangen. Mit der
-Schaltfläche „Zurück“ im Browser kehren Sie zur Registerkarte „Library“ zurück.
-Wenn Sie ein Dokument öffnen und zurückgehen, zeigt die Tabelle dieselbe Seite
-in derselben Reihenfolge an.
+Die Seite zeigt jeweils 50 Dokumente an. Verwenden Sie die Seitenelemente unter
+der Tabelle, um zu den anderen Dokumenten zu gelangen. Über die Schaltfläche
+„Zurück“ im Browser kehren Sie zur Registerkarte „Library“ zurück. Wenn Sie ein
+Dokument öffnen und zurückgehen, zeigt die Tabelle dieselbe Seite in derselben
+Reihenfolge an.
 
 Editoren sehen oben rechts auf der Seite ein Menü. **Re-crawl now** startet ein
 neues Crawling einer Website. **Delete** entfernt die Quelle für alle
@@ -170,50 +170,51 @@ Die Spalte **Details** auf der rechten Seite enthält drei Gruppen. **Source**
 benennt die Collection, die Source und die Art und Weise, wie das Document
 eingegangen ist. **Identity** enthält den Document-Identifier, seinen Pfad und
 seinen Typ. **Activity** enthält die Speicherzeit, die Anzahl der Chunks und die
-Steuerung des Ausschlusses.
+Exclusion Control.
 
 **Excluded from retrieval** hält das Dokument aus dem Suchindex heraus. Ein
 Editor kann es ändern. Ein Viewer sieht nur den Status. Wenn Sie ein Dokument
 ausschließen, löscht Ciele dessen Chunks. Wenn Sie es wieder aufnehmen,
-indiziert Ciele das Dokument erneut.
+indexiert Ciele das Dokument erneut.
 
 Die Karte unter Details zeigt eine **Summary** des Dokuments an. Ciele erstellt
 die Zusammenfassung, wenn ein Mitglied das Dokument zum ersten Mal öffnet. Ciele
 bewahrt sie für alle späteren Leser auf. Ein erneutes Crawling, bei dem die
-Seite geändert wird, entfernt die Summary. Der nächste Leser erhält eine neue.
+Seite geändert wird, entfernt die Summary. Der nächste Leser erhält eine neue
+Zusammenfassung.
 
 Die Karte zeigt stattdessen ein **Excerpt**, wenn keine Summary vorhanden ist.
-Ein Excerpt ist der Anfang des Content. Ciele zeigt einen Excerpt an, wenn die
+Ein Excerpt ist der Beginn des Contents. Ciele zeigt einen Excerpt an, wenn die
 Organisation keine Provider-Verbindung hat und wenn die Erstellung des Summary
 fehlgeschlagen ist. Da Ciele eine Zusammenfassung nur beim ersten Öffnen
 erstellt, haben die meisten Dokumente keine Zusammenfassung.
 
 Die Registerkarte **Chunks** zeigt die Teile des Dokuments an, die im Suchindex
 enthalten sind. Ciele gleicht eine Frage mit diesen Teilen ab, sodass sie Ihnen
-mitteilen, warum ein Assistant dieses Dokument verwendet hat. Jede Karte hat
-ihre Nummer und den Anfang ihres Texts. Wählen Sie eine Karte aus, um den
-gesamten Text zu lesen. Das Dialogfeld enthält Pfeile für den vorherigen und den
-nächsten Abschnitt, die Anzahl der Wörter sowie ein Steuerelement zum Kopieren.
-Verwenden Sie das Suchfeld, um ein Wort in den Teilen auf der Seite zu finden.
-Ciele zeigt jeweils 50 Teile gleichzeitig an.
+erklären, warum ein Assistant dieses Dokument verwendet hat. Jede Karte hat ihre
+Nummer und den Anfang ihres Texts. Wählen Sie eine Karte aus, um den gesamten
+Text zu lesen. Das Dialogfeld enthält Pfeile für den vorherigen und den nächsten
+Abschnitt, die Anzahl der Wörter sowie ein Steuerelement zum Kopieren. Verwenden
+Sie das Suchfeld, um ein Wort in den Teilen auf der Seite zu finden. Ciele zeigt
+jeweils 50 Teile gleichzeitig an.
 
-## Memories
+## Erinnerungen
 
 Ciele liest jedes Dokument und speichert die darin enthaltenen dauerhaften
-Fakten. Eine Erinnerung ist ein Satz zusammen mit dem Teil des Dokuments, der
-ihn stützt. Verwenden Sie Memories, um zu sehen, was ein Assistant von einer
-Seite gelernt hat, ohne die gesamte Seite lesen zu müssen.
+Fakten. Eine Memory ist ein Satz zusammen mit dem Teil des Dokuments, der ihn
+belegt. Verwenden Sie Memories, um zu sehen, was ein Assistant von einer Seite
+gelernt hat, ohne die gesamte Seite lesen zu müssen.
 
-Ciele extrahiert nach dem Einlesen im Hintergrund Memories. Das Document steht
-bereits vor dem Ende der Extraktion für die Suche nach Wissen zur Verfügung.
-Jedes Document speichert maximal 20 Memories.
+Ciele extrahiert nach der Ingestion im Hintergrund Memories. Das Document steht
+für die Suche nach Wissen zur Verfügung, bevor die Extraktion endet. Jedes
+Document speichert maximal 20 Memories.
 
 | Bedingung | Ergebnis |
 | --- | --- |
-| Die Organisation hat keine Provider-Verbindung | Ciele extrahiert keine Memories und zeigt keine Benachrichtigung an. |
+| Die Organisation hat keine Provider-Verbindung | Ciele extrahiert keine Memories und zeigt keine Warnmeldung an. |
 | Ein erneutes Crawlen ändert die Seite nicht | Ciele behält die Memories und stellt keine neue Anfrage. |
 | Ein erneutes Crawling ändert die Seite | Ciele führt erneut eine Extraktion durch. Eine Tatsache, die auf der Seite erneut genannt wird, behält ihren Status bei. |
-| Die Extraktion schlägt fehl | Ciele zeigt eine Warnung für die Source an. Die Warnmeldung wird beim nächsten erfolgreichen Vorgang zurückgesetzt. |
+| Die Extraktion schlägt fehl | Ciele zeigt eine Warnung für die Source an. Die Warnung wird beim nächsten erfolgreichen Vorgang zurückgesetzt. |
 
 Ciele lehnt einen Fakt ab, wenn der ihn belegende Text nicht im Dokument
 enthalten ist. Dadurch werden erfundene Fakten entfernt, bevor sie zu
@@ -225,23 +226,23 @@ Crawl, der es ändert. Die Seite „Usage“ zeigt diese Arbeit an.
 ### Wissen aus der Zeit vor dieser Funktion
 
 Ciele extrahiert Memories beim Ingest. Eine Quelle, die Ciele vor Einführung
-dieser Funktion gecrawlt hat, hat keine Memories. Beim nächsten Crawl dieser
-Quelle werden sie extrahiert. Die Registerkarte Memories jedes seiner Dokumente
-zeigt Ihnen an, welche der folgenden Angaben zutrifft:
+dieser Funktion gecrawlt hat, verfügt über keine Memories. Beim nächsten Crawl
+dieser Quelle werden sie extrahiert. Die Registerkarte „Memories“ jedes seiner
+Dokumente zeigt Ihnen an, welche der folgenden Optionen zutrifft:
 
 | Auf der Registerkarte steht | Bedeutung |
 | --- | --- |
 | Memories benötigen eine Provider Connection | Verbinden Sie ein Modell unter Settings, AI. |
 | No memories yet | Bisher hat nichts aus diesem Dokument extrahiert. Beim nächsten Crawl geschieht dies, oder ein Editor wählt **Extract memories** aus. |
-| Extracting | Ein Job wird ausgeführt. Die Zeile zeigt an, wie viele Dokumente der Source noch in der Warteschlange sind, und sie aktualisiert sich automatisch. |
+| Extracting | Ein Job wird ausgeführt. Die Zeile zeigt an, wie viele Dokumente der Quelle noch in der Warteschlange sind, und sie aktualisiert sich automatisch. |
 | Extraction failed | Siehe die Warnung für die Source. |
 
-Um Memories vor dem nächsten Crawl abzurufen, wählen Sie **Extract memories**.
-Das Steuerelement befindet sich auf der Seite Documents der Source und in der
-Zeile Library. Eine Person mit der Rolle Editor oder einer höheren Rolle kann es
-verwenden. Ciele stellt nur die Dokumente in die Warteschlange, die dies
+Um Memories vor dem nächsten Crawl abzurufen, wählen Sie **Extract memories**
+aus. Das Steuerelement befindet sich auf der Seite Documents der Source und in
+der Zeile Library. Eine Person mit der Rolle Editor oder einer höheren Rolle
+kann es verwenden. Ciele stellt nur die Dokumente in die Warteschlange, die dies
 benötigen, und teilt Ihnen mit, wie viele es sind. Eine zweite Auswahl während
-der laufenden Verarbeitung führt zu keiner weiteren Aufnahme in die
+der laufenden Bearbeitung führt zu keiner weiteren Aufnahme in die
 Warteschlange.
 
 **Cost**: jeweils dieselbe einzige Anfrage an ein kleines Modell für jedes in
@@ -252,18 +253,18 @@ einen Crawl keine Extraktion für Ihre Organisation.
 
 Die Registerkarte **Memories** eines Dokuments listet dessen Memories auf. Die
 Bezeichnung der Registerkarte zeigt die Anzahl der aktiven Memories an. Die
-Tabelle „Documents“ zeigt in der Spalte „Memories“ dieselbe Anzahl an.
+Tabelle „Documents“ zeigt dieselbe Zahl in der Spalte „Memories“ an.
 
-Wählen Sie eine Zeile aus, um den Speicher zu öffnen. Das Dialogfeld zeigt den
-Satz, seine Bezeichner und die Anzahl der Stellen, an denen die Seite die
-Tatsache genannt hat. Der Abschnitt **Evidence** enthält den Text aus dem
-Dokument, der den Satz stützt. Wählen Sie **Open chunk** aus, um den Teil des
-Suchindex anzuzeigen, der ihn enthält.
+Wählen Sie eine Zeile aus, um den Speicherinhalt zu öffnen. Das Dialogfeld zeigt
+den Satz, seine Bezeichner und die Anzahl der Stellen, an denen die Seite die
+Information genannt hat. Der Abschnitt **Evidence** enthält den Text aus dem
+Dokument, der den Satz untermauert. Wählen Sie **Open chunk** aus, um den Teil
+des Suchindex anzuzeigen, der ihn enthält.
 
 ### Eine Erinnerung vergessen
 
-Ein Editor kann eine Erinnerung **vergessen**, optional mit einer Begründung.
-Ein Viewer sieht die Erinnerung und hat keine Steuerungsmöglichkeiten.
+Ein Editor kann eine Erinnerung **vergessen**, optional mit Angabe eines
+Grundes. Ein Viewer sieht die Erinnerung und hat keine Steuerungsmöglichkeiten.
 
 „Forget“ ist ein Status, keine Löschung:
 
@@ -280,7 +281,7 @@ als vergessen.
 
 ## Verknüpfte Assistenten
 
-Die Spalte **Linked assistants** benennt jeden Assistenten, der aus der Source
+Die Spalte **Linked assistants** nennt jeden Assistenten, der aus der Source
 antwortet.
 
 1. Öffnen Sie das Menü der Source-Zeile.
@@ -297,10 +298,10 @@ verbleiben in der Organization.
 **Direct access** gilt für Datei-Sources. Wenn diese Option für einen Link
 aktiviert ist, kann der Assistant dem Visitor die Originaldatei zusammen mit der
 Quellenangabe bereitstellen. Wenn diese Option deaktiviert ist, zitiert der
-Assistent die Datei, stellt sie aber nicht bereit.
+Assistent die Datei, übergibt sie aber nicht.
 
 Direct access ist eine Eigenschaft eines einzelnen Links. Legen Sie es pro
-Assistant fest, nicht pro Source. Standardmäßig ist die Option deaktiviert.
+Assistant fest, nicht pro Source. Standardmäßig ist die Einstellung deaktiviert.
 
 ## Eine Quelle aus der Bibliothek hinzufügen
 
@@ -317,10 +318,10 @@ In einer nicht verknüpften Source wird nichts durchsucht.
 
 Die Library und der Assistant Editor bieten zwei unterschiedliche Operationen.
 
-| Operation | Auswirkung |
+| Operation | Wirkung |
 | --- | --- |
-| Remove from this Assistant | Löscht eine Verknüpfung. Andere Assistants behalten die Source bei. |
-| Delete | Löscht die Quelle und ihre Dokumente für jeden verknüpften Assistant. |
+| Remove from this Assistant | Löscht eine Verknüpfung. Andere Assistants behalten die Source. |
+| Delete | Löscht die Source und ihre Documents für jeden verknüpften Assistant. |
 
 Wenn eine Source mit mehr als einem Assistant verknüpft ist, bietet der
 Assistant Editor zunächst die Option zum Entfernen an. In der Löschbestätigung
@@ -330,42 +331,43 @@ Wenn nur ein Assistant verknüpft ist, löscht der Editor die Source direkt.
 
 ## Gemeinsames Wissen im Assistant Editor
 
-Im Abschnitt Assistant **Knowledge** werden die Sources aufgeführt, die diesem
-Assistant hinzugefügt wurden. Ein darunter liegendes **Shared knowledge**-Panel
-listet die aus der Library verknüpften Organization Sources auf.
+Im Abschnitt Assistant **Knowledge** werden die diesem Assistant hinzugefügten
+Sources aufgelistet. Ein darunter befindliches **Shared knowledge**-Panel listet
+die aus der Library verknüpften Organization Sources auf.
 
-Zusammen bilden die beiden Listen die vollständige Suchreichweite des
-Assistants. Verwenden Sie **Open in Library**, um einen Link oder dessen Direct
-Access zu ändern.
+Zusammen bilden die beiden Listen die gesamte Suchreichweite des Assistants.
+Verwenden Sie **Open in Library**, um einen Link oder dessen Direct Access zu
+ändern.
 
 
 ## Ein Dokument prüfen
 
 Öffnen Sie eine Source und anschließend ein Document. Ein Editor kann **Mark as
-reviewed** auswählen. Bei der Review werden das Member und der Zeitpunkt
-erfasst. Wählen Sie **Remove my review** aus, um nur Ihre eigene Review zu
-entfernen. Die Dokumentenliste zeigt jede Trust-Stufe an. Verwenden Sie den
+reviewed** auswählen. Bei der Überprüfung werden das Member und der Zeitpunkt
+erfasst. Wählen Sie **Remove my review** aus, um nur Ihre eigene Bewertung zu
+entfernen. Die Dokumentliste zeigt jede Trust-Stufe an. Verwenden Sie den
 Filter, um geprüfte oder nicht verifizierte Dokumente zu finden.
 
 Eine Review gilt für den aktuellen Text. Eine Bearbeitung einer FAQ-Frage oder
 -Antwort löscht deren Reviews. Bei einem Website-Crawl oder einer
 Anwendungssynchronisierung bleiben Reviews erhalten, wenn der Textkörper
-identisch bleibt. Eine Änderung des Textkörpers löscht sie. Diese Labels helfen
-Mitgliedern, ihr Wissen zu überprüfen. Sie ändern die Abrufergebnisse nicht.
-Teammitglieder können Dokumente nicht für ein Mitglied als „reviewed“ markieren.
+unverändert bleibt. Eine Änderung des Textkörpers löscht sie. Diese Labels
+helfen Mitgliedern, ihr Wissen zu überprüfen. Sie ändern die Abrufergebnisse
+nicht. Teammitglieder können Dokumente nicht für ein Mitglied als „reviewed“
+markieren.
 
-## Verlauf der FAQs und Wiederherstellung
+## FAQ-Verlauf und Wiederherstellung
 
 Öffnen Sie einen FAQ-Editor und wählen Sie **History** aus. Jede Version zeigt
-ihren Autor, den Zeitpunkt, die Frage und die vollständige Antwort an. Die Liste
+ihren Author, die Time, die Question und die vollständige Answer an. Die Liste
 speichert die 50 letzten Versionen, wobei die neueste zuerst angezeigt wird.
 Wählen Sie **Restore** aus und bestätigen Sie, um diesen Text zu speichern. Der
 aktuelle Text wird zu einem weiteren Eintrag im History-Verlauf. Restore
-aktualisiert den Suchindex und löscht die Reviews. Durch das Löschen der FAQ
-wird auch deren History gelöscht. Mitglieder können History lesen, aber einzelne
-Einträge weder umschreiben noch löschen.
+aktualisiert den Suchindex und löscht die Reviews. Wenn Sie den FAQ-Eintrag
+löschen, wird auch dessen History gelöscht. Mitglieder können History lesen,
+aber einzelne Einträge weder umschreiben noch löschen.
 
-## Überprüfen Sie FAQ-Duplikate
+## FAQ-Duplikate prüfen
 
 Geben Sie in **New FAQ** die Frage ein und wählen Sie **Check for duplicates**
 aus. Die Prüfung zeigt bis zu drei ähnliche FAQs aus derselben Collection an,
@@ -373,18 +375,18 @@ mit einer Vorschau der Antwort und einem Link zum Bearbeiten. Die Warnung
 blockiert niemals die Erstellung. Die Prüfung verwendet ein Embedding pro Frage
 oder eine Textsuche, wenn kein Embedding-Modell verfügbar ist. Ein CSV-Import
 meldet Übereinstimmungen mit vorhandenen FAQs und mit früheren Zeilen. Es werden
-alle gültigen Zeilen importiert, auch wenn Warnungen zu Duplikaten ausgegeben
+alle gültigen Zeilen importiert, auch wenn Warnungen zu Duplikaten angezeigt
 werden.
 
 ## Zahlen zu Quellenangaben
 
-Öffnen Sie eine Source, um deren zitierte Antworten, positives und negatives
-Feedback, die letzte Zitation sowie die in den letzten 30 Tagen beitragenden
-Assistants anzuzeigen. Die Library verfügt über eine **Cited (30d)**-Sortierung
-und einen **Unused (90d)**-Filter. Jede Antwort zählt eine Source nur einmal.
-Die Zahlen umfassen Visitor-Antworten von Assistants. Sie schließen interne
-Member-Vorschauen, Teammates und proaktive Benachrichtigungen aus. Reports
-zeigen Zählwerte an, niemals Nachrichtentexte.
+Öffnen Sie eine Source, um die zugehörigen zitierten Antworten, das positive und
+negative Feedback, die letzte Citation sowie die beitragenden Assistants der
+letzten 30 Tage anzuzeigen. Die Library verfügt über eine **Cited
+(30d)**-Sortierung und einen **Unused (90d)**-Filter. Jede Antwort zählt eine
+Source nur einmal. Die Zahlen umfassen Visitor-Antworten von Assistants. Sie
+schließen interne Member-Vorschauen, Teammates und proaktive Benachrichtigungen
+aus. Reports zeigen Zählwerte an, niemals Nachrichtentexte.
 
 ## API, CLI und MCP
 
@@ -393,4 +395,4 @@ Checks und Source Usage Endpoints auf. Verwenden Sie `ciele sources documents`,
 `review`, `remove-review` und `usage` für Document- und Source-Prüfungen.
 Verwenden Sie `ciele faqs get`, `update`, `history`, `restore` und `check` für
 die FAQ-Pflege. Das `manage_knowledge` MCP-Tool stellt dieselben Operationen
-bereit. Die menschliche Überprüfung bleibt eine persönliche Aktion des Members.
+bereit. Die Human Review bleibt eine persönliche Aktion der Mitglieder.

@@ -1,6 +1,7 @@
 "use client";
 
-import { animate, motion, useReducedMotion } from "motion/react";
+import { animate, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { forwardRef, useEffect, useId, useRef, type InputHTMLAttributes } from "react";
 import { Input as InputPrimitive, Label } from "@agent-hub/ui";
 import { cn } from "@/lib/utils";

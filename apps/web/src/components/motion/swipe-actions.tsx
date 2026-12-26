@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, SetStateAction } from "react";
-import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import type { AnimationPlaybackControls, MotionValue } from "motion/react";
 import { Ellipsis } from "lucide-react";
 import { haptic } from "@agent-hub/ui/feedback";

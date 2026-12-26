@@ -53,6 +53,7 @@ import {
 } from "@/lib/settings/audit-log";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useDates } from "@/components/date-format-provider";
 
 const TONE_DOT: Record<AuditActionTone, string> = {
   added: "bg-emerald-500",
@@ -85,6 +86,7 @@ export function AuditLogClient({
   names: AuditNames;
   links: Record<string, string>;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -102,8 +104,7 @@ export function AuditLogClient({
   function go(next: Partial<AuditLogView>) {
     // A filter change starts the list over at one page.
     const merged: AuditLogView = { ...view, limit: AUDIT_LOG_PAGE_SIZE, ...next };
-    // Replace, not push: the Settings dialog is one history entry, and
-    // filtering must not make closing it take several Back presses.
+    // Replace, not push: Back leaves the log, it does not undo one filter.
     startTransition(() => router.replace(`${pathname}${auditLogQuery(merged)}`, { scroll: false }));
   }
 
@@ -131,13 +132,18 @@ export function AuditLogClient({
           <SelectTrigger className="h-10 w-auto min-w-40 rounded-lg" aria-label="Filter by actor">
             <User className="size-4 shrink-0" aria-hidden />
             <SelectValue>
-              {(value: string) =>
-                value === ANY_ACTOR
-                  ? "Filter by actor"
-                  : value === AUDIT_SYSTEM_ACTOR
-                    ? "System"
-                    : (members.find((member) => member.userId === value)?.email ?? "Former member")
-              }
+              {/* An element, not a bare string: a string becomes a rolling label
+                  that fits itself to a box this trigger sizes from the label, so
+                  on a phone it came out zero wide and the chosen actor was hidden. */}
+              {(value: string) => (
+                <span>
+                  {value === ANY_ACTOR
+                    ? "Filter by actor"
+                    : value === AUDIT_SYSTEM_ACTOR
+                      ? "System"
+                      : (members.find((member) => member.userId === value)?.email ?? "Former member")}
+                </span>
+              )}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -153,15 +159,15 @@ export function AuditLogClient({
         <DateRangeDropdown from={view.from} to={view.to} onChange={(from, to) => go({ from, to })} />
         {isFiltered(view) && (
           <Button
+            size="sm"
             variant="ghost"
-            className="h-10"
             onClick={() => go({ actions: [], actor: "", domain: "", from: "", to: "" })}
           >
             <X className="size-4" aria-hidden />
             Clear filters
           </Button>
         )}
-        <Button variant="outline" className="ml-auto h-10" disabled={exporting} onClick={exportCsv}>
+        <Button size="sm" variant="outline" className="ml-auto" disabled={exporting} onClick={exportCsv}>
           <Download className="size-4" aria-hidden />
           <RollInText text={exporting ? "Queueing…" : "Export CSV"} />
         </Button>
@@ -208,7 +214,7 @@ export function AuditLogClient({
                 <RollRow key={entry.id} index={index}>
                   <TableRow>
                     <TableCell className="text-sm whitespace-nowrap tabular-nums">
-                      <RollInText text={formatAuditWhen(entry.createdAt)} />
+                      <RollInText text={formatAuditWhen(entry.createdAt, dates)} />
                     </TableCell>
                     <TableCell>
                       <ActionLabel entry={entry} />
@@ -242,6 +248,7 @@ export function AuditLogClient({
       {entries.length >= view.limit && view.limit < AUDIT_LOG_MAX_LIMIT && (
         <div className="flex justify-center">
           <Button
+            size="sm"
             variant="outline"
             disabled={pending}
             onClick={() =>
@@ -297,7 +304,7 @@ function ActionFilter({
         : `${selected.length} actions`;
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" className="h-10 rounded-lg px-3" />}>
+      <PopoverTrigger render={<Button size="sm" variant="outline" />}>
         <Filter className="size-4" aria-hidden />
         {label}
         <ChevronDown className="size-4 opacity-60" aria-hidden />
@@ -409,12 +416,13 @@ function EntryDetails({
   names: AuditNames;
   links: Record<string, string>;
 }) {
+  const dates = useDates();
   const changes = Object.entries(entry.changes ?? {});
   return (
     <div className="space-y-6 px-6 pt-2 pb-10">
       <div>
         <p className="text-muted-foreground text-sm">Entry details</p>
-        <h2 className="mt-1 text-lg">
+        <h2 className="text-base font-semibold mt-1">
           <ActionLabel entry={entry} />
         </h2>
         <p className="text-muted-foreground mt-1 font-mono text-xs">{entry.operation}</p>
@@ -422,7 +430,7 @@ function EntryDetails({
 
       <DetailTable
         rows={[
-          ["When", formatAuditWhen(entry.createdAt)],
+          ["When", formatAuditWhen(entry.createdAt, dates)],
           ["Actor", <Actor key="actor" entry={entry} names={names} />],
           ["Target", <Target key="target" entry={entry} />],
           ["Surface", SURFACES[entry.surface]],
@@ -457,7 +465,7 @@ function EntryDetails({
 
       {changes.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold">Changes</h3>
+          <h3 className="text-sm font-medium">Changes</h3>
           <DetailTable
             rows={changes.map(([field, change]) => [
               field,

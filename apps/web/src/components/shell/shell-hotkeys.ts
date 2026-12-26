@@ -18,6 +18,7 @@ import type { NavId } from "./nav";
 
 export type ShellCommand =
   | "find"
+  | "settingsSearch"
   | "newChat"
   | "developerPanel"
   | "shortcuts"
@@ -56,9 +57,25 @@ export interface Binding {
   group: "General" | "Create";
   /** Answers only where the page has a Developer Panel. */
   needsPanel?: true;
+  /** Answers only inside Settings, ahead of any other binding on its key. */
+  needsSettings?: true;
+}
+
+/** What the resolver has to know about the open page. */
+export interface HotkeyPage {
+  pageHasApiDomains: boolean;
+  inSettings?: boolean;
 }
 
 export const BINDINGS: readonly Binding[] = [
+  // Before `find`, which `/` means everywhere else; `F` still finds here.
+  {
+    command: "settingsSearch",
+    keys: [{ key: "/" }],
+    label: "Search settings, in Settings",
+    group: "General",
+    needsSettings: true,
+  },
   {
     command: "find",
     keys: [{ key: "f" }, { key: "/" }, { key: "k", mod: true }],
@@ -110,6 +127,11 @@ export const GO_BINDINGS: readonly GoBinding[] = [
   { letter: "n", go: "notifications" },
 ];
 
+/** The letter after G that opens a page, as a key cap, when it has one. */
+export function goLetter(id: NavId): string | undefined {
+  return GO_BINDINGS.find((binding) => binding.go === id)?.letter.toUpperCase();
+}
+
 /** A `G` waiting for its second key, or nothing. */
 export type PendingSequence = { startedAt: number } | null;
 
@@ -117,15 +139,19 @@ const NONE = { command: null, pending: null } as const;
 
 const isLetter = (key: string) => /^[a-z]$/i.test(key);
 
-function bindingFor(press: (key: KeyPress) => boolean, page: { pageHasApiDomains: boolean }): ShellCommand | null {
-  const binding = BINDINGS.find((candidate) => candidate.keys.some(press));
-  if (!binding || (binding.needsPanel && !page.pageHasApiDomains)) return null;
-  return binding.command;
+function bindingFor(press: (key: KeyPress) => boolean, page: HotkeyPage): ShellCommand | null {
+  const binding = BINDINGS.find(
+    (candidate) =>
+      candidate.keys.some(press) &&
+      (!candidate.needsPanel || page.pageHasApiDomains) &&
+      (!candidate.needsSettings || page.inSettings)
+  );
+  return binding?.command ?? null;
 }
 
 export function resolveHotkey(
   event: HotkeyEvent,
-  page: { pageHasApiDomains: boolean },
+  page: HotkeyPage,
   pending: PendingSequence,
   now: number
 ): { command: ShellCommand | null; pending: PendingSequence } {
@@ -164,7 +190,7 @@ export function resolveHotkey(
 }
 
 /** The single-press half, for callers with no sequence to keep. */
-export function shellHotkey(event: HotkeyEvent, page: { pageHasApiDomains: boolean }): ShellCommand | null {
+export function shellHotkey(event: HotkeyEvent, page: HotkeyPage): ShellCommand | null {
   return resolveHotkey(event, page, null, 0).command;
 }
 
@@ -211,6 +237,9 @@ export function shortcutGroups(
     },
   ];
 }
+
+/** Asks the Settings list on screen to focus its Quick search. */
+export const SETTINGS_SEARCH_EVENT = "ciele:settings-search";
 
 /** What the window hears when the shell asks the page to create something. */
 export const SHELL_CREATE_EVENT = "ciele:create";

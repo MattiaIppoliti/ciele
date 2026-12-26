@@ -10,6 +10,7 @@ import {
   formatBillingMoney,
   invoiceRows,
 } from "@/lib/billing-account-view";
+import { serverDates } from "@/lib/server-dates";
 
 /**
  * What Stripe knows, on the Billing tab: when the next invoice falls due and for
@@ -19,11 +20,12 @@ import {
  * action, so this card reads and links out rather than offering forms Stripe
  * would have to be told about twice.
  */
-export function BillingAccountCard({
+export async function BillingAccountCard({
   account,
 }: {
   account: BillingAccountSnapshot;
 }) {
+  const dates = await serverDates();
   return (
     <>
       <Card className="mt-4">
@@ -31,11 +33,11 @@ export function BillingAccountCard({
           <CardTitle>Next invoice</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 text-sm @xl/settings:grid-cols-3">
-          <Field label="Renews">{formatBillingDate(account.renewsAt)}</Field>
+          <Field label="Renews">{formatBillingDate(account.renewsAt, dates)}</Field>
           <Field label="Projected total">
             {formatBillingMoney(account.nextAmountMinor, account.currency)}
           </Field>
-          <Field label="Cancels">{formatBillingDate(account.cancelAt)}</Field>
+          <Field label="Cancels">{formatBillingDate(account.cancelAt, dates)}</Field>
         </CardContent>
       </Card>
 
@@ -90,7 +92,7 @@ export function BillingAccountCard({
           {account.invoices.length === 0 ? (
             <EmptyState size="sm" title="No invoices yet"  />
           ) : (
-            <BillingInvoicesTable rows={invoiceRows(account.invoices)} />
+            <BillingInvoicesTable rows={invoiceRows(account.invoices, dates)} />
           )}
         </CardContent>
       </Card>

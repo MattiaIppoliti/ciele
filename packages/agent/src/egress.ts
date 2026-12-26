@@ -28,12 +28,21 @@ export type EgressPolicyCode =
 
 export class EgressPolicyError extends Error {
   readonly code: EgressPolicyCode;
-  constructor(message: string, code: EgressPolicyCode) {
+  /**
+   * True when a retry can clear the refusal: the name lookup itself failed (a
+   * resolver timeout), which says nothing about the address.
+   */
+  readonly temporary: boolean;
+  constructor(message: string, code: EgressPolicyCode, temporary = false) {
     super(message);
     this.name = "EgressPolicyError";
     this.code = code;
+    this.temporary = temporary;
   }
 }
+
+/** The resolver's two answers that mean "this name has no address". */
+const NO_ADDRESS_CODES = new Set(["ENOTFOUND", "ENODATA"]);
 
 export interface EgressPolicy {
   /** Permit `http:` in addition to `https:` (crawl/page-fetch parity). */
@@ -141,7 +150,15 @@ export async function validateEgressTarget(
       addresses = (await lookup(hostname, { all: true, verbatim: true })).map(
         ({ address }) => address
       );
-    } catch {
+    } catch (error) {
+      const dnsCode = (error as { code?: unknown } | null)?.code;
+      if (!NO_ADDRESS_CODES.has(String(dnsCode))) {
+        throw new EgressPolicyError(
+          "The address lookup for this hostname failed. Try again.",
+          "resolution_failed",
+          true
+        );
+      }
       throw new EgressPolicyError(
         "This hostname did not resolve to any address",
         "resolution_failed"

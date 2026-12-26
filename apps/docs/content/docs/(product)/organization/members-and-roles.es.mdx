@@ -7,13 +7,13 @@ description: Controla quién puede leer, editar, publicar y administrar una orga
 
 Un rol es un conjunto de capacidades. Una capacidad es algo que un miembro puede
 hacer, por ejemplo, **Create and edit Flows** (`flows:edit`). Cada organización
-empieza con seis roles integrados.
+comienza con seis Roles integrados.
 
 | Role | Capacidades predeterminadas |
 | --- | --- |
 | Viewer | Lee los datos de la organización y del producto. |
 | Data Viewer | Lee los Insights y los Assistants que muestran los Insights. |
-| Support Agent | Tiene permisos de lectura como un Viewer. También se hace cargo de Conversations, responde a los Visitors, utiliza Quick Texts y atiende los Help Desks como operador. |
+| Support Agent | Tiene permisos de lectura como un Viewer. También se hace cargo de las Conversations, responde a los Visitors, utiliza los Quick Texts y atiende los Help Desks como operador. |
 | Editor | Modifica el contenido y la configuración del asistente. |
 | Admin | Publica asistentes y gestiona miembros, Roles, claves API e integraciones. |
 | Owner | Tiene todas las capacidades. Gestiona a los propietarios y las suscripciones personales de IA. |
@@ -41,8 +41,8 @@ Para crear un rol:
 
 Cuando seleccionas una capacidad, Ciele también selecciona las capacidades que
 necesita. Por ejemplo, **Create and edit Flows** necesita **View Flows** y
-**View Assistants**. Una capacidad que otra capacidad seleccionada necesita
-permanece seleccionada. La fila indica qué funcionalidad la necesita. Primero
+**View Assistants**. Una capacidad que necesita otra capacidad seleccionada
+permanece seleccionada. La fila indica qué capacidad la necesita. Primero
 desmarca esa capacidad.
 
 Puedes editar todos los Roles integrados, excepto Owner. Un Role predefinido
@@ -54,8 +54,7 @@ Las reglas:
 - No puedes asignar a un Role una capacidad que tú no tengas. Esto se aplica
   cuando editas un Role, asignas un Role a un miembro, invitas con un Role o
   creas una clave API.
-- No puedes dar a un compañero de equipo acceso a un área que tu Role no pueda
-  usar.
+- No puedes dar a un Teammate acceso a un área que tu Role no pueda usar.
 - No puedes editar el Role que tienes. Un Owner puede editar todos los Roles
   excepto Owner.
 - No puedes eliminar un Role predefinido. No puedes eliminar un Role
@@ -76,7 +75,7 @@ el formulario de invitación. El **Assistant default** es el primer rol cuando l
 das a un miembro acceso a un asistente. Al principio, estos son Editor y Viewer.
 
 Para cambiarlos, abre **Settings > Roles** y selecciona **Manage defaults**. No
-puedes eliminar un Role predeterminado. Primero, selecciona otro rol
+puedes eliminar un rol predeterminado. Primero, selecciona otro rol
 predeterminado.
 
 ## Invita a miembros
@@ -92,8 +91,11 @@ Ciele crea un enlace de unión para cada dirección. Puedes invitar a un máximo
 volver a copiar un enlace, selecciona **Copy invite link** en la lista de
 miembros.
 
-Si introduces una sola dirección o ninguna dirección, Ciele copia el enlace en
-tu portapapeles.
+Si introduces una sola dirección o ninguna, Ciele copia el enlace en tu
+portapapeles.
+
+La página a la que conduce el enlace puede mostrar tu logotipo. Consulta
+[Branding](/organization/branding).
 
 Si una dirección no es correcta, Ciele muestra esa dirección y no crea ninguna
 invitación.
@@ -103,6 +105,74 @@ invitación abierta o que pertenezca a un miembro. Muestra estas direcciones
 después de que las envíes. Si Ciele no puede crear una invitación, la dirección
 permanece en el cuadro. Vuelve a seleccionar **Create invite** para intentar de
 nuevo con esas direcciones.
+
+### Cuánto tiempo es válida una invitación
+
+Una invitación tiene una validez de 7 días. La columna **Status** muestra el
+tiempo que queda. Transcurridos 7 días, el estado pasa a ser **Expired** y el
+enlace no permite que nadie se una.
+
+Para renovar una invitación caducada, selecciona **Send invitation again** en su
+fila. El mismo enlace vuelve a funcionar durante 7 días más. Ciele copia el
+enlace en tu portapapeles. Envíaselo de nuevo a la persona.
+
+También puedes volver a introducir la dirección en **Invite people**. Si
+seleccionas el mismo Role, Ciele renueva la invitación y el enlace sigue siendo
+el mismo. Si seleccionas un Role diferente, Ciele sustituye la invitación. El
+enlace antiguo deja de funcionar, así que envía el nuevo enlace a la persona.
+
+### Quién puede aceptar una invitación
+
+Una invitación con una dirección es únicamente para la cuenta que tiene esa
+dirección. Ciele ignora las mayúsculas y las minúsculas al comparar las
+direcciones. Una persona que inicia sesión con una dirección diferente ve una
+explicación y no puede unirse.
+
+Un enlace sin dirección funciona para cualquier cuenta. Envía este tipo de
+enlace únicamente a la persona que deba usarlo.
+
+### Aceptar una invitación
+
+1. Abre el enlace de invitación.
+2. Si tienes una cuenta, selecciona **Log in to accept** e inicia sesión.
+3. Si no tienes una cuenta y la invitación incluye tu dirección, selecciona
+   **Send link**. Abre el enlace del mensaje en el mismo navegador y establece
+   tu contraseña. A continuación, Ciele te vuelve a mostrar la invitación.
+4. Si no tienes una cuenta y la invitación no incluye ninguna dirección,
+   introduce tu dirección y una contraseña en **Create your account**.
+5. Selecciona **Join**.
+
+En el caso de una invitación sin dirección, Ciele puede pedirte primero que
+confirmes tu dirección. Abre el enlace que aparece en el mensaje de
+confirmación.
+
+El mensaje del paso 3 puede indicar que es para una nueva contraseña. Es
+correcto. Solo eliges tu contraseña después de abrir el mensaje, porque el
+mensaje indica que la dirección es tuya. Una instalación autoalojada sin
+servidor de correo no envía este mensaje. Allí introduces una contraseña en la
+página de invitación.
+
+## Inicio de sesión y recuperación de contraseña
+
+Inicia sesión en `/login` con tu dirección de correo electrónico y tu
+contraseña.
+
+Si no sabes tu contraseña:
+
+1. Selecciona **Forgot password?** en la página de inicio de sesión.
+2. Introduce la dirección de correo electrónico de tu cuenta y selecciona **Send
+   link**.
+3. Abre el enlace que aparece en el mensaje. Usa el mismo navegador.
+4. Introduce una nueva contraseña dos veces y selecciona **Set new password**.
+
+Ciele muestra el mismo mensaje para todas las direcciones. El mensaje no te
+indica si existe una cuenta. Después de establecer una nueva contraseña, Ciele
+cierra la sesión de la cuenta en tus otros dispositivos. Un dispositivo que esté
+en uso puede seguir funcionando durante un máximo de una hora.
+
+La página para establecer la nueva contraseña solo se abre a través del enlace
+que aparece en el mensaje. Después de abrir el enlace, tienes 30 minutos para
+establecer la contraseña.
 
 ## Cambiar un miembro
 
@@ -117,7 +187,7 @@ Utiliza a otro miembro autorizado para esa operación.
 
 Un miembro con la capacidad **Manage API keys** puede crear una clave API de la
 organización. La clave puede tener cualquier Role, incluso un Role
-personalizado. El Role no puede tener una capacidad que el creador no tenga.
+personalizado. El Role no puede tener una capability que el creador no tenga.
 
 Una clave solo puede hacer lo que su Role y su creador pueden hacer actualmente.
 Si el creador pierde una capacidad, la clave también la pierde.
@@ -130,25 +200,32 @@ para borrar su registro.
 
 Un Owner o un Admin abre un Assistant y, a continuación, selecciona **More
 options → Manage access**. La lista muestra el Organization Role de cada Member
-y cualquier override. Selecciona **Denied** o un Role, luego confirma el cambio.
-La lista muestra cada Role que está disponible en los Asistentes, incluidos los
+y cualquier override. Selecciona **Denied** o un Role, y luego confirma el
+cambio. La lista muestra cada Role disponible en los asistentes, incluidos los
 Roles personalizados. Selecciona **Organization Role** para eliminar la
 anulación. Los Owners siempre conservan el acceso.
 
-Un Role en un Assistant sustituye al Organization Role en ese Assistant. Puede
-otorgar más o menos permisos que el Role de la organización. Solo se aplica a
-las capacidades de los asistentes, por ejemplo, Flows, Knowledge e Inbox. Las
+Un Role en un asistente sustituye al Organization Role en ese asistente. Puede
+otorgar más o menos permisos que el Organization Role. Solo se aplica a las
+capacidades de los asistentes, por ejemplo, Flows, Knowledge e Inbox. Las
 capacidades de la organización, como Members y API keys, no cambian.
 
-Denied oculta el asistente de las listas, de la búsqueda, de Find y del
-Developer Panel. La misma restricción se aplica a sus ajustes secundarios y a
+Con un rol en un asistente, un miembro puede modificar o eliminar una fuente o
+una FAQ que esté vinculada únicamente a ese asistente. Si la Source tiene un
+enlace a otro Assistant, o no tiene ningún enlace, el Member necesita la
+capacidad en la Organization. El Miembro aún puede eliminar la Fuente de ese
+Asistente.
+
+Denied oculta al asistente de las listas, de la búsqueda, de Find y del
+Developer Panel. Se aplica la misma restricción a sus ajustes secundarios y a
 los enlaces de Knowledge. Las claves API de un Member, sus Teammates y Ciele AI
 actúan dentro del ámbito de acceso de ese Member. Las claves API también
 conservan su propio límite de Role. Una anulación nunca eleva ese límite.
 
-Cambiar el acceso tiene consecuencias. Ciele AI te pide aprobación antes del
-cambio. Los Teammates estándar no pueden cambiar el acceso. El Developer Panel
-muestra los comandos de la API, de la CLI y del MCP para estas operaciones.
+Cambiar el acceso tiene consecuencias. Ciele AI te solicita aprobación antes de
+realizar el cambio. Los Teammates ordinarios no pueden cambiar el acceso. El
+Developer Panel muestra los comandos de la API, de la CLI y del MCP para estas
+operaciones.
 
 ## Limita a un miembro a determinados asistentes
 
@@ -161,8 +238,8 @@ cambiarlo.
   para cada asistente.
 - **Only selected assistants** concede al miembro acceso únicamente a los
   Asistentes que selecciones. Selecciona un Role para cada uno de entre los
-  Roles disponibles en los Assistants. El Role puede ser de nivel superior o
-  inferior al Organization Role.
+  Roles disponibles en los Assistants. El Role puede ser superior o inferior al
+  Organization Role.
 
 Un miembro con **Only selected assistants** no ve un nuevo asistente hasta que
 lo añadas. Cuando ese miembro crea un asistente, obtiene acceso a él con su

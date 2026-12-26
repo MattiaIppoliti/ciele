@@ -7,6 +7,7 @@ use sqlx::{PgPool, Row};
 
 use super::gate::{SealKeys, gate_for_org};
 use super::now_ms;
+use super::publication::Publication;
 
 /// `conversations.subject_type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +73,13 @@ pub fn widget_subject(
             id: visitor_id,
         },
     }
+}
+
+/// `requireWidgetGate`: the Assistant requires sign-in and the request holds no
+/// valid gate for its Organization.
+pub fn sign_in_missing(publication: &Publication, headers: &HeaderMap, keys: &SealKeys) -> bool {
+    super::truthy(publication.assistant().get("requireSignIn"))
+        && gate_for_org(headers, keys, publication.organization_id(), now_ms()).is_none()
 }
 
 /// `body.visitorId ?? ""` as the id it becomes.

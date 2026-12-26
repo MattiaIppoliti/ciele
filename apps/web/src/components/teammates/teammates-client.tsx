@@ -19,6 +19,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ChannelUnread, Teammate, TeammateVisibility } from "@agent-hub/core";
 import { DialogBody, DialogFooter, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Skeleton } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { createTeammateAction, updateTeammateAction } from "@/app/(admin)/teammates/actions";
 import { createChannelAction } from "@/app/(admin)/teammates/channels/actions";
@@ -28,7 +31,7 @@ import { ProjectSection } from "@/components/teammates/project-section";
 import { VisibilityPicker } from "@/components/teammates/visibility-picker";
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { RollInText } from "@/components/motion/roll-in-text";
-import { LeaveGuardProvider } from "@/components/teammates/leave-guard";
+import { LeaveGuardProvider, useLeaveGuard } from "@/components/teammates/leave-guard";
 import {
   ChatSidebarPanel,
   type SidebarConversation,
@@ -140,6 +143,22 @@ export function CreateTeammatePage({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  /** Still blank, or still a role's own text: nothing somebody typed. */
+  const untouched = (value: string, field: "name" | "title" | "roleDescription") =>
+    value.trim() === "" || TEMPLATES.some((other) => other[field] === value);
+  const typed =
+    !untouched(name, "name") ||
+    !untouched(title, "title") ||
+    !untouched(roleDescription, "roleDescription");
+  const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
+  const { leave } = useUnsavedChanges({
+    dirty: typed,
+    saving: isPending,
+    confirmDelete,
+    description: "This teammate has not been created yet.",
+  });
+  useLeaveGuard(typed, leave);
+
   function reset() {
     setName("");
     setTitle("");
@@ -155,8 +174,6 @@ export function CreateTeammatePage({
    * switching roles swaps the preset, and a name somebody typed survives it.
    */
   function pick(template: (typeof TEMPLATES)[number]) {
-    const untouched = (value: string, field: "name" | "title" | "roleDescription") =>
-      value.trim() === "" || TEMPLATES.some((other) => other[field] === value);
     if (untouched(name, "name")) setName(template.name);
     if (untouched(title, "title")) setTitle(template.title);
     if (untouched(roleDescription, "roleDescription")) {
@@ -189,14 +206,12 @@ export function CreateTeammatePage({
         reset();
         router.push(`/teammates/${teammate.id}`);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not create the teammate"
-        );
+        toast.error(actionErrorMessage(error, "Could not create the teammate"));
       }
     });
   }
 
-  const formActions = useTopBarFormActions({ dirty: Boolean(name.trim()), saving: isPending, saveLabel: "Create teammate", cancelAlwaysEnabled: true, onSave: handleCreate, onCancel: onClose });
+  const formActions = useTopBarFormActions({ dirty: Boolean(name.trim()), saving: isPending, saveLabel: "Create teammate", cancelAlwaysEnabled: true, onSave: handleCreate, onCancel: () => leave(onClose) });
   return (
     <div className="h-full min-h-0 overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10">
@@ -301,6 +316,7 @@ className={`press-control flex flex-col items-center gap-2 rounded-xl border px-
         <div className="flex justify-end border-t pt-6">{formActions}</div>
         </div>
       </div>
+      {confirmDeleteModal}
     </div>
   );
 }
@@ -368,9 +384,7 @@ function CreateChannelDialog({
         onClose();
         router.push(`/teammates/channels/${channel.id}`);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not open the group"
-        );
+        toast.error(actionErrorMessage(error, "Could not open the group"));
       }
     });
   }
@@ -379,7 +393,7 @@ function CreateChannelDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-xl">New group</DialogTitle>
+          <DialogTitle>New group</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-5">
           <div className="space-y-2">

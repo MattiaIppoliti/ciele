@@ -61,6 +61,12 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+/** The public URL of a file in the `public-assets` bucket, null without Supabase. */
+export function publicAssetUrl(path: string): string | null {
+  const origin = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+  return origin ? `${origin}/storage/v1/object/public/public-assets/${path}` : null;
+}
+
 /**
  * Supabase-backed Db bound to the caller's auth context. Build a fresh one
  * per request with a cookie-scoped client, RLS enforces tenant isolation.

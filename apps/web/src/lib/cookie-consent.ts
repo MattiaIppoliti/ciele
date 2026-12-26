@@ -23,7 +23,9 @@
  *   persisting indefinitely, and bumping CONSENT_REVISION re-asks everyone.
  */
 
+import { DATE_FORMAT_COOKIE } from "@/lib/date-format";
 import type { CookieConsentConfig } from "vanilla-cookieconsent";
+import { PREFS, PREF_NAMES } from "@/lib/appearance/preferences";
 
 /**
  * Categories a visitor can act on. `necessary` is present but read-only, it
@@ -37,7 +39,7 @@ import type { CookieConsentConfig } from "vanilla-cookieconsent";
 export type ConsentCategoryId = "necessary" | "functional" | "analytics";
 
 /** How a single item is stored on the visitor's device. */
-export type StorageKind = "Cookie" | "Local storage";
+export type StorageKind = "Cookie" | "Local storage" | "Session storage";
 
 export interface DeclaredItem {
   /** Cookie name or storage key, as it appears on the device. */
@@ -203,10 +205,26 @@ export function consentCategories(brand: ConsentBrand): ConsentCategory[] {
           name: "theme",
           provider: brand.name,
           purpose:
-            "Remembers whether you chose the light or dark interface, so the page does not load in the wrong one. Set only because you asked for it, and holds no identifier.",
+            "Remembers the look you chose for the console (light or dark, colors, font, density, layout and motion), so the page does not load in the wrong one. Set only because you asked for it, and holds no identifier.",
           duration: "Until you clear it",
           kind: "Local storage",
-          localStorageKeys: ["theme"],
+          localStorageKeys: ["theme", ...PREF_NAMES.map((name) => PREFS[name].key)],
+        },
+        {
+          name: DATE_FORMAT_COOKIE,
+          provider: brand.name,
+          purpose:
+            "Remembers how you want dates written in the console. Set only because you asked for it, and holds no identifier.",
+          duration: "1 year",
+          kind: "Cookie",
+        },
+        {
+          name: "ciele-motion-paused",
+          provider: brand.name,
+          purpose:
+            "Remembers that you paused the animations on this site, so they stay paused as you move between pages. Set only because you asked for it, and holds no identifier.",
+          duration: "Until you close the tab",
+          kind: "Session storage",
         },
         {
           name: "_vercel_jwt, __vercel_live_token",
@@ -233,6 +251,15 @@ export function consentCategories(brand: ConsentBrand): ConsentCategory[] {
           duration: "Until you clear it",
           kind: "Local storage",
           localStorageKeys: ["ciele-visitor"],
+        },
+        {
+          name: "ciele-conversation.*",
+          provider: brand.name,
+          purpose:
+            "The id of the conversation you were last in with an embedded assistant, so the next page of the same website opens it again. One for each assistant. It is removed when you select New chat.",
+          duration: "Until you clear it",
+          kind: "Local storage",
+          localStorageKeys: ["ciele-conversation."],
         },
         {
           name: "preview-panel-collapsed",

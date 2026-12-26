@@ -6,6 +6,7 @@ import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 import type { HelpDesk } from "@agent-hub/core";
 import { ArrowUpRight, Headset, Plus } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { createHelpDeskAction } from "@/app/actions";
 import { DialogBody, DialogSection, DialogFooter, Button } from "@agent-hub/ui";
@@ -121,9 +122,7 @@ function CreateHelpDeskDialog({
       } catch (error) {
         if (isRedirectError(error)) throw error;
         // The dialog stays open, so nothing typed is lost to a failed create.
-        toast.error(
-          error instanceof Error ? error.message : "Could not create the help desk",
-        );
+        toast.error(actionErrorMessage(error, "Could not create the help desk"));
       }
     });
   }
@@ -133,7 +132,7 @@ function CreateHelpDeskDialog({
     <Dialog open={open} onOpenChange={(o) => !o && !isPending && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl">Create a Help Desk</DialogTitle>
+          <DialogTitle>Create a Help Desk</DialogTitle>
         </DialogHeader>
 
         <DialogBody>
@@ -238,8 +237,7 @@ function CreateHelpDeskDialog({
 
         <DialogFooter className="flex justify-end gap-2 border-t pt-4">
           <Button
-            variant="outline"
-            className="h-10 px-5"
+            variant="ghost"
             onClick={onClose}
             disabled={isPending}
           >
@@ -247,7 +245,6 @@ function CreateHelpDeskDialog({
           </Button>
           <Button
             loading={isPending}
-            className="h-10 px-5"
             onClick={handleCreate}
             disabled={isPending}
           >
@@ -274,7 +271,7 @@ export function HelpDesksClient({
       {canEdit && (
         <SlotPortal id={TOP_BAR_SLOT}>
           <Button
-            className="h-8 rounded-lg px-3 font-semibold"
+            size="sm"
             onClick={() => setCreateOpen(true)}
           >
             Add help desk
@@ -294,7 +291,6 @@ export function HelpDesksClient({
         >
           {canEdit && (
             <Button
-              className="h-10 rounded-lg px-5 font-semibold"
               onClick={() => setCreateOpen(true)}
             >
               Create help desk
@@ -302,7 +298,7 @@ export function HelpDesksClient({
           )}
         </EmptyState>
       ) : (
-      <div className="overview-panels grid grid-cols-1 gap-6 border-t px-6 py-6 lg:grid-cols-2">
+      <div className="overview-panels grid grid-cols-1 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-2">
         {desks.map((desk, index) => (
           <RollRow key={desk.id} index={index}>
           <IntentLink

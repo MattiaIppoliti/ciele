@@ -547,7 +547,7 @@ const LIVE_LOADERS: Record<LiveTopic, Loader> = {
       [
         ...stat("Datasets", datasets && String(datasets.length)),
         ...stat("Runs", runs && String(runs.length)),
-        ...stat("Latest run", latest && `${latest.status} · ${latest.createdAt.slice(0, 10)}`),
+        ...stat("Latest run", latest?.status),
       ],
       (runs ?? []).slice(0, 5).map((run) => ({
         title: `${run.datasetName} · ${run.status}`,

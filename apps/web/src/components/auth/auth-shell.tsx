@@ -6,10 +6,13 @@ import Link from "next/link";
 export function AuthShell({
   title,
   subtitle,
+  mark,
   children,
 }: {
   title: string;
   subtitle?: string;
+  /** An Organization's logo, above the title. */
+  mark?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -56,8 +59,11 @@ export function AuthShell({
               <span className="font-brand text-xl font-medium leading-none">Ciele</span>
             </Link>
             <div className="flex flex-1 items-center justify-center py-4">
-              <div className="w-full max-w-sm">
+              {/* An invited address or an Organization's name can be longer than the
+                  line, and the layer above clips what runs past it. */}
+              <div className="w-full max-w-sm wrap-break-word">
                 <div className="mb-6">
+                  {mark}
                   <h1 className="text-2xl font-bold">{title}</h1>
                   {subtitle && <p className="text-muted-foreground mt-2 text-sm text-balance">{subtitle}</p>}
                 </div>

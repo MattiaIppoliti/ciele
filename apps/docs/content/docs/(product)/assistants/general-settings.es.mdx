@@ -16,7 +16,7 @@ modelo Assistant siempre está disponible. Cada modelo adicional que selecciones
 se convierte en una opción en la ventana de chat.
 
 Si no seleccionas ningún modelo adicional, la ventana de chat no mostrará ningún
-control de modelo. Todas las conversaciones utilizan el modelo Assistant.
+control de modelos. Todas las conversaciones utilizan el modelo Assistant.
 
 La ventana de chat solo muestra un modelo si tu organización tiene una conexión
 con un proveedor para ese modelo. Si eliminas la conexión con el proveedor, la
@@ -59,7 +59,7 @@ archivo como .docx, .xlsx o .pptx.
 
 Ciele lee el archivo y lo convierte en texto, y responde a partir de ese texto.
 **Ciele does not keep the file.** Los bytes se leen una sola vez y luego se
-descartan. No hay ninguna copia que puedas descargar, conservar ni eliminar.
+descartan. No hay ninguna copia que puedas descargar, conservar o eliminar.
 
 Una imagen no tiene un paso independiente de extracción de texto. Ciele envía la
 imagen al proveedor de IA de tu organización y le pide que la lea. Esto supone
@@ -69,19 +69,19 @@ y una breve descripción de esta.
 Un archivo adjunto permanece disponible durante el resto de la conversación. La
 ventana de chat muestra cada archivo adjunto hasta que tú lo elimines.
 
-La vista previa aplica esta configuración en cuanto guardas los cambios. Muestra
-el cuadro de mensaje que ve un visitante, antes de que lo publiques. Los chats
-de compañeros de equipo aceptan archivos adjuntos en todo momento, ya que no
-tienen ningún visitante.
+La vista previa refleja esta configuración en cuanto guardas los cambios.
+Muestra el cuadro de mensaje que ve un visitante, antes de que lo publiques. Los
+chats de compañeros de equipo aceptan archivos adjuntos en todo momento, ya que
+no tienen ningún visitante.
 
 Selecciona **Publish** después de cambiar este ajuste.
 
 ## Modo de voz
 
-Habilita **Voice mode** para añadir la entrada del micrófono y la reproducción
-de audio. Está desactivado de forma predeterminada.
+Activa **Voice mode** para añadir la entrada del micrófono y la reproducción de
+audio. Está desactivado de forma predeterminada.
 
-1. Conecta una clave de API de Google AI Studio, OpenAI o ElevenLabs en
+1. Conecta una clave API de Google AI Studio, OpenAI o ElevenLabs en
    **Settings** y, a continuación, **AI**.
 2. En **Voice input**, selecciona la transcripción **Model** y **Language**. La
    opción predeterminada, **Auto**, detecta el idioma hablado sin traducir la
@@ -95,9 +95,9 @@ de audio. Está desactivado de forma predeterminada.
 5. Selecciona **Save changes**. Publica el asistente para actualizar el widget.
 
 Las listas de modelos utilizan los catálogos de los proveedores conectados.
-**Refresh** vuelve a cargar las listas. Las opciones de voz se ajustan al modelo
-de reproducción. El acceso a los modelos también depende de los permisos del
-proveedor, de la facturación y de las cuotas. La lista muestra tres voces
+**Refresh** vuelve a cargar las listas. Las opciones de voz se rigen por el
+modelo de reproducción. El acceso a los modelos también depende de los permisos
+del proveedor, de la facturación y de la cuota. La lista muestra tres voces
 compatibles, o menos si el proveedor tiene menos disponibles. Una voz ya
 seleccionada permanece en la lista.
 
@@ -123,14 +123,16 @@ reproducción de audio admite respuestas de hasta 4000 caracteres. Las voces
 están generadas por IA.
 
 Tu navegador debe permitir el acceso al micrófono. Los widgets integrados
-también necesitan el permiso de micrófono en su iframe. Actualiza los fragmentos
-de iframe más antiguos de **Publish** si el acceso al micrófono está bloqueado.
-Tu sistema operativo también debe permitir que el navegador o la aplicación host
-usen el micrófono. En macOS, abre **System Settings → Privacy & Security →
-Microphone** y habilita esa aplicación. Si macOS te pide que reinicies la
-aplicación, hazlo antes de volver a grabar. Dar permiso solo al sitio no anula
-este ajuste del sistema. Ciele envía las grabaciones al proveedor seleccionado
-para su transcripción. Ciele no almacena la grabación.
+también necesitan el permiso de micrófono en su iframe. Los navegadores solo
+conceden acceso al micrófono a las páginas HTTPS. En un sitio web HTTP, el
+widget no muestra el micrófono. Actualiza los fragmentos de iframe más antiguos
+de **Publish** si el acceso al micrófono está bloqueado. Tu sistema operativo
+también debe permitir que el navegador o la aplicación host usen el micrófono.
+En macOS, abre **System Settings → Privacy & Security → Microphone** y habilita
+esa aplicación. Si macOS te pide que reinicies la aplicación, hazlo antes de
+volver a grabar. Dar permiso únicamente al sitio no anula este ajuste del
+sistema. Ciele envía las grabaciones al proveedor seleccionado para su
+transcripción. Ciele no almacena la grabación.
 
 ## Identidad
 
@@ -138,7 +140,7 @@ Configura estos campos:
 
 - **Title** identifica al asistente en la consola.
 - **Nickname** aparece en el widget.
-- **Description** registra la finalidad del asistente.
+- **Description** registra el propósito del asistente.
 - **Avatar** proporciona la imagen del asistente.
 
 ## Valores predeterminados de la conversación
@@ -158,5 +160,5 @@ Configura estos campos:
 3. Prueba el borrador en Preview.
 4. Publica el asistente cuando el resultado sea correcto.
 
-El widget en producción sigue utilizando la Publicación anterior hasta que se
-complete el paso 4.
+El widget en vivo sigue utilizando la Publicación anterior hasta que se complete
+el paso 4.

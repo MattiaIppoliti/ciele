@@ -8,13 +8,15 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import type { RoutineCadence, TeammateRoutine } from "@agent-hub/core";
 import { ROUTINE_CADENCES, TEAMMATE_ROUTINE_CAP } from "@agent-hub/core";
 import { Button, Input, Label } from "@agent-hub/ui";
+import { IconSchedule } from "@pixilui/icons/react/schedule";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { Plus, Trash2 } from "lucide-react";
 import { AlertTriangle, Pause, Play } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   CADENCE_LABELS,
-  ROUTINES_EMPTY_HINT,
   capReason,
   scheduleLine,
   statusLine,
@@ -32,6 +34,13 @@ const NOOP_SUBSCRIBE = () => () => {};
 const currentMinute = () => Math.floor(Date.now() / 60_000);
 /** The server has no "now" worth rendering relative times from. */
 const noMinute = () => null;
+
+/** Waiting for its first run, then how the last one went. A paused routine rests. */
+function routineIconState(routine: TeammateRoutine): IconState | undefined {
+  if (!routine.enabled) return undefined;
+  if (routine.lastStatus === null) return "waiting";
+  return routine.lastStatus === "failed" ? "failed" : "done";
+}
 
 /**
  * Standing instructions this Teammate carries out on its own (#772).
@@ -66,15 +75,13 @@ export function RoutinesPanel({
   const now = minute === null ? null : new Date(minute * 60_000);
   const blocked = capReason(routines.length, TEAMMATE_ROUTINE_CAP);
 
-  function run(work: () => Promise<unknown>, done: string) {
+  function run(work: () => Promise<unknown>, done: string, failed: string) {
     startTransition(async () => {
       try {
         await work();
         toast.success(done);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Something went wrong"
-        );
+        toast.error(actionErrorMessage(error, failed));
       }
     });
   }
@@ -104,6 +111,7 @@ export function RoutinesPanel({
           key={routine.id}
           className="flex items-start gap-3 rounded-lg border px-3 py-2.5"
         >
+          <StateIcon icon={IconSchedule} state={routineIconState(routine)} className="text-muted-foreground mt-0.5" />
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="truncate text-sm font-medium">{routine.instruction}</p>
             <p className="text-muted-foreground text-xs">
@@ -145,7 +153,8 @@ export function RoutinesPanel({
                       updateRoutineAction(routine.id, {
                         enabled: !routine.enabled,
                       }),
-                    routine.enabled ? "Paused" : "Resumed"
+                    routine.enabled ? "Paused" : "Resumed",
+                    routine.enabled ? "Could not pause the routine" : "Could not resume the routine"
                   )
                 }
               >
@@ -157,8 +166,7 @@ export function RoutinesPanel({
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
-                className="text-destructive"
+                size="icon-sm"
                 disabled={isPending}
                 aria-label="Delete routine"
                 onClick={() =>
@@ -167,7 +175,7 @@ export function RoutinesPanel({
                     description: "The Teammate stops running it. This cannot be undone.",
                     confirmLabel: "Delete routine",
                     onConfirm: () =>
-                      run(() => deleteRoutineAction(routine.id), "Routine deleted"),
+                      run(() => deleteRoutineAction(routine.id), "Routine deleted", "Could not delete the routine"),
                   })
                 }
               >
@@ -229,7 +237,9 @@ export function RoutinesPanel({
                 }
               />
             </div>
-            <Button loading={isPending}
+            <Button
+              size="sm"
+              loading={isPending}
               className="ml-auto"
               disabled={!instruction.trim() || isPending}
               onClick={() =>
@@ -242,7 +252,7 @@ export function RoutinesPanel({
                   });
                   setInstruction("");
                   setAdding(false);
-                }, "Routine added")
+                }, "Routine added", "Could not add the routine")
               }
             >
               Add routine

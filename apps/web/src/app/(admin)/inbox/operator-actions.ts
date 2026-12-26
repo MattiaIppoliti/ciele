@@ -3,8 +3,6 @@
 import {
   OperationError,
   getConversationOp,
-  getOperatorStatusOp,
-  listMemberNotificationsOp,
   listQuickTextsOp,
   listWaitingConversationsOp,
   setHelpDeskOperatorsOp,
@@ -73,11 +71,11 @@ export async function setHelpDeskOperatorsAction(
   return attempt(async () => (await runOperation(setHelpDeskOperatorsOp, { helpDeskId, operators })).length);
 }
 
-/** The signed-in Member's own Available/Away status (#1084). */
-export async function getOperatorStatusAction(): Promise<OperatorActionResult<OperatorStatus>> {
-  return attempt(async () => (await runOperation(getOperatorStatusOp, {})).status);
-}
-
+/**
+ * The signed-in Member's own Available/Away switch (#1084). Reading the status
+ * and renewing its lease are not actions: the layout reads it with the shell,
+ * and the heartbeat is `/api/operator-presence`.
+ */
 export async function setOperatorStatusAction(
   status: OperatorStatus
 ): Promise<OperatorActionResult<OperatorStatus>> {
@@ -111,13 +109,4 @@ export async function readConversationLiveAction(
   after: string
 ): Promise<OperatorActionResult<ConversationLive>> {
   return attempt(() => runOperation(readConversationLiveOp, { id: conversationId, after }));
-}
-
-/** Renew only the live console lease and refresh durable assignment notices. */
-export async function renewOperatorPresenceAction(): Promise<OperatorActionResult<{ status: OperatorStatus; notificationIds: string[] | null }>> {
-  return attempt(async () => {
-    const { status } = await runOperation(setOperatorStatusOp, { status: "available", renewOnly: true });
-    const notices = status === "available" ? await runOperation(listMemberNotificationsOp, { kinds: ["conversation_assigned"], unreadOnly: true, limit: 200 }).catch(() => null) : [];
-    return { status, notificationIds: notices?.map(row => row.id) ?? null };
-  });
 }

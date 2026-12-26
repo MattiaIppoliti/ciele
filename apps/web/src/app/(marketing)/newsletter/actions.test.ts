@@ -8,7 +8,10 @@ const headerMap = new Map<string, string>([
   ["x-forwarded-for", "203.0.113.7"],
 ]);
 
-vi.mock("@agent-hub/agent", () => ({ sendEmail: (...args: unknown[]) => sendEmail(...args) }));
+vi.mock("@agent-hub/agent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@agent-hub/agent")>()),
+  sendEmail: (...args: unknown[]) => sendEmail(...args),
+}));
 vi.mock("@/lib/marketing/newsletter-audience", () => ({
   addNewsletterContact: (...args: unknown[]) => addNewsletterContact(...args),
 }));

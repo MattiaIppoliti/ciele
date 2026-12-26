@@ -553,7 +553,7 @@ describe("the Flows authoring and operator reads over an API key", () => {
       operation: "members.updateRole",
       apiKeyId: "key-audit",
       surface: "api",
-      targetLabel: "marianna.nobile@example.com",
+      targetLabel: "marianna.norris@example.com",
       changes: { Role: { before: "Viewer", after: "Editor" } },
     });
     await updateMemberRoleOp.run(ctx, { userId: "u-marianna", role: "viewer" });
@@ -570,7 +570,7 @@ describe("the Flows authoring and operator reads over an API key", () => {
       access: [expect.objectContaining({ assistantId: assistant.id, role: "editor", roleName: "Editor" })],
     });
     const [entry] = await listAuditLogOp.run(ctx, { operations: ["members.assistantScope.set"], limit: 1 });
-    expect(entry).toMatchObject({ targetLabel: "marianna.nobile@example.com", targetDetail: "1 selected assistant" });
+    expect(entry).toMatchObject({ targetLabel: "marianna.norris@example.com", targetDetail: "1 selected assistant" });
     await expect(
       setMemberAssistantScopeOp.run(ctx, { userId: DEMO_MEMBER.userId, scope: "selected", access: [] })
     ).rejects.toMatchObject({ code: "invalid_input" });

@@ -1,5 +1,5 @@
 import type { Invite, Member, OrgRole, Role } from "@agent-hub/core";
-import { memberDisplayName, memberRoleRank, roleLabel } from "@agent-hub/core";
+import { inviteExpiryLabel, isInviteExpired, memberDisplayName, memberRoleRank, roleLabel } from "@agent-hub/core";
 
 /**
  * One line of the Members table. Accepted Members and pending Invites share
@@ -20,7 +20,13 @@ export interface MemberRow {
   /** The Role held (`org_roles.id`), and its name as the Organization calls it. */
   roleId: string | null;
   roleName: string;
-  status: "active" | "pending";
+  /** A Member is active; an invitation is pending until it expires. */
+  status: "active" | "pending" | "expired";
+  /**
+   * "Expires in 3 days", "Expires today" or "Expired", for an invitation.
+   * Null for a Member, and for an invitation read with no expiry.
+   */
+  expiry: string | null;
   /** Joined (member) or invited (invite). */
   since: string;
   isSelf: boolean;
@@ -39,7 +45,9 @@ export interface MemberRow {
 export function buildMemberRows(
   members: Member[],
   invites: Invite[],
-  currentUserId: string
+  currentUserId: string,
+  /** The instant the expiries are read at. Passed in, so a render stays pure. */
+  now: Date = new Date()
 ): MemberRow[] {
   const memberRows: MemberRow[] = members
     .map((member) => ({
@@ -52,6 +60,7 @@ export function buildMemberRows(
       roleId: member.roleId ?? null,
       roleName: member.roleName ?? roleLabel(member.role),
       status: "active" as const,
+      expiry: null,
       since: member.createdAt,
       isSelf: member.userId === currentUserId,
       avatarUrl: member.avatarUrl,
@@ -70,7 +79,8 @@ export function buildMemberRows(
     role: invite.role,
     roleId: invite.roleId ?? null,
     roleName: invite.roleName ?? roleLabel(invite.role),
-    status: "pending" as const,
+    status: isInviteExpired(invite, now) ? ("expired" as const) : ("pending" as const),
+    expiry: inviteExpiryLabel(invite, now),
     since: invite.createdAt,
     isSelf: false,
     // Nobody has accepted it yet, so there is no profile to have a picture in.

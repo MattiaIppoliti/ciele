@@ -1,14 +1,14 @@
 ---
 title: Notificaciones
-description: Envía un mensaje proactivo cuando se produzca un evento en la página o en el chat.
+description: Envía un mensaje proactivo cuando se produzca un evento de página o de chat.
 ---
 
-Una notificación es la única acción de respuesta para un flujo proactivo. No
-llama a un modelo de IA.
+Una Notification es la única acción de respuesta para un Flow proactivo. No
+llama a ningún modelo de IA.
 
-## Selecciona un activador proactivo
+## Selecciona un desencadenante proactivo
 
-Utiliza uno de estos activadores:
+Utiliza uno de estos desencadenantes:
 
 - **On page load**
 - **Time on page**
@@ -16,35 +16,38 @@ Utiliza uno de estos activadores:
 
 ## Configura la notificación
 
-1. Crea o abre un flujo.
-2. Selecciona un activador proactivo.
+1. Crea o abre un Flow.
+2. Selecciona un desencadenante proactivo.
 3. Introduce el título de la notificación.
 4. Introduce el contenido de la notificación.
 5. Selecciona la regla de entrega.
 6. Elige si los usuarios pueden responder.
 7. Añade botones cuando sea necesario.
-8. Guarda y prueba el flujo en la vista previa.
+8. Guarda y prueba el Flow en Preview.
 
-Ciele emite el contenido configurado textualmente. El título puede contener 100
-caracteres. El contenido puede tener 5000 caracteres.
+Ciele emite el contenido configurado exactamente tal cual. El título puede
+contener 100 caracteres. El contenido puede tener hasta 5000 caracteres.
 
 ## Comportamiento de entrega
 
-El servidor vuelve a comprobar el desencadenante y el estado de entrega antes de
-escribir un mensaje. Los eventos de cliente reproducidos no omiten esta
-comprobación.
+El servidor vuelve a comprobar el estado del desencadenante y de la entrega
+antes de escribir un mensaje. Los eventos del cliente reproducidos no eluden
+esta comprobación.
 
-La vista previa ignora la regla de entrega. Este comportamiento permite a un
-administrador probar la notificación más de una vez.
+La vista previa ignora la regla de entrega. Este comportamiento te permite
+probar la Notification más de una vez.
 
-La última configuración de respuesta a la notificación controla el editor. Una
-respuesta posterior habilitada para responder puede volver a abrir el editor.
+Si los usuarios no pueden responder a la última Notification, el widget cierra
+el composer. Una respuesta posterior que admita respuestas vuelve a abrir el
+editor. Una notificación no cierra el editor de una conversación en la que el
+visitante ha escrito. El editor también permanece abierto mientras el Visitor
+espera a una persona.
 
 ## Análisis
 
-Una notificación no es una respuesta de IA. Las sesiones de solo notificación no
-aumentan el volumen de respuestas ni la tasa de resolución de la IA.
+Una notificación no es una respuesta de IA. Las sesiones solo de notificaciones
+no aumentan el volumen de respuestas ni la tasa de resolución de la IA.
 
-La métrica **Notifications Sent** registra las notificaciones entregadas. La
-bandeja de entrada marca una sesión como **Notification only** hasta que un
-visitante responda.
+La métrica **Notifications sent** registra las Notificaciones entregadas. La
+Bandeja de entrada marca una sesión como **Notification only** hasta que un
+Visitante responde.

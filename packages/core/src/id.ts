@@ -24,3 +24,13 @@ export function shortId(length = 12): string {
   }
   return out;
 }
+
+/**
+ * The id of the Conversation a message opens when it names none: made from its
+ * owner (an Assistant or a Teammate) and the id of the turn that carries it, so
+ * a retry finds the Conversation of the first attempt. The Widget derives it
+ * before the server answers, to find that Conversation again on the next page.
+ */
+export function openedConversationId(ownerId: string, turnId: string): string {
+  return `turn_${ownerId}_${turnId}`;
+}

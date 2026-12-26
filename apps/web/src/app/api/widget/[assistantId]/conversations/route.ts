@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  requireWidgetGate,
   resolveWidgetContext,
   subjectOwnsConversation,
   widgetOptions,
@@ -18,6 +19,10 @@ export async function GET(
 ) {
   const ctx = await resolveWidgetContext(request, params);
   if (ctx instanceof Response) return ctx;
+  // An Assistant that requires sign in answers nobody without it, on this
+  // route as on chat: the body is not read and no row is looked up first.
+  const gated = requireWidgetGate(ctx, request);
+  if (gated) return gated;
   const { db, assistantId, publication, cors } = ctx;
 
   const visitorId = request.nextUrl.searchParams.get("visitorId") ?? "";

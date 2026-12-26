@@ -3,7 +3,8 @@
 import { Button as CieleButton } from "@agent-hub/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ArrowRight, X } from "lucide-react";
 import styles from "./release-announcement.module.css";
 

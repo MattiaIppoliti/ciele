@@ -6,7 +6,7 @@ import {
   sealSecret,
   type ChatAttachment,
 } from "@agent-hub/core";
-import { createRateLimiter, type RateLimitDecision } from "@/lib/rate-limit";
+import { clientAddress, createRateLimiter, type RateLimitDecision } from "@/lib/rate-limit";
 
 /**
  * Files attached to one chat message.
@@ -118,4 +118,19 @@ export function checkAttachmentAllowance(
   now?: number
 ): RateLimitDecision {
   return attachmentLimiter.check(key, now);
+}
+
+/**
+ * The budget a renamed visitor id cannot dodge: 200 files in ten minutes per
+ * Assistant and network address. Loose, because a whole campus can arrive from
+ * one address. Same per-instance caveat as above.
+ */
+const attachmentAddressLimiter = createRateLimiter({ limit: 200, windowMs: 10 * 60 * 1000 });
+
+export function checkAttachmentAddressAllowance(
+  assistantId: string,
+  headers: Headers,
+  now?: number
+): RateLimitDecision {
+  return attachmentAddressLimiter.check(`${assistantId}:${clientAddress(headers)}`, now);
 }

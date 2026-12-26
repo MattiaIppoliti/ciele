@@ -1,3 +1,4 @@
+import type { Dates } from "@/lib/date-format";
 import type { ImprovementStatus, ProjectStatus, TaskStatus, WorkGroupField, WorkViewQuery } from "@agent-hub/core";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, UNASSIGNED, daysBetween, defaultWorkQuery } from "@agent-hub/core";
 
@@ -6,18 +7,9 @@ import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, UNASSIGNED, daysBetween, defa
  * date reads, which tone a status takes, and what each view starts from.
  */
 
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const DAY_YEAR = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** `12 Oct`, or `12 Oct 2027` outside the current year. */
-export function formatWorkDay(day: string, today: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  return (day.slice(0, 4) === today.slice(0, 4) ? DAY : DAY_YEAR).format(date);
+export function formatWorkDay(day: string, today: string, dates: Dates): string {
+  return day.slice(0, 4) === today.slice(0, 4) ? dates.shortDay(day) : dates.day(day);
 }
 
 export type DueTone = "overdue" | "today" | "soon" | "later" | "done";
@@ -26,6 +18,7 @@ export type DueTone = "overdue" | "today" | "soon" | "later" | "done";
 export function dueLabel(
   dueDate: string,
   today: string,
+  dates: Dates,
   status: TaskStatus = "to_do"
 ): { text: string; tone: DueTone } {
   const delta = daysBetween(today, dueDate);
@@ -34,7 +27,7 @@ export function dueLabel(
   if (delta === 0) return { text: "Today", tone };
   if (delta === 1) return { text: "Tomorrow", tone };
   if (delta === -1) return { text: "Yesterday", tone };
-  return { text: formatWorkDay(dueDate, today), tone };
+  return { text: formatWorkDay(dueDate, today, dates), tone };
 }
 
 /** "Overdue by 3 days", for the drawer's banner. */
@@ -44,7 +37,7 @@ export function overdueText(dueDate: string, today: string): string {
 }
 
 /** "3 days ago", for the completed banner and activity times. */
-export function agoText(iso: string, now: Date = new Date()): string {
+export function agoText(iso: string, dates: Dates, now: Date = new Date()): string {
   const seconds = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 1000));
   if (seconds < 60) return "just now";
   const minutes = Math.round(seconds / 60);
@@ -53,7 +46,7 @@ export function agoText(iso: string, now: Date = new Date()): string {
   if (hours < 24) return `${hours} h ago`;
   const days = Math.round(hours / 24);
   if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return DAY_YEAR.format(new Date(iso));
+  return dates.day(iso);
 }
 
 export type Tone = "gray" | "blue" | "green" | "amber" | "red" | "purple";

@@ -1,10 +1,11 @@
 "use client";
 
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 // Adapted from Bencho Command bar (MIT), copyright (c) 2026 Lorenzo Cabra.
 // https://bencho.dev/licence — see command-bar.LICENSE.
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Liquid } from "liquid-gooey";
 import { ArrowUp, Zap } from "lucide-react";
 import { useFeedback } from "@agent-hub/ui/feedback";
@@ -93,7 +94,7 @@ export function CommandBar({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { play } = useFeedback();
-  const reducedMotion = useSyncExternalStore(subscribeMotion, motionSnapshot, () => false);
+  const reducedMotion = useReducedMotion();
   const transition = reducedMotion ? { duration: 0, ease: "linear" } : CMD_MORPH;
   const [q, setQ] = useState("");
   const [live, setLive] = useState(false);
@@ -260,14 +261,4 @@ export function CommandBar({
 
     </div>
   );
-}
-
-/* Honor changes to the system preference while the canvas stays open. */
-function subscribeMotion(callback: () => void) {
-  const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-  preference.addEventListener("change", callback);
-  return () => preference.removeEventListener("change", callback);
-}
-function motionSnapshot() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

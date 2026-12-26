@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_TURN_TRACE, type TurnView } from "@agent-hub/agent/client";
-import { patchLastBot, runTurn } from "./turn-session";
+import { patchLastBot, runTurn, settleBot, TURN_INTERRUPTED } from "./turn-session";
 
 type Bot = TurnView & { role: "bot"; id: string | null; feedback: number };
 type Msg = { role: "user"; text: string } | { role: "notice"; text: string } | Bot;
@@ -52,6 +52,21 @@ describe("patchLastBot", () => {
     const list: Msg[] = [emptyBot()];
     patchLastBot(list, (b) => ({ ...b, id: "m1" }));
     expect((list[0] as Bot).id).toBeNull();
+  });
+});
+
+describe("settleBot", () => {
+  it("returns the same bot when nothing is streaming", () => {
+    const bot: Bot = { ...emptyBot(), phase: "done" };
+    expect(settleBot(bot)).toBe(bot);
+  });
+
+  it("drops a run of whitespace instead of making an empty part of it", () => {
+    expect(settleBot({ ...emptyBot(), streamingText: "  \n" })).toMatchObject({
+      streamingText: null,
+      phase: "done",
+      parts: [],
+    });
   });
 });
 
@@ -158,6 +173,144 @@ describe("runTurn", () => {
       update: () => {},
     });
     expect(outcome.status === "failed" && outcome.error.message).toBe("Failed to fetch");
+  });
+
+  it("says why a turn failed: the request, the route, or a stream cut short", async () => {
+    const network = await runTurn<Bot>({
+      request: () => Promise.reject(new TypeError("Failed to fetch")),
+      update: () => {},
+    });
+    expect(network).toMatchObject({ status: "failed", reason: "network" });
+
+    const refused = await runTurn<Bot>({
+      request: () =>
+        Promise.resolve(Response.json({ error: "message_too_long", maxLength: 20_000 }, { status: 413 })),
+      update: () => {},
+    });
+    expect(refused).toMatchObject({
+      status: "failed",
+      reason: "http",
+      http: { status: 413, body: { error: "message_too_long", maxLength: 20_000 } },
+    });
+
+    const plain = await runTurn<Bot>({
+      request: () => Promise.resolve(new Response("Bad request", { status: 400 })),
+      update: () => {},
+    });
+    expect(plain).toMatchObject({ status: "failed", reason: "http", http: { status: 400, body: null } });
+  });
+
+  it("reports a stream that closes with neither done nor error as a failure, and ends the bubble", async () => {
+    const chat = surface([{ role: "user", text: "hi" }, emptyBot()]);
+    const outcome = await runTurn<Bot>({
+      request: () =>
+        Promise.resolve(
+          ndjsonResponse([
+            { type: "turn", conversationId: "c1" },
+            { type: "text-start", action: "search_knowledge" },
+            { type: "text-delta", delta: "The library opens at" },
+          ]),
+        ),
+      update: chat.update,
+    });
+    expect(outcome).toMatchObject({ status: "failed", reason: "interrupted" });
+    expect(outcome.status === "failed" && outcome.error.message).toBe(TURN_INTERRUPTED);
+    // Nothing is left streaming, so no caret; what arrived is kept.
+    expect(chat.messages[1]).toMatchObject({
+      streamingText: null,
+      phase: "done",
+      parts: [{ type: "text", text: "The library opens at" }],
+    });
+  });
+
+  it("reports a connection that drops mid-answer as interrupted", async () => {
+    const chat = surface([{ role: "user", text: "hi" }, emptyBot()]);
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`${JSON.stringify({ type: "text-delta", delta: "Half" })}\n`));
+      },
+      pull(controller) {
+        controller.error(new TypeError("network error"));
+      },
+    });
+    const outcome = await runTurn<Bot>({
+      request: () => Promise.resolve(new Response(body)),
+      update: chat.update,
+    });
+    expect(outcome).toMatchObject({ status: "failed", reason: "interrupted" });
+    expect(chat.messages[1]).toMatchObject({ streamingText: null, phase: "done" });
+  });
+
+  it("takes a turn that ended with an error event as ended, not as cut short", async () => {
+    const chat = surface([{ role: "user", text: "hi" }, emptyBot()]);
+    const outcome = await runTurn<Bot>({
+      request: () => Promise.resolve(ndjsonResponse([{ type: "error", message: "boom" }])),
+      update: chat.update,
+    });
+    expect(outcome).toEqual({ status: "done" });
+    expect((chat.messages[1] as Bot).parts).toHaveLength(1);
+  });
+
+  it("ends the half answer before an error event's sentence is added", async () => {
+    const chat = surface([{ role: "user", text: "hi" }, emptyBot()]);
+    await runTurn<Bot>({
+      request: () =>
+        Promise.resolve(
+          ndjsonResponse([
+            { type: "text-start", action: "search_knowledge" },
+            { type: "text-delta", delta: "Half" },
+            { type: "error", message: "boom" },
+          ]),
+        ),
+      update: chat.update,
+    });
+    expect(chat.messages[1]).toMatchObject({
+      streamingText: null,
+      phase: "done",
+      parts: [
+        { type: "text", text: "Half" },
+        { type: "text", action: "fallback" },
+      ],
+    });
+  });
+
+  it("ends the bubble when the turn is stopped, keeping what had arrived", async () => {
+    const chat = surface([{ role: "user", text: "hi" }, emptyBot()]);
+    const controller = new AbortController();
+    const encoder = new TextEncoder();
+    // The body fetch hands back fails with an AbortError once its signal fires.
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        stream.enqueue(encoder.encode(`${JSON.stringify({ type: "text-delta", delta: "So far" })}\n`));
+        controller.signal.addEventListener("abort", () =>
+          stream.error(new DOMException("The operation was aborted.", "AbortError"))
+        );
+      },
+    });
+    const running = runTurn<Bot>({
+      signal: controller.signal,
+      request: () => Promise.resolve(new Response(body)),
+      update: chat.update,
+      onEvent: () => controller.abort(),
+    });
+    expect(await running).toEqual({ status: "aborted" });
+    expect(chat.messages[1]).toMatchObject({
+      streamingText: null,
+      phase: "done",
+      parts: [{ type: "text", text: "So far" }],
+    });
+  });
+
+  it("repeats a turn under the id it is given, so a retry is the same turn", async () => {
+    const ids: string[] = [];
+    const request = (_signal: AbortSignal | undefined, turnId: string) => {
+      ids.push(turnId);
+      return Promise.resolve(ndjsonResponse([{ type: "done", conversationId: "c1", messageId: null }]));
+    };
+    await runTurn<Bot>({ request, turnId: "turn-1", update: () => {} });
+    await runTurn<Bot>({ request, turnId: "turn-1", update: () => {} });
+    expect(ids).toEqual(["turn-1", "turn-1"]);
   });
 
   it("passes every raw event to onEvent and the start to onStart", async () => {

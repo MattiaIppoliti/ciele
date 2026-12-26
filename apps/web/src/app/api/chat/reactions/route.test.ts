@@ -4,13 +4,13 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   session: vi.fn(), conversation: vi.fn(), message: vi.fn(), assistant: vi.fn(),
   channelMessage: vi.fn(), tableGet: vi.fn(), roster: vi.fn(), list: vi.fn(), set: vi.fn(),
-  widget: vi.fn(), subject: vi.fn(), owns: vi.fn(),
+  widget: vi.fn(), subject: vi.fn(), owns: vi.fn(), grant: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/widget-db", () => ({
   getWidgetDb: () => ({ getConversationForMessage: mocks.conversation, getMessage: mocks.message, getAssistant: mocks.assistant,
     getChannelMessage: mocks.channelMessage, table: () => ({ get: mocks.tableGet, list: mocks.roster }),
-    listMessageReactions: mocks.list, setMessageReaction: mocks.set }),
+    listMessageReactions: mocks.list, setMessageReaction: mocks.set, getMemberAssistantGrant: mocks.grant }),
   resolveWidgetContext: mocks.widget, widgetSubject: mocks.subject, subjectOwnsConversation: mocks.owns,
 }));
 import { GET, POST } from "./route";
@@ -18,10 +18,11 @@ const req = (query = "messageId=m1", body?: unknown) => new NextRequest(`http://
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.session.mockResolvedValue({ userId: "u1", email: "u1@example.org", organization: { id: "o1" }, profile: { firstName: "Ada", lastName: "Lovelace" } });
+  mocks.session.mockResolvedValue({ userId: "u1", email: "u1@example.org", capabilities: ["inbox:view"], organization: { id: "o1" }, profile: { firstName: "Ada", lastName: "Lovelace" } });
   mocks.conversation.mockResolvedValue({ assistantId: "a1", teammateId: null });
   mocks.message.mockResolvedValue({ role: "assistant" });
-  mocks.assistant.mockResolvedValue({ organizationId: "o1" });
+  mocks.assistant.mockResolvedValue({ id: "a1", organizationId: "o1" });
+  mocks.grant.mockResolvedValue({ role: "editor", scope: "all", override: null });
   mocks.list.mockResolvedValue([]);
 });
 
@@ -37,9 +38,9 @@ describe("social reactions", () => {
     expect(mocks.set).toHaveBeenCalledWith(expect.objectContaining({ actorId: "member:u1", emoji: "❤️" }), false);
   });
   it("refuses foreign organizations and user messages", async () => {
-    mocks.assistant.mockResolvedValue({ organizationId: "other" });
+    mocks.assistant.mockResolvedValue({ id: "a1", organizationId: "other" });
     expect((await GET(req())).status).toBe(404);
-    mocks.assistant.mockResolvedValue({ organizationId: "o1" });
+    mocks.assistant.mockResolvedValue({ id: "a1", organizationId: "o1" });
     mocks.message.mockResolvedValue({ role: "user" });
     expect((await POST(req(undefined, { emoji: "👍", selected: true }))).status).toBe(404);
     expect(mocks.set).not.toHaveBeenCalled();

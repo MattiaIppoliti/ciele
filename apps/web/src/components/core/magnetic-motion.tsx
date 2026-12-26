@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { motion, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);

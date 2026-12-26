@@ -1,6 +1,6 @@
 ---
 title: Applications
-description: Synchronize selected content from Salesforce, ServiceNow, Slack, OneDrive, and Google Drive.
+description: Synchronize selected content from SharePoint, Confluence, Salesforce, SAP, HubSpot, GitHub, and more services.
 ---
 
 Application Knowledge copies selected external content into Ciele as searchable Sources. Each
@@ -22,9 +22,9 @@ creates or updates one Ciele Source for each remote item.
 Use one Connection for several Imports when their scope or Assistant links differ. For example,
 one Slack Connection can feed separate channel sets to separate Assistants.
 
-Salesforce, ServiceNow, and Slack Connections belong to the Organization. Each Organization can
-have one Connection for each of these providers. OneDrive and Google Drive Connections belong to
-the Member who authorizes them. Each Member can connect one account for each personal provider.
+OneDrive, Google Drive, Box, and Dropbox Connections belong to the Member who authorizes them. Each
+Member can connect one account for each of these personal providers. The Connections of all other
+providers belong to the Organization. Each Organization can have one Connection for each of them.
 
 An Organization Admin can see personal Connection metadata and remove a personal Connection. Only
 the owning Member can reconnect it. Provider credentials never cross the Member boundary. Imported
@@ -32,21 +32,56 @@ Sources are Organization knowledge and follow their configured Assistant links.
 
 ## Connect an account
 
-An Organization Admin or Owner can connect Salesforce, ServiceNow, or Slack. A Member with Knowledge
-edit permission can connect their OneDrive or Google Drive and manage Imports.
+An Organization Admin or Owner can connect the Organization providers. A Member with Knowledge
+edit permission can connect their OneDrive, Google Drive, Box, or Dropbox and manage Imports.
 
 1. Open **Library** and select **Applications**, or open an Assistant's **Knowledge** and select
    **Applications**.
 2. Select **Connect** on the provider.
-3. For Salesforce or ServiceNow, enter a Connection name, instance URL, client ID, and client secret.
-4. For Slack, OneDrive, or Google Drive, select **Continue connecting** on the Ciele connection page.
-5. Sign in on the provider's website and approve access. Ciele then refreshes the Applications list.
+3. If the provider shows a form, enter the values that the table below gives. If not, select
+   **Continue connecting** on the Ciele connection page.
+4. Sign in on the provider's website and approve access. Ciele then refreshes the Applications list.
+5. For Freshservice, Freshdesk, TOPdesk, Guru, and the two SAP products, there is no sign-in page.
+   Ciele checks the key and connects immediately.
 6. Create an Import, select its scope, and link at least one Assistant.
 7. Choose **Daily** or **Manual** synchronization.
 8. Save the Import and wait for its Sources to become **Ready**.
 9. Test an answer and open its named Source citation.
 
-Slack, OneDrive, and Google Drive ask you to sign in and authorize access. Members do not enter an OAuth client ID or secret.
+| Provider | Values in the form |
+| --- | --- |
+| Salesforce, ServiceNow | Connection name, instance URL, client ID, and client secret |
+| Zendesk | Connection name, Zendesk address, client ID, and client secret |
+| Dynamics 365 | Connection name and environment URL |
+| Freshservice, Freshdesk | Connection name, site address, and API key |
+| Intercom | Connection name and the address that you see when you open Intercom |
+| Zoho Desk | Connection name and the address that you see when you open Zoho Desk |
+| TOPdesk | Connection name, TOPdesk address, operator login name, and application password |
+| Guru | Connection name, account email or collection ID, and user or collection token |
+| SAP SuccessFactors | Connection name, API server, company ID, API user ID, OAuth client API key, and private key |
+| SAP S/4HANA | Connection name, API address, communication user, and password |
+
+For Zendesk, create a **Confidential** OAuth client in the Zendesk Admin Center and register the
+callback URL below. For Freshservice and Freshdesk, use the API key of an agent who can view solutions.
+
+### Prepare the account at the provider
+
+Some providers need a step in their own administration pages before you connect.
+
+- **GitHub:** Install the Ciele GitHub App on your account or organization, and select the
+  repositories. Without this step, Ciele shows no repositories.
+- **TOPdesk:** The Knowledge Base API must be active on your TOPdesk environment. Ask TOPdesk to
+  activate it if necessary. Create the application password under **My Settings**. The password
+  expires, so create a new one and reconnect before that date.
+- **Guru:** Create the token under **Manage**, **Apps & Integrations**, **API Access**. Use a
+  collection token if you can, because it is read-only and reaches one collection.
+- **SAP SuccessFactors:** In the API Center, register an OAuth client for OData with an X.509
+  certificate. Give the API user permission to read job requisitions, job classifications, and job
+  profile content. If your system has an IP allow list, include the Ciele server.
+- **SAP S/4HANA:** Create a communication user, a communication system, and a communication
+  arrangement for scenario `SAP_COM_0009`. This scenario also permits changes, but Ciele only reads.
+
+The other providers ask you to sign in and authorize access. You do not enter a client ID or secret.
 The Ciele deployment supplies those credentials. **Not now** closes the connection window without connecting an account.
 
 The Assistant editor shows Organization Imports that you can link. The Library is the full
@@ -59,8 +94,35 @@ Organization view and includes every Import.
 | Salesforce | Knowledge language and up to three Data Categories from different groups | Use Production, Sandbox, or an approved My Domain. |
 | ServiceNow | One or more Knowledge Bases and a language | Enter the instance URL and OAuth client supplied by that ServiceNow instance. Password grants are not supported. |
 | Slack | Accessible channels and a history window | The default window is 180 days. **All history** can require many API calls. Threads are stored with their root message. |
-| OneDrive | A drive or folder | Ciele imports supported files through Microsoft Graph. SharePoint libraries are not part of this first release. |
+| OneDrive | A drive or folder | Ciele imports supported files through Microsoft Graph. |
 | Google Drive | My Drive or Shared Drive folders | Native Google documents are exported to a readable format. Other supported files are downloaded directly. |
+| SharePoint | Sites and document libraries | Ciele imports supported files and published site pages. |
+| Confluence | Spaces | Ciele imports published pages and blog posts. It skips drafts, archived pages, and pages with view restrictions. |
+| Notion | Pages and databases | Notion shows only the pages that you share with Ciele during consent. Ciele also imports the pages below each selection. |
+| Zendesk | Help Center categories and sections | Ciele imports published articles that all visitors can read. It skips restricted articles. |
+| Microsoft Teams | Team channels | Ciele stores each message with its replies. It does not import chats. |
+| Box | Folders | Ciele imports supported files and the folders below each selection. |
+| Dropbox | Folders | Ciele imports supported files and the folders below each selection. |
+| Jira | Projects | Ciele imports each issue with its public comments. It skips internal comments and issues that have a security level. |
+| Dynamics 365 | Knowledge articles by language | Ciele imports published Customer Service articles. It skips internal articles. |
+| Freshservice | Solution folders | Ciele imports published articles from folders that all users or signed-in users can see. |
+| Freshdesk | Solution folders | Ciele imports published articles in the primary language from folders that all users or signed-in users can see. A selection includes the folders below it. |
+| Zoho Desk | Help Center categories | Ciele imports published Help Center articles that all visitors or registered users can read. |
+| Intercom | Help Center collections | Ciele imports published articles. |
+| TOPdesk | Knowledge item languages | Ciele imports knowledge items that are visible in the Self-Service Portal. |
+| Guru | Collections and folders | Ciele imports verified cards that the team or the public can read. |
+| HubSpot | Blogs and website domains | Ciele imports published posts and pages. It skips content with access rules. It does not import knowledge base articles. |
+| GitHub | Repositories | Ciele imports Markdown, text, reStructuredText, and AsciiDoc files from the default branch, up to 1 MB each. It ignores drafts, hidden directories, dependencies, and generated output. |
+| GitLab | Projects on gitlab.com | Ciele imports documentation files, with the same rules as GitHub, and wiki pages. The account needs the Reporter role or higher. |
+| SAP SuccessFactors | Job postings, job classifications, and competencies | Internal postings are for employees only. Ciele does not import salaries or personal data. |
+| SAP S/4HANA | Product types and product groups | Ciele imports product descriptions and texts. |
+
+You can select a maximum of 20 items for each Import from the providers after Google Drive in
+this table. For more content, create another Import on the same Connection. For Zendesk and Dynamics
+365, a selection does not include the sections or categories below it. Select each one.
+
+If the account loses access to a selected item, the next run removes its content and continues with
+the other items. The latest sync result shows the reason.
 
 Ciele reports unsupported files, empty items, and provider-specific exclusions as skipped items. A
 bad item does not stop valid content in the same run.
@@ -167,9 +229,9 @@ then always removes the local credentials.
 ## Configure OAuth for a self-hosted deployment
 
 Set `APP_ENCRYPTION_KEY` before you connect any provider. Ciele seals OAuth tokens and the
-per-Connection Salesforce and ServiceNow client secrets with that key.
+per-Connection client secrets and API keys with that key.
 
-The managed Ciele service supplies the shared OAuth registrations for Slack, Microsoft, and Google.
+The managed Ciele service supplies the shared OAuth registrations.
 Each self-hosted deployment supplies its own registrations through environment variables. These
 registrations identify the Ciele deployment. They do not identify an Organization or Member account.
 
@@ -182,6 +244,26 @@ MICROSOFT_APPLICATION_CLIENT_ID=
 MICROSOFT_APPLICATION_CLIENT_SECRET=
 GOOGLE_APPLICATION_CLIENT_ID=
 GOOGLE_APPLICATION_CLIENT_SECRET=
+CONFLUENCE_APPLICATION_CLIENT_ID=
+CONFLUENCE_APPLICATION_CLIENT_SECRET=
+JIRA_APPLICATION_CLIENT_ID=
+JIRA_APPLICATION_CLIENT_SECRET=
+NOTION_APPLICATION_CLIENT_ID=
+NOTION_APPLICATION_CLIENT_SECRET=
+BOX_APPLICATION_CLIENT_ID=
+BOX_APPLICATION_CLIENT_SECRET=
+DROPBOX_APPLICATION_CLIENT_ID=
+DROPBOX_APPLICATION_CLIENT_SECRET=
+HUBSPOT_APPLICATION_CLIENT_ID=
+HUBSPOT_APPLICATION_CLIENT_SECRET=
+INTERCOM_APPLICATION_CLIENT_ID=
+INTERCOM_APPLICATION_CLIENT_SECRET=
+ZOHO_APPLICATION_CLIENT_ID=
+ZOHO_APPLICATION_CLIENT_SECRET=
+GITHUB_APPLICATION_CLIENT_ID=
+GITHUB_APPLICATION_CLIENT_SECRET=
+GITLAB_APPLICATION_CLIENT_ID=
+GITLAB_APPLICATION_CLIENT_SECRET=
 APPLICATION_IMPORT_MAX_REMOTE_ITEMS=100000
 APPLICATION_IMPORT_MAX_ORG_BYTES=5368709120
 APPLICATION_IMPORT_MAX_CONCURRENT=3
@@ -191,7 +273,30 @@ The three limits bound synchronized remote items per Connection, stored Applicat
 Organization, and active sync claims per Organization. Lower them for smaller deployments. Ciele checkpoints the provider cursor and
 continues large imports in later durable claims.
 
-Salesforce and ServiceNow client credentials are specific to the connected Organization. The Admin
+The Microsoft pair serves OneDrive, SharePoint, Microsoft Teams, and Dynamics 365. Use two separate
+Atlassian OAuth 2.0 apps for Confluence and Jira. Atlassian keeps one grant for each app and account,
+so one shared app makes the second consent replace the first.
+
+Give each registration these permissions:
+
+| Registration | Permissions | Other settings |
+| --- | --- | --- |
+| Microsoft, for SharePoint | Delegated `Sites.Read.All` | None |
+| Microsoft, for Teams | Delegated `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` | A Microsoft 365 administrator must grant consent. |
+| Microsoft, for Dynamics 365 | Delegated Dynamics CRM `user_impersonation` | The account needs a Dynamics 365 license. |
+| Confluence | `read:space:confluence`, `read:page:confluence`, `read:folder:confluence` | Enable distribution, so that other Atlassian sites can connect. |
+| Jira | `read:jira-work` | Enable distribution, so that other Atlassian sites can connect. |
+| Notion | Read content | Create a public integration. |
+| Box | Read and write all files | Create a User Authentication (OAuth 2.0) app. Box requires this permission to download files. Ciele only reads. |
+| Dropbox | `account_info.read`, `files.metadata.read`, `files.content.read` | Select full Dropbox access. Dropbox must approve the app before more than 50 accounts can connect. |
+| Zendesk | `hc:read`, `brands:read` | Each Organization creates its own Confidential client. |
+| HubSpot | `oauth`, `cms.blogs.blog_posts.read`, `cms.blogs.settings.read`, `cms.domains.read`, `cms.pages.landing_pages.read`, `cms.pages.site_pages.read` | HubSpot limits the number of accounts that can install an app that is not in its marketplace. |
+| Intercom | **Read and List articles**, **Read one admin** | Turn on **Use OAuth** in the Developer Hub. Intercom must approve the app before other workspaces can connect. |
+| Zoho Desk | `Desk.articles.READ`, `Desk.basic.READ` | Register a server-based application. Enable each data center, and use the same credentials for all of them. |
+| GitHub | Repository permissions **Contents** and **Metadata**, read-only | Create a GitHub App, not an OAuth app. Allow installation on any account. Turn off the webhook and **Request user authorization (OAuth) during installation**. |
+| GitLab | `read_api` | Create a confidential application on gitlab.com. |
+
+Salesforce, ServiceNow, and Zendesk client credentials are specific to the connected Organization. The Admin
 enters them in the protected Connection form. Ciele seals them before storage and never returns them
 to the browser. ServiceNow uses Authorization Code and does not store a username or password.
 
@@ -205,13 +310,30 @@ your Ciele console:
 | Slack | `{origin}/api/applications/oauth/slack/callback` |
 | OneDrive | `{origin}/api/applications/oauth/onedrive/callback` |
 | Google Drive | `{origin}/api/applications/oauth/google_drive/callback` |
+| SharePoint | `{origin}/api/applications/oauth/sharepoint/callback` |
+| Confluence | `{origin}/api/applications/oauth/confluence/callback` |
+| Notion | `{origin}/api/applications/oauth/notion/callback` |
+| Zendesk | `{origin}/api/applications/oauth/zendesk/callback` |
+| Microsoft Teams | `{origin}/api/applications/oauth/microsoft_teams/callback` |
+| Box | `{origin}/api/applications/oauth/box/callback` |
+| Dropbox | `{origin}/api/applications/oauth/dropbox/callback` |
+| Jira | `{origin}/api/applications/oauth/jira/callback` |
+| Dynamics 365 | `{origin}/api/applications/oauth/dynamics365/callback` |
+| HubSpot | `{origin}/api/applications/oauth/hubspot/callback` |
+| Intercom | `{origin}/api/applications/oauth/intercom/callback` |
+| Zoho Desk | `{origin}/api/applications/oauth/zoho_desk/callback` |
+| GitHub | `{origin}/api/applications/oauth/github/callback` |
+| GitLab | `{origin}/api/applications/oauth/gitlab/callback` |
 
-A missing Slack, Microsoft, or Google environment-variable pair prevents authorization for that provider.
+Freshservice, Freshdesk, TOPdesk, Guru, SAP SuccessFactors, and SAP S/4HANA use a key and have no
+callback URL.
+
+A missing environment-variable pair prevents authorization for the providers that use it.
 **Connect** still opens the Ciele connection page, which explains that the deployment needs setup.
 Admins and Owners can open the setup guide from that page.
-Salesforce and ServiceNow remain available because the Admin
-enters their OAuth registration in the Connection form. Both use Authorization Code. Salesforce,
-Microsoft, and Google also use PKCE. Every transaction is short-lived and bound to the Organization,
+Salesforce, ServiceNow, Zendesk, and the providers without a callback URL remain available because the Admin
+enters their credentials in the Connection form. All OAuth providers use Authorization Code. All of
+them except Slack, Notion, Box, HubSpot, and Intercom also use PKCE. Every transaction is short-lived and bound to the Organization,
 initiating Member, provider, and exact callback URL.
 
 ## Troubleshooting
@@ -219,13 +341,18 @@ initiating Member, provider, and exact callback URL.
 | Symptom | Action |
 | --- | --- |
 | The connection page says the provider needs to be enabled | Configure that provider's deployment client ID and secret and `APP_ENCRYPTION_KEY`, then restart the web service. |
-| Salesforce or ServiceNow rejects the client | Check the client ID, client secret, instance URL, and exact callback in that Organization's provider application. |
+| Salesforce, ServiceNow, or Zendesk rejects the client | Check the client ID, client secret, instance URL, and exact callback in that Organization's provider application. |
 | The provider rejects the callback | Make its registered callback match the public Ciele origin and path exactly. |
 | The Connection says authorization is required | Select **Reconnect** and approve the requested read scopes again. |
 | A folder or channel is missing | Confirm that the authorized account can open it and, for Slack, is a channel member. |
+| Freshservice or Freshdesk rejects the key | Copy the API key again from the agent's profile settings. Confirm that the agent can view solutions. |
+| TOPdesk rejects the password | Create a new application password. Confirm that the Knowledge Base API is active and that the operator can read knowledge items. |
+| GitHub shows no repositories | Install the Ciele GitHub App on the account that owns the repositories, and select them. |
+| Intercom or Zoho Desk rejects the sign-in | Confirm that the address in the form is the one for your region. |
+| Notion shows no pages | Select **Reconnect** and share the pages with Ciele on the Notion consent screen. |
 | Items are skipped | Open the latest sync result. Check unsupported type, empty content, or provider scope reasons. |
 | Imported content does not answer | Confirm that the Source is **Ready** and that the Import links the expected Assistant. |
 
 Application Imports are read-only for source content, and an Import Connection's token cannot post.
 Only a Connection with completed conversational permissions can post Slack replies.
-Ciele does not enforce provider access-control lists at answer time or support SharePoint libraries.
+Ciele does not enforce provider access-control lists at answer time.

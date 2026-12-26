@@ -106,6 +106,30 @@ describe("member assistant scope (supabase)", () => {
     await pg.exec("reset role;");
   });
 
+  it("counts only the Assistants a limited Member reaches in the Insights reads", async () => {
+    // The Insights aggregates run as the Member, so their numbers are not the
+    // Organization's: a cache that hands one Member's read to another is wrong
+    // in both directions (apps/web keys it on the visible Assistants).
+    for (const assistant of [LISTED, UNLISTED]) {
+      await pg.query(
+        `insert into public.conversations (id, assistant_id, subject_type, subject_id) values ($1, $2, 'visitor', 'v-1')`,
+        [`scope-conversation-${assistant}`, assistant]
+      );
+    }
+    const counted = async () =>
+      (
+        await pg.query<{ assistant_id: string }>(
+          `select assistant_id from public.org_dashboard_conversations($1, now() - interval '1 day', now() + interval '1 day') order by 1`,
+          [ORG]
+        )
+      ).rows.map((row) => row.assistant_id);
+    await asUser(LIMITED);
+    expect(await counted()).toEqual([LISTED]);
+    await asUser(EDITOR);
+    expect(await counted()).toEqual([LISTED, UNLISTED].sort());
+    await pg.exec("reset role;");
+  });
+
   it("gives a limited creator access to the Assistant they create", async () => {
     await asUser(LIMITED);
     await pg.query(`insert into public.assistants (id, title, organization_id) values ('scope-created', 'Mine', $1)`, [ORG]);

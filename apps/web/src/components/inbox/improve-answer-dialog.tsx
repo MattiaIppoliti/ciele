@@ -1,10 +1,11 @@
 "use client"
 
-import { type FormEvent, useEffect, useState, useTransition } from "react"
+import { type FormEvent, type RefObject, useEffect, useState, useTransition } from "react"
 import type { ImprovementListItem } from "@agent-hub/core"
+import { actionErrorMessage } from "@/lib/action-error";
 import { canAutoFocus } from "@/lib/auto-focus"
 import { Textarea } from "@/components/ui/textarea"
-import { Search } from "lucide-react"
+import { SearchField } from "@/components/ui/search-field"
 import {
   createImprovementFromMessageAction,
   linkMessageToImprovementAction,
@@ -30,12 +31,16 @@ export function ImproveAnswerDialog({
   messageId,
   onClose,
   onChanged,
+  returnFocus,
 }: {
   /** The flagged message; the dialog is open when this is non-null. */
   messageId: string | null
   onClose: () => void
   /** Called after a successful create/link so the caller can refresh chips. */
   onChanged: () => void
+  /** The button that opened it. The dialog has no trigger of its own, so
+   *  without this, closing it leaves keyboard focus on the page body. */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const [tab, setTab] = useState<Tab>("create")
   const slideDirection = useSlidingDirection(tab, ["create", "link"])
@@ -121,7 +126,7 @@ export function ImproveAnswerDialog({
         onChanged()
         onClose()
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not create improvement")
+        setError(actionErrorMessage(e, "Could not create improvement"))
       }
     })
   }
@@ -135,7 +140,7 @@ export function ImproveAnswerDialog({
         onChanged()
         onClose()
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not link improvement")
+        setError(actionErrorMessage(e, "Could not link improvement"))
       }
     })
   }
@@ -151,9 +156,9 @@ export function ImproveAnswerDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" finalFocus={returnFocus}>
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">
+          <DialogTitle>
             Improve answer
           </DialogTitle>
 
@@ -217,23 +222,15 @@ export function ImproveAnswerDialog({
                 </form>
               ) : (
                 <div className="space-y-2">
-                  <div className="relative">
-                    <Search
-                      aria-hidden="true"
-                      className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                      aria-label="Search existing improvements"
-                      aria-describedby="improve-answer-search-hint"
-                      type="search"
-                      name="improvement-search"
-                      autoComplete="off"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search improvements…"
-                      className="h-10 rounded-lg pl-9"
-                    />
-                  </div>
+                  <SearchField
+                    size="md"
+                    aria-label="Search existing improvements"
+                    aria-describedby="improve-answer-search-hint"
+                    name="improvement-search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search improvements…"
+                  />
                   <p
                     id="improve-answer-search-hint"
                     className="text-xs text-muted-foreground"
@@ -281,6 +278,7 @@ export function ImproveAnswerDialog({
                     ))}
                     {nextCursor && (
                       <Button
+                        size="sm"
                         type="button"
                         variant="ghost"
                         className="w-full"

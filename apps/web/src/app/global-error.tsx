@@ -2,6 +2,7 @@
 
 import "@agent-hub/ui/button.css";
 import { Button as CieleButton } from "@agent-hub/ui";
+import { actionRefusalWords } from "@/lib/action-error";
 
 /**
  * Last resort: a throw in the root layout itself, which no other boundary can
@@ -56,7 +57,7 @@ export default function GlobalError({
                 fontSize: "0.75rem",
               }}
             >
-              {error.digest}
+              {actionRefusalWords(error) ?? error.digest}
             </p>
           )}
         </div>

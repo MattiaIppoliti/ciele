@@ -3,22 +3,47 @@ title: Einstellungen der Organisation
 description: Verwalten Sie Mitglieder, Provider-Verbindungen, API-Schlüssel, Nutzung und Abrechnung.
 ---
 
-Eine Organisation ist die Tenant-Grenze für Ciele-Daten und -Berechtigungen.
+Eine Organization ist die Tenant-Grenze für Ciele-Daten und -Berechtigungen.
 
-Verwenden Sie **Settings** für diese aktuellen Bereiche:
+**Settings** verfügt über eine eigene Liste von Seiten. Geben Sie oben in der
+Liste **Quick search** ein, um eine Seite oder eine einzelne Einstellung zu
+finden. Wählen Sie **Back to app** aus, um zu der Seite zurückzukehren, von der
+Sie gekommen sind.
 
-- **General** für Informationen zur Organisation.
-- **Business hours** für gemeinsam genutzte Zeitpläne, Feiertage und die
-  Standardzeitzone.
-- **Members** für Mitgliedschaften, Einladungen und Roles.
-- **AI Provider** für Provider-Verbindungen.
-- **Crawling** für den Website-Crawler der Organisation, beispielsweise ihr
-  eigenes Apify-Konto.
-- **API Keys** für programmgesteuerte Anmeldeinformationen.
-- **Usage** für die jüngste Ressourcennutzung und -limits.
+**My settings** enthält die Einstellungen, die die Konsole nur für Sie ändern:
+
+- **Profile** für Ihren Namen, Ihr Foto und Ihre E-Mail-Adresse.
+- **Preferences** für das Erscheinungsbild der Konsole und das Datumsformat.
+- **Sidebar** für die Seiten, die in der Seitenleiste angezeigt werden.
+- **Notifications** für die E-Mails, die Ciele an Sie sendet.
+- **Memory** für das, woran sich Ihre Teammates an Sie erinnern.
+
+**Admin** enthält die Einstellungen der Organisation:
+
+- **General** für den Namen und das Fenster für Reasoning Traces.
+- **Branding** für das Logo und die Farbe. Siehe
+  [Branding](/organization/branding).
+- **Members** für Mitgliedschaften und Einladungen sowie **Roles** für
+  Berechtigungen.
+- **API Keys** für programmatische Anmeldeinformationen.
+- **Audit log** für Konfigurationsänderungen.
+- **Data retention** für die Dauer, für die Ciele jede Art von Daten speichert.
+- **Usage** für die jüngste Ressourcennutzung und die geltenden Limits.
 - **Billing** für den Managed Plan und das Billing Account.
 
-Die Self-Hosted Edition zeigt keinen Katalog für verwaltete Abonnements an.
+**Features** enthält die Einstellungen einzelner Features:
+
+- **AI Provider** für Verbindungen zu Anbietern.
+- **Crawling** für den Website-Crawler der Organisation, beispielsweise deren
+  eigenes Apify-Konto.
+- **Business hours** für gemeinsam genutzte Zeitpläne, Feiertage und die
+  Standardzeitzone.
+- **Quick Texts** für gespeicherte Antworten.
+- **Webhooks** und **MCP servers** für Verbindungen zu anderen Systemen.
+
+Ihre Role bestimmt, welche Seiten Sie sehen.
+
+Die Self-Hosted Edition zeigt keinen verwalteten Abonnementkatalog an.
 
 Eine Role ist eine Menge von Capabilities. Members, Invitations und API Keys
 verwenden dieselben Roles. Ein API-Schlüssel kann keine Berechtigung haben, die
@@ -30,19 +55,39 @@ gespeicherten Erinnerungen eines Visitors zu löschen.
 
 Auf der Registerkarte **Data retention** legen Sie fest, wie lange
 Konversationen, Nachrichten, Verbesserungen und Audit-Protokolle aufbewahrt
-werden. Die Registerkarte **General** zeigt das Fenster für Reasoning Traces an.
+werden. Die Registerkarte **General** zeigt das Fenster für Reasoning-Traces an.
 Siehe [Data retention](/organization/data-retention).
 
 ## Persönliches Erscheinungsbild
 
-Klappen Sie in der Seitenleiste **Settings** aus und wählen Sie **Personal
-settings** und anschließend **Theme** aus. Wenn **Settings** nicht angezeigt
-wird, öffnen Sie das Account-Menü und wählen Sie **Profile** und anschließend
-**Theme** aus. Wählen Sie **Light**, **Dark** oder **System** und wählen Sie die
-Palette **Midnight** oder **Mist Blue** aus. Diese Einstellungen wirken sich auf
-Ihre Konsole aus und werden in diesem Browser gespeichert. Das veröffentlichte
-Widget behält seinen Assistant-Stil bei.
+Öffnen Sie **Settings → Preferences**, um das Erscheinungsbild der Konsole für
+Sie anzupassen. Änderungen werden sofort übernommen und in diesem Browser
+gespeichert. Das veröffentlichte Widget behält seinen Assistant-Stil bei.
 
+- **Theme** ist **Light**, **Dark** oder **System**.
+- **Theme color** ändert Buttons, Links, ausgewählte Elemente, den Fokus und
+  Diagramme.
+- **Surface** ändert die Farbnuance von Hintergrund, Panels und Cards.
+- **Interface font** ändert den Text der Konsole. Code und IDs behalten ihre
+  eigene Schriftart.
+- **Density** ist **Comfortable** oder **Compact**. **Compact** zeigt weitere
+  Zeilen an. Dies gilt bei Verwendung einer Maus oder eines Trackpads in einem
+  breiten Fenster.
+- **Layout style** ist **Modern** oder **Classic**. Smartphones verwenden immer
+  **Classic**.
+- **Reduce motion** deaktiviert das Gleiten und das Ausblenden. Wenn Ihr Gerät
+  bereits um weniger Bewegung bittet, kann der Schalter diese Funktion nicht
+  wieder aktivieren.
+
+Um das Erscheinungsbild von jeder beliebigen Seite aus zu ändern, öffnen Sie
+**Find** und wählen Sie **Themes**.
+
+### Datumsformat
+
+Verwenden Sie in **Settings → Preferences** die Option **Date format**, um die
+Reihenfolge und die Trennzeichen für jedes Datum in der Konsole auszuwählen. Sie
+können ein Datum in diesem Format auch in einer Datums-Auswahl eingeben. Exporte
+und veröffentlichte Assistants behalten ihr eigenes Format bei.
 
 ## Geschäftszeiten und Feiertage
 
@@ -50,23 +95,22 @@ Ein Mitglied mit der Berechtigung **edit** kann **Settings → Business hours**
 öffnen. Erstellen Sie einen benannten Zeitplan, wählen Sie seine IANA-Zeitzone
 aus und legen Sie die wöchentlichen Öffnungsfenster fest. Ein Tag kann mehrere
 Zeitfenster haben. Eine Schließzeit, die vor der Öffnungszeit liegt, erstreckt
-sich auf den folgenden Tag. Ein Zeitplan ist der Standardzeitplan der
-Organisation. Sie können die Standardeinstellung ändern, wenn Sie einen Zeitplan
-bearbeiten.
+sich auf den Folgetag. Ein Zeitplan ist der Standardzeitplan der Organisation.
+Sie können die Standardeinstellung ändern, wenn Sie einen Zeitplan bearbeiten.
 
 Fügen Sie benannte Feiertage als einzelnes Datum oder als inklusiven
 Datumsbereich hinzu. Wählen Sie **Repeat yearly** für eine jährliche Schließung
 aus. Ein Feiertag schließt den gesamten lokalen Tag, einschließlich der Stunden,
-die von der vorherigen Nacht fortgesetzt werden. Channels und Flow-Bedingungen
-lesen diese Einstellungen in Echtzeit aus. Eine Änderung der Feiertage wird
-wirksam, ohne dass ein Assistant erneut veröffentlicht werden muss.
+die von der vorangegangenen Nacht fortgesetzt werden. Channels und
+Flow-Bedingungen lesen diese Einstellungen in Echtzeit aus. Eine Änderung von
+Feiertagen wird wirksam, ohne dass ein Assistant neu veröffentlicht werden muss.
 
 Die Standardzeitzone der Organisation ist der Ausgangswert für neue Zeitpläne
 sowie für die Bedingungen Channel Availability und Flow Schedule. Bestehende
-Zeitzonen und Insights-Berichte bleiben unverändert. Das Löschen wird abgelehnt,
-solange ein Channel, ein Editor-Flow oder ein Flow in der aktuellsten
-Veröffentlichung den Zeitplan verwendet. Bei der Ablehnung werden diese Channels
-und Flows namentlich genannt.
+Zeitzonen und Insights-Berichte ändern sich nicht. Das Löschen wird abgelehnt,
+solange ein Channel, ein Editor Flow oder ein Flow in der aktuellsten
+Publication den Zeitplan verwendet. Bei der Ablehnung werden diese Channels und
+Flows namentlich genannt.
 
 Das Developer Panel auf dieser Seite zeigt das **Business hours API** an.
 Verwenden Sie `/api/v1/business-hours`, `ciele business-hours` oder
@@ -84,7 +128,7 @@ Konfigurationsänderungen anzuzeigen. Jede Zeile zeigt **When**, **Action**,
 - Wählen Sie **Filter by action** aus, um eine oder mehrere Aktionen anzuzeigen.
 - Wählen Sie **Filter by actor** aus, um die Änderungen eines Mitglieds oder von
   **System** anzuzeigen.
-- Wählen Sie das Datumssteuerelement aus, um einen Zeitraum anzuzeigen.
+- Wählen Sie das Steuerelement „Date“ aus, um einen Zeitraum anzuzeigen.
 - Wählen Sie **When** aus, um die ältesten Einträge zuerst anzuzeigen.
 
 Der Actor ist das Mitglied, das die Änderung vorgenommen hat. Wenn ein
@@ -94,7 +138,7 @@ angezeigt. Änderungen, die keine Person vorgenommen hat, werden als **System**
 angezeigt.
 
 Wählen Sie das Augensymbol in einer Zeile aus, um **Entry details** zu öffnen.
-Der Bereich zeigt den Actor, das Target, die Surface, das Outcome und die
+Das Panel zeigt den Actor, das Target, die Surface, das Outcome und die
 betroffenen Entities an. Links öffnen die Entitäten, die noch existieren. Einige
 Änderungen zeigen auch **Changes** an: roles, invitations, API keys, assistant
 access und die Organization settings. Jedes Feld zeigt seinen Wert vor und nach
@@ -109,12 +153,13 @@ Vorgangs. Die Diagnose meldet den Fehler.
 
 Wählen Sie **Export CSV** aus, um die aktuellen Filter in die Warteschlange der
 vorhandenen Exportjobs aufzunehmen. Der Export wird in **Insights → Exports**
-angezeigt, sobald er bereit ist. Audit-Exporte bleiben weiterhin ausschließlich
-Owners und Admins vorbehalten. Members können Audit-Einträge weder überschreiben
-noch löschen. Der Retention Sweep löscht Einträge, die älter sind als der im
-Zeitraum **Audit records** festgelegte Wert, auf der Registerkarte **Data
-retention**. Der Standardwert beträgt 180 Tage. Wenn Sie eine Organisation
-löschen, werden auch deren Audit-Einträge entfernt.
+angezeigt, sobald er bereit ist. Um es anzeigen und herunterladen zu können,
+benötigt ein Member die Berechtigung **View the audit log**. Owners und Admins
+verfügen standardmäßig darüber. Mitglieder können Audit-Einträge weder
+überschreiben noch löschen. Der Retention Sweep löscht Einträge, die älter sind
+als der Zeitraum **Audit records** auf der Registerkarte **Data retention**. Der
+Standardwert beträgt 180 Tage. Wenn Sie eine Organisation löschen, werden auch
+deren Audit-Einträge entfernt.
 
 Das Audit-Protokoll ist außerdem über die API, die CLI und den MCP-Server
 verfügbar. Jedes ist schreibgeschützt und erfordert einen Schlüssel, der

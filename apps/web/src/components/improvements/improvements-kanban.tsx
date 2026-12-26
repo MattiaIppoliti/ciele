@@ -12,7 +12,7 @@ import type {
 } from "@agent-hub/core";
 import { CalendarClock, MessageSquare } from "lucide-react";
 import { Badge, Card, CardContent, cn } from "@agent-hub/ui";
-import { formatDay } from "@/lib/format";
+
 import { memberDisplayName } from "@/lib/members";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import {
@@ -26,6 +26,7 @@ import { ImprovementContextMenu } from "./improvement-context-menu";
 import type { ImprovementLanes } from "./use-improvement-lanes";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { useDates } from "@/components/date-format-provider";
 
 interface CardProps extends React.HTMLAttributes<HTMLElement> {
   item: ImprovementListItem;
@@ -47,6 +48,7 @@ function ImprovementCard({
   className,
   ...trigger
 }: CardProps) {
+  const dates = useDates();
   const pri = priorityMeta(item.priority);
   const drag = lanes.dragProps(item.id);
   return (
@@ -110,7 +112,7 @@ function ImprovementCard({
               {item.dueDate && (
                 <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
                   <CalendarClock className="size-3.5" />
-                  <RollInText text={formatDay(item.dueDate)} />
+                  <RollInText text={dates.day(item.dueDate)} />
                 </span>
               )}
               {assigneeEmail ? (
@@ -199,7 +201,7 @@ export function ImprovementsKanban({
             }`}
           >
             <header className="flex items-center gap-2 px-3 py-2.5">
-              <h2 id={headingId} className="text-sm font-semibold">
+              <h2 id={headingId} className="text-sm font-medium">
                 {lane.label}
               </h2>
               <Badge variant="outline" className="tabular-nums">

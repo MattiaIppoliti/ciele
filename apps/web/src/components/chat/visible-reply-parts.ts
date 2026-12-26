@@ -1,4 +1,5 @@
 import type { ChatReplyPart } from "@agent-hub/agent/client";
+import type { WidgetLiveState } from "@/lib/widget-live";
 
 /**
  * Inline help-desk actions duplicate the widget's persistent support button,
@@ -15,8 +16,24 @@ export function visibleReplyParts(
 }
 
 /**
- * Whether the composer should be closed: the newest assistant reply is a one-way
- * Notification (#544).
+ * Whether the composer is closed: a one-way Notification is the newest reply,
+ * in a Conversation the Visitor has not written in. One they wrote in is
+ * theirs, and an announcement that lands in it takes nothing away: the page
+ * they moved to may send one while they are waiting for an answer. So is one
+ * they asked for a person in, also after the wait ran out.
+ */
+export function composerClosed(input: {
+  visitorWrote: boolean;
+  replies: readonly (readonly ChatReplyPart[])[];
+  live: Pick<WidgetLiveState, "state" | "waitTimedOut"> | null;
+}): boolean {
+  const { visitorWrote, replies, live } = input;
+  const askedForPerson = live !== null && (live.state !== "ai" || live.waitTimedOut);
+  return !visitorWrote && !askedForPerson && repliesClosed(replies);
+}
+
+/**
+ * Whether the newest assistant reply is a one-way Notification (#544).
  *
  * Only the last reply decides. A one-way announcement earlier in the conversation
  * must not lock a chat the Visitor has since been invited back into, and an

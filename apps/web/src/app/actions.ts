@@ -3,6 +3,7 @@ import { readReactionRecords } from "@/lib/inbox/reaction-records";
 import { MAX_INVITES_PER_SUBMIT, parseInviteEmails, planInvites, type InviteOutcome } from "@/lib/invite-emails";
 
 import { z, ZodError } from "zod";
+import { uploadBrandingImage } from "@/lib/storage/branding-images";
 import type {
   ApiEndpointSpec,
   ApiIntegrationAuthType,
@@ -33,7 +34,7 @@ import type {
   InboxFacets,
   InboxPage,
   InboxQuery,
-  OrganizationPatch,
+  BrandingImageKind,
   ProfilePatch,
   Project,
   ProjectPatch,
@@ -52,7 +53,7 @@ import type {
   WebsiteCrawlerProvider,
 } from "@agent-hub/core";
 import { connectorAction } from "@agent-hub/core";
-import { capabilitiesAllow, modelSelector, thrownMessage } from "@agent-hub/core";
+import { capabilitiesAllow, isInviteExpired, modelSelector, thrownMessage } from "@agent-hub/core";
 import {
   isSupabaseConfigured,
   raiseImprovement,
@@ -97,6 +98,10 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ACTIVE_ORG_COOKIE } from "@/lib/auth";
+import { actionRefusal } from "@/lib/action-error";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { DEMO_API_REQUEST, DEMO_MODEL_TEST, demoConnectorOutcome } from "@/lib/demo/outcomes";
+import { refuseInPublicDemo } from "@/lib/demo/refusal";
 import { requireMember, requireSession } from "@/lib/authz";
 import { checkUploadAllowance, uploadThrottledMessage } from "@/lib/upload-limit";
 import {
@@ -195,6 +200,7 @@ import {
   listMembersOp,
   createOrgApiKeyOp,
   removeMemberOp,
+  resendInviteOp,
   revokeInviteOp,
   revokeOrgApiKeyOp,
   deleteOrgApiKeyOp,
@@ -237,6 +243,7 @@ import {
 } from "@ciele/ops";
 import type { InboxConversationDetail } from "@ciele/ops";
 import { FAQ_CSV_MAX_BYTES, parseFaqCsv, serializeFaqCsv } from "@/lib/faq-csv";
+import { websiteUrlProblem } from "@/lib/website-url";
 import {
   addPlatformEvalModel,
   removePlatformEvalModel,
@@ -250,6 +257,7 @@ import { starterSkills, type StarterSkill } from "@/lib/composer/skills";
 import { discoverScopesKeepingCredentials } from "@/lib/application-discovery";
 import { saveSlackBotSettings } from "@/lib/slack/settings";
 import { can } from "@/lib/rbac";
+import { onSource } from "@/lib/source-links";
 import { canDeleteApplicationConnection } from "@/lib/application-connections";
 import { improvementTaskRows, type ImprovementTaskRow } from "@/lib/work/improvement-tasks";
 import { MAX_AGENT_ITERATIONS } from "@agent-hub/agent/client";
@@ -295,6 +303,7 @@ export async function signOutAction() {
 }
 
 export async function createOrganizationAction(name: string) {
+  refuseInPublicDemo();
   const session = await requireSession();
   const db = await getDb();
   const organizationId = await db.createOrganization(name.trim());
@@ -315,7 +324,7 @@ export async function switchOrganizationAction(organizationId: string) {
   await requireSession();
   const db = await getDb();
   const target = await db.getCurrentOrg(organizationId);
-  if (!target) throw new Error("Organization not found");
+  if (!target) throw actionRefusal("Organization not found");
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_ORG_COOKIE, organizationId, {
     path: "/",
@@ -325,8 +334,8 @@ export async function switchOrganizationAction(organizationId: string) {
   revalidatePath("/", "layout");
 }
 
-/** Org branding: name + circular logo. Admin+ (same gate as Members). */
-export async function updateOrganizationAction(patch: OrganizationPatch) {
+/** The Organization's name, logo, branding and retention. */
+export async function updateOrganizationAction(patch: z.input<typeof updateOrganizationOp.input>) {
   return runOperation(updateOrganizationOp, patch);
 }
 
@@ -343,6 +352,23 @@ export async function uploadOrganizationLogoAction(
   await runOperation(updateOrganizationOp, { logoUrl: uploaded.publicUrl });
   revalidatePath("/", "layout");
   return { logoUrl: uploaded.publicUrl };
+}
+
+export async function uploadBrandingImageAction(
+  kind: BrandingImageKind,
+  formData: FormData,
+): Promise<{ url?: string; error?: string }> {
+  const { session } = await requireMember("organization:edit");
+  if (kind !== "wide" && kind !== "social") return { error: "Choose an image file" };
+  const uploaded = await uploadBrandingImage(objectStorageClient(), formData, {
+    organizationId: session.organization.id,
+    kind,
+  });
+  if (uploaded.error !== undefined) return { error: uploaded.error };
+  await runOperation(updateOrganizationOp, {
+    branding: kind === "wide" ? { wideLogoPath: uploaded.path } : { socialImagePath: uploaded.path },
+  });
+  return { url: uploaded.publicUrl };
 }
 
 /** Daily AI budget for the org. Admin+ (same gate as provider keys). */
@@ -453,12 +479,13 @@ export async function removeMemberAction(userId: string) {
  */
 export async function createInvitesAction(roleId: string, emailsText: string) {
   const { emails, invalid, tooMany } = parseInviteEmails(emailsText);
-  if (invalid.length) throw new Error(`Not an email address: ${invalid.join(", ")}`);
-  if (tooMany) throw new Error(`Invite at most ${MAX_INVITES_PER_SUBMIT} people at a time`);
+  if (invalid.length) throw actionRefusal(`Not an email address: ${invalid.join(", ")}`);
+  if (tooMany) throw actionRefusal(`Invite at most ${MAX_INVITES_PER_SUBMIT} people at a time`);
   const invite = (email?: string) =>
     runOperation(createInviteOp, email ? { roleId, email } : { roleId });
-  const outcome: InviteOutcome<Awaited<ReturnType<typeof invite>>> = {
+  const outcome: InviteOutcome<Awaited<ReturnType<typeof invite>>> & { renewed: Awaited<ReturnType<typeof invite>>[] } = {
     created: [],
+    renewed: [],
     alreadyInvited: [],
     alreadyMembers: [],
     failed: [],
@@ -471,14 +498,34 @@ export async function createInvitesAction(roleId: string, emailsText: string) {
     runOperation(listInvitesOp, {}),
     runOperation(listMembersOp, {}),
   ]);
-  const plan = planInvites(emails, {
-    invited: invites.map((item) => item.email),
-    members: members.map((member) => member.email),
-  });
+  const now = new Date();
+  const plan = planInvites(
+    emails,
+    {
+      invited: invites.map((item) => item.email),
+      members: members.map((member) => member.email),
+      expired: invites.filter((item) => isInviteExpired(item, now)),
+    },
+    roleId
+  );
   outcome.alreadyInvited = plan.alreadyInvited;
   outcome.alreadyMembers = plan.alreadyMembers;
-  for (const email of plan.create) {
+  // An expired invitation is sent again, never duplicated: same link, same
+  // Role, another 7 days.
+  for (const stale of plan.renew) {
     try {
+      outcome.renewed.push(await runOperation(resendInviteOp, { id: stale.id }));
+    } catch (error) {
+      outcome.failed.push({ email: stale.email, message: thrownMessage(error, "Could not send the invitation again") });
+    }
+  }
+  // An expired invitation for another Role gives way to a new one with the Role
+  // just picked. Revoked first, so a retry never finds the two side by side.
+  const replaced = new Map(plan.replace.map((stale) => [stale.email.toLowerCase(), stale.id]));
+  for (const email of [...replaced.keys(), ...plan.create]) {
+    try {
+      const staleId = replaced.get(email);
+      if (staleId) await runOperation(revokeInviteOp, { id: staleId });
       outcome.created.push(await invite(email));
     } catch (error) {
       outcome.failed.push({ email, message: thrownMessage(error, "Could not create the invite") });
@@ -489,6 +536,14 @@ export async function createInvitesAction(roleId: string, emailsText: string) {
 
 export async function revokeInviteAction(inviteId: string) {
   await runOperation(revokeInviteOp, { id: inviteId });
+}
+
+/**
+ * Sends an invitation again: another 7 days on the same link, which is the
+ * one the admin then copies and passes on. Returns the renewed invitation.
+ */
+export async function resendInviteAction(inviteId: string) {
+  return runOperation(resendInviteOp, { id: inviteId });
 }
 
 // --- Organization API keys (#618) --------------------------------------------
@@ -518,6 +573,7 @@ export async function revokeApiKeyAction(keyId: string) {
 
 /** The signed-in caller's own profile, not org-scoped, no role gate. */
 export async function updateProfileAction(patch: ProfilePatch) {
+  refuseInPublicDemo();
   await requireSession();
   const db = await getDb();
   const profile = await db.updateProfile(patch);
@@ -533,6 +589,7 @@ export async function updateProfileAction(patch: ProfilePatch) {
 export async function uploadProfileAvatarAction(
   formData: FormData,
 ): Promise<{ avatarUrl?: string; error?: string }> {
+  refuseInPublicDemo();
   // Any Member may set their own photo; the object path is scoped to the
   // caller's active Organization prefix, matching the storage layout.
   const { db, session } = await requireMember();
@@ -557,7 +614,8 @@ export async function uploadProfileAvatarAction(
 export async function updatePlatformPromptAction(prompt: string) {
   const session = await requireSession();
   if (!isPlatformOwner(session.email)) {
-    throw new Error("Only the platform owner can edit the platform prompt");
+    // Says no more than that: the platform prompt is invisible to everyone else.
+    throw actionRefusal("Not allowed");
   }
   await setPlatformSystemPrompt(prompt.trim(), session.email);
   revalidatePath("/settings/ai");
@@ -571,6 +629,8 @@ export async function listDiscoverablePlatformModelsAction(): Promise<
   | { ok: true; models: (CatalogModelOption & { added: boolean })[] }
   | { ok: false; error: string }
 > {
+  // Read when Settings opens; the public demo has no key to ask a provider with.
+  if (isPublicDemo()) return { ok: true, models: [] };
   const session = await requireSession();
   if (!isPlatformOwner(session.email))
     return { ok: false, error: "Only a Ciele platform admin can view the model catalog." };
@@ -706,7 +766,7 @@ export async function updateAssistantAction(id: string, patch: AssistantPatch) {
   if (patch.voice?.enabled) {
     const { db, organizationId } = await requireMember("assistants:edit", { assistantId: id });
     const assistant = await db.getAssistant(id);
-    if (!assistant || assistant.organizationId !== organizationId) throw new Error("Assistant not found");
+    if (!assistant || assistant.organizationId !== organizationId) throw actionRefusal("Assistant not found");
     const { validateVoiceSelection } = await import("@/lib/voice-http");
     await validateVoiceSelection(await db.listProviderConnections(organizationId), patch.voice);
   }
@@ -723,6 +783,8 @@ export async function updateAssistantAction(id: string, patch: AssistantPatch) {
 export async function testApiRequestAction(
   settings: NonNullable<FlowActionSettings["api_request"]>,
 ): Promise<ApiRequestTestResult> {
+  // The public demo sends nothing out: it answers what a good call answers.
+  if (isPublicDemo()) return DEMO_API_REQUEST;
   await requireMember("apiIntegrations:edit");
   return testApiRequest(settings);
 }
@@ -747,6 +809,7 @@ export async function connectorOptionsAction(
   loader: ConnectorLoader,
   arg: string,
 ): Promise<{ options: ConnectorOption[]; error: ConnectorError | null }> {
+  if (isPublicDemo()) return { options: [], error: null };
   return loadConnectorOptions(loader, connectionId, arg, await builderConnectorRuntime());
 }
 
@@ -759,6 +822,7 @@ export async function runConnectorNodeAction(
   settings: ConnectorActionSettings,
   options: { confirmWrite?: boolean } = {},
 ): Promise<ConnectorOutcome> {
+  if (isPublicDemo()) return demoConnectorOutcome(settings.action);
   const runtime = await builderConnectorRuntime();
   const action = connectorAction(settings.action);
   if (action?.effect === "write" && !options.confirmWrite) {
@@ -783,6 +847,7 @@ export async function runConnectorNodeAction(
 export async function testConnectorConnectionAction(
   connectionId: string,
 ): Promise<{ ok: boolean; error: ConnectorError | null }> {
+  if (isPublicDemo()) return { ok: true, error: null };
   return testConnectorConnection(connectionId, await builderConnectorRuntime());
 }
 
@@ -799,7 +864,7 @@ export async function uploadAssistantAvatarAction(
     async ({ db, session }) => {
       const assistant = await db.getAssistant(id);
       if (!assistant || assistant.organizationId !== session.organization.id) {
-        throw new Error("Assistant not found");
+        throw actionRefusal("Assistant not found");
       }
 
       const uploaded = await uploadPublicImageFromForm(objectStorageClient(), formData, {
@@ -1092,6 +1157,7 @@ export async function readChatAttachmentAction(
   | { ok: true; name: string; chars: number; token: string }
   | { ok: false; message: string }
 > {
+  if (isPublicDemo()) return { ok: false, message: "Demo: files are not read" };
   const { db, session } = await requireMember();
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, message: "No file." };
@@ -1239,6 +1305,8 @@ export async function setApiIntegrationAction(
     await runOperation(setApiIntegrationOp, { assistantId, input });
     return {};
   } catch (error) {
+    // A schema refusal's own message is its issue list as JSON.
+    if (error instanceof ZodError) return { error: issuesMessage(error) };
     return { error: thrownMessage(error, "Could not save the API integration") };
   }
 }
@@ -1400,6 +1468,7 @@ export async function testOpenAiCompatibleConnectionAction(input: {
   chatModel: string;
   embeddingModel?: string;
 }): Promise<OpenAiCompatibleTestResult> {
+  if (isPublicDemo()) return DEMO_MODEL_TEST;
   // Same capability as saving the connection: this probe makes the server issue
   // a request to a caller-chosen host, which is not a read-only ability.
   await requireMember("providers:manage");
@@ -1497,17 +1566,18 @@ export async function reprocessSourceAction(
   collectionId: string,
   sourceId: string,
 ) {
-  const { db, organizationId } = await requireMember("knowledge:edit", { assistantId });
+  refuseInPublicDemo();
+  const { db, organizationId } = await requireMember("knowledge:edit", { assistantId: onSource(sourceId) });
   const source = await db.getSource(sourceId);
   if (!source || source.collectionId !== collectionId)
-    throw new Error("Source not found");
+    throw actionRefusal("Source not found");
   if (!source.originalObjectPath) {
-    throw new Error(
+    throw actionRefusal(
       "This file was uploaded before originals were stored, so it can't be re-processed. Re-upload the file to enable re-processing.",
     );
   }
   const storage = objectStorageClient();
-  if (!storage) throw new Error("File storage isn't set up. Contact your administrator.");
+  if (!storage) throw actionRefusal("File storage isn't set up. Contact your administrator.");
 
   const bytes = await downloadKnowledgeOriginal(storage, source.originalObjectPath);
   const extracted = await extractSourceText({
@@ -1524,10 +1594,11 @@ export async function retrySourceIngestAction(
   collectionId: string,
   sourceId: string,
 ) {
-  const { db, organizationId } = await requireMember("knowledge:edit", { assistantId });
+  refuseInPublicDemo();
+  const { db, organizationId } = await requireMember("knowledge:edit", { assistantId: onSource(sourceId) });
   const source = await db.getSource(sourceId);
   if (!source || source.collectionId !== collectionId)
-    throw new Error("Source not found");
+    throw actionRefusal("Source not found");
   if (source.kind === "website") {
     await recrawlSourceAction(sourceId);
     return;
@@ -1548,7 +1619,7 @@ export async function retrySourceIngestAction(
     )?.payload.rawText as string | undefined;
   }
   if (!rawText) {
-    throw new Error("This source can't be retried. Delete it and add it again.");
+    throw actionRefusal("This source can't be retried. Delete it and add it again.");
   }
 
   await requeueIngest(db, organizationId, assistantId, collectionId, sourceId, rawText);
@@ -1612,14 +1683,76 @@ function toWebsiteConfig(input: WebsiteFormInput) {
   };
 }
 
+/**
+ * What an "Add website" tells its form. The crawl can be refused (the scraping
+ * allowance) or fail to start, and a form that says "crawling" regardless
+ * leaves the Member waiting on a run that never began. `created` says whether
+ * the Source is there: it stays for a refusal or a failure a retry can clear,
+ * and it is taken back when the crawler refused the address itself. Returned,
+ * not thrown, so the reason survives a production build.
+ */
+export type WebsiteAddResult =
+  | { started: true }
+  | { started: false; created: boolean; reason: string };
+
+/**
+ * A new Source taken back because the crawler refused its address. Thrown
+ * inside the operation, so the audit log records a refusal and not a website
+ * that was created; {@link websiteAddResult} turns it into the form's answer.
+ */
+class WebsiteAddressRefused extends OperationError {
+  constructor(reason: string) {
+    super("invalid_input", reason);
+  }
+}
+
+async function websiteAddResult(add: Promise<WebsiteAddResult>): Promise<WebsiteAddResult> {
+  try {
+    return await add;
+  } catch (error) {
+    if (!(error instanceof WebsiteAddressRefused)) throw error;
+    return { started: false, created: false, reason: error.message };
+  }
+}
+
+/**
+ * Starts the crawl of a Source this action has just written. An address the
+ * crawler refuses (a private or loopback host, a host that does not resolve)
+ * can never crawl, and a Source's address cannot be edited, so that Source is
+ * taken back instead of staying in Error with delete as its only action.
+ * `takeBack` is the caller's delete, so the write stays inside the audited
+ * operation that created the Source.
+ */
+async function startNewWebsiteCrawl(
+  db: Db,
+  sourceId: string,
+  takeBack: () => Promise<void>,
+): Promise<WebsiteAddResult> {
+  const start = await beginWebsiteCrawl({ db, sourceId });
+  if (start.started) return { started: true };
+  if (!start.addressRefused) return { started: false, created: true, reason: start.reason };
+  await takeBack();
+  // RLS refuses a delete by matching no row, so ask rather than assume.
+  if (await db.getSource(sourceId)) return { started: false, created: true, reason: start.reason };
+  throw new WebsiteAddressRefused(start.reason);
+}
+
+/** A Source's address is fixed once written, so an unusable one is refused first. */
+function assertCrawlableWebsiteUrl(url: string) {
+  const problem = websiteUrlProblem(url);
+  if (problem) throw actionRefusal(problem);
+}
+
 export async function addWebsiteSourceAction(
   assistantId: string,
   collectionId: string,
   input: WebsiteFormInput,
-) {
-  await orgMutation(
+): Promise<WebsiteAddResult> {
+  assertCrawlableWebsiteUrl(input.url);
+  return websiteAddResult(orgMutation(
     { operation: { name: "knowledge.websites.create", effect: "write" },
       capability: "knowledge:edit",
+      assistantId,
       entities: [{ kind: "assistantEditor", assistantId }, { kind: "alerts" }],
     },
     async ({ db }) => {
@@ -1634,9 +1767,9 @@ export async function addWebsiteSourceAction(
       // alone, without this the crawled site is indexed and never retrieved.
       await db.setSourceAssistantLinks(source.id, [assistantId]);
       // Start the crawl in the background; the client polls until it's ready.
-      await beginWebsiteCrawl({ db, sourceId: source.id });
+      return startNewWebsiteCrawl(db, source.id, () => db.deleteSource(source.id));
     },
-  );
+  ));
 }
 
 /** Saves the edit dialog; does not re-crawl (that's the refresh action). */
@@ -1648,12 +1781,13 @@ export async function updateWebsiteSourceAction(
   await orgMutation(
     { operation: { name: "knowledge.websites.update", effect: "write" },
       capability: "knowledge:edit",
+      assistantId: onSource(sourceId),
       entities: [{ kind: "assistantEditor", assistantId }],
     },
     async ({ db }) => {
       const source = await db.getSource(sourceId);
-      if (!source) throw new Error("Source not found");
-      if (source.config.url !== input.url) throw new Error("The crawl URL cannot be changed. Add a new website source instead.");
+      if (!source) throw actionRefusal("Source not found");
+      if (source.config.url !== input.url) throw actionRefusal("The crawl URL cannot be changed. Add a new website source instead.");
       await updateWebsiteSourceConfiguration({
         db,
         sourceId,
@@ -1673,6 +1807,7 @@ export async function setRecrawlScheduleAction(
   await orgMutation(
     { operation: { name: "knowledge.sources.recrawlSchedule.set", effect: "write" },
       capability: "knowledge:edit",
+      assistantId: onSource(sourceId),
       entities: [{ kind: "assistantEditor", assistantId }],
     },
     ({ db }) => db.updateSource(sourceId, { recrawlSchedule: schedule }),
@@ -1699,6 +1834,7 @@ export async function pollWebsiteCrawlAction(
   return orgMutation(
     { operation: { name: "knowledge.crawls.poll", effect: "read" },
       capability: "knowledge:edit",
+      assistantId: onSource(sourceId),
       entities: [{ kind: "assistantEditor", assistantId }],
       revalidateIf: (status: SourceStatus) => status !== "processing",
     },
@@ -1907,10 +2043,11 @@ export async function updateOrgFaqAction(
 export async function addOrgWebsiteSourceAction(
   input: WebsiteFormInput,
   assistantIds: string[],
-) {
+): Promise<WebsiteAddResult> {
   const unique = [...new Set(assistantIds)];
-  if (unique.length === 0) throw new Error("Pick at least one assistant");
-  await orgMutation(
+  if (unique.length === 0) throw actionRefusal("Pick at least one assistant");
+  assertCrawlableWebsiteUrl(input.url);
+  return websiteAddResult(orgMutation(
     { operation: { name: "knowledge.org.websites.create", effect: "write" },
       capability: "knowledge:edit",
       entities: [
@@ -1931,9 +2068,9 @@ export async function addOrgWebsiteSourceAction(
         config: toWebsiteConfig(input),
       });
       await db.setSourceAssistantLinks(source.id, unique);
-      await beginWebsiteCrawl({ db, sourceId: source.id });
+      return startNewWebsiteCrawl(db, source.id, () => db.deleteSource(source.id));
     },
-  );
+  ));
 }
 
 /** Hub file upload: extraction at the surface, ingest via addSourceOp. */
@@ -2011,10 +2148,10 @@ export async function importFaqsAction(formData: FormData): Promise<{
   const collectionId = String(formData.get("collectionId") ?? "");
   const file = formData.get("file");
   if (!assistantId || !collectionId || !(file instanceof File)) {
-    throw new Error("Missing assistant, collection, or file");
+    throw actionRefusal("Missing assistant, collection, or file");
   }
   if (file.size > FAQ_CSV_MAX_BYTES) {
-    throw new Error("File is too large, the maximum supported size is 10 MB");
+    throw actionRefusal("File is too large, the maximum supported size is 10 MB");
   }
 
   const { rows, skipped } = parseFaqCsv(await file.text());
@@ -2087,7 +2224,11 @@ export async function deleteConceptAction(
   // A FAQ Concept owns a `faq` Source (PRD #726): deleting the FAQ retires
   // the whole Source so no orphaned hub row survives (the cascade lives in
   // deleteSourceOp).
-  const { db } = await requireMember("knowledge:delete");
+  const onItsSource = async (db: Db) => {
+    const sourceId = (await db.getConcept(conceptId))?.sourceId;
+    return sourceId ? onSource(sourceId)(db) : null;
+  };
+  const { db } = await requireMember("knowledge:delete", { assistantId: onItsSource });
   const concept = await db.getConcept(conceptId);
   if (concept?.sourceId) {
     const source = await db.getSource(concept.sourceId);
@@ -2099,6 +2240,7 @@ export async function deleteConceptAction(
   await orgMutation(
     { operation: { name: "knowledge.documents.delete", effect: "consequential" },
       capability: "knowledge:delete",
+      assistantId: onItsSource,
       entities: [{ kind: "assistantEditor", assistantId }],
     },
     async ({ db }) => {
@@ -2395,7 +2537,7 @@ export async function createImprovementFromMessageAction(
         messageId,
       });
       // Null only under swallowErrors, which this call does not pass.
-      if (!improvement) throw new Error("Failed to raise the Improvement");
+      if (!improvement) throw actionRefusal("Failed to raise the Improvement");
       // Draft a Suggested Fix for the flagged answer (#390).
       await enqueueDraftProposalJob(
         { improvementId: improvement.id, messageId },
@@ -2578,11 +2720,11 @@ async function requireApplicationConnectionForImport(
 ) {
   const safe = await db.getSafeApplicationConnection(connectionId);
   if (!safe || safe.organizationId !== organizationId) {
-    throw new Error("Application Connection not found");
+    throw actionRefusal("Application Connection not found");
   }
   const connection = await getWidgetDb().getApplicationConnection(connectionId);
   if (!connection || connection.organizationId !== organizationId) {
-    throw new Error("Application Connection not found");
+    throw actionRefusal("Application Connection not found");
   }
   return connection;
 }
@@ -2599,6 +2741,7 @@ export async function createApplicationImportAction(input: {
 }
 
 export async function discoverApplicationScopesAction(connectionId: string) {
+  refuseInPublicDemo();
   const { db, organizationId } = await requireMember("applications:edit");
   const connection = await requireApplicationConnectionForImport(
     db,
@@ -2610,7 +2753,7 @@ export async function discoverApplicationScopesAction(connectionId: string) {
 
 async function discoverScopesForConnection(connection: ApplicationConnection) {
   if (connection.status !== "connected") {
-    throw new Error("Reconnect this Application before browsing its content");
+    throw actionRefusal("Reconnect this Application before browsing its content");
   }
   return discoverScopesKeepingCredentials(connection);
 }
@@ -2636,7 +2779,7 @@ export async function configureSlackBotAction(
       !process.env.SLACK_SIGNING_SECRET ||
       !isSupabaseServiceConfigured()
     ) {
-      throw new Error(
+      throw actionRefusal(
         "Configure Slack event delivery on this deployment first: SLACK_APPLICATION_APP_ID and SLACK_SIGNING_SECRET are required."
       );
     }
@@ -2697,7 +2840,7 @@ async function requireDeletableConnection(connectionId: string) {
     connection.organizationId !== organizationId ||
     !canDeleteApplicationConnection(connection, session.userId, session)
   ) {
-    throw new Error("Application Connection not found");
+    throw actionRefusal("Application Connection not found");
   }
   const imports = (await db.listApplicationImports(organizationId)).filter(
     (item) => item.connectionId === connectionId
@@ -2736,7 +2879,7 @@ export async function deleteApplicationConnectionAction(
   const mutationDb = getWidgetDb();
   const connection = await mutationDb.getApplicationConnection(connectionId);
   if (!connection || connection.organizationId !== organizationId) {
-    throw new Error("Application Connection not found");
+    throw actionRefusal("Application Connection not found");
   }
   for (const applicationImport of imports) {
     await mutationDb.cancelApplicationSyncJobs(
@@ -2784,9 +2927,9 @@ export async function requestConnectorReconsentAction(
 export async function evaluationDefaultContextAction(assistantId: string, stage: import("@agent-hub/core").EvaluationStage) {
   const { db, organizationId } = await requireMember();
   const { EVALUATION_STAGES } = await import("@agent-hub/core");
-  if (!EVALUATION_STAGES.includes(stage)) throw new Error("Choose a valid stage.");
+  if (!EVALUATION_STAGES.includes(stage)) throw actionRefusal("Choose a valid stage.");
   const assistant = await db.getAssistant(assistantId);
-  if (!assistant || assistant.organizationId !== organizationId) throw new Error("Assistant not found.");
+  if (!assistant || assistant.organizationId !== organizationId) throw actionRefusal("Assistant not found.");
   const [runs, recentRuns] = await Promise.all([
     db.table("evaluationRuns").list({ organizationId, assistantId, stage, status: "completed" }, { limit: 1, orderBy: "updatedAt" }),
     db.table("evaluationRuns").list({ organizationId, assistantId, stage }, { limit: 5, orderBy: "createdAt" }),

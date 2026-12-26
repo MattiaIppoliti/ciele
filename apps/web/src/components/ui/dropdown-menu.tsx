@@ -64,7 +64,7 @@ function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           data-foley-scroll=""
           className={cn(
-            "relative z-50 max-h-(--available-height) max-w-(--available-width) overscroll-contain w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-strong ring-1 ring-alpha-medium duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95",
+            "relative z-50 max-h-(--available-height) max-w-(--available-width) overscroll-contain w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-strong ring-1 ring-alpha-medium duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none!",
             className,
           )}
           {...props}
@@ -148,6 +148,34 @@ function DropdownMenuItem({
   );
 }
 
+/**
+ * A row that turns a setting on or off (`menuitemcheckbox`). The menu stays
+ * open, so the Member sees the result.
+ *
+ * A control inside a menu has to be one of the menu's own item roles: a plain
+ * `<button>` there is outside the arrow-key order, and the menu's Tab closes
+ * it, so the keyboard never reaches it. The row draws no tick of its own, and
+ * does not resize the icons inside it: the caller draws the state (a switch,
+ * an icon that changes), and names it with `aria-label` when the visible
+ * text alone does not say what is on.
+ */
+function DropdownMenuCheckboxItem({
+  className,
+  ...props
+}: MenuPrimitive.CheckboxItem.Props) {
+  return (
+    <MenuPrimitive.CheckboxItem
+      data-slot="dropdown-menu-item"
+      data-foley-toggle=""
+      className={cn(
+        "group/dropdown-menu-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function DropdownMenuSeparator({
   className,
   ...props
@@ -167,5 +195,6 @@ export {
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
 };

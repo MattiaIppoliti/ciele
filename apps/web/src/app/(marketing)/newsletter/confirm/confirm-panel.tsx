@@ -44,7 +44,8 @@ export function ConfirmPanel({ token, email }: { token: string; email: string })
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              const response = await confirmNewsletterAction(token);
+              const response = await confirmNewsletterAction(token)
+                .catch((): ConfirmResult => ({ status: "unavailable" }));
               setResult(response);
               if (response.status === "subscribed") void celebrate();
             })

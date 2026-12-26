@@ -1,3 +1,4 @@
+import type { Dates } from "@/lib/date-format";
 import type { AuditLogEntry, AuditLogFilter } from "@agent-hub/core";
 
 /**
@@ -94,19 +95,9 @@ export function auditActorKind(entry: Pick<AuditLogEntry, "memberId" | "apiKeyId
   return entry.memberId ? "member" : "system";
 }
 
-const WHEN_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC",
-});
-
-/** "04 Nov 2026, 13:10 UTC". UTC like the Inbox, so server and browser agree. */
-export function formatAuditWhen(iso: string): string {
-  return `${WHEN_FORMATTER.format(new Date(iso))} UTC`;
+/** "4 Nov 2026 13:10 UTC". UTC like the Inbox, so server and browser agree. */
+export function formatAuditWhen(iso: string, dates: Dates): string {
+  return `${dates.dateTime(iso)} UTC`;
 }
 
 /** A change's value as the detail sheet prints it: text as is, structure as JSON. */

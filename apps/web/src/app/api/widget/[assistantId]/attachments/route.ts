@@ -4,14 +4,29 @@ import { thrownMessage } from "@agent-hub/core";
 import {
   ATTACHMENT_MAX_BYTES,
   checkAttachment,
+  checkAttachmentAddressAllowance,
   checkAttachmentAllowance,
   isImageAttachment,
   sealAttachment,
 } from "@/lib/attachments";
+import { readWidgetBytes } from "@/lib/widget-body";
 import { resolveWidgetContext, widgetOptions, widgetSubject } from "@/lib/widget-db";
+import { MAX_VISITOR_ID_CHARS } from "@/lib/widget-rate-limit";
 
 /** Reading an image is a model call; a long PDF is parser work. */
 export const maxDuration = 60;
+
+/** One file at its limit, plus its multipart envelope. */
+const ATTACHMENT_BODY_MAX_BYTES = ATTACHMENT_MAX_BYTES + 64 * 1024;
+
+/** The same refusal a too-large file gets below, in the words the composer shows. */
+function uploadTooLarge(_maxBytes: number, cors: HeadersInit): Response {
+  const mb = Math.round(ATTACHMENT_MAX_BYTES / (1024 * 1024));
+  return Response.json(
+    { error: "too_large", message: `That file is over ${mb}MB.` },
+    { status: 413, headers: cors }
+  );
+}
 
 /**
  * A Visitor's attachment, read into text and thrown away.
@@ -51,15 +66,35 @@ export async function POST(
     );
   }
 
+  // Before the body is read: the visitor id below is the caller's own claim, so
+  // on its own that budget resets with every new id.
+  const addressAllowance = checkAttachmentAddressAllowance(
+    config.assistant.id,
+    request.headers
+  );
+  if (!addressAllowance.allowed) {
+    return Response.json(
+      { error: "too_many", retryAfterMs: addressAllowance.retryAfterMs },
+      { status: 429, headers: cors }
+    );
+  }
+
+  // The file limit, held before the body is parsed: by the declared length,
+  // and by count for an upload that declares none. The margin is the
+  // multipart envelope around the file.
+  const upload = await readWidgetBytes(request, ATTACHMENT_BODY_MAX_BYTES, cors, uploadTooLarge);
+  if (upload instanceof Response) return upload;
   let form: FormData;
   try {
-    form = await request.formData();
+    form = await new Response(upload, {
+      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+    }).formData();
   } catch {
     return Response.json({ error: "bad_request" }, { status: 400, headers: cors });
   }
   const file = form.get("file");
   const visitorId = String(form.get("visitorId") ?? "").trim();
-  if (!(file instanceof File) || !visitorId) {
+  if (!(file instanceof File) || !visitorId || visitorId.length > MAX_VISITOR_ID_CHARS) {
     return Response.json({ error: "bad_request" }, { status: 400, headers: cors });
   }
 

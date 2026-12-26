@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { desksWithAvailableOperator } from "@ciele/ops";
 import { listEscalationDesks } from "@/lib/escalation-desks";
-import { resolveWidgetContext, widgetOptions } from "@/lib/widget-db";
+import { requireWidgetGate, resolveWidgetContext, widgetOptions } from "@/lib/widget-db";
 
 /**
  * The escalation menu data for the published widget: the help desks this
@@ -15,6 +15,8 @@ export async function GET(
 ) {
   const ctx = await resolveWidgetContext(request, params);
   if (ctx instanceof Response) return ctx;
+  const refused = requireWidgetGate(ctx, request);
+  if (refused) return refused;
   const { db, publication, cors } = ctx;
   const config = publication.config;
 

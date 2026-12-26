@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { createDb, getMockDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { createDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { getDemoDb } from "./demo/db";
 import { createSupabaseServerClient } from "./supabase/server";
 
 /**
@@ -11,6 +12,6 @@ import { createSupabaseServerClient } from "./supabase/server";
  * persisted across requests, the client is bound to the caller's cookies.
  */
 export const getDb = cache(async (): Promise<Db> => {
-  if (!isSupabaseConfigured()) return getMockDb();
+  if (!isSupabaseConfigured()) return getDemoDb();
   return createDb(await createSupabaseServerClient());
 });

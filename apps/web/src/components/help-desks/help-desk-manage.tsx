@@ -7,6 +7,7 @@ import type { ChannelKind, HelpDesk, SupportChannel } from "@agent-hub/core";
 import { Move, Plus, Trash2 } from "lucide-react";
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   deleteHelpDeskAction,
@@ -80,7 +81,7 @@ const ChannelPanel = dynamic(
 
 function errorMessage(error: unknown, fallback: string): string {
   if (isRedirectError(error)) throw error;
-  return error instanceof Error ? error.message : fallback;
+  return actionErrorMessage(error, fallback);
 }
 
 const AI_RECOGNITION_TARGET = 200;
@@ -114,8 +115,9 @@ export function HelpDeskManage({
     canEdit && (name !== desk.name || description !== desk.description);
 
   // The name and description live only in local state until Save changes, so
-  // a reload or a closed tab gets the browser's prompt while they differ.
-  useUnsavedChanges({ dirty });
+  // a reload or a closed tab gets the browser's prompt while they differ, and
+  // a link out of the desk asks first.
+  useUnsavedChanges({ dirty, confirmDelete });
 
   // Local ordering, optimistically reordered by chevrons/drag, then
   // persisted; resynced whenever the server list changes underneath us
@@ -313,15 +315,14 @@ export function HelpDeskManage({
                   disabled={!canEdit}
                   aria-label="Help desk name"
                   autoComplete="off"
-                  className="focus:ring-ring/50 -mx-2 min-w-0 flex-1 rounded-lg px-2 py-1 text-xl font-semibold outline-none focus:ring-2"
+                  className="focus:ring-ring/50 -mx-2 min-w-0 flex-1 rounded-lg px-2 py-1 text-2xl font-semibold outline-none focus:ring-2"
                 />
                 {canEdit && (
                   <Hint label="Delete help desk">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label="Delete help desk"
-                      className="text-destructive hover:text-destructive"
                       onClick={handleDelete}
                     >
                       <AnimatedIcon icon={Trash2} size={20} />
@@ -358,7 +359,6 @@ export function HelpDeskManage({
                 <div className="mt-3 flex justify-end">
                   <Button
                     loading={isPending}
-                    className="h-10 px-5"
                     onClick={save}
                     disabled={isPending}
                   >
@@ -383,7 +383,8 @@ export function HelpDeskManage({
                   </div>
                   {canEdit && (
                     <Button
-                      className="ml-auto h-9 rounded-lg px-3.5 font-medium"
+                      size="sm"
+                      className="ml-auto"
                       onClick={() => openPanel({ mode: "select" })}
                     >
                       <Plus className="size-4" /> Add channel
@@ -407,7 +408,7 @@ export function HelpDeskManage({
                               type="button"
                               disabled={!canEdit}
                               onClick={() => openKind(kind)}
-                              className="hover:bg-muted flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-60"
+                              className="flex disabled:pointer-events-none"
                             >
                               <span className="bg-muted flex size-8 items-center justify-center rounded-md">
                                 <Icon className="size-4" />
@@ -455,7 +456,6 @@ export function HelpDeskManage({
                                   aria-label="Move up"
                                   disabled={index === 0}
                                   onClick={() => move(index, -1)}
-                                  className="bg-background"
                                 >
                                   <ChevronUp className="size-4" />
                                 </Button>
@@ -467,7 +467,6 @@ export function HelpDeskManage({
                                   aria-label="Move down"
                                   disabled={index === order.length - 1}
                                   onClick={() => move(index, 1)}
-                                  className="bg-background"
                                 >
                                   <ChevronDown className="size-4" />
                                 </Button>
@@ -477,7 +476,6 @@ export function HelpDeskManage({
                                   variant="ghost"
                                   size="icon"
                                   aria-label={`Delete ${channel.name}`}
-                                  className="text-destructive hover:text-destructive"
                                   onClick={() => deleteChannel(channel)}
                                 >
                                   <AnimatedIcon icon={Trash2} size={16} />
@@ -489,7 +487,7 @@ export function HelpDeskManage({
                                   size="icon"
                                   aria-label="Drag or use the arrow keys to reorder"
                                   aria-keyshortcuts="ArrowUp ArrowDown"
-                                  className="cursor-grab touch-none active:cursor-grabbing"
+                                  className="touch-none"
                                   onPointerDown={(e) =>
                                     onDragPointerDown(e, index)
                                   }

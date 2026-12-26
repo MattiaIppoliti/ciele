@@ -68,10 +68,10 @@ export function CatalogDetail({ slug }: { slug: string }) {
       <p className="mt-4 max-w-[65ch] text-lg leading-relaxed text-foreground/85">{family.description}</p>
       <Tabs value={view} onValueChange={(value) => setView(String(value))} className="mt-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <TabsList aria-label={`${family.title} documentation`} wrapperClassName="w-fit max-w-[calc(100%-2.5rem)]" className="rounded-full p-1">
-            <TabsTrigger value="preview" className="rounded-full px-3 sm:px-5">Preview</TabsTrigger>
-            <TabsTrigger value="usage" className="rounded-full px-3 sm:px-5">Usage</TabsTrigger>
-            <TabsTrigger value="code" className="rounded-full px-3 sm:px-5">Code</TabsTrigger>
+          <TabsList aria-label={`${family.title} documentation`} wrapperClassName="w-fit max-w-[calc(100%-2.5rem)]">
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+            <TabsTrigger value="usage">Usage</TabsTrigger>
+            <TabsTrigger value="code">Code</TabsTrigger>
           </TabsList>
           {view === "preview" && <div className="flex items-center gap-1" role="group" aria-label="Preview width"><Button variant="ghost" size="icon-sm" className={!compact ? "bg-alpha-medium" : undefined} aria-label="Fit preview" aria-pressed={!compact} onClick={() => setCompact(false)}><Monitor className="size-3.5" /></Button><Button variant="ghost" size="icon-sm" className={compact ? "bg-alpha-medium" : undefined} aria-label="Compact preview" aria-pressed={compact} onClick={() => setCompact(true)}><Smartphone className="size-3.5" /></Button><Button variant="ghost" size="icon-sm" aria-label="Restart preview" onClick={() => setReplay(replay + 1)}><RotateCcw className="size-3.5" /></Button></div>}
         </div>

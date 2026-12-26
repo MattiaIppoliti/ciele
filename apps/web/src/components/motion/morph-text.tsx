@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useEffect, useState } from "react";
 
 type TextMorph = typeof import("torph/react").TextMorph;
@@ -52,12 +53,13 @@ function Morphing({
   duration = 380,
 }: MorphTextProps & { from: string; Morph: TextMorph }) {
   const [mounted, setMounted] = useState(false);
+  const reduce = useReducedMotion();
   useEffect(() => {
     const frame = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <Morph className={className} duration={duration} scale={false} respectReducedMotion>
+    <Morph className={className} duration={duration} scale={false} disabled={reduce}>
       {mounted ? text : from}
     </Morph>
   );

@@ -1,4 +1,6 @@
 "use client";
+
+import { useDates } from "@/components/date-format-provider";
 import { useEffect, useId, useState, useTransition } from "react";
 import {
   OUTBOUND_WEBHOOK_EVENTS, isOutboundWebhookEventType,
@@ -23,6 +25,7 @@ const eventTypes = Object.keys(OUTBOUND_WEBHOOK_EVENTS).filter(isOutboundWebhook
 const fieldsOf = ({ name, url, eventTypes: selected }: Fields): Fields => ({ name, url, eventTypes: [...selected].sort() });
 
 export function WebhooksClient({ subscriptions, available }: { subscriptions: OutboundWebhookSubscription[]; available: boolean }) {
+  const dates = useDates();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +128,7 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
       {log.deliveries.length === 0 && !log.waitingFor && <EmptyState size="sm" title="No deliveries yet" />}
       <ul className="divide-y">{log.deliveries.map((delivery, index) => <RollRow key={delivery.id} index={index}><li className="py-2 text-xs">
         <p><RollInText text={delivery.event.type} /> · <RollInText text={delivery.status} /></p>
-        <p className="text-muted-foreground"><RollInText text={`${delivery.attempts} attempts · ${delivery.lastStatusCode === null ? "No HTTP response" : `HTTP ${delivery.lastStatusCode}`} · ${delivery.lastAttemptAt ? new Date(delivery.lastAttemptAt).toLocaleString() : "Not attempted"}`} /></p>
+        <p className="text-muted-foreground"><RollInText text={`${delivery.attempts} attempts · ${delivery.lastStatusCode === null ? "No HTTP response" : `HTTP ${delivery.lastStatusCode}`} · ${delivery.lastAttemptAt ? `${dates.dateTime(delivery.lastAttemptAt)} UTC` : "Not attempted"}`} /></p>
       </li></RollRow>)}</ul>
     </CardContent></Card>}
     <Dialog open={draft !== null} onOpenChange={(open) => { if (!open) close(); }}>

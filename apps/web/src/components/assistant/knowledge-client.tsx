@@ -1,14 +1,15 @@
 "use client";
 
 import { FaqDuplicateCheck } from "@/components/knowledge/faq-duplicate-check";
-import { FaqImportWarnings } from "@/components/knowledge/faq-import-warnings";
+import { FaqImportSkipped, FaqImportWarnings } from "@/components/knowledge/faq-import-warnings";
 import { FaqHistory } from "@/components/knowledge/faq-history";
 import { TableEditableCell } from "@/components/ui/table-editable-cell";
+import { SourceIcon } from "@/components/knowledge/source-icon";
 import { SourceStatusBadge } from "@/components/knowledge/source-status-badge";
 
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
@@ -20,6 +21,7 @@ import type {
   Source,
   WebsiteCrawlerProvider,
 } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { KnowledgeMode } from "@/lib/knowledge-mode";
 import {
   ApplicationKnowledgePanel,
@@ -35,8 +37,8 @@ import {
 
 import { conceptProvenanceView } from "@/lib/okf-provenance";
 import { assistantDocumentsHref } from "@/lib/source-documents";
-import { CloudUpload, Download, Copy, ExternalLink, Plus, RefreshCw, Trash2, Unlink } from "lucide-react";
-import { ChevronDown, FileUp, Globe, Info, Maximize2, Pencil } from "lucide-react";
+import { CloudUpload, Copy, ExternalLink, Plus, RefreshCw, Trash2, Unlink } from "lucide-react";
+import { ChevronDown, FileUp, Info, Maximize2, Pencil } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
   useConfirmDelete,
@@ -44,6 +46,7 @@ import {
 } from "@/components/ui/confirm-delete-modal";
 import {
   bulkRemovalChoice,
+  mayWriteSource,
   SOURCE_STATUS_OPTIONS,
   sourceRemovalChoice,
   tabSources,
@@ -73,7 +76,8 @@ import {
   uploadFileSourceAction,
   type WebsiteFormInput,
 } from "@/app/actions";
-import { FAQ_CSV_MAX_BYTES, serializeFaqCsv } from "@/lib/faq-csv";
+import { FAQ_CSV_MAX_BYTES, faqImportOutcome, serializeFaqCsv } from "@/lib/faq-csv";
+import { websiteNotStartedMessage, websiteUrlProblem } from "@/lib/website-url";
 import { validateKnowledgeFile } from "@/lib/storage/assets";
 import { FileUpload, type FileUploadItem } from "@/components/ui/file-upload";
 import { Switch } from "@/components/ui/motion-switch";
@@ -133,7 +137,7 @@ import {
   type RowSelection,
 } from "@/components/ui/table-selection";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatCount, formatDateTime, formatDay } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { SlidingPanel, useSlidingDirection } from "@/components/motion/sliding-panel";
@@ -142,6 +146,9 @@ import { canAutoFocus } from "@/lib/auto-focus";
 import { downloadFile } from "@/lib/download";
 import { MARKDOWN_TOOLBAR_FULL, MarkdownEditor } from "@/components/ui/markdown-editor";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const MODES: Array<{ id: KnowledgeMode; label: string }> = [
   { id: "websites", label: "Websites" },
@@ -152,6 +159,30 @@ const MODES: Array<{ id: KnowledgeMode; label: string }> = [
 ];
 
 /** "12/100": the count rolls as it changes, the limit stays put. */
+/**
+ * What the Member may do to this Assistant's knowledge (ADR-0028), from their
+ * Capabilities on this Assistant: `canEdit` is `knowledge:edit` (add, rename,
+ * re-crawl, re-process, edit a FAQ), `canDelete` is `knowledge:delete` (delete
+ * or remove from this Assistant). One Source can allow less: a Source other
+ * Assistants answer from needs the Capability in the Organization, which is
+ * what `mayEdit` and `mayDelete` ask per row. A control whose operation the
+ * server would refuse is not drawn. The default is nothing, so a tab rendered
+ * outside the provider reads as read-only.
+ */
+interface KnowledgeAccess {
+  canEdit: boolean;
+  canDelete: boolean;
+  mayEdit: (sourceId: string | null | undefined) => boolean;
+  mayDelete: (sourceId: string | null | undefined) => boolean;
+}
+const KnowledgeAccessContext = createContext<KnowledgeAccess>({
+  canEdit: false,
+  canDelete: false,
+  mayEdit: () => false,
+  mayDelete: () => false,
+});
+const useKnowledgeAccess = () => useContext(KnowledgeAccessContext);
+
 function CharCount({ count, max }: { count: number; max: number }) {
   return (
     <span className="tabular-nums">
@@ -170,9 +201,9 @@ function DocumentCount({ count }: { count: number }) {
 }
 
 /** The next scheduled crawl; the last crawl has its own table column. */
-function nextCrawlHint(source: Source): string | null {
+function nextCrawlHint(source: Source, dates: Dates): string | null {
   const due = nextCrawlDue(source.recrawlSchedule, source.lastCrawledAt);
-  return due ? `Next: ${formatDay(due)}` : null;
+  return due ? `Next: ${dates.day(due)}` : null;
 }
 
 function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
@@ -225,6 +256,13 @@ function websiteFormDefaults(
     waitSecs: source?.config.waitSecs,
     loginProtected: source?.config.loginProtected ?? false,
   };
+}
+
+/** The "Add website" form as it stands, open or not. */
+interface WebsiteAddDraft {
+  open: boolean;
+  form: WebsiteFormInput;
+  confirmed: boolean;
 }
 
 function WebsiteConfigFields({
@@ -363,11 +401,10 @@ function WebsiteConfigFields({
 
       <Collapsible title="Additional settings">
         <label className="flex cursor-pointer items-start gap-3 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={form.throttle ?? false}
-            onChange={(e) => setForm({ ...form, throttle: e.target.checked })}
-            className="mt-0.5 size-4"
+            onCheckedChange={(checked) => setForm({ ...form, throttle: checked })}
+            className="mt-0.5"
           />
           <span>
             <span className="font-semibold">Slow down crawling</span>
@@ -445,11 +482,10 @@ function WebsiteConfigFields({
       </Collapsible>
 
       <label className="flex cursor-pointer items-start gap-3 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={form.loginProtected ?? false}
-          onChange={(e) => setForm({ ...form, loginProtected: e.target.checked })}
-          className="mt-0.5 size-4"
+          onCheckedChange={(checked) => setForm({ ...form, loginProtected: checked })}
+          className="mt-0.5"
         />
         <span>
           <span className="text-primary font-semibold">Includes content behind a login</span>
@@ -579,11 +615,7 @@ function WebsiteEditDialog({
       try {
         await updateWebsiteSourceAction(assistantId, source.id, form);
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Could not update the website",
-        );
+        toast.error(actionErrorMessage(error, "Could not update the website"));
         return;
       }
       toast.success("Knowledge source updated");
@@ -616,7 +648,7 @@ function WebsiteEditDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={requestClose}
               disabled={isPending}
             >
@@ -626,7 +658,6 @@ function WebsiteEditDialog({
               loading={isPending}
               onClick={save}
               disabled={isPending}
-              className="font-semibold"
             >
               <RollInText text={isPending ? "Updating…" : "Update"} />
             </Button>
@@ -649,6 +680,7 @@ function removeSourceRequest(args: {
   sharedWith: string[] | undefined;
   deleteLabel: string;
   deleteEffect: string;
+  mayDelete: boolean;
 }): ConfirmDeleteRequest {
   const choice = sourceRemovalChoice(args);
   const remove = () =>
@@ -702,6 +734,7 @@ function SourceBulkBar({
    */
   deleteEffect: (one: boolean) => string;
 }) {
+  const { mayDelete } = useKnowledgeAccess();
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
   const plural = pluralNoun ?? `${noun}s`;
   return (
@@ -720,21 +753,29 @@ function SourceBulkBar({
             const ids = selection.ids;
             const one = ids.length === 1;
             const what = `${ids.length} ${one ? noun : plural}`;
+            const stay = one
+              ? "It stays in the Library and keeps answering for every other assistant linked to it."
+              : "They stay in the Library and keep answering for every other assistant linked to them.";
+            const deletable = ids.every(mayDelete);
             confirmDelete({
               title: `Remove ${what} from this assistant?`,
-              description: one
-                ? `It stays in the Library and keeps answering for every other assistant linked to it. Deleting it for the organization instead removes it everywhere: ${deleteEffect(true)}`
-                : `They stay in the Library and keep answering for every other assistant linked to them. Deleting them for the organization instead removes them everywhere: ${deleteEffect(false)}`,
+              description: !deletable
+                ? stay
+                : one
+                  ? `${stay} Deleting it for the organization instead removes it everywhere: ${deleteEffect(true)}`
+                  : `${stay} Deleting them for the organization instead removes them everywhere: ${deleteEffect(false)}`,
               confirmLabel: "Remove from this assistant",
               onConfirm: async () => {
                 await unlinkSourcesAction(assistantId, ids);
                 selection.clear();
               },
-              secondaryLabel: "Delete for the organization",
-              onSecondary: async () => {
-                await deleteOrgSourcesAction(ids);
-                selection.clear();
-              },
+              secondaryLabel: deletable ? "Delete for the organization" : undefined,
+              onSecondary: deletable
+                ? async () => {
+                    await deleteOrgSourcesAction(ids);
+                    selection.clear();
+                  }
+                : undefined,
             });
           }}
         >
@@ -755,6 +796,8 @@ function WebsitesTab({
   crawl4aiAvailable,
   apifyAvailable,
   apifyOrgConnected,
+  addDraft,
+  setAddDraft,
 }: {
   assistantId: string;
   collectionId: string;
@@ -766,13 +809,20 @@ function WebsitesTab({
   apifyAvailable: boolean;
   /** The Organization connected its own Apify account (Settings → Crawling). */
   apifyOrgConnected: boolean;
+  /**
+   * Held by `KnowledgeClient`: only the active tab is mounted, so a form kept
+   * in here was thrown away, unasked, by a look at the Documents tab.
+   */
+  addDraft: WebsiteAddDraft;
+  setAddDraft: Dispatch<SetStateAction<WebsiteAddDraft>>;
 }) {
+  const { canEdit, canDelete, mayEdit, mayDelete } = useKnowledgeAccess();
+  const dates = useDates();
   const [query, setQuery] = useState("");
-  const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState<WebsiteFormInput>(
-    websiteFormDefaults(undefined, apifyOrgConnected),
-  );
-  const [confirmed, setConfirmed] = useState(false);
+  const { open: showAdd, form, confirmed } = addDraft;
+  const setShowAdd = (open: boolean) => setAddDraft((draft) => ({ ...draft, open }));
+  const setForm = (next: WebsiteFormInput) => setAddDraft((draft) => ({ ...draft, form: next }));
+  const setConfirmed = (next: boolean) => setAddDraft((draft) => ({ ...draft, confirmed: next }));
   const [editing, setEditing] = useState<Source | null>(null);
   const [isPending, startTransition] = useTransition();
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
@@ -797,7 +847,7 @@ function WebsitesTab({
   const paged = useClientPage(websiteSources);
   const selection = useRowSelection(paged.items.map((s) => s.id));
   const columns = useColumnWidths("assistant-websites", [
-    { key: "select", width: 44, fixed: true },
+    ...(canDelete ? [{ key: "select", width: 44, fixed: true } as TableColumnLayout] : []),
     { key: "name", width: 380, min: 200 },
     { key: "status", width: 130 },
     { key: "content", width: 140 },
@@ -816,7 +866,9 @@ function WebsitesTab({
   // then refresh so its status/Documents update. The crawl runs on the resolved
   // provider, so this just checks + finalizes, it doesn't hold it open itself.
   const processingIds = sources
-    .filter((s) => s.status === "processing")
+    // The poll writes, so the server refuses it on a Source this Member may not
+    // edit; the page's own refresh shows that one once it settles.
+    .filter((s) => s.status === "processing" && mayEdit(s.id))
     .map((s) => s.id)
     .join(",");
   useEffect(() => {
@@ -860,7 +912,7 @@ function WebsitesTab({
           toast.success("Retry started");
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Retry failed");
+        toast.error(actionErrorMessage(error, "Retry failed"));
       }
     });
   }
@@ -871,17 +923,33 @@ function WebsitesTab({
       toast.error("Confirm you have the right to use this content");
       return;
     }
+    // The field's own `type="url"` lets ftp:// and the like through, and the
+    // crawler only refuses them after the Source is written.
+    const urlProblem = websiteUrlProblem(form.url);
+    if (urlProblem) {
+      toast.error(urlProblem);
+      return;
+    }
     startTransition(async () => {
       try {
-        await addWebsiteSourceAction(assistantId, collectionId, form);
-        ingestionStarted();
-        toast.success(
-          "Crawl started, Documents will appear as they're indexed",
-        );
+        const result = await addWebsiteSourceAction(assistantId, collectionId, {
+          ...form,
+          url: form.url.trim(),
+        });
+        if (result.started) {
+          ingestionStarted();
+          toast.success(
+            "Crawl started, Documents will appear as they're indexed",
+          );
+        } else {
+          toast.error(websiteNotStartedMessage(result));
+          // Nothing was written: keep the form open so the address can be corrected.
+          if (!result.created) return;
+        }
         setForm(websiteFormDefaults(undefined, apifyOrgConnected));
         setShowAdd(false);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Crawl failed");
+        toast.error(actionErrorMessage(error, "Crawl failed"));
       }
     });
   }
@@ -890,22 +958,24 @@ function WebsitesTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="text-base font-semibold flex items-center gap-2">
             Websites
             <Badge variant="secondary">
               <RollingNumber value={websiteSources.length} />
             </Badge>
           </h2>
         </div>
-        <Button
-          onClick={() => setShowAdd(!showAdd)}
-          className="px-5 font-semibold"
-        >
-          <Plus className="size-4" /> Add
-        </Button>
+        {canEdit && (
+          <Button
+            size="sm"
+            onClick={() => setShowAdd(!showAdd)}
+          >
+            <Plus className="size-4" /> Add
+          </Button>
+        )}
       </div>
 
-      {showAdd && (
+      {canEdit && showAdd && (
         <form
           onSubmit={submit}
           className="space-y-4 rounded-xl border bg-card p-4"
@@ -917,11 +987,10 @@ function WebsitesTab({
             apifyAvailable={apifyAvailable}
           />
           <label className="flex cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-0.5 size-4"
+              onCheckedChange={(checked) => setConfirmed(checked)}
+              className="mt-0.5"
             />
             I confirm that by importing content from the websites above I am not
             violating any copyright regulations.
@@ -931,7 +1000,6 @@ function WebsitesTab({
               loading={isPending}
               type="submit"
               disabled={isPending}
-              className="px-5 font-semibold"
             >
               <Plus className="size-4" />
               <RollInText
@@ -978,26 +1046,30 @@ function WebsitesTab({
           />
         }
       >
-        <SourceBulkBar
-          assistantId={assistantId}
-          selection={selection}
-          noun="website"
-          deleteEffect={(one) =>
-            one
-              ? "The website and every page crawled from it are deleted."
-              : "The websites and every page crawled from them are deleted."
-          }
-        />
+        {canDelete && (
+          <SourceBulkBar
+            assistantId={assistantId}
+            selection={selection}
+            noun="website"
+            deleteEffect={(one) =>
+              one
+                ? "The website and every page crawled from it are deleted."
+                : "The websites and every page crawled from them are deleted."
+            }
+          />
+        )}
         <Table fixed empty={websiteSources.length === 0}>
           {columns.colGroup}
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <SelectAllHead
-                selection={selection}
-                state={selection.allState}
-                onToggle={selection.toggleAll}
-                disabled={websiteSources.length === 0}
-              />
+              {canDelete && (
+                <SelectAllHead
+                  selection={selection}
+                  state={selection.allState}
+                  onToggle={selection.toggleAll}
+                  disabled={websiteSources.length === 0}
+                />
+              )}
               <TableColumnHeader
                 label="Name"
                 resize={columns.handleFor("name")}
@@ -1053,7 +1125,7 @@ function WebsitesTab({
           <TableBody>
             {websiteSources.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="hover:bg-transparent">
+                <TableCell colSpan={canDelete ? 8 : 7} className="hover:bg-transparent">
                   <EmptyState
                     size="sm"
                     title="No websites yet"
@@ -1064,7 +1136,8 @@ function WebsitesTab({
             )}
             {paged.items.map((source) => {
               const documentCount = documentsOf(source).length;
-              const nextCrawl = nextCrawlHint(source);
+              const nextCrawl = nextCrawlHint(source, dates);
+              const editable = mayEdit(source.id);
               const remove = () =>
                 confirmDelete(
                   removeSourceRequest({
@@ -1075,13 +1148,14 @@ function WebsitesTab({
                     deleteLabel: "Delete website",
                     deleteEffect:
                       "The website and every page crawled from it are deleted.",
+                    mayDelete: mayDelete(source.id),
                   }),
                 );
               return (
                 <TableRowMenu
                   key={source.id}
                   title={source.name}
-                  onOpen={() => selection.selectForMenu(source.id)}
+                  onOpen={canDelete ? () => selection.selectForMenu(source.id) : undefined}
                   actions={[
                     {
                       label: "Open documents",
@@ -1094,7 +1168,7 @@ function WebsitesTab({
                       onSelect: () =>
                         void copyToClipboard(source.id, "ID copied."),
                     },
-                    {
+                    editable && {
                       label:
                         source.kind === "website"
                           ? "Re-crawl now"
@@ -1103,12 +1177,12 @@ function WebsitesTab({
                       disabled: isPending || source.status === "processing",
                       onSelect: () => recrawl(source),
                     },
-                    {
+                    editable && {
                       label: "Edit website",
                       icon: Pencil,
                       onSelect: () => setEditing(source),
                     },
-                    {
+                    canDelete && {
                       label: "Remove from this assistant",
                       icon: Unlink,
                       destructive: true,
@@ -1121,26 +1195,28 @@ function WebsitesTab({
                       selection.isSelected(source.id) ? "selected" : undefined
                     }
                   >
-                    <SelectRowCell
-                      checked={selection.isSelected(source.id)}
-                      onToggle={() => selection.toggle(source.id)}
-                      label={source.name}
-                    />
+                    {canDelete && (
+                      <SelectRowCell
+                        checked={selection.isSelected(source.id)}
+                        onToggle={() => selection.toggle(source.id)}
+                        label={source.name}
+                      />
+                    )}
                     <TableEditableCell
-                      editor={{
+                      editor={editable ? {
                         value: source.name,
                         label: "Source name",
                         maxLength: 500,
                         onSave: (name) =>
                           renameSourceAction(source.id, name, assistantId),
-                      }}
+                      } : undefined}
                     >
                       <TableOpenCell
                         href={assistantDocumentsHref(assistantId, source.id)}
                         label={source.name}
                       >
                         <span className="flex items-center gap-2 text-sm font-medium">
-                          <Globe className="text-muted-foreground size-4 shrink-0" />
+                          <SourceIcon kind={source.kind} status={source.status} />
                           <span className="truncate">
                             <RollInText text={source.name} />
                           </span>
@@ -1201,20 +1277,21 @@ function WebsitesTab({
                       className="text-muted-foreground whitespace-nowrap"
                       suppressHydrationWarning
                     >
-                      {formatDateTime(source.updatedAt ?? source.createdAt)}
+                      {dates.dateTime(source.updatedAt ?? source.createdAt)}
                     </TableCell>
                     <TableCell
                       className="text-muted-foreground whitespace-nowrap"
                       suppressHydrationWarning
                     >
                       {source.lastCrawledAt
-                        ? formatDateTime(source.lastCrawledAt)
+                        ? dates.dateTime(source.lastCrawledAt)
                         : "Never"}
                     </TableCell>
                     <TableCell>
                       <span className="flex flex-col gap-0.5">
                         <Select
                           value={source.recrawlSchedule}
+                          disabled={!editable}
                           onValueChange={(value) =>
                             startTransition(async () => {
                               try {
@@ -1224,11 +1301,7 @@ function WebsitesTab({
                                   value as RecrawlSchedule,
                                 );
                               } catch (error) {
-                                toast.error(
-                                  error instanceof Error
-                                    ? error.message
-                                    : "Could not save schedule",
-                                );
+                                toast.error(actionErrorMessage(error, "Could not save schedule"));
                               }
                             })
                           }
@@ -1259,32 +1332,38 @@ function WebsitesTab({
                     </TableCell>
                     <TableCell>
                       <TableActions>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={
-                            source.kind === "website"
-                              ? "Re-crawl website"
-                              : "Retry ingestion"
-                          }
-                          disabled={isPending || source.status === "processing"}
-                          onClick={() => recrawl(source)}
-                        >
-                          <RefreshCw className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Edit website"
-                          onClick={() => setEditing(source)}
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <DeleteSourceButton
-                          noun="website"
-                          unlinks={(sharedWith[source.id] ?? []).length > 0}
-                          onClick={remove}
-                        />
+                        {editable && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={
+                                source.kind === "website"
+                                  ? "Re-crawl website"
+                                  : "Retry ingestion"
+                              }
+                              disabled={isPending || source.status === "processing"}
+                              onClick={() => recrawl(source)}
+                            >
+                              <RefreshCw className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Edit website"
+                              onClick={() => setEditing(source)}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          </>
+                        )}
+                        {canDelete && (
+                          <DeleteSourceButton
+                            noun="website"
+                            unlinks={!mayDelete(source.id) || (sharedWith[source.id] ?? []).length > 0}
+                            onClick={remove}
+                          />
+                        )}
                       </TableActions>
                     </TableCell>
                   </TableRow>
@@ -1319,14 +1398,24 @@ function DocumentsTab({
   collectionId,
   sources,
   sharedWith,
+  uploads,
+  setUploads,
 }: {
   assistantId: string;
   collectionId: string;
   sources: Source[];
   sharedWith: Record<string, string[]>;
+  /**
+   * The upload queue, held by `KnowledgeClient` for the same reason as the
+   * website form: an upload still running when the tab changed lost its row,
+   * and with it the only place a refusal is reported.
+   */
+  uploads: FileUploadItem[];
+  setUploads: Dispatch<SetStateAction<FileUploadItem[]>>;
 }) {
+  const { canEdit, canDelete, mayEdit, mayDelete } = useKnowledgeAccess();
+  const dates = useDates();
   const [query, setQuery] = useState("");
-  const [uploads, setUploads] = useState<FileUploadItem[]>([]);
   // Documents used to delete on the first click, with no confirmation at all.
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
 
@@ -1339,7 +1428,7 @@ function DocumentsTab({
   const paged = useClientPage(documents);
   const selection = useRowSelection(paged.items.map((s) => s.id));
   const columns = useColumnWidths("assistant-files", [
-    { key: "select", width: 44, fixed: true },
+    ...(canDelete ? [{ key: "select", width: 44, fixed: true } as TableColumnLayout] : []),
     { key: "name", width: 420, min: 200 },
     { key: "status", width: 280 },
     { key: "actions", width: 130, fixed: true },
@@ -1397,7 +1486,7 @@ function DocumentsTab({
     } catch (error) {
       patchUpload(item.id, {
         status: "error",
-        error: error instanceof Error ? error.message : "Upload failed",
+        error: actionErrorMessage(error, "Upload failed"),
       });
     } finally {
       clearInterval(timer);
@@ -1406,21 +1495,23 @@ function DocumentsTab({
 
   return (
     <div className="space-y-4">
-      <FileUpload
-        value={uploads}
-        onValueChange={setUploads}
-        accept=".pdf,.docx,.pptx,.xlsx,.md,.txt,.markdown,.csv"
-        title="Drop files here or browse"
-        description="PDF, Word, PowerPoint, Excel, Markdown, text, CSV · up to 25 MB"
-        onFilesAdded={(added) => {
-          for (const item of added) {
+      {canEdit && (
+        <FileUpload
+          value={uploads}
+          onValueChange={setUploads}
+          accept=".pdf,.docx,.pptx,.xlsx,.md,.txt,.markdown,.csv"
+          title="Drop files here or browse"
+          description="PDF, Word, PowerPoint, Excel, Markdown, text, CSV · up to 25 MB"
+          onFilesAdded={(added) => {
+            for (const item of added) {
+              if (item.file) void ingest(item, item.file);
+            }
+          }}
+          onRetry={(item) => {
             if (item.file) void ingest(item, item.file);
-          }
-        }}
-        onRetry={(item) => {
-          if (item.file) void ingest(item, item.file);
-        }}
-      />
+          }}
+        />
+      )}
 
       <TableCard
         title="Files"
@@ -1458,26 +1549,30 @@ function DocumentsTab({
           />
         }
       >
-        <SourceBulkBar
-          assistantId={assistantId}
-          selection={selection}
-          noun="file"
-          deleteEffect={(one) =>
-            one
-              ? "The file and everything indexed from it are deleted."
-              : "The files and everything indexed from them are deleted."
-          }
-        />
+        {canDelete && (
+          <SourceBulkBar
+            assistantId={assistantId}
+            selection={selection}
+            noun="file"
+            deleteEffect={(one) =>
+              one
+                ? "The file and everything indexed from it are deleted."
+                : "The files and everything indexed from them are deleted."
+            }
+          />
+        )}
         <Table fixed empty={documents.length === 0}>
           {columns.colGroup}
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <SelectAllHead
-                selection={selection}
-                state={selection.allState}
-                onToggle={selection.toggleAll}
-                disabled={documents.length === 0}
-              />
+              {canDelete && (
+                <SelectAllHead
+                  selection={selection}
+                  state={selection.allState}
+                  onToggle={selection.toggleAll}
+                  disabled={documents.length === 0}
+                />
+              )}
               <TableColumnHeader
                 label="Name"
                 resize={columns.handleFor("name")}
@@ -1514,7 +1609,7 @@ function DocumentsTab({
           <TableBody>
             {documents.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="hover:bg-transparent">
+                <TableCell colSpan={canDelete ? 4 : 3} className="hover:bg-transparent">
                   <EmptyState
                     size="sm"
                     title="No files yet"
@@ -1534,13 +1629,14 @@ function DocumentsTab({
                     deleteLabel: "Delete document",
                     deleteEffect:
                       "The document and everything indexed from it are deleted.",
+                    mayDelete: mayDelete(source.id),
                   }),
                 );
               return (
                 <TableRowMenu
                   key={source.id}
                   title={source.name}
-                  onOpen={() => selection.selectForMenu(source.id)}
+                  onOpen={canDelete ? () => selection.selectForMenu(source.id) : undefined}
                   actions={[
                     {
                       label: "Open documents",
@@ -1553,7 +1649,7 @@ function DocumentsTab({
                       onSelect: () =>
                         void copyToClipboard(source.id, "ID copied."),
                     },
-                    {
+                    canDelete && {
                       label: "Remove from this assistant",
                       icon: Unlink,
                       destructive: true,
@@ -1566,26 +1662,28 @@ function DocumentsTab({
                       selection.isSelected(source.id) ? "selected" : undefined
                     }
                   >
-                    <SelectRowCell
-                      checked={selection.isSelected(source.id)}
-                      onToggle={() => selection.toggle(source.id)}
-                      label={source.name}
-                    />
+                    {canDelete && (
+                      <SelectRowCell
+                        checked={selection.isSelected(source.id)}
+                        onToggle={() => selection.toggle(source.id)}
+                        label={source.name}
+                      />
+                    )}
                     <TableEditableCell
-                      editor={{
+                      editor={mayEdit(source.id) ? {
                         value: source.name,
                         label: "Source name",
                         maxLength: 500,
                         onSave: (name) =>
                           renameSourceAction(source.id, name, assistantId),
-                      }}
+                      } : undefined}
                     >
                       <TableOpenCell
                         href={assistantDocumentsHref(assistantId, source.id)}
                         label={source.name}
                       >
                         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                          <Download className="text-muted-foreground size-4 shrink-0" />
+                          <SourceIcon kind={source.kind} status={source.status} />
                           <span className="truncate">
                             <RollInText text={source.name} />
                           </span>
@@ -1610,20 +1708,21 @@ function DocumentsTab({
                           className="text-muted-foreground text-xs"
                           suppressHydrationWarning
                         >
-                          <RollInText text={formatDateTime(source.createdAt)} />
+                          <RollInText text={dates.dateTime(source.createdAt)} />
                         </span>
                       </span>
                     </TableCell>
                     <TableCell>
                       <TableActions>
-                        {source.status === "error" && (
+                        {mayEdit(source.id) && source.status === "error" && (
                           <RetrySourceButton
                             assistantId={assistantId}
                             collectionId={collectionId}
                             sourceId={source.id}
                           />
                         )}
-                        {source.kind === "file" &&
+                        {mayEdit(source.id) &&
+                          source.kind === "file" &&
                           source.status !== "error" && (
                             <ReprocessSourceButton
                               assistantId={assistantId}
@@ -1633,11 +1732,13 @@ function DocumentsTab({
                               hasOriginal={Boolean(source.originalObjectPath)}
                             />
                           )}
-                        <DeleteSourceButton
-                          noun="document"
-                          unlinks={(sharedWith[source.id] ?? []).length > 0}
-                          onClick={remove}
-                        />
+                        {canDelete && (
+                          <DeleteSourceButton
+                            noun="document"
+                            unlinks={!mayDelete(source.id) || (sharedWith[source.id] ?? []).length > 0}
+                            onClick={remove}
+                          />
+                        )}
                       </TableActions>
                     </TableCell>
                   </TableRow>
@@ -1674,9 +1775,7 @@ function RetrySourceButton({
             await retrySourceIngestAction(assistantId, collectionId, sourceId);
             toast.success("Retry started");
           } catch (error) {
-            toast.error(
-              error instanceof Error ? error.message : "Retry failed",
-            );
+            toast.error(actionErrorMessage(error, "Retry failed"));
           }
         })
       }
@@ -1717,9 +1816,7 @@ function ReprocessSourceButton({
             await reprocessSourceAction(assistantId, collectionId, sourceId);
             toast.success("Re-processing started");
           } catch (error) {
-            toast.error(
-              error instanceof Error ? error.message : "Re-process failed",
-            );
+            toast.error(actionErrorMessage(error, "Re-process failed"));
           }
         })
       }
@@ -1821,9 +1918,7 @@ function FaqDialog({
         try {
           await updateOrgFaqAction(faq.sourceId, question, answer);
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : "Could not update the FAQ",
-          );
+          toast.error(actionErrorMessage(error, "Could not update the FAQ"));
           return;
         }
         toast.success("FAQ updated");
@@ -1831,9 +1926,7 @@ function FaqDialog({
         try {
           await createFaqAction(assistantId, collectionId, question, answer);
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : "Could not add the FAQ",
-          );
+          toast.error(actionErrorMessage(error, "Could not add the FAQ"));
           return;
         }
         toast.success("FAQ added");
@@ -1921,7 +2014,7 @@ function FaqDialog({
           <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={requestClose}
                 disabled={isPending}
               >
@@ -1931,7 +2024,6 @@ function FaqDialog({
                 loading={isPending}
                 type="submit"
                 disabled={isPending}
-                className="font-semibold"
               >
                 <RollInText
                   text={
@@ -1969,6 +2061,7 @@ function ImportFaqsDialog({
   onClose: () => void;
 }) {
   const [duplicates, setDuplicates] = useState<import("@agent-hub/core").FaqImportDuplicate[]>([]);
+  const [skippedRows, setSkippedRows] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -1996,29 +2089,21 @@ function ImportFaqsDialog({
     startTransition(async () => {
       try {
         const { imported, skipped, duplicates: matches, duplicateCheckIncomplete } = await importFaqsAction(formData);
-        if (imported > 0) {
-          toast.success(
-            `Imported ${imported} FAQ${imported === 1 ? "" : "s"}` +
-              (skipped.length > 0
-                ? ` · ${skipped.length} row${skipped.length === 1 ? "" : "s"} skipped`
-                : ""),
-          );
-        } else {
-          toast.error(
-            skipped.length > 0
-              ? `Nothing imported, ${skipped[0]}`
-              : "Nothing imported, the file has no valid rows",
-          );
-        }
+        const outcome = faqImportOutcome({ imported, skipped });
+        if (outcome.ok) toast.success(outcome.message);
+        else toast.error(outcome.message);
+        // Which rows were left out, not only how many: the dialog stays open on
+        // them, the way it already does on likely duplicates.
+        setSkippedRows(skipped);
         if (imported > 0) {
           setFile(null);
           setDuplicates(matches);
           if (matches.length) toast.warning(`${matches.length} imported rows may duplicate another FAQ. Review the import summary.`);
           if (duplicateCheckIncomplete) toast.warning("Some duplicate checks were unavailable. The import completed.");
-          if (!matches.length) onClose();
+          if (!matches.length && skipped.length === 0) onClose();
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Import failed");
+        toast.error(actionErrorMessage(error, "Import failed"));
       }
     });
   }
@@ -2030,6 +2115,7 @@ function ImportFaqsDialog({
           <DialogTitle>Import FAQs</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
+          <FaqImportSkipped skipped={skippedRows} />
           <FaqImportWarnings duplicates={duplicates} />
           <DialogSection>
             <div
@@ -2066,7 +2152,6 @@ function ImportFaqsDialog({
                   size="sm"
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="text-primary font-semibold hover:underline"
                 >
                   Click to upload
                 </Button>{" "}
@@ -2105,7 +2190,7 @@ function ImportFaqsDialog({
           </DialogSection>
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -2113,7 +2198,6 @@ function ImportFaqsDialog({
             type="button"
             onClick={upload}
             disabled={!file || isPending}
-            className="font-semibold"
           >
             <RollInText text={isPending ? "Uploading…" : "Upload"} />
           </Button>
@@ -2139,6 +2223,7 @@ function FaqsTab({
   faqs: Concept[];
   sharedWith: Record<string, string[]>;
 }) {
+  const { canEdit, canDelete, mayEdit, mayDelete } = useKnowledgeAccess();
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -2168,7 +2253,8 @@ function FaqsTab({
    */
   function removeFaq(faq: Concept) {
     const shared = faq.sourceId ? sharedWith[faq.sourceId] : undefined;
-    if (faq.sourceId && shared && shared.length > 0) {
+    const deletable = mayDelete(faq.sourceId);
+    if (faq.sourceId && (!deletable || (shared && shared.length > 0))) {
       confirmDelete(
         removeSourceRequest({
           assistantId,
@@ -2177,6 +2263,7 @@ function FaqsTab({
           sharedWith: shared,
           deleteLabel: "Delete FAQ",
           deleteEffect: "The question and its answer are deleted.",
+          mayDelete: deletable,
         })
       );
       return;
@@ -2217,11 +2304,14 @@ function FaqsTab({
       sourceIds,
       sharedCount: sourceIds.filter((id) => (sharedWith[id] ?? []).length > 0)
         .length,
+      deletable: rows.every((faq) => mayDelete(faq.sourceId)),
     };
   })();
 
+  const unlinksSelection = selected.sharedCount > 0 || !selected.deletable;
+
   const columns = useColumnWidths("assistant-faqs", [
-    { key: "select", width: 44, fixed: true },
+    ...(canDelete ? [{ key: "select", width: 44, fixed: true } as TableColumnLayout] : []),
     { key: "question", width: 340, min: 180 },
     { key: "answer", width: 400, min: 180 },
     { key: "status", width: 200 },
@@ -2242,7 +2332,7 @@ function FaqsTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="text-base font-semibold flex items-center gap-2">
             Questions and Answers
             <Badge variant="secondary">
               <RollingNumber value={faqs.length} />
@@ -2251,28 +2341,30 @@ function FaqsTab({
         </div>
         <div className="flex items-center gap-2">
           <Button
+            size="sm"
             variant="outline"
             onClick={exportCsv}
             disabled={faqs.length === 0}
-            className="font-semibold"
           >
             Export
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button className="px-5 font-semibold" />}
-            >
-              <Plus className="size-4" /> New FAQ <ChevronDown className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => openFaq(null)}>
-                <Plus className="size-4" /> Single Q&amp;A
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setImportOpen(true)}>
-                <FileUp className="size-4" /> Import FAQs
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {canEdit && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button size="sm" />}
+              >
+                <Plus className="size-4" /> New FAQ <ChevronDown className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => openFaq(null)}>
+                  <Plus className="size-4" /> Single Q&amp;A
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                  <FileUp className="size-4" /> Import FAQs
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
@@ -2292,73 +2384,78 @@ function FaqsTab({
           />
         }
       >
-        <TableBulkBar
-          selection={selection}
-          count={selection.count}
-          noun="FAQ"
-          pluralNoun="FAQs"
-          onClear={selection.clear}
-        >
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const { ids, sourceIds, sharedCount } = selected;
-              const one = ids.length === 1;
-              const choice = bulkRemovalChoice({
-                count: ids.length,
-                sharedCount,
-                noun: "FAQ",
-                pluralNoun: "FAQs",
-                deleteLabel: one ? "Delete FAQ" : "Delete FAQs",
-                deleteEffect: one
-                  ? "The question and its answer are deleted."
-                  : "The questions and their answers are deleted.",
-              });
-              const remove = async () => {
-                // Deleting a FAQ Concept retires the `faq` Source it owns, so
-                // the org-wide outcome is the Concept delete and the
-                // this-assistant-only one is an unlink of those Sources.
-                if (choice.mode === "unlink") {
-                  await unlinkSourcesAction(assistantId, sourceIds);
-                } else {
-                  await deleteConceptsAction(assistantId, ids);
-                }
-                selection.clear();
-              };
-              confirmDelete({
-                title: choice.title,
-                description: choice.description,
-                confirmLabel: choice.confirmLabel,
-                onConfirm: remove,
-                secondaryLabel: choice.secondaryLabel,
-                onSecondary: choice.secondaryLabel
-                  ? async () => {
-                      await deleteConceptsAction(assistantId, ids);
-                      selection.clear();
-                    }
-                  : undefined,
-              });
-            }}
+        {canDelete && (
+          <TableBulkBar
+            selection={selection}
+            count={selection.count}
+            noun="FAQ"
+            pluralNoun="FAQs"
+            onClear={selection.clear}
           >
-            {selected.sharedCount > 0 ? (
-              <Unlink className="mr-1.5 size-4" />
-            ) : (
-              <Trash2 className="mr-1.5 size-4" />
-            )}
-            <RollInText text={selected.sharedCount > 0 ? "Remove" : "Delete"} />
-          </Button>
-        </TableBulkBar>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const { ids, sourceIds, sharedCount, deletable } = selected;
+                const one = ids.length === 1;
+                const choice = bulkRemovalChoice({
+                  count: ids.length,
+                  sharedCount,
+                  noun: "FAQ",
+                  pluralNoun: "FAQs",
+                  deleteLabel: one ? "Delete FAQ" : "Delete FAQs",
+                  deleteEffect: one
+                    ? "The question and its answer are deleted."
+                    : "The questions and their answers are deleted.",
+                  mayDelete: deletable,
+                });
+                const remove = async () => {
+                  // Deleting a FAQ Concept retires the `faq` Source it owns, so
+                  // the org-wide outcome is the Concept delete and the
+                  // this-assistant-only one is an unlink of those Sources.
+                  if (choice.mode === "unlink") {
+                    await unlinkSourcesAction(assistantId, sourceIds);
+                  } else {
+                    await deleteConceptsAction(assistantId, ids);
+                  }
+                  selection.clear();
+                };
+                confirmDelete({
+                  title: choice.title,
+                  description: choice.description,
+                  confirmLabel: choice.confirmLabel,
+                  onConfirm: remove,
+                  secondaryLabel: choice.secondaryLabel,
+                  onSecondary: choice.secondaryLabel
+                    ? async () => {
+                        await deleteConceptsAction(assistantId, ids);
+                        selection.clear();
+                      }
+                    : undefined,
+                });
+              }}
+            >
+              {unlinksSelection ? (
+                <Unlink className="mr-1.5 size-4" />
+              ) : (
+                <Trash2 className="mr-1.5 size-4" />
+              )}
+              <RollInText text={unlinksSelection ? "Remove" : "Delete"} />
+            </Button>
+          </TableBulkBar>
+        )}
         <Table fixed empty={filtered.length === 0}>
           {columns.colGroup}
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <SelectAllHead
-                selection={selection}
-                state={selection.allState}
-                onToggle={selection.toggleAll}
-                disabled={filtered.length === 0}
-              />
+              {canDelete && (
+                <SelectAllHead
+                  selection={selection}
+                  state={selection.allState}
+                  onToggle={selection.toggleAll}
+                  disabled={filtered.length === 0}
+                />
+              )}
               <TableColumnHeader
                 label="Question"
                 resize={columns.handleFor("question")}
@@ -2388,7 +2485,7 @@ function FaqsTab({
           <TableBody>
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="hover:bg-transparent">
+                <TableCell colSpan={canDelete ? 5 : 4} className="hover:bg-transparent">
                   <EmptyState
                     size="sm"
                     title="No FAQs yet"
@@ -2401,9 +2498,9 @@ function FaqsTab({
                 <TableRowMenu
                   key={faq.id}
                   title={faq.frontmatter.title ?? faq.path}
-                  onOpen={() => selection.selectForMenu(faq.id)}
+                  onOpen={canDelete ? () => selection.selectForMenu(faq.id) : undefined}
                   actions={[
-                    {
+                    mayEdit(faq.sourceId) && {
                       label: "Edit FAQ",
                       icon: Pencil,
                       onSelect: () => openFaq(faq),
@@ -2413,9 +2510,9 @@ function FaqsTab({
                       icon: Copy,
                       onSelect: () => void copyToClipboard(faq.body, "Answer copied."),
                     },
-                    {
-                      label: "Delete FAQ",
-                      icon: Trash2,
+                    canDelete && {
+                      label: mayDelete(faq.sourceId) ? "Delete FAQ" : "Remove from this assistant",
+                      icon: mayDelete(faq.sourceId) ? Trash2 : Unlink,
                       destructive: true,
                       onSelect: () => removeFaq(faq),
                     },
@@ -2426,12 +2523,14 @@ function FaqsTab({
                     selection.isSelected(faq.id) ? "selected" : undefined
                   }
                 >
-                  <SelectRowCell
-                    checked={selection.isSelected(faq.id)}
-                    onToggle={() => selection.toggle(faq.id)}
-                    label={faq.frontmatter.title ?? faq.path}
-                  />
-                  <TableEditableCell className="align-top" editor={faq.sourceId ? { value: faq.frontmatter.title || faq.path, label: "FAQ question", maxLength: 500, onSave: (question) => saveFaqCell(faq, question, faq.body) } : undefined}>
+                  {canDelete && (
+                    <SelectRowCell
+                      checked={selection.isSelected(faq.id)}
+                      onToggle={() => selection.toggle(faq.id)}
+                      label={faq.frontmatter.title ?? faq.path}
+                    />
+                  )}
+                  <TableEditableCell className="align-top" editor={mayEdit(faq.sourceId) && faq.sourceId ? { value: faq.frontmatter.title || faq.path, label: "FAQ question", maxLength: 500, onSave: (question) => saveFaqCell(faq, question, faq.body) } : undefined}>
                     <span
                       className="block truncate text-sm font-medium"
                       title={faq.frontmatter.title || faq.path}
@@ -2439,7 +2538,7 @@ function FaqsTab({
                       {faq.frontmatter.title || faq.path}
                     </span>
                   </TableEditableCell>
-                  <TableEditableCell className="text-muted-foreground align-top" editor={faq.sourceId ? { value: faq.body, label: "FAQ answer", multiline: true, maxLength: 10000, onSave: (answer) => saveFaqCell(faq, faq.frontmatter.title || faq.path, answer) } : undefined}>
+                  <TableEditableCell className="text-muted-foreground align-top" editor={mayEdit(faq.sourceId) && faq.sourceId ? { value: faq.body, label: "FAQ answer", multiline: true, maxLength: 10000, onSave: (answer) => saveFaqCell(faq, faq.frontmatter.title || faq.path, answer) } : undefined}>
                     <span className="block truncate text-sm">{faq.body}</span>
                   </TableEditableCell>
                   <TableCell>
@@ -2454,23 +2553,27 @@ function FaqsTab({
                   </TableCell>
                   <TableCell>
                     <TableActions>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Edit FAQ"
-                        onClick={() => openFaq(faq)}
-                      >
-                        <Pencil className="size-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        data-destructive=""
-                        aria-label="Delete FAQ"
-                        onClick={() => removeFaq(faq)}
-                      >
-                        <AnimatedIcon icon={Trash2} size={14} />
-                      </Button>
+                      {mayEdit(faq.sourceId) && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Edit FAQ"
+                          onClick={() => openFaq(faq)}
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          data-destructive=""
+                          aria-label={mayDelete(faq.sourceId) ? "Delete FAQ" : "Remove FAQ from this assistant"}
+                          onClick={() => removeFaq(faq)}
+                        >
+                          {mayDelete(faq.sourceId) ? <AnimatedIcon icon={Trash2} size={14} /> : <Unlink className="size-3.5" />}
+                        </Button>
+                      )}
                     </TableActions>
                   </TableCell>
                 </TableRow>
@@ -2513,11 +2616,13 @@ function TrustTierBadge({ view }: { view: ReturnType<typeof conceptProvenanceVie
  * parseable one reads as a date; anything else is shown as written rather
  * than as "Invalid Date".
  */
-function readableInstant(value: string): string {
-  return Number.isNaN(Date.parse(value)) ? value : formatDateTime(value);
+function readableInstant(value: string, dates: Dates): string {
+  return Number.isNaN(Date.parse(value)) ? value : dates.dateTime(value);
 }
 
 function ConceptCard({ assistantId, concept }: { assistantId: string; concept: Concept }) {
+  const { mayDelete } = useKnowledgeAccess();
+  const dates = useDates();
   const [open, setOpen] = useState(false);
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
   const provenance = conceptProvenanceView(concept.frontmatter);
@@ -2554,21 +2659,23 @@ function ConceptCard({ assistantId, concept }: { assistantId: string; concept: C
           <StatusPill status="warning" primaryText="Stale" />
         )}
         <Badge variant="outline" className="shrink-0 rounded-full">{concept.frontmatter.type}</Badge>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Delete concept"
-          onClick={() =>
-            confirmDelete({
-              title: "Delete this concept?",
-              description: `“${concept.frontmatter.title ?? concept.path}” leaves this assistant's knowledge. This cannot be undone.`,
-              confirmLabel: "Delete concept",
-              onConfirm: () => deleteConceptAction(assistantId, concept.id),
-            })
-          }
-        >
-          <AnimatedIcon icon={Trash2} size={14} />
-        </Button>
+        {mayDelete(concept.sourceId) && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Delete concept"
+            onClick={() =>
+              confirmDelete({
+                title: "Delete this concept?",
+                description: `“${concept.frontmatter.title ?? concept.path}” leaves this assistant's knowledge. This cannot be undone.`,
+                confirmLabel: "Delete concept",
+                onConfirm: () => deleteConceptAction(assistantId, concept.id),
+              })
+            }
+          >
+            <AnimatedIcon icon={Trash2} size={14} />
+          </Button>
+        )}
       </div>
       {open && (
         <div id={detailsId} className="border-t px-4 py-3">
@@ -2581,7 +2688,7 @@ function ConceptCard({ assistantId, concept }: { assistantId: string; concept: C
                 <dt className="font-medium">Generated by</dt>
                 <dd className="font-mono break-all">
                   {provenance.generatedBy}
-                  {provenance.generatedAt ? ` · ${readableInstant(provenance.generatedAt)}` : ""}
+                  {provenance.generatedAt ? ` · ${readableInstant(provenance.generatedAt, dates)}` : ""}
                 </dd>
               </>
             )}
@@ -2590,7 +2697,7 @@ function ConceptCard({ assistantId, concept }: { assistantId: string; concept: C
                 <dt className="font-medium">Verified by</dt>
                 <dd className="font-mono break-all">
                   {provenance.verifiedBy}
-                  {provenance.verifiedAt ? ` · ${readableInstant(provenance.verifiedAt)}` : ""}
+                  {provenance.verifiedAt ? ` · ${readableInstant(provenance.verifiedAt, dates)}` : ""}
                 </dd>
               </>
             )}
@@ -2646,6 +2753,11 @@ export function KnowledgeClient({
   applicationOperationalState,
   assistants,
   currentMemberId,
+  canEdit,
+  canDelete,
+  organizationEdit,
+  organizationDelete,
+  soleSourceIds,
   canEditApplications,
   canManageApplicationConnections,
   applicationOAuthAvailability,
@@ -2674,6 +2786,15 @@ export function KnowledgeClient({
   >;
   assistants: Array<{ id: string; title: string }>;
   currentMemberId: string;
+  /** `knowledge:edit` on this Assistant: add, rename, re-crawl, edit a FAQ. */
+  canEdit: boolean;
+  /** `knowledge:delete` on this Assistant: delete, or remove from it. */
+  canDelete: boolean;
+  /** The same two in the Organization: a Source shared with other Assistants needs them. */
+  organizationEdit: boolean;
+  organizationDelete: boolean;
+  /** The Sources that answer for this Assistant alone; only read when one of the two is false. */
+  soleSourceIds: string[];
   canEditApplications: boolean;
   canManageApplicationConnections: boolean;
   applicationOAuthAvailability: ApplicationOAuthAvailability;
@@ -2682,6 +2803,13 @@ export function KnowledgeClient({
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<KnowledgeMode>(initialMode);
+  // State that has to outlive its tab, since only the active one is mounted.
+  const [websiteAdd, setWebsiteAdd] = useState<WebsiteAddDraft>(() => ({
+    open: false,
+    form: websiteFormDefaults(undefined, apifyOrgConnected),
+    confirmed: false,
+  }));
+  const [uploads, setUploads] = useState<FileUploadItem[]>([]);
   const slideDirection = useSlidingDirection(mode, MODES.map((mode) => mode.id));
   const [isPending, startTransition] = useTransition();
   const tabsId = useId();
@@ -2698,7 +2826,7 @@ export function KnowledgeClient({
           );
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Re-embed failed");
+        toast.error(actionErrorMessage(error, "Re-embed failed"));
       }
     });
   }
@@ -2721,7 +2849,15 @@ export function KnowledgeClient({
   const faqs = concepts.filter(isFaq);
   const nonFaqConcepts = concepts.filter((c) => !isFaq(c));
 
+  const access: KnowledgeAccess = {
+    canEdit,
+    canDelete,
+    mayEdit: (sourceId) => mayWriteSource({ assistant: canEdit, organization: organizationEdit, soleSourceIds }, sourceId),
+    mayDelete: (sourceId) => mayWriteSource({ assistant: canDelete, organization: organizationDelete, soleSourceIds }, sourceId),
+  };
+
   return (
+    <KnowledgeAccessContext.Provider value={access}>
     <div className="mt-6 space-y-6 pb-16">
       {/* Re-embed backfill (#312): content ingested without embeddings is
           reachable only lexically until re-indexed with a working provider. */}
@@ -2733,14 +2869,16 @@ export function KnowledgeClient({
             only found by keyword search. Re-embed once an embedding-capable
             provider (OpenAI or Google) is connected.
           </p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isPending}
-            onClick={reembed}
-          >
-            <RollInText text={isPending ? "Re-embedding…" : "Re-embed"} />
-          </Button>
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isPending}
+              onClick={reembed}
+            >
+              <RollInText text={isPending ? "Re-embedding…" : "Re-embed"} />
+            </Button>
+          )}
         </div>
       )}
       {selected ? (
@@ -2775,6 +2913,8 @@ export function KnowledgeClient({
               crawl4aiAvailable={crawl4aiAvailable}
               apifyAvailable={apifyAvailable}
               apifyOrgConnected={apifyOrgConnected}
+              addDraft={websiteAdd}
+              setAddDraft={setWebsiteAdd}
             />
           )}
           {mode === "documents" && (
@@ -2783,6 +2923,8 @@ export function KnowledgeClient({
               collectionId={selected.id}
               sources={sources}
               sharedWith={sharedWith}
+              uploads={uploads}
+              setUploads={setUploads}
             />
           )}
           {mode === "applications" && (
@@ -2828,5 +2970,6 @@ export function KnowledgeClient({
         </p>
       )}
     </div>
+    </KnowledgeAccessContext.Provider>
   );
 }

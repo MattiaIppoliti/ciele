@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button, Input, Label } from "@agent-hub/ui";
 import {
   submitSalesEnquiryAction,
@@ -27,7 +27,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 /**
  * The contact form, and the only interactive part of the page: the field state,
- * the consent gate on the submit button, and the swap to the thank-you panel.
+ * the optional marketing consent, and the swap to the thank-you panel. The
+ * consent switch starts off and never gates the button: asking to hear from
+ * sales is not agreeing to marketing.
  * The frame, the grid bands and the pitch column around it are all
  * static and stays on the server (see `contact-sales.tsx`).
  *
@@ -65,6 +67,13 @@ export function ContactSalesForm() {
   /** Non-field failure (delivery or rate limit) shown above the button. */
   const [problem, setProblem] = useState<ContactSalesResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const thanksRef = useRef<HTMLHeadingElement>(null);
+
+  // The panel replaces the form that held focus, so without this a screen
+  // reader hears nothing and the keyboard restarts at the top of the page.
+  useEffect(() => {
+    if (submitted) thanksRef.current?.focus();
+  }, [submitted]);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,7 +110,9 @@ export function ContactSalesForm() {
   if (submitted) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <h2 className="text-2xl font-semibold">Thank you!</h2>
+        <h2 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+          Thank you!
+        </h2>
         <p className="text-muted-foreground max-w-sm text-sm">
           Your request has been received, the Ciele team will get back to you
           shortly.
@@ -186,9 +197,13 @@ export function ContactSalesForm() {
       </div>
 
       <div className="space-y-2">
-        <Label>Country</Label>
+        <Label id="country-label">Country</Label>
         <Select value={country} onValueChange={(v) => setCountry(v as string)}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger
+            id="country-trigger"
+            aria-labelledby="country-label country-trigger"
+            className="w-full"
+          >
             <SelectValue>{() => country}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -215,9 +230,13 @@ export function ContactSalesForm() {
           <FieldError id="website-error" message={errors.website} />
         </div>
         <div className="space-y-2">
-          <Label>Institution size</Label>
+          <Label id="size-label">Institution size</Label>
           <Select value={size} onValueChange={(v) => setSize(v as string)}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger
+              id="size-trigger"
+              aria-labelledby="size-label size-trigger"
+              className="w-full"
+            >
               <SelectValue>
                 {() =>
                   size || (
@@ -238,9 +257,13 @@ export function ContactSalesForm() {
       </div>
 
       <div className="space-y-2">
-        <Label>Primary product interest</Label>
+        <Label id="interest-label">Primary product interest</Label>
         <Select value={interest} onValueChange={(v) => setInterest(v as string)}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger
+            id="interest-trigger"
+            aria-labelledby="interest-label interest-trigger"
+            className="w-full"
+          >
             <SelectValue>
               {() =>
                 interest || (
@@ -275,8 +298,11 @@ export function ContactSalesForm() {
 
       <div className="border-border flex items-start justify-between gap-4 rounded-lg border p-4">
         <div>
-          <p className="text-sm font-semibold">Privacy Policy</p>
-          <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+          <p id="consent-label" className="text-sm font-semibold">
+            News from Ciele{" "}
+            <span className="text-muted-foreground font-normal">(Optional)</span>
+          </p>
+          <p id="consent-description" className="text-muted-foreground mt-1 text-xs leading-relaxed">
             Yes, I agree to receive communications from Ciele. I can withdraw my
             consent at any time.
           </p>
@@ -284,10 +310,18 @@ export function ContactSalesForm() {
         <Switch
           checked={consent}
           onCheckedChange={setConsent}
-          aria-label="Privacy Policy consent"
+          aria-labelledby="consent-label"
+          aria-describedby="consent-description"
         />
       </div>
-      <FieldError id="consent-error" message={errors.consent} />
+      <p className="text-muted-foreground text-xs leading-relaxed">
+        We use the details in this form to answer your request, with or without
+        the option above. See our{" "}
+        <Link href="/policies/privacy" className="underline hover:no-underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
 
       {problem ? (
         <p
@@ -315,7 +349,7 @@ export function ContactSalesForm() {
         </p>
       ) : null}
 
-      <Button loading={pending} type="submit" className="w-full" disabled={!consent || pending}>
+      <Button loading={pending} type="submit" className="w-full" disabled={pending}>
         {pending ? "Sending…" : "Talk to Ciele"}
       </Button>
     </form>

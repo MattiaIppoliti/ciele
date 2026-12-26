@@ -9,6 +9,8 @@ import type { ChatReplyPart } from "@agent-hub/agent/client";
 import { DraftingCompass, SquarePen, Trash2 } from "lucide-react";
 import { ChevronDown, Headphones, Paperclip, Pin } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { actionErrorMessage } from "@/lib/action-error";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { toast } from "@/lib/toast";
 import { DAY_GROUP_PREFIX, groupByDay } from "@/lib/history-groups";
 import { RollingNumber } from "@/components/motion/rolling-number";
@@ -90,6 +92,7 @@ import { MessageSquareText } from "lucide-react";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import AICitation from "@/components/smoothui/ai-citation";
 import type { CitationItem } from "@/components/agents/citations";
+import { useDates } from "@/components/date-format-provider";
 
 function renderPreviewCitation(citation: CitationItem, index: number) {
   return (
@@ -138,6 +141,7 @@ export function PreviewPanel({
    */
   variant?: "docked" | "page";
 }) {
+  const dates = useDates();
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   /**
    * A simulated Human review (#841, story 57): the card's Approve / Reject
@@ -177,7 +181,7 @@ export function PreviewPanel({
           ]);
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not record the decision");
+        toast.error(actionErrorMessage(error, "Could not record the decision"));
       }
     })();
   }
@@ -655,8 +659,8 @@ export function PreviewPanel({
     return groupByDay([
       ...sorted.filter((c) => c.pinned),
       ...sorted.filter((c) => !c.pinned).slice(0, HISTORY_RECENT_LIMIT),
-    ]);
-  }, [conversations]);
+    ], dates);
+  }, [conversations, dates]);
 
   // Escape leaves full screen (matches the standard overlay convention).
   useEffect(() => {
@@ -727,6 +731,8 @@ export function PreviewPanel({
         )
       );
     setVote(feedback, nextReaction);
+    // The public demo shows the rating and stores nothing.
+    if (isPublicDemo()) return;
     try {
       await setMessageFeedbackAction(bot.id, feedback, nextReaction);
     } catch {
@@ -797,6 +803,7 @@ export function PreviewPanel({
       }
     >
       <ChatSurface
+        widgetLook
         fullscreen={fullscreen}
         animating={animating}
         spacerRef={spacerRef}
@@ -907,18 +914,22 @@ export function PreviewPanel({
                     if (!conversation) return null;
                     return (
                       <>
-                        <Button variant="ghost" size="sm"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           onClick={() => {
                             controls.close();
                             void togglePin(conversation);
                           }}
-                          className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex w-full text-left"
                         >
                           <Pin className="size-3.5" />
                           {conversation.pinned ? "Unpin" : "Pin"}
                         </Button>
-                        <Button variant="destructive" size="sm"
+                        <Button
+                          variant="destructive"
+                          size="sm"
                           type="button"
                           onClick={() => {
                             controls.close();
@@ -936,7 +947,7 @@ export function PreviewPanel({
                               },
                             });
                           }}
-                          className="hover:text-destructive flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex w-full text-left"
                         >
                           <AnimatedIcon icon={Trash2} size={14} />
                           Delete
@@ -951,6 +962,7 @@ export function PreviewPanel({
             </div>
             <div className="flex justify-center border-t px-4 py-3">
               <Button
+                size="sm"
                 variant="outline"
                 onClick={() => {
                   newChat();
@@ -981,11 +993,14 @@ export function PreviewPanel({
           {messages.length === 0 && (
             <div className={fullscreen ? "grid grid-cols-2 gap-3 pt-1" : "space-y-2 pt-1"}>
               {assistant.suggestedQuestions.map((q) => (
-                <Button variant="secondary" size="sm" wrap
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  wrap
                   key={q}
                   type="button"
                   onClick={() => send(q)}
-                  className="text-foreground w-full rounded-lg bg-foreground/10 px-4 py-2.5 text-center text-[0.9375rem] transition-colors hover:bg-foreground/15"
+                  className="w-full text-center"
                 >
                   {q}
                 </Button>
@@ -1022,13 +1037,14 @@ export function PreviewPanel({
               Escalation Button" toggle, same rule as the published widget. */}
           {!hideEscalation && (
             <div className="flex justify-center pb-3">
-              <Button variant="secondary" size="sm"
+              <Button
+                variant="secondary"
+                size="sm"
                 type="button"
                 onClick={() => {
                   setSupportHelpDeskId(recommendedHelpDeskId);
                   setSupportOpen(true);
                 }}
-                className="bg-muted hover:bg-muted/80 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors"
               >
                 {contactLabel}
               </Button>

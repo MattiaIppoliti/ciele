@@ -12,8 +12,8 @@ export { useResizableWidth } from "@agent-hub/ui/use-resizable-width";
  */
 export const RAIL_CARD_INSET = 8;
 
-/** The docked sidebar's gap to the workspace panel: the admin layout's `lg:p-2`. */
-export const SHELL_GAP = "0.5rem";
+/** The docked sidebar's gap to the workspace panel, which the layout style sets (globals.css). */
+export const SHELL_GAP = "var(--shell-gap)";
 
 /**
  * A vertical fade centred on `--glow-y`, the pointer's height over the handle
@@ -140,6 +140,7 @@ export function ResizeHandle({
       tabIndex={adjustable ? 0 : undefined}
       data-slot="resize-handle"
       data-side={side}
+      data-shell-edge-handle={gap ? "" : undefined}
       onKeyDown={(event) => {
         if (!adjustable) return;
         const step = event.shiftKey ? 64 : 16;
@@ -202,10 +203,12 @@ export function ResizeHandle({
           {/* A wide, faint halo under the line, so its edge is diluted
               rather than drawn: the same outline, 4px and a few percent. */}
           <div
+            data-corner
             style={corner.fade}
             className={`pointer-events-none absolute -inset-y-px w-[calc(0.75rem+2px)] border-y-4 border-neutral-500/[0.07] transition-opacity dark:border-white/[0.05] ${corner.halo} ${lit}`}
           />
           <div
+            data-corner
             style={corner.fade}
             className={`pointer-events-none absolute inset-y-0 w-3 border-y-[1.5px] border-neutral-500/30 transition-opacity dark:border-white/20 ${corner.line} ${lit}`}
           />

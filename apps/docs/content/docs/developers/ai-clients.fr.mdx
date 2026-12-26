@@ -3,16 +3,16 @@ title: Connecter des clients IA
 description: Connectez les clients IA pris en charge au serveur MCP Ciele hébergé ou local.
 ---
 
-Le serveur MCP de Ciele dispose de deux transports. Les deux enregistrent les
-mêmes outils.
+Le serveur MCP Ciele dispose de deux transports. Les deux enregistrent les mêmes
+outils.
 
 - Le **hosted endpoint** est `POST /api/mcp` sur votre déploiement. Tout client
   qui accepte une URL MCP distante peut l’utiliser.
-- Le **local server** est un processus `stdio` que le client lance en tant que
+- Le **local server** est un processus `stdio` que le client démarre en tant que
   processus enfant.
 
-Privilégiez le **hosted endpoint**. Il ne nécessite aucun clonage, pas de
-Node.js sur la machine cliente, et aucun chemin à maintenir à jour.
+Privilégiez le **hosted endpoint**. Il ne nécessite aucun clonage, aucun Node.js
+sur la machine cliente et aucun chemin à maintenir à jour.
 
 Cette page reflète la documentation client vérifiée le 6 août 2026. Les
 interfaces client et les formats de configuration peuvent évoluer.
@@ -28,28 +28,43 @@ interfaces client et les formats de configuration peuvent évoluer.
 | OpenCode | Oui | Oui |
 | GitHub Copilot dans VS Code | Oui | Oui |
 | GitHub Copilot CLI | Oui | Oui |
-| ChatGPT web | Oui | Aucun processus local |
+| ChatGPT web | Oui | Pas de processus local |
 | Pi | Aucune procédure intégrée | Aucune procédure intégrée |
 
 ## Se connecter au point de terminaison hébergé
 
 1. Créez une [clé API](/developers/api-keys) pour un visualiseur.
 2. Communiquez au client l’URL de l’endpoint de votre déploiement.
-3. Configurez l’en-tête `Authorization` comme `Bearer <key>`.
+3. Configurez l’en-tête `Authorization` avec la valeur `Bearer <key>`.
 
 ```bash
 claude mcp add --transport http ciele https://ciele.example.edu/api/mcp \
   --header "Authorization: Bearer ciele_sk_..."
 ```
 
-Les autorisations de l’endpoint hébergé correspondent au Role de la clé.
-Cependant, une clé Viewer n’est pas un agent en lecture seule. La révision des
-conversations est considérée comme de la curation ; par conséquent, une clé
+Les autorisations du point de terminaison hébergé correspondent au Role de la
+clé. Cependant, une clé Viewer n’est pas un agent en lecture seule. La révision
+des conversations est considérée comme de la curation ; par conséquent, une clé
 Viewer peut épingler une conversation, laisser un commentaire et supprimer une
 conversation. Un déploiement auto-hébergé peut configurer
-`CIELE_MCP_READ_ONLY=1` pour refuser toute mutation pour chaque clé. Pour un
-agent qui ne doit rien modifier, utilisez un serveur stdio local avec
+`CIELE_MCP_READ_ONLY=1` pour refuser toutes les mutations pour chaque clé. Pour
+un agent qui ne doit rien modifier, utilisez un serveur stdio local avec
 `CIELE_MCP_READ_ONLY=1`.
+
+## Accéder à cette documentation
+
+Ce site Web dispose de son propre serveur MCP. Un client IA peut l’utiliser pour
+rechercher dans la documentation et pour lire une page. Le serveur lit
+uniquement les pages publiques et ne nécessite aucune clé. Il ne peut ni lire ni
+modifier votre Organisation.
+
+```bash
+claude mcp add --transport http ciele-docs https://docs.ciele.app/api/mcp
+```
+
+Un client sans MCP peut ajouter `.md` à l’adresse d’une page pour obtenir son
+texte Markdown. Une requête avec l’en-tête `Accept: text/markdown` obtient le
+même texte.
 
 ## Préparer une connexion locale
 
@@ -59,7 +74,7 @@ agent qui ne doit rien modifier, utilisez un serveur stdio local avec
 4. Déterminez le chemin absolu vers `packages/mcp/bin/ciele-mcp.mjs`.
 5. Définissez `CIELE_MCP_READ_ONLY=1` pour la première connexion.
 
-Remplacez `<repo>` et l'exemple d'origine dans chaque configuration.
+Remplacez `<repo>` et l’exemple d’origine dans chaque configuration.
 
 ## Claude Code
 
@@ -167,7 +182,7 @@ Ajoutez ce serveur à `opencode.json` :
 
 Exécutez `opencode2 mcp list` pour vérifier la connexion.
 
-Consultez le [OpenCode MCP guide](https://opencode.ai/v2/docs/mcp-servers) pour
+Consultez le [guide OpenCode MCP](https://opencode.ai/v2/docs/mcp-servers) pour
 le schéma de la version 2 actuelle.
 
 ## GitHub Copilot dans VS Code
@@ -276,5 +291,5 @@ l’internet public, ce qui n’est pas le cas d’une pile locale Ciele Desktop
 
 Pi n’inclut pas de procédure de connexion MCP intégrée. Les extensions Pi
 peuvent ajouter la prise en charge de MCP, mais Ciele ne fournit ni ne teste une
-telle extension. Utilisez `ciele ... --json` via un workflow de shell approuvé,
-ou appelez directement l’[HTTP API](/developers/api).
+telle extension. Utilisez `ciele ... --json` via un workflow shell approuvé, ou
+appelez directement l’[HTTP API](/developers/api).

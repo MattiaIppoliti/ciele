@@ -1,6 +1,7 @@
 import { slackBotConfig, slackBotReady } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import type { ApplicationScopeOption } from "@agent-hub/agent";
+import { actionRefusal } from "@/lib/action-error";
 
 export interface SaveSlackBotOptions {
   /**
@@ -31,24 +32,24 @@ export async function saveSlackBotSettings(
     connection.provider !== "slack" ||
     connection.ownerType !== "organization"
   )
-    throw new Error("Slack connection not found");
+    throw actionRefusal("Slack connection not found");
   const metadata = { ...connection.metadata };
   if (value === null) {
     delete metadata.slackBot;
   } else {
     const config = slackBotConfig({ slackBot: value });
     if (!config)
-      throw new Error(
+      throw actionRefusal(
         "Select an Assistant and between 1 and 50 Slack channels",
       );
     if (!slackBotReady(connection)) {
-      throw new Error("Reconnect Slack with conversational permissions first");
+      throw actionRefusal("Reconnect Slack with conversational permissions first");
     }
     if (
       options.expectedAppId &&
       connection.metadata.slackAppId !== options.expectedAppId
     ) {
-      throw new Error(
+      throw actionRefusal(
         "This Slack connection belongs to a different Slack app than the one this deployment receives events for. Reconnect Slack, or check SLACK_APPLICATION_APP_ID.",
       );
     }
@@ -62,15 +63,15 @@ export async function saveSlackBotSettings(
         const channel = byId.get(channelId);
         const label = channel?.label ?? channelId;
         if (!channel) {
-          throw new Error(
+          throw actionRefusal(
             `Ciele cannot see Slack channel ${label}. Invite it to the channel, then reopen this dialog.`,
           );
         }
         if (channel.metadata.member === false) {
-          throw new Error(`Invite Ciele to ${label} before selecting it.`);
+          throw actionRefusal(`Invite Ciele to ${label} before selecting it.`);
         }
         if (channel.metadata.shared === true) {
-          throw new Error(
+          throw actionRefusal(
             `${label} is a Slack Connect channel; shared channels are not supported.`,
           );
         }
@@ -81,10 +82,10 @@ export async function saveSlackBotSettings(
       !publication ||
       publication.config.assistant.organizationId !== organizationId
     ) {
-      throw new Error("Publish an Assistant from this Organization first");
+      throw actionRefusal("Publish an Assistant from this Organization first");
     }
     if (publication.config.assistant.requireSignIn) {
-      throw new Error(
+      throw actionRefusal(
         "This Assistant requires SSO. Slack identity is not linked to Ciele SSO",
       );
     }

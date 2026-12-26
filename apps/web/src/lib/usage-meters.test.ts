@@ -7,6 +7,9 @@ import {
   usageLimitsView,
   type MeterTone,
 } from "./usage-meters";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 const NOW = "2026-07-10T12:00:00.000Z";
 
@@ -35,31 +38,31 @@ const snapshot = (meters: UsageMeterSnapshot[]): UsageLimitsSnapshot => ({
 
 describe("resetLabel", () => {
   it("counts whole days when the window is days away", () => {
-    expect(resetLabel("2026-07-15T00:00:00.000Z", NOW)).toMatch(/in 4 days/);
+    expect(resetLabel("2026-07-15T00:00:00.000Z", NOW, dates)).toMatch(/in 4 days/);
   });
 
   it("says one day in the singular", () => {
-    expect(resetLabel("2026-07-11T13:00:00.000Z", NOW)).toMatch(/in 1 day/);
+    expect(resetLabel("2026-07-11T13:00:00.000Z", NOW, dates)).toMatch(/in 1 day/);
   });
 
   it("counts hours when the window is closer than a day", () => {
-    expect(resetLabel("2026-07-10T18:30:00.000Z", NOW)).toMatch(/in 6 hours/);
+    expect(resetLabel("2026-07-10T18:30:00.000Z", NOW, dates)).toMatch(/in 6 hours/);
   });
 
   it("counts minutes in the last hour", () => {
-    expect(resetLabel("2026-07-10T12:20:00.000Z", NOW)).toMatch(/in 20 minutes/);
+    expect(resetLabel("2026-07-10T12:20:00.000Z", NOW, dates)).toMatch(/in 20 minutes/);
   });
 
   it("says a passed window resets now, never a negative time", () => {
     // The window rolls over on the next request; showing "in -3 hours" would
     // read as a bug.
-    expect(resetLabel("2026-07-10T09:00:00.000Z", NOW)).toBe("Resets now");
+    expect(resetLabel("2026-07-10T09:00:00.000Z", NOW, dates)).toBe("Resets now");
   });
 
   it("names the instant as well as the distance", () => {
     // An admin deciding whether to wait needs the actual time, in UTC, because
     // that is the frame every window in the product uses.
-    const label = resetLabel("2026-07-15T00:00:00.000Z", NOW);
+    const label = resetLabel("2026-07-15T00:00:00.000Z", NOW, dates);
     expect(label).toMatch(/15 Jul/);
     expect(label).toMatch(/UTC/);
   });
@@ -67,7 +70,7 @@ describe("resetLabel", () => {
 
 describe("usageLimitsView, tones", () => {
   const toneAt = (usedCredits: number, cap = 100): MeterTone =>
-    usageLimitsView(snapshot([meter({ cap, usedCredits })]), NOW).cards[0].rings[0]
+    usageLimitsView(snapshot([meter({ cap, usedCredits })]), NOW, dates).cards[0].rings[0]
       .tone;
 
   it("is calm below the warning threshold", () => {
@@ -91,7 +94,7 @@ describe("usageLimitsView, tones", () => {
   it("reads an uncapped meter as calm, not as full", () => {
     const view = usageLimitsView(
       snapshot([meter({ cap: null, usedCredits: 9_999 })]),
-      NOW
+      NOW, dates
     );
     expect(view.cards[0].rings[0].tone).toBe("ok");
     expect(view.cards[0].rings[0].uncapped).toBe(true);
@@ -104,7 +107,7 @@ describe("usageLimitsView, tones", () => {
         meter({ cap: 100, usedCredits: 10 }),
         meter({ window: monthWindow, cap: 100, usedCredits: 100 }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.cards[0].tone).toBe("over");
   });
@@ -118,7 +121,7 @@ describe("usageLimitsView, shape", () => {
         meter({ resource: "embedding" }),
         meter({ resource: "ai" }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.cards.map((c) => c.resource)).toEqual([
       "ai",
@@ -130,7 +133,7 @@ describe("usageLimitsView, shape", () => {
   it("puts the week ring before the month ring", () => {
     const view = usageLimitsView(
       snapshot([meter({ window: monthWindow }), meter()]),
-      NOW
+      NOW, dates
     );
     expect(view.cards[0].rings.map((r) => r.window)).toEqual(["week", "month"]);
   });
@@ -143,7 +146,7 @@ describe("usageLimitsView, shape", () => {
         meter({ cap: 100, usedCredits: 60 }),
         meter({ window: monthWindow, cap: 1_000, usedCredits: 200 }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.cards[0].leadPercent).toBe("60%");
   });
@@ -151,7 +154,7 @@ describe("usageLimitsView, shape", () => {
   it("shows credits used against credits included, rounded for reading", () => {
     const ring = usageLimitsView(
       snapshot([meter({ cap: 5_600, usedCredits: 1_234.56 })]),
-      NOW
+      NOW, dates
     ).cards[0].rings[0];
     expect(ring.usedLabel).toBe("1,235");
     expect(ring.capLabel).toBe("5,600");
@@ -160,7 +163,7 @@ describe("usageLimitsView, shape", () => {
   it("labels an uncapped meter as uncapped rather than as a number", () => {
     const ring = usageLimitsView(
       snapshot([meter({ cap: null, usedCredits: 12 })]),
-      NOW
+      NOW, dates
     ).cards[0].rings[0];
     expect(ring.capLabel).toMatch(/no limit/i);
   });
@@ -178,7 +181,7 @@ describe("usageLimitsView, shape", () => {
         // The week must not be double-counted into the monthly total.
         meter({ resource: "ai", cap: 40, usedCredits: 30 }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.plan).toBe("business");
     expect(view.total.usedLabel).toBe("45");
@@ -199,7 +202,7 @@ describe("usageLimitsView, shape", () => {
           usedCredits: 9_000,
         }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.total.usedLabel).toBe("50");
     expect(view.total.capLabel).toBe("100");
@@ -213,7 +216,7 @@ describe("usageLimitsView, shape", () => {
         meter({ cap: null }),
         meter({ window: monthWindow, cap: null }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.allUncapped).toBe(true);
   });
@@ -221,7 +224,7 @@ describe("usageLimitsView, shape", () => {
   it("does not flag a snapshot where one meter still has a cap", () => {
     const view = usageLimitsView(
       snapshot([meter({ cap: null }), meter({ window: monthWindow, cap: 10 })]),
-      NOW
+      NOW, dates
     );
     expect(view.allUncapped).toBe(false);
   });
@@ -237,7 +240,7 @@ describe("usageLimitsView, shape", () => {
           usedCredits: 7,
         }),
       ]),
-      NOW
+      NOW, dates
     );
     expect(view.total.uncapped).toBe(true);
     expect(view.total.capLabel).toMatch(/no limit/i);
@@ -246,7 +249,7 @@ describe("usageLimitsView, shape", () => {
 
   it("keeps a card even when the snapshot omits that resource", () => {
     // A partial snapshot must not silently drop a meter from the page.
-    const view = usageLimitsView(snapshot([meter({ resource: "ai" })]), NOW);
+    const view = usageLimitsView(snapshot([meter({ resource: "ai" })]), NOW, dates);
     expect(view.cards).toHaveLength(3);
     const scraping = view.cards.find((c) => c.resource === "scraping");
     expect(scraping?.rings).toHaveLength(0);
@@ -314,7 +317,7 @@ describe("planGlanceRows", () => {
           usedCredits: 900,
         }),
       ]),
-      NOW
+      NOW, dates
     );
     const ai = planGlanceRows(view).find((row) => row.resource === "ai");
     expect(ai).toMatchObject({
@@ -346,7 +349,7 @@ describe("planGlanceRows", () => {
           usedCredits: 20,
         }),
       ]),
-      NOW
+      NOW, dates
     );
     const byResource = Object.fromEntries(
       planGlanceRows(view).map((row) => [row.resource, row])
@@ -364,7 +367,7 @@ describe("planGlanceRows", () => {
   it("says a meter has no limit rather than drawing it as empty", () => {
     const view = usageLimitsView(
       snapshot([meter({ resource: "ai", cap: null, usedCredits: 4_000 })]),
-      NOW
+      NOW, dates
     );
     const ai = planGlanceRows(view).find((row) => row.resource === "ai");
     expect(ai?.uncapped).toBe(true);
@@ -375,7 +378,7 @@ describe("planGlanceRows", () => {
   it("drops a resource the snapshot carried no window for", () => {
     // Billing is a summary: a row that says nothing costs a reader more than
     // its absence. The Usage page still keeps all three cards.
-    const view = usageLimitsView(snapshot([meter({ resource: "ai" })]), NOW);
+    const view = usageLimitsView(snapshot([meter({ resource: "ai" })]), NOW, dates);
     expect(planGlanceRows(view).map((row) => row.resource)).toEqual(["ai"]);
     expect(view.cards).toHaveLength(3);
   });

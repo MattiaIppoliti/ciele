@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Search } from "lucide-react";
 import type { Member } from "@agent-hub/core";
 import {
   Button,
@@ -11,7 +10,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
 } from "@agent-hub/ui";
 import {
   getMemberAssistantAccessAction,
@@ -33,7 +31,9 @@ import {
   type AssistantRoleOption,
   type ScopeDraft,
 } from "@/lib/members/assistant-scope";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { SearchField } from "@/components/ui/search-field";
 
 /**
  * Settings > Members > Assistants: which Assistants one Member reaches, and at
@@ -106,7 +106,7 @@ export function AssistantScopeDialog({
         onSaved({ scope: draft.scope, rows: access.length });
         onClose();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not update assistant access");
+        toast.error(actionErrorMessage(error, "Could not update assistant access"));
       }
     });
   }
@@ -150,16 +150,13 @@ export function AssistantScopeDialog({
                 ]}
               />
 
-              <div className="relative">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search assistants"
-                  aria-label="Search assistants"
-                  className="h-10 pl-9"
-                />
-              </div>
+              <SearchField
+                size="md"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search assistants"
+                aria-label="Search assistants"
+              />
 
               {draft.scope === "selected" && shown.length > 0 && (
                 <label className="flex items-center gap-2.5 px-1 text-sm">
@@ -241,7 +238,7 @@ export function AssistantScopeDialog({
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
           {member.role !== "owner" && (
             <Button loading={saving} disabled={!dirty || saving} onClick={save}>Save</Button>
           )}

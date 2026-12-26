@@ -8,6 +8,7 @@ import type {
   SsoProviderKind,
   SsoValidationStatus,
 } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useBrowserOrigin } from "@/lib/hooks/use-browser-origin";
 import { Button, Card, CopyFeedbackIcon, Input, Label, PasswordInput, useCopyFeedback } from "@agent-hub/ui";
@@ -118,15 +119,13 @@ export function AuthenticationClient({
   const redirectUri = `${origin}/api/sso/entra/callback`;
   const logoutUri = `${origin}/api/sso/entra/logout`;
 
-  const run = (fn: () => Promise<void>) =>
+  const run = (fn: () => Promise<void>, failed: string) =>
     startTransition(async () => {
       try {
         await fn();
       } catch (error) {
         if (isRedirectError(error)) throw error;
-        toast.error(
-          error instanceof Error ? error.message : "Something went wrong. Try again."
-        );
+        toast.error(actionErrorMessage(error, failed));
       }
     });
 
@@ -149,7 +148,7 @@ export function AuthenticationClient({
       setIdentityClaim("none");
       toast.success("Connection saved, validate it to confirm the credentials.");
       router.refresh();
-    });
+    }, "Could not save the connection.");
 
   const validate = () =>
     run(async () => {
@@ -157,7 +156,7 @@ export function AuthenticationClient({
       if (result.ok) toast.success("Connection validated.");
       else toast.error(result.error ?? "Validation failed.");
       router.refresh();
-    });
+    }, "Could not validate the connection.");
 
   const disconnect = () =>
     confirmDelete({
@@ -175,7 +174,7 @@ export function AuthenticationClient({
   const toggleEnforce = (next: boolean) =>
     run(async () => {
       await setAssistantRequireSignInAction(assistantId, next);
-    });
+    }, next ? "Could not turn on required sign-in." : "Could not turn off required sign-in.");
 
   const enforceableWithoutValid =
     requireSignIn &&
@@ -273,6 +272,8 @@ export function AuthenticationClient({
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 placeholder="00000000-0000-0000-0000-000000000000"
+                // The hint is not a value: Tab moves on instead of filling it in.
+                data-text-completion="off"
               />
             </div>
             <div className="space-y-1.5">
@@ -285,6 +286,8 @@ export function AuthenticationClient({
                 value={tenantId}
                 onChange={(e) => setTenantId(e.target.value)}
                 placeholder="00000000-0000-0000-0000-000000000000"
+                // The hint is not a value: Tab moves on instead of filling it in.
+                data-text-completion="off"
               />
             </div>
             <div className="space-y-1.5">

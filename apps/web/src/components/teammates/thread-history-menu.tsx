@@ -1,15 +1,17 @@
 "use client";
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import { ThreadSwipeRow } from "@/components/thread-swipe-row";
+import { ThreadRow } from "@/components/thread-row";
 import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/components/thread-preferences";
 import { RollInText } from "@/components/motion/roll-in-text";
 
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { MessageCircle, Search } from "lucide-react";
 import { groupByDay, relativeShort } from "@/lib/history-groups";
+import { useDates } from "@/components/date-format-provider";
 
 export interface HistoryMenuEntry {
   id: string;
@@ -39,6 +41,9 @@ export function ThreadHistoryMenu({
   disabled: boolean;
   onPick: (id: string) => void;
 }) {
+  const dates = useDates();
+  // The chat this menu hangs from is the page itself, whichever Teammate it is.
+  const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
@@ -49,9 +54,9 @@ export function ThreadHistoryMenu({
   const groups = useMemo(
     () =>
       groupByDay(
-        needle ? visibleEntries.filter((entry) => entry.label.toLowerCase().includes(needle)) : visibleEntries
+        needle ? visibleEntries.filter((entry) => entry.label.toLowerCase().includes(needle)) : visibleEntries, dates
       ),
-    [visibleEntries, needle]
+    [visibleEntries, needle, dates]
   );
 
   return (
@@ -92,7 +97,7 @@ export function ThreadHistoryMenu({
                 )}
               </div>
               {group.entries.map((entry) => (
-                <ThreadSwipeRow key={entry.id} target={{ kind: "conversation", id: entry.id }} label={entry.label} height={40} disabled={disabled}>
+                <ThreadRow key={entry.id} target={{ kind: "conversation", id: entry.id }} label={entry.label} href={`${pathname}?c=${entry.id}`} height={40} disabled={disabled}>
                 <button
                   type="button"
                   disabled={disabled}
@@ -105,10 +110,10 @@ export function ThreadHistoryMenu({
                   <MessageCircle className="text-muted-foreground size-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate"><RollInText text={entry.label} /></span>
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {relativeShort(entry.updatedAt)}
+                    {relativeShort(entry.updatedAt, dates)}
                   </span>
                 </button>
-                </ThreadSwipeRow>
+                </ThreadRow>
               ))}
             </div>
           ))

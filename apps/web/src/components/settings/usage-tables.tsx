@@ -2,7 +2,9 @@
 
 import type { UsageDailyRow, UsageEventRow } from "@agent-hub/core";
 import { Table, type TableColumn } from "@/components/motion/table";
-import { formatCount, formatDay } from "@/lib/format";
+import { formatCount } from "@/lib/format";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
 
 const credentials: Record<UsageDailyRow["credentialKind"], string> = {
   platform: "Platform", api_key: "Your API key", google_vertex_federated: "Federated (Vertex)",
@@ -16,8 +18,8 @@ const outcomes: Record<UsageEventRow["status"], string> = {
   succeeded: "Completed", failed: "Failed", refused: "Refused by Ciele",
 };
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
-const dailyColumns: TableColumn<UsageDailyRow>[] = [
-  { key: "day", header: "Day", accessor: r => r.day, cell: r => formatDay(r.day), sortable: true },
+const dailyColumns = (dates: Dates): TableColumn<UsageDailyRow>[] => [
+  { key: "day", header: "Day", accessor: r => r.day, cell: r => dates.day(r.day), sortable: true },
   { key: "kind", header: "Kind", accessor: r => r.kind, cell: r => kinds[r.kind], filterLabel: "Kind", filterOptions: options(kinds) },
   { key: "credential", header: "Credential", accessor: r => r.credentialKind, cell: r => credentials[r.credentialKind], filterLabel: "Credential", filterOptions: options(credentials) },
   { key: "model", header: "Ran on", accessor: r => r.modelId || r.provider || "N/A", sortable: true },
@@ -32,9 +34,10 @@ const operationColumns: TableColumn<UsageEventRow>[] = [
 ];
 
 export function DailyUsageTable({ rows }: { rows: UsageDailyRow[] }) {
-  return <Table noun="usage entry" pluralNoun="usage entries" data={rows} columns={dailyColumns}
+  const dates = useDates();
+  return <Table noun="usage entry" pluralNoun="usage entries" data={rows} columns={dailyColumns(dates)}
     getRowId={r => `${r.day}-${r.kind}-${r.credentialKind}-${r.provider}-${r.modelId}`}
-    searchValue={r => `${formatDay(r.day)} ${kinds[r.kind]} ${credentials[r.credentialKind]} ${r.modelId} ${r.provider}`}
+    searchValue={r => `${dates.day(r.day)} ${kinds[r.kind]} ${credentials[r.credentialKind]} ${r.modelId} ${r.provider}`}
     emptyState="No usage yet. It appears once an assistant answers, indexes or crawls." />;
 }
 

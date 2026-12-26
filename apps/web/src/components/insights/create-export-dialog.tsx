@@ -162,13 +162,13 @@ export function CreateExportDialog({
         if (next) setOpen(true); else close();
       }}
     >
-      <DialogTrigger render={<Button className="h-8 rounded-lg px-3" />}>
+      <DialogTrigger render={<Button size="sm" />}>
         <Download className="size-4" /><RollInText text={scheduleMembers ? "Schedule" : "New export"} />
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
-            <DialogTitle className="text-lg"><RollInText text={scheduleMembers ? "Schedule export" : "Create export"} /></DialogTitle>
+            <DialogTitle><RollInText text={scheduleMembers ? "Schedule export" : "Create export"} /></DialogTitle>
             <DialogDescription>{scheduleMembers ? "Each run creates a private export and emails the selected Members a sign-in link." : "Runs in the background."}</DialogDescription>
           </DialogHeader>
 
@@ -311,7 +311,7 @@ export function CreateExportDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={close}
             >
               Cancel

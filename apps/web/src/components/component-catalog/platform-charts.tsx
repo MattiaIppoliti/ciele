@@ -23,6 +23,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { Bar, BarChart as RechartsBarChart, CartesianGrid, XAxis } from "recharts";
 import { AnalyticsCard } from "@/components/insights/analytics-card";
 import { InsightsStatCard } from "@/components/insights/insights-stat-card";
+import { StatStrip } from "@/components/insights/stat-strip";
 import { DashboardStatCards } from "@/components/insights/dashboard/dashboard-stat-cards";
 
 const VALUES = [26, 38, 31, 47, 40, 58, 52];
@@ -71,7 +72,7 @@ export function MetricCardsPreview({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(false);
   let content: ReactNode;
   switch (slug) {
-    case "insights-stat-card": content = <div className="grid gap-4 @xl:grid-cols-3"><InsightsStatCard title="Resolution rate" value={updated ? "88.4%" : "82.7%"} numericValue={updated ? 88.4 : 82.7} suffix="%" decimals={1} /><InsightsStatCard title="Conversation time" value="2m 30s" /><InsightsStatCard title="Answer rating" value="N/A" subtitle="No ratings in the selected range" /></div>; break;
+    case "insights-stat-card": content = <StatStrip className="@xl:grid-cols-3"><InsightsStatCard title="Resolution rate" value={updated ? "88.4%" : "82.7%"} numericValue={updated ? 88.4 : 82.7} suffix="%" decimals={1} /><InsightsStatCard title="Conversation time" value="2m 30s" /><InsightsStatCard title="Answer rating" value="N/A" subtitle="No ratings in the selected range" /></StatStrip>; break;
     case "metric-cards": content = <ArcFrame className="grid gap-4 @xl:grid-cols-2"><MetricCard label="Conversations" value={updated ? 2841 : 2468} context="Past 30 days" change="+15.1%"><Sparkline label="Conversation trend" data={VALUES} width={220} height={48} /></MetricCard><MetricCard label="Resolution rate" value={updated ? 88.4 : 82.7} decimals={1} suffix="%" context="Answers resolved by AI" change="+5.7 points" /><MetricCard bare label="Average response" value={updated ? 1.8 : 2.4} decimals={1} suffix="s" context="Median answer time" /></ArcFrame>; break;
     case "animated-counter": content = <ArcFrame><AnimatedCounter value={updated ? 2841 : 2468} label="Conversations" /></ArcFrame>; break;
     case "analytics-card": content = <AnalyticsCard title="Conversations" description="Daily conversation volume over the sample week." action={<Button variant="outline" size="sm" onClick={() => setUpdated(!updated)}>Update</Button>}><ArcFrame><Sparkline label="Daily conversations" data={updated ? [...VALUES].reverse() : VALUES} width={600} height={80} /></ArcFrame></AnalyticsCard>; break;

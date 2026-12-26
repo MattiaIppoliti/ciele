@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   addPlatformModelAction,
@@ -85,7 +86,7 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
       setQuery("");
       setSelected(null);
     } catch (cause) {
-      toast.show({ id: toastId, message: cause instanceof Error ? cause.message : "Could not add the model.", state: "error" });
+      toast.show({ id: toastId, message: actionErrorMessage(cause, "Could not add the model."), state: "error" });
     } finally {
       setBusy(false);
     }
@@ -245,7 +246,7 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
                   size="icon"
                   onClick={() => removeModel(model)}
                   aria-label={`Remove ${model.label}`}
-                  className="col-start-2 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-auto sm:row-start-auto"
+                  className="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"
                 >
                   <Trash2 className="size-4" />
                 </Button>

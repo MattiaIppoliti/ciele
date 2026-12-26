@@ -5,16 +5,36 @@ description: Manage members, provider connections, API keys, usage, and billing.
 
 An Organization is the tenant boundary for Ciele data and permissions.
 
-Use **Settings** for these current areas:
+**Settings** has its own list of pages. Type in **Quick search** at the top of the list to find a page or a single setting. Select **Back to app** to return to the page that you came from.
 
-- **General** for Organization information.
-- **Business hours** for shared schedules, holidays and the default timezone.
-- **Members** for membership, invitations, and Roles.
-- **AI Provider** for provider connections.
-- **Crawling** for the website crawler of the Organization, such as its own Apify account.
+**My settings** holds the settings that only change the console for you:
+
+- **Profile** for your name, photo and email address.
+- **Preferences** for the look of the console and the date format.
+- **Sidebar** for the pages that the sidebar shows.
+- **Notifications** for the emails that Ciele sends you.
+- **Memory** for what your Teammates remember about you.
+
+**Admin** holds the settings of the Organization:
+
+- **General** for the name and the window for reasoning traces.
+- **Branding** for the logo and the color. See [Branding](/organization/branding).
+- **Members** for membership and invitations, and **Roles** for permissions.
 - **API Keys** for programmatic credentials.
+- **Audit log** for configuration changes.
+- **Data retention** for how long Ciele keeps each type of data.
 - **Usage** for recent resource use and limits.
 - **Billing** for the managed plan and billing account.
+
+**Features** holds the settings of single features:
+
+- **AI Provider** for provider connections.
+- **Crawling** for the website crawler of the Organization, such as its own Apify account.
+- **Business hours** for shared schedules, holidays and the default timezone.
+- **Quick Texts** for saved replies.
+- **Webhooks** and **MCP servers** for connections to other systems.
+
+Your Role decides which pages you see.
 
 The self-hosted edition does not show a managed subscription catalogue.
 
@@ -27,11 +47,21 @@ See [Data retention](/organization/data-retention).
 
 ## Personal appearance
 
-In the sidebar, expand **Settings** and select **Personal settings**, then **Theme**.
-If you do not see **Settings**, open the account menu and select **Profile**, then **Theme**.
-Choose **Light**, **Dark**, or **System**, and select the **Midnight** or **Mist Blue** palette.
-These preferences affect your console and are saved in this browser. The published widget keeps its Assistant style.
+Open **Settings → Preferences** to change how the console looks for you. Changes apply at once and are saved in this browser. The published widget keeps its Assistant style.
 
+- **Theme** is **Light**, **Dark** or **System**.
+- **Theme color** changes buttons, links, selected items, focus and charts.
+- **Surface** changes the tint of the background, panels and cards.
+- **Interface font** changes the text of the console. Code and IDs keep their own font.
+- **Density** is **Comfortable** or **Compact**. **Compact** shows more rows. It applies with a mouse or a trackpad on a wide window.
+- **Layout style** is **Modern** or **Classic**. Phones always use **Classic**.
+- **Reduce motion** turns off sliding and fading. If your device already asks for less motion, the switch cannot turn it back on.
+
+To change the look from any page, open **Find** and select **Themes**.
+
+### Date format
+
+In **Settings → Preferences**, use **Date format** to select the order and the separators of every date in the console. You can also type a date in this format in a date picker. Exports and published Assistants keep their own format.
 
 ## Business hours and holidays
 
@@ -77,7 +107,7 @@ It records no operation inputs, credentials, Visitor text or read operations.
 A recording failure does not stop the operation. Diagnostics report the failure.
 
 Select **Export CSV** to queue the current filters in the existing export jobs.
-The export appears in **Insights → Exports** when ready. Audit exports remain restricted to Owners and Admins.
+The export appears in **Insights → Exports** when ready. To see and download it, a Member needs the **View the audit log** capability. Owners and Admins have it by default.
 Members cannot rewrite or delete audit entries. The retention sweep deletes entries older than the **Audit records** period on the **Data retention** tab. The default is 180 days.
 Deleting an Organization removes its audit entries too.
 

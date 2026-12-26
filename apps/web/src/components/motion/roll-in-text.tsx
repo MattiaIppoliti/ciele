@@ -1,7 +1,7 @@
 "use client";
 
 import type { Scritto } from "@scritto/core";
-import { useReducedMotion } from "motion/react";
+import { prefersReducedMotion, useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { createContext, createElement, useContext, useLayoutEffect, useRef, useState } from "react";
 import { isInitialCommit } from "./page-reveal";
 import { fitRollingText } from "./fit-rolling-text";
@@ -91,6 +91,43 @@ export function RollInText({ entrance, ...props }: RollInTextProps) {
   return <RollingText {...props} from={first.enters ? undefined : first.text} />;
 }
 
+/**
+ * The width `value` really gets in its truncating container: the browser lays
+ * it out once as plain text, in the element's place, and the box is read back.
+ * Guessing it from the display values around the label (a chip in a block of
+ * names, a label over a button, a switcher between two icons) collapsed the
+ * layouts the guess had not met to no text at all.
+ */
+function roomFor(value: string, span: HTMLElement, el: HTMLElement, container: HTMLElement): number {
+  const probe = document.createElement("span");
+  probe.setAttribute("aria-hidden", "true");
+  // Scritto draws separate glyphs, so the probe must not kern or join them.
+  probe.style.cssText = "display:inline-block;white-space:nowrap;font-kerning:none;font-variant-ligatures:none";
+  probe.textContent = value;
+  // Out of the flow, not hidden: hiding it would cancel a roll in progress.
+  const position = el.style.position;
+  el.style.position = "absolute";
+  span.append(probe);
+  const natural = parseFloat(getComputedStyle(probe).width) || 0;
+  // An inline box is never clipped by its own `truncate`, only by its parent.
+  const inline = getComputedStyle(container).display === "inline";
+  const box = inline ? container.parentElement ?? container : container;
+  const style = getComputedStyle(box);
+  // The used width, to the fraction and before any transform. It must not be
+  // rounded up: an element a hair wider than its box is replaced whole by the
+  // browser's own ellipsis.
+  let width = parseFloat(style.width) || 0;
+  if (style.boxSizing === "border-box") {
+    width -= (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) +
+      (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+  }
+  probe.remove();
+  el.style.position = position;
+  // A shrink-wrapped box is exactly as wide as the value; the canvas may round
+  // the same glyphs a little wider.
+  return natural <= width + 0.05 ? Infinity : width - 0.5;
+}
+
 function RollingText({
   text,
   className,
@@ -123,7 +160,8 @@ function RollingText({
     const entrance =
       from === undefined &&
       !initialized.current &&
-      !reduce &&
+      // Not `reduce`: the hook is still false on the hydrating render.
+      !prefersReducedMotion() &&
       !(isInitialCommit() && !span.closest('[data-page-reveal="pending"]'));
     // An entrance starts from nothing, so the title waits unseen for the
     // element instead of showing and then vanishing when it takes over.
@@ -146,55 +184,30 @@ function RollingText({
         if (container) {
           const context = document.createElement("canvas").getContext("2d");
           if (context) {
-            const parent = container.parentElement;
-            const style = getComputedStyle(container);
-            // A tag or an inline label owns its intrinsic width. Use the
-            // enclosing slot's room so a longer value can grow before fitting.
-            // In a column flex (a name under an avatar) the label owns the
-            // column's width and shares no row with its siblings, so it is not
-            // shrink-wrapped: fit it to itself, or the avatar's width gets
-            // subtracted as if the two sat side by side and the name became "…".
-            const parentStyle = parent ? getComputedStyle(parent) : null;
-            const rowFlex = !!parentStyle?.display.includes("flex") && !parentStyle.flexDirection.startsWith("column");
-            const intrinsic = parent && (style.display === "inline" ||
-              style.display === "inline-block" ||
-              (rowFlex && style.flexGrow === "0"));
-            const slot = intrinsic ? parent : container;
-            // A shrink-wrapped slot is as wide as the text it shows, so its own
-            // width is circular: an entrance from "" measures 0 and fits the
-            // value to nothing. Its room is its parent's width, capped by its
-            // own max-width (a chip's max-w-56).
-            const room = intrinsic && slot.parentElement ? slot.parentElement : slot;
-            const slotWidth = () => {
-              if (room === slot) return slot.clientWidth;
-              const max = parseFloat(getComputedStyle(slot).maxWidth);
-              return Number.isNaN(max) ? room.clientWidth : Math.min(room.clientWidth, max);
-            };
             displayText.current = (value) => {
               if (!container.matches(".truncate")) return value;
               const style = getComputedStyle(span);
               context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
               context.fontKerning = "none";
               const spacing = parseFloat(style.letterSpacing) || 0;
-              const containerStyle = getComputedStyle(slot);
-              const labelStyle = getComputedStyle(container);
-              const siblings = intrinsic ? Array.from(slot.children).filter((child) => child !== container) : [];
-              const width = slotWidth() -
-                (parseFloat(containerStyle.paddingLeft) || 0) -
-                (parseFloat(containerStyle.paddingRight) || 0) -
-                siblings.reduce((total, child) => total + child.getBoundingClientRect().width, 0) -
-                siblings.length * (parseFloat(containerStyle.columnGap) || 0) -
-                (intrinsic ? (parseFloat(labelStyle.paddingLeft) || 0) + (parseFloat(labelStyle.paddingRight) || 0) +
-                  (parseFloat(labelStyle.borderLeftWidth) || 0) + (parseFloat(labelStyle.borderRightWidth) || 0) : 0);
-              return fitRollingText(value, width, (glyph) => context.measureText(glyph).width + spacing);
+              return fitRollingText(value, roomFor(value, span, el, container), (glyph) => context.measureText(glyph).width + spacing);
             };
-            let width = slotWidth();
+            // A shrink-wrapped label is only as wide as what it shows, so its
+            // own box never reports that more room opened up. Its slot does,
+            // and so does the slot's own parent.
+            let shown: string | undefined;
             observer = new ResizeObserver(() => {
-              if (width === slotWidth()) return;
-              width = slotWidth();
-              el.update(displayText.current(latest.current), false);
+              const next = displayText.current(latest.current);
+              if (next === shown) return;
+              shown = next;
+              el.update(next, false);
             });
-            observer.observe(room);
+            let slot: HTMLElement | null = container;
+            for (let level = 0; slot && level < 3; slot = slot.parentElement) {
+              if (getComputedStyle(slot).display === "contents") continue;
+              observer.observe(slot);
+              level += 1;
+            }
             if (document.fonts.status === "loading") void document.fonts.ready.then(() => {
               if (!cancelled) el.update(displayText.current(latest.current), false);
             });

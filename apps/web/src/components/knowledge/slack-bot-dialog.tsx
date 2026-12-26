@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ApplicationScopeOption } from "@agent-hub/agent";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { PublicApplicationConnection } from "@/lib/application-connections";
 import { slackBotConfig, slackBotReady, SLACK_BOT_SCOPES } from "@agent-hub/core";
 import {
@@ -28,6 +29,7 @@ import {
 import { toast } from "@/lib/toast";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useDiscardGuard } from "@/components/knowledge/use-discard-guard";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export function SlackBotDialog({
   connection,
@@ -84,11 +86,7 @@ export function SlackBotDialog({
       })
       .catch((error) => {
         if (!cancelled) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Could not load Slack channels.",
-          );
+          toast.error(actionErrorMessage(error, "Could not load Slack channels."));
         }
       })
       .finally(() => {
@@ -125,11 +123,7 @@ export function SlackBotDialog({
         );
         onClose();
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Could not save Slack settings.",
-        );
+        toast.error(actionErrorMessage(error, "Could not save Slack settings."));
       } finally {
         setSaving(null);
       }
@@ -162,9 +156,7 @@ export function SlackBotDialog({
         onClose();
       } catch (error) {
         popup?.close();
-        toast.error(
-          error instanceof Error ? error.message : "Could not connect Slack.",
-        );
+        toast.error(actionErrorMessage(error, "Could not connect Slack."));
       }
     });
   }
@@ -234,14 +226,13 @@ export function SlackBotDialog({
                     key={channel.id}
                     className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={selectedChannels.has(channel.id)}
                       disabled={
                         !selectable(channel) &&
                         !selectedChannels.has(channel.id)
                       }
-                      onChange={() => toggleChannel(channel.id)}
+                      onCheckedChange={() => toggleChannel(channel.id)}
                     />
                     <span className="min-w-0 flex-1 truncate">
                       {channel.label}
@@ -262,10 +253,9 @@ export function SlackBotDialog({
                     key={channelId}
                     className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked
-                      onChange={() => toggleChannel(channelId)}
+                      onCheckedChange={() => toggleChannel(channelId)}
                     />
                     <span className="min-w-0 flex-1 truncate">{channelId}</span>
                     <span className="text-xs text-muted-foreground">

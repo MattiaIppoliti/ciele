@@ -17,6 +17,7 @@ import {
 import type { StudyExercise, StudyFormat } from "@agent-hub/core";
 import { Button, Input } from "@agent-hub/ui";
 import { useStudyContext } from "./study-context";
+import { actionErrorMessage } from "@/lib/action-error";
 
 export const STUDY_LABELS: Record<StudyFormat, string> = {
   multiple_choice: "Multiple choice",
@@ -137,9 +138,7 @@ function ExerciseCard({ exercise }: { exercise: StudyExercise }) {
         answer,
       });
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not save your answer.",
-      );
+      setError(actionErrorMessage(error, "Could not save your answer."));
     }
   }
   return (
@@ -270,7 +269,6 @@ function ExerciseCard({ exercise }: { exercise: StudyExercise }) {
               aria-label="Previous question"
               disabled={busy || step === 0}
               onClick={() => setStep((s) => s - 1)}
-              className="rounded-full"
             >
               <ArrowLeft className="size-4" />
             </Button>
@@ -289,7 +287,7 @@ function ExerciseCard({ exercise }: { exercise: StudyExercise }) {
             {result ? (
               <Button
                 size="sm"
-                className="ml-auto rounded-full"
+                className="ml-auto"
                 onClick={() =>
                   setStep((s) => Math.min(s + 1, exercise.questions.length - 1))
                 }
@@ -300,7 +298,7 @@ function ExerciseCard({ exercise }: { exercise: StudyExercise }) {
             ) : (
               <Button
                 size="sm"
-                className="ml-auto rounded-full"
+                className="ml-auto"
                 disabled={busy || !answer.trim()}
                 onClick={() => void check()}
               >

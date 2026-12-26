@@ -1,6 +1,7 @@
 import {
   Mailbox,
   Bell,
+  Bot,
   Cctv,
   BookText,
   CircleCheckBig,
@@ -12,7 +13,6 @@ import {
   LayoutGrid,
   Lock,
   MessageCircle,
-  MousePointerClick,
   PenTool,
   Phone,
   Plane,
@@ -78,8 +78,6 @@ export interface GlobalNavItem {
   also?: string[];
   /** Rendered after the SETUP group, at the bottom of the sidebar nav. */
   bottom?: boolean;
-  /** Hidden from anyone who cannot administer the Organization. */
-  adminOnly?: boolean;
   /**
    * The Capability its page needs to open (ADR-0028). Hidden without it, and a
    * direct URL shows the permission page. Absent means any Member.
@@ -126,9 +124,8 @@ export const GLOBAL_NAV: GlobalNavItem[] = [
   {
     id: "teammates", capability: "teammates:view",
     label: "Teammates",
-    // The cursor-click glyph, which the animated-icon registry maps from
-    // `MousePointerClick`: a Teammate is a colleague you talk to, not a robot.
-    icon: MousePointerClick,
+    // Drawn as PixilUI's AI agent, like every other mention of a Teammate.
+    icon: Bot,
     href: "/teammates",
     // Three domains: the Teammates, the channels they share with the team
     // (#778), and the Projects a Teammate attaches to (#771). Projects also
@@ -200,13 +197,11 @@ export const GLOBAL_NAV: GlobalNavItem[] = [
     id: "settings",
     label: "Settings",
     icon: Settings,
-    // Opens the Settings dialog on its first tab. Organization-wide config is
-    // all it holds, so the entry is hidden from anyone who cannot change any of
-    // it; personal settings stay reachable from the account menu.
+    // Every Member has it: the area lists the tabs their Role may open, and
+    // their own settings are always among them.
     href: SETTINGS_HOME,
     match: "/settings",
     bottom: true,
-    adminOnly: true,
   },
 ];
 
@@ -221,8 +216,6 @@ const SUPPORT_AGENT_NAV: ReadonlySet<NavId> = new Set<NavId>([
   "help-desks",
   "my-tasks",
   "notifications",
-  // Not drawn for them (the entry is admin-only), but it is what lets
-  // `supportAgentMayOpen` keep their personal settings reachable.
   "settings",
 ]);
 
@@ -242,6 +235,18 @@ export function navVisibleTo(access: NavAccess, item: GlobalNavItem): boolean {
 }
 
 /**
+ * The first page a Member can open, as their sidebar orders them: where the
+ * permission page and Settings' "Back to app" send somebody with nowhere to
+ * go back to. Everyone can open Settings, so it is never the answer.
+ */
+export function firstPageItem(access: NavAccess): GlobalNavItem {
+  // Notifications needs no Capability, so there is always one.
+  return GLOBAL_NAV.find((item) => item.id !== "settings" && navVisibleTo(access, item)) ?? navItem("notifications");
+}
+
+export const firstPageFor = (access: NavAccess): string => firstPageItem(access).href;
+
+/**
  * Whether a Member may open this console path at all. A direct URL to a page
  * their Role does not reach shows the permission page instead (ADR-0028).
  */
@@ -250,6 +255,8 @@ export function mayOpenPath(access: NavAccess, pathname: string): boolean {
   if (pathname === "/" || assistantIdFromPath(pathname)) {
     return capabilitiesAllow(access.capabilities, "assistants:view");
   }
+  // Exports lists the audit log's files too, and their Capability opens it.
+  if (isUnder(pathname, "/insights/exports") && capabilitiesAllow(access.capabilities, "audit:view")) return true;
   const item = navItemForPath(pathname);
   return !item?.capability || capabilitiesAllow(access.capabilities, item.capability);
 }

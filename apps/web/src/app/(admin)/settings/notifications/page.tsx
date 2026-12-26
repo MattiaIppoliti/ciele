@@ -1,7 +1,7 @@
 import { getNotificationPreferencesOp } from "@ciele/ops";
 import { NotificationPreferencesClient } from "@/components/settings/notification-preferences-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSections } from "@/components/settings/settings-rows";
 import { runPageOperation } from "@/lib/operations";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function NotificationSettingsPage() {
   const preferences = await runPageOperation(getNotificationPreferencesOp, {});
   return (
     <SettingsPanel title="Notifications" description="Which notifications also arrive by email.">
-      <SectionTimeline><TimelineSection title="Email"><NotificationPreferencesClient initial={preferences} /></TimelineSection></SectionTimeline>
+      <SettingsSections><NotificationPreferencesClient initial={preferences} /></SettingsSections>
     </SettingsPanel>
   );
 }

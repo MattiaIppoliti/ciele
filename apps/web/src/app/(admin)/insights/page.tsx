@@ -1,5 +1,5 @@
 import { InsightsClient } from "@/components/insights/insights-client";
-import { requirePageMember } from "@/lib/authz";
+import { requireInsightsPageMember } from "@/lib/insights/access";
 import {
   getInsightsOverviewCached,
   insightsFilterFromSearchParams,
@@ -12,7 +12,11 @@ export default async function InsightsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { organizationId, reads } = await requirePageMember();
+  // Without `insights:view` the console gate shows the permission page; the
+  // overview is not read, so it is not in the payload either.
+  const member = await requireInsightsPageMember();
+  if (!member) return null;
+  const { organizationId, reads } = member;
 
   // The same parser the /api/insights route uses, so a shared link opens on
   // its range and filters, and anything invalid falls back to the defaults.
@@ -23,7 +27,7 @@ export default async function InsightsPage({
   }
   const filters = insightsFilterFromSearchParams(params);
   const [overview, assistants] = await Promise.all([
-    getInsightsOverviewCached(organizationId, filters),
+    getInsightsOverviewCached(organizationId, filters, reads.assistants()),
     reads.assistants(),
   ]);
 

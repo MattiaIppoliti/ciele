@@ -18,6 +18,8 @@ import {
   weekdayIndex,
 } from "@/lib/work/work-calendar";
 import { useDraggableTask, useTaskDropTarget } from "@/lib/drag/drag-adapter";
+import { WEEK_GRID, DAY_CHIP_HEIGHT, DAY_STACK_GAP } from "./day-stack";
+import { DONE_CHIP_FILL, DONE_CHIP_INK } from "./done-chip";
 import { NewTaskDialog } from "./new-task-dialog";
 import { PriorityIcon, TaskStatusIcon } from "./work-icons";
 import { useTaskMutations } from "./use-task-mutations";
@@ -26,6 +28,7 @@ import { TaskMenuFor, TaskMenuProvider } from "./task-context-menu";
 import { useWorkDirectory } from "./work-directory";
 import { useWorkViewContext } from "./use-work-view-context";
 import { Segmented, TONE_FILL, WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The Calendar (#1065): Tasks on their due dates, a month of whole weeks or one
@@ -56,6 +59,7 @@ export function TaskCalendar({
   projectId?: string;
   onOpenTask: (id: string) => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const mutations = useTaskMutations(tasks);
   const [place, setPlace] = useDateView();
@@ -103,7 +107,7 @@ export function TaskCalendar({
     }}>
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-alpha-medium flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b px-6 py-2">
-        <Button size="sm" variant="secondary" className="h-7" onClick={() => setPlace({ date: "" })}>
+        <Button size="sm" variant="secondary" onClick={() => setPlace({ date: "" })}>
           Today
         </Button>
         <div className="flex">
@@ -114,8 +118,8 @@ export function TaskCalendar({
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        <h2 className="mx-1 text-base font-semibold tracking-tight" aria-live="polite">
-          {mode === "month" ? monthLabel(monthOf(cursor)) : weekLabel(cursor)}
+        <h2 className="text-base font-semibold mx-1" aria-live="polite">
+          {mode === "month" ? monthLabel(monthOf(cursor)) : weekLabel(cursor, dates)}
         </h2>
         {undated > 0 && <span className="text-muted-foreground text-xs">{undated} without a due date</span>}
         <span className="flex-1" />
@@ -193,22 +197,28 @@ interface DayProps {
 function MonthView({ month, ...props }: DayProps & { month: string }) {
   const cells = monthGrid(month);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-      <div className="border-alpha-medium grid shrink-0 grid-cols-7 border-b" aria-hidden>
+    // One grid of rows: the weekday header, then a row per week. The week rows
+    // are `display: contents`, so the seven-column layout is unchanged while a
+    // screen reader gets the rows a grid's cells have to sit in.
+    <div role="grid" aria-label={monthLabel(month)} className="flex min-h-0 flex-1 flex-col overflow-auto touch-scroll-clearance">
+      <div role="row" className="border-alpha-medium grid shrink-0 grid-cols-7 border-b">
         {WEEKDAY_LABELS.map((label) => (
-          <div key={label} className="text-muted-foreground px-2.5 py-2 text-xs font-medium">
+          <div key={label} role="columnheader" className="text-muted-foreground px-2.5 py-2 text-xs font-medium">
             {label}
           </div>
         ))}
       </div>
       <div
-        role="grid"
-        aria-label={monthLabel(month)}
+        role="rowgroup"
         className="grid flex-1 grid-cols-7"
         style={{ gridTemplateRows: `repeat(${cells.length / 7}, minmax(112px, 1fr))` }}
       >
-        {cells.map((day) => (
-          <MonthDay key={day} day={day} outside={monthOf(day) !== month} {...props} />
+        {Array.from({ length: cells.length / 7 }, (_, week) => (
+          <div key={cells[week * 7]} role="row" className="contents">
+            {cells.slice(week * 7, week * 7 + 7).map((day) => (
+              <MonthDay key={day} day={day} outside={monthOf(day) !== month} {...props} />
+            ))}
+          </div>
         ))}
       </div>
     </div>
@@ -237,7 +247,9 @@ function MonthDay({
       aria-label={day}
       data-over={target.over || undefined}
       className={cn(
-        "group/day border-alpha-medium relative flex min-w-0 flex-col gap-0.75 border-r border-b p-1.5 data-[over]:bg-tone-blue",
+        // The gap is the space between two targets: `DAY_STACK_GAP` says why.
+        "group/day border-alpha-medium relative flex min-w-0 flex-col border-r border-b p-1.5 data-[over]:bg-tone-blue",
+        DAY_STACK_GAP,
         weekdayIndex(day) === 6 && "border-r-0",
         outside && "bg-alpha-lighter"
       )}
@@ -271,7 +283,7 @@ function MonthDay({
           >
             +{items.length - CHIPS_PER_DAY} more
           </PopoverTrigger>
-          <PopoverContent align="start" className="flex w-64 flex-col gap-1 p-2">
+          <PopoverContent align="start" className={cn("flex w-64 flex-col p-2", DAY_STACK_GAP)}>
             <p className="text-muted-foreground px-1 pb-1 text-xs font-medium">{day}</p>
             {items.map((task) => (
               <CalendarChip key={task.id} task={task} onOpen={() => onOpenTask(task.id)} />
@@ -300,14 +312,19 @@ function CalendarChip({ task, onOpen }: { task: Task; onOpen: () => void }) {
         onClick={onOpen}
         data-dragging={dragging || undefined}
         className={cn(
-          "press-control border-alpha-medium hover:border-alpha-strong flex h-5.5 w-full min-w-0 shrink-0 items-center gap-1.25 rounded-sm border px-1.5 text-left text-xs data-[dragging]:opacity-40",
-          project ? TONE_FILL[project.color] : "bg-alpha-light",
-          done && "opacity-55"
+          "press-control border-alpha-medium hover:border-alpha-strong flex w-full min-w-0 shrink-0 items-center gap-1.25 rounded-sm border px-1.5 text-left text-xs @max-2xl:px-1 data-[dragging]:opacity-40",
+          DAY_CHIP_HEIGHT,
+          project ? (done ? DONE_CHIP_FILL : TONE_FILL)[project.color] : "bg-alpha-light",
+          // Not an opacity on the chip: that faded the assignee's initials too.
+          done && DONE_CHIP_INK
         )}
       >
-        <TaskStatusIcon status={task.status} className="size-3 shrink-0" />
-        <span className={cn("min-w-0 flex-1 truncate", done && "line-through decoration-1")}>{task.title}</span>
-        {task.assigneeMemberId && <WorkAvatar person={dir.person(task.assigneeMemberId)} size="xs" className="ring-0" />}
+        {/* A phone's day is 56px wide: the icon and the initials left no room
+            for the title there, so the title keeps the chip to itself. The
+            "+n more" list draws outside the container and shows all three. */}
+        <TaskStatusIcon status={task.status} className="size-3 shrink-0 @max-2xl:hidden" />
+        <span className={cn("min-w-0 flex-1 truncate @max-2xl:text-clip", done && "line-through decoration-1")}>{task.title}</span>
+        {task.assigneeMemberId && <WorkAvatar person={dir.person(task.assigneeMemberId)} size="xs" className="ring-0 @max-2xl:hidden" />}
       </button>
     </Hint>
     </TaskMenuFor>
@@ -315,11 +332,14 @@ function CalendarChip({ task, onOpen }: { task: Task; onOpen: () => void }) {
 }
 
 function WeekView({ day, ...props }: DayProps & { day: string }) {
+  const dates = useDates();
   return (
-    <div role="grid" aria-label={weekLabel(day)} className="grid min-h-0 flex-1 grid-cols-7 overflow-auto">
-      {weekGrid(day).map((date) => (
-        <WeekColumn key={date} day={date} {...props} />
-      ))}
+    <div role="grid" aria-label={weekLabel(day, dates)} className={cn("grid min-h-0 flex-1 overflow-auto touch-scroll-clearance", WEEK_GRID)}>
+      <div role="row" className="contents">
+        {weekGrid(day).map((date) => (
+          <WeekColumn key={date} day={date} {...props} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -331,17 +351,16 @@ function WeekColumn({ day, byDay, today, canCreate, onCreate, onOpenTask, onResc
   const items = byDay.get(day) ?? [];
   const isToday = day === today;
   return (
-    <div role="gridcell" aria-label={day} className="border-alpha-medium flex min-w-0 flex-col border-r last:border-r-0">
-      <div className="group/head border-alpha-medium flex items-center gap-1.5 border-b p-2.5">
+    <div role="gridcell" aria-label={day} className="border-alpha-medium flex min-w-0 flex-col border-b @3xl:border-r @3xl:border-b-0 @3xl:last:border-r-0">
+      <div className="group/head border-alpha-medium flex items-center gap-1 px-2.5 pt-2 @3xl:border-b @3xl:p-2.5">
         <span className={cn("text-xl font-semibold tracking-tight tabular-nums", isToday && "text-primary")}>{Number(day.slice(8))}</span>
         <span className="text-muted-foreground text-xs">{WEEKDAY_LABELS[weekdayIndex(day)]}</span>
-        <span className="flex-1" />
         {canCreate && (
           <button
             type="button"
             aria-label={`Add task on ${day}`}
             onClick={() => onCreate(day)}
-            className="press-control text-muted-foreground hover:bg-alpha-light hover:text-foreground grid size-6 place-items-center rounded-md opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100"
+            className="press-control text-muted-foreground hover:bg-alpha-light hover:text-foreground ml-auto grid size-6 shrink-0 place-items-center rounded-md opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100"
           >
             <Plus className="size-3.5" />
           </button>
@@ -374,14 +393,15 @@ function WeekCard({ task, onOpen, keyOf }: { task: Task; onOpen: () => void; key
     >
       <span className="flex min-w-0 items-start gap-1.75 leading-tight font-medium">
         {project && <i aria-hidden className={cn("mt-1 size-2 shrink-0 rounded-sm", TONE_FILL[project.color])} />}
-        <span className={cn("min-w-0", task.status === "done" && "text-muted-foreground line-through decoration-1")}>{task.title}</span>
+        <span className={cn("min-w-0 [overflow-wrap:anywhere]", task.status === "done" && "text-muted-foreground line-through decoration-1")}>{task.title}</span>
       </span>
-      <span className="text-muted-foreground flex items-center gap-1.5 text-2xs">
-        <TaskStatusIcon status={task.status} className="size-3" />
-        <span className="font-mono">{keyOf(task)}</span>
-        <PriorityIcon priority={task.priority} className="size-3" />
-        <span className="flex-1" />
-        {task.assigneeMemberId && <WorkAvatar person={dir.person(task.assigneeMemberId)} size="xs" />}
+      {/* Wraps where a day is about 100px wide: the key stays on one line and
+          the assignee moves under it, inside the card. */}
+      <span className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-2xs">
+        <TaskStatusIcon status={task.status} className="size-3 shrink-0" />
+        <span className="font-mono whitespace-nowrap">{keyOf(task)}</span>
+        <PriorityIcon priority={task.priority} className="size-3 shrink-0" />
+        {task.assigneeMemberId && <WorkAvatar person={dir.person(task.assigneeMemberId)} size="xs" className="ml-auto" />}
       </span>
     </button>
     </TaskMenuFor>

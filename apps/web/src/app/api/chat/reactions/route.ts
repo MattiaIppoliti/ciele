@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { assistantAccessRank, capabilitiesAllow, effectiveAssistantCapabilities } from "@agent-hub/core";
 import { getSession } from "@/lib/auth";
 import { getWidgetDb, resolveWidgetContext, subjectOwnsConversation, widgetSubject } from "@/lib/widget-db";
 import { isReactionEmoji } from "@/lib/emoji-catalog";
@@ -39,6 +40,24 @@ async function resolve(request: NextRequest) {
     } else {
       const assistant = conversation.assistantId ? await db.getAssistant(conversation.assistantId) : null;
       if (assistant?.organizationId !== organizationId) return null;
+      // Being in the Organization is not reaching the Assistant: a Member
+      // denied on it, or limited to other Assistants, has no rank there
+      // (ADR-0028). This Db is the service role, so the rule RLS applies to
+      // the Member's own session is applied here by its TypeScript twin. An
+      // Owner is never limited, and the answer is the same 404 as a foreign
+      // message, so the route does not say the Conversation exists.
+      if (session.role !== "owner") {
+        const grant = await db.getMemberAssistantGrant(organizationId, session.userId, assistant.id);
+        if (grant && assistantAccessRank({ orgRole: grant.role, override: grant.override?.role, scope: grant.scope }) === 0) return null;
+        // Reactions are part of a transcript and carry names, so another
+        // person's Conversation asks for the Inbox Capability on this
+        // Assistant. A Member's own Preview Conversation does not.
+        const own = conversation.subjectType === "member" && conversation.subjectId === session.userId;
+        const capabilities = grant
+          ? effectiveAssistantCapabilities({ base: session.capabilities, isOwner: grant.role === "owner", scope: grant.scope, override: grant.override })
+          : session.capabilities;
+        if (!own && !capabilitiesAllow(capabilities, "inbox:view")) return null;
+      }
     }
   }
   const actorName = [session.profile?.firstName, session.profile?.lastName].filter(Boolean).join(" ") || session.profile?.username || session.email;

@@ -156,9 +156,6 @@
 .ui-modal-drawer .ui-modal-header {
   padding-right: 24px;
 }
-.ui-modal[data-modal-layout="settings"] > .ui-modal-body {
-  padding: 0;
-}
 .ui-modal-overlay:has(+ [data-modal-motion="instant"]) {
   animation: none;
 }
@@ -205,9 +202,3 @@
   }
 }
 
-@media (min-width: 1024px) and (pointer: fine) {
-  .ui-modal[data-modal-layout="settings"] :is([data-slot="input"], [data-slot="select-trigger"]):not([data-slot="table-card"] *) {
-    height: 2.25rem;
-    min-height: 2.25rem;
-  }
-}

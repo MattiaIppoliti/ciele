@@ -30,25 +30,31 @@ import { alertKeys, signalHealth } from "./health";
 /** How much of a page the extractor reads, matching the summariser's bound. */
 export const EXTRACTION_INPUT_CHARS = 12_000;
 
+/** Longest sentence and quote an entry may carry; a longer entry is dropped. */
+const MEMORY_TEXT_MAX = 500;
+const MEMORY_QUOTE_MAX = 1000;
+
+// No .max() anywhere: Anthropic structured outputs does not enforce length or
+// count limits (the AI SDK sends them as description text only), so a limit
+// here can only reject the whole answer after it was paid for. A dense page
+// then loses every memory over one long quote or a 41st entry. The limits are
+// asked for in the prompt; length is applied entry by entry below and the
+// count by the cap in `filterExtractedMemories`.
 const EXTRACTION_SCHEMA = z.object({
-  memories: z
-    .array(
-      z.object({
-        text: z
-          .string()
-          .max(500)
-          .describe(
-            "One durable fact as a standalone sentence. Name the subject, never 'it' or 'this page'. Resolve dates against the page. One fact per entry."
-          ),
-        quote: z
-          .string()
-          .max(1000)
-          .describe(
-            "The span of the document this sentence rests on, copied VERBATIM. An entry whose quote is not in the document is discarded."
-          ),
-      })
-    )
-    .max(KNOWLEDGE_MEMORY_CAP * 2),
+  memories: z.array(
+    z.object({
+      text: z
+        .string()
+        .describe(
+          `One durable fact as a standalone sentence of at most ${MEMORY_TEXT_MAX} characters. Name the subject, never 'it' or 'this page'. Resolve dates against the page. One fact per entry.`
+        ),
+      quote: z
+        .string()
+        .describe(
+          `The span of the document this sentence rests on, copied VERBATIM, at most ${MEMORY_QUOTE_MAX} characters. An entry whose quote is not in the document is discarded.`
+        ),
+    })
+  ),
 });
 
 const SYSTEM = [
@@ -57,6 +63,7 @@ const SYSTEM = [
   "Write each as a standalone sentence in the language of the document. Name the subject; never write 'it', 'this page' or 'the company' when the document names something.",
   "Resolve relative dates against the document itself. Never infer, never combine two statements into a conclusion the document does not draw.",
   "Copy a verbatim span of the document as the quote for each fact. An entry whose quote is not in the document is thrown away.",
+  `Return at most ${KNOWLEDGE_MEMORY_CAP * 2} entries. When the document holds more, choose the ones a colleague would need most.`,
   "Many documents hold no durable facts at all. An index, a navigation page, a login page or a list of links should return an empty array, and that is a correct answer.",
 ].join(" ");
 
@@ -152,10 +159,11 @@ export async function extractDocumentMemories(
 
   // The quote gate runs against the WHOLE body, not the truncated prompt: a
   // model quoting text it was given is quoting the page either way.
-  const filtered = filterExtractedMemories(
-    object.memories as ExtractedMemory[],
-    document.body
+  const entries: ExtractedMemory[] = object.memories.filter(
+    (entry) =>
+      entry.text.length <= MEMORY_TEXT_MAX && entry.quote.length <= MEMORY_QUOTE_MAX
   );
+  const filtered = filterExtractedMemories(entries, document.body);
 
   const existing = await db.table("knowledgeMemories").list({
     sourceId,

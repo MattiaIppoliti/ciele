@@ -7,25 +7,32 @@ Insights calcola le metriche dell'organizzazione a partire dagli eventi di
 runtime memorizzati. Utilizza l'intervallo di date disponibile e i filtri
 Assistant per modificare il set di dati.
 
-I grafici in Insights, Eval, Assistant Overview e Usage utilizzano una tavolozza
-in scala di grigi che si adatta ai temi chiaro e scuro. Gli esiti positivi e
-negativi restano rispettivamente verdi e rossi. Le variazioni seguono la
+Per aprire Insights, un Member deve disporre della capability **View Insights**.
+Tutti i Roles predefiniti la possiedono per impostazione predefinita. Senza di
+essa, ogni pagina di Insights mostra un messaggio relativo alle autorizzazioni e
+Ciele non invia alcun dato di Insights.
+
+I grafici in Insights, Eval, Assistant Overview e Usage utilizzano tonalità del
+tuo **Theme color** e si adattano ai temi chiaro e scuro. Gli esiti positivi e
+negativi rimangono rispettivamente verdi e rossi. Le variazioni seguono la
 direzione di ciascuna metrica: costi, latenza e numero di errori inferiori sono
-considerati positivi. Labels, legende e valori esatti identificano ciascuna
-misura. La timeline della latenza utilizza una linea tratteggiata per p95.
+considerati positivi. Le etichette, le legende e i valori esatti identificano
+ciascuna misura. La timeline della latenza utilizza una linea tratteggiata per
+p95.
 
 I grafici e le schede delle statistiche collocano la loro visualizzazione in un
 riquadro inserito con angoli arrotondati. Il titolo e la descrizione si trovano
-al di sotto, con le modifiche ai periodi e le azioni disponibili sulla destra.
-Costs, Observability, Platform Admin e le singole esecuzioni di Eval utilizzano
-lo stesso layout delle schede.
+al di sotto, con le modifiche relative ai periodi e le azioni disponibili sulla
+destra. Costs, Observability, Platform Admin e le singole esecuzioni di Eval
+utilizzano lo stesso layout delle schede.
 
-Le animazioni seguono le *recipe* di Transitions.dev. I numeri aggiornati
-compaiono con un breve scaglionamento delle cifre, e le didascalie si alternano
+L'animazione segue le *recipe* di Transitions.dev. I numeri aggiornati compaiono
+con una breve animazione sfalsata delle cifre, mentre le didascalie si alternano
 con un leggero effetto di sfocatura. Le schede in caricamento sfumano nel loro
 contenuto e le tabelle dei dati si espandono in modo fluido. L'indicatore della
 scheda attiva scorre tra le selezioni. Le impostazioni di animazione ridotta
-eliminano il movimento delle cifre e l'effetto sfocatura da queste transizioni.
+eliminano il movimento delle cifre e l'effetto di sfocatura da queste
+transizioni.
 
 ## Panoramica attuale
 
@@ -36,12 +43,12 @@ La panoramica può includere le seguenti metriche:
 - Tasso di risoluzione tramite IA
 - valutazioni delle risposte e dati sulla soddisfazione dei clienti
 - escalation
-- risposte per Conversazione
-- domande per Conversazione: il numero di messaggi inviati dal Visitatore
+- risposte per Conversation
+- questions per Conversation: il numero di messaggi inviati dal Visitor
 - durata media della conversazione: il tempo che intercorre dall'inizio di una
   conversazione fino al suo ultimo messaggio
 - lingue e tassi di engagement
-- feedback e parametri di valutazione
+- feedback e metriche di valutazione
 - Notifiche inviate
 
 Le schede esatte dipendono dai dati disponibili per il periodo selezionato.
@@ -51,21 +58,21 @@ il numero di domande per Conversazione per ogni giorno, settimana o mese. Ciele
 assegna ogni Conversation al periodo in cui è iniziata. Una Conversation che
 prosegue oltre la fine dell'intervallo mantiene la sua durata complessiva.
 
-Il grafico **Usage** separa conteggi, percentuali, rapporti e secondi in modo
+Il grafico **Usage** separa conteggi, percentuali, rapporti e secondi, in modo
 che unità di misura diverse non condividano lo stesso asse. Seleziona una
 metrica per mostrarla o nasconderla. Le schede **Assistants** e **Channels**
-mostrano le suddivisioni delle conversazioni.
+mostrano le suddivisioni delle Conversazioni.
 
 Usa la finestra **Explore conversations over time** per ingrandire i grafici
 nell'intervallo di date selezionato. Trascina la finestra o i suoi handle,
-oppure usa i tasti freccia dopo aver messo a fuoco un handle. Le summary cards,
-la tabella dei dati e le esportazioni coprono comunque l'intero intervallo di
-date.
+oppure usa i tasti freccia dopo aver messo a fuoco un handle. Le Summary cards,
+la tabella dei dati e le esportazioni continuano a coprire l'intero intervallo
+di date.
 
 ## Costi e osservabilità
 
-Due dashboard mostrano i costi dell'IA della tua organizzazione e il suo livello
-di efficacia. **Costs** mostra la spesa e l'utilizzo. **Observability** mostra
+Due dashboard mostrano quanto costa l'IA della tua organizzazione e quanto
+funziona bene. **Costs** mostra la spesa e l'utilizzo. **Observability** mostra
 l'affidabilità, la velocità e la qualità delle risposte.
 
 Entrambe le dashboard utilizzano gli stessi filtri. Seleziona un intervallo di
@@ -75,7 +82,7 @@ date, quindi seleziona **All**, **Assistants**, **Teammates** o **Internal**.
   Flow in entrata.
 - **Teammates** mostra le chat degli AI Teammate, i turni dei canali e le
   Routine.
-- **Internal** mostra le attività della piattaforma: indicizzazione, job
+- **Internal** mostra l'attività della piattaforma: indicizzazione, processi
   pianificati e chiamate provenienti da chiavi API e MCP.
 
 Con **All** o **Assistants** selezionati, puoi anche selezionare un Assistant.
@@ -99,7 +106,7 @@ leggere il valore di ogni giorno.
 - un treemap della spesa per provider e modello. Seleziona un provider per
   esaminare i suoi modelli
 
-Il filtro Surface si applica ai grafici giornalieri e alla scomposizione per
+Il filtro **surface** si applica ai grafici giornalieri e alla ripartizione per
 modello. I totali delle surface sotto lo streamgraph confrontano sempre tutte le
 surface.
 
@@ -112,16 +119,15 @@ prezzi di listino. Non si tratta di una fattura.
   strumenti per turno
 - latenza per turno: mediana, 95° percentile, istogramma e trend giornaliero
 - **Answer accuracy**: la percentuale di risposte dell'Assistente che il
-  verificatore ha approvato
-- **Autonomy**: la percentuale di Conversazioni dei visitatori che non sono
-  state inoltrate a un help desk
-- indicatori monocromatici per reliability, accuracy e autonomy, con i conteggi
-  esatti accanto ai grafici
-- un confronto tra affidabilità, accuratezza e autonomia rispetto al periodo
-  precedente, in punti percentuali
+  verifier ha approvato
+- **Autonomy**: la percentuale di Visitor Conversations che non sono state
+  inoltrate a un help desk
+- indicatori monocromatici per affidabilità, accuratezza e autonomia, con i
+  conteggi esatti accanto ai grafici
+- un confronto di affidabilità, accuratezza e autonomia rispetto al periodo
+  precedente, espresso in punti percentuali
 - le classi di errore più frequenti
-- i cinque Flussi più utilizzati, confrontati tra loro su base giornaliera o
-  settimanale
+- i cinque Flows più utilizzati, confrontati tra loro per giorno o per settimana
 
 **Answer accuracy** e **Autonomy** si applicano solo agli Assistenti. Per
 **Teammates** e **Internal**, queste metriche non vengono visualizzate.
@@ -130,15 +136,21 @@ prezzi di listino. Non si tratta di una fattura.
 
 I giorni sono giorni UTC. Una chiamata al modello registrata prima
 dell'attribuzione della surface non ha alcuna surface. Viene conteggiato in
-**All** come **Unattributed** e in nessuna altra surface.
+**All** come **Unattributed** e in nessun'altra surface.
 
 Usa **Export CSV** per scaricare una riga per ogni giorno dell'intervallo. Per
 un file di report con più opzioni, utilizza [Exports](/operations/exports).
 
+Un Member con accesso limitato ad alcuni Assistenti visualizza solo l'utilizzo
+di tali Assistenti su entrambi i dashboard. L'utilizzo che non appartiene ad
+alcun Assistente non viene mostrato a quel Member. Ciò include **Teammates**,
+**Internal** e **Unattributed**. Una nota sopra i grafici informa il Member che
+i numeri sono limitati.
+
 ## Reportistica della piattaforma
 
 Nelle implementazioni gestite, gli Owner e gli Admin autorizzati
-dell'Organization della piattaforma designata vedono **Admin** come l'ultima
+dell'Organization della piattaforma designata vedono **Admin** come ultima
 scheda Insights. Questa scheda mostra l'utilizzo e i costi stimati per tutte le
 Organizzazioni, inclusa l'Organizzazione della piattaforma. Seleziona un
 intervallo di date per esaminare le chiamate ai modelli, i token, le pagine
@@ -150,8 +162,11 @@ questa scheda.
 ## Aggiornamento dei dati
 
 Insights memorizza la panoramica calcolata e le dashboard per un massimo di
-cinque minuti per ogni Organization e per ogni set di filtri. Ogni Member
-dell'Organization legge gli stessi dati memorizzati.
+cinque minuti per ogni Organization e per ogni insieme di filtri. I membri che
+possono aprire gli stessi Assistenti leggono gli stessi dati memorizzati. Un
+Member con accesso limitato ad alcuni Assistenti ottiene un calcolo separato.
+Per quel Membro, la panoramica, i conteggi delle Conversation e i due dashboard
+includono solo quegli Assistant.
 
 Una modifica apportata da un Member nella console (a un Assistant, a una
 Conversation o a un Improvement) azzera immediatamente l'overview memorizzata.
@@ -160,15 +175,16 @@ punteggi di soddisfazione, escalation) raggiunge i valori entro cinque minuti.
 
 Per forzare un nuovo calcolo prima che scadano i cinque minuti, invia
 `DELETE /api/insights` da una sessione del browser in cui hai effettuato
-l'accesso. La risposta è `204` e la lettura successiva ricalcola nuovamente la
-panoramica. Qualsiasi Member dell'Organization può inviare questa richiesta.
+l'accesso. La risposta è `204` e la successiva lettura ricalcola nuovamente
+l'overview. Per inviare questa richiesta, un Member deve disporre della
+capability **View Insights**.
 
 ## Conteggio delle notifiche
 
-Una Notification non è una risposta dell'IA. Una sessione di sola notifica non
+Una notifica non è una risposta dell'IA. Una sessione di sola notifica non
 incrementa i KPI relativi a Conversation o alle risposte.
 
-La misura **Notifications Sent** e le relative serie di grafici registrano
+La misura **Notifications sent** e le relative serie di grafici registrano
 separatamente la consegna proattiva.
 
 ## Indaga su una modifica
@@ -176,7 +192,7 @@ separatamente la consegna proattiva.
 1. Seleziona l'intervallo di date desiderato e l'Assistente.
 2. Identifica la metrica che è cambiata.
 3. Apri l'Inbox con lo stesso ambito.
-4. Leggi le Conversations rappresentative.
+4. Leggi Conversations rappresentative.
 5. Crea Improvements per i problemi relativi alle risposte su cui è possibile
    intervenire.
 

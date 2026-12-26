@@ -9,7 +9,7 @@ export interface SettingsSessionData {
   email: string;
   profile: Profile | null;
   organization: Organization;
-  /** What the Organization rail filters its tabs by. */
+  /** What the phone menu filters the tabs by. */
   access: Access;
   demo: boolean;
 }
@@ -18,7 +18,7 @@ export interface SettingsSessionData {
  * The settings layout resolves the session once and hands it down as a
  * promise, so a tab that needs only the signed-in person (Profile) renders
  * without asking the server for the session again. The layout survives a tab
- * switch, so that one read is paid when the dialog opens and never on a switch.
+ * switch, so that one read is paid when Settings opens and never on a switch.
  */
 export const SettingsSessionContext =
   createContext<Promise<SettingsSessionData | null> | null>(null);

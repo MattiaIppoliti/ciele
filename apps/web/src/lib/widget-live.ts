@@ -1,4 +1,4 @@
-import type { Conversation, StoredMessage } from "@agent-hub/core";
+import type { Conversation, StoredMessage, StoredTurnTrace } from "@agent-hub/core";
 import { effectiveOperatorState, waitExpiresAt, waitTimedOut } from "@agent-hub/core";
 
 /**
@@ -32,12 +32,23 @@ export function widgetLiveState(conversation: Conversation | null, now: Date): W
 }
 
 /**
+ * The part of a trace the Widget's Thinking panel renders. An allow-list, so a
+ * record added beside `steps` later (as the pre-flight, guardrail and PII
+ * masking ones were) stays with the Organization until someone adds it here.
+ */
+function widgetTrace(trace: StoredTurnTrace | null): StoredTurnTrace | null {
+  if (!trace || trace.steps.length === 0) return null;
+  const { steps, searchCount, truncated, iteration, iterationLimit } = trace;
+  return { steps, searchCount, truncated, iteration, iterationLimit };
+}
+
+/**
  * A stored message as a Visitor may see it: the operator's Member id is an
- * internal identifier, so only the display name leaves.
+ * internal identifier, so only the display name leaves, and the trace is cut
+ * to what the Widget shows.
  */
 export function widgetMessage(message: StoredMessage): StoredMessage {
-  if (!("authorMemberId" in message)) return message;
-  const visible = { ...message };
+  const visible = { ...message, trace: widgetTrace(message.trace) };
   delete visible.authorMemberId;
   return visible;
 }

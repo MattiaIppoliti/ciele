@@ -2,28 +2,45 @@
 
 import {
   createContext,
+  useContext,
   useEffect,
   useState,
   useSyncExternalStore,
   type RefObject,
 } from "react";
+import { motionPause } from "@/components/home/motion-pause";
 
 /* Activation seam for the home page's ambient animation. One place decides
    whether an idle loop (the hero mock's view cycling, the below-fold feature
    visuals) should be running: it should run only while its island is on
-   screen AND the Visitor hasn't asked for reduced motion. Off-screen islands,
-   including the CSS-hidden mock instance the hero mounts for the other
-   breakpoint, never intersect the viewport, so they stay inert for free. */
+   screen, the Visitor hasn't asked for reduced motion, AND they have not
+   pressed the site's pause control. Off-screen islands, including the
+   CSS-hidden mock instance the hero mounts for the other breakpoint, never
+   intersect the viewport, so they stay inert for free. */
 
 /** Pure activation policy, extracted so the rule is node-testable. */
 export function shouldAnimate({
   visible,
   reducedMotion,
+  paused = false,
 }: {
   visible: boolean;
   reducedMotion: boolean;
+  /** The Visitor pressed the pause control (motion-pause.ts). */
+  paused?: boolean;
 }): boolean {
-  return visible && !reducedMotion;
+  return visible && !reducedMotion && !paused;
+}
+
+/** True while the Visitor has the site's motion paused. The server and the
+ * first client render say "playing"; a pause remembered from earlier in the
+ * visit lands right after hydration. */
+export function useMotionPaused(): boolean {
+  return useSyncExternalStore(
+    motionPause.subscribe,
+    motionPause.isPaused,
+    () => false,
+  );
 }
 
 /** True while `ref`'s element intersects the viewport. Starts false and
@@ -81,7 +98,8 @@ export function useShouldAnimate<T extends Element>(
 ): boolean {
   const visible = useInViewport(ref, options);
   const reducedMotion = usePrefersReducedMotion();
-  return shouldAnimate({ visible, reducedMotion });
+  const paused = useMotionPaused();
+  return shouldAnimate({ visible, reducedMotion, paused });
 }
 
 /** True once `ref`'s element has entered the viewport at least once, then
@@ -129,3 +147,13 @@ export function useOnceInViewport<T extends Element>(
    context; the island consumes it rather than observing itself. Null = no
    provider (treat as always active). */
 export const AmbientActiveContext = createContext<boolean | null>(null);
+
+/** What an island reads: its stage's decision, or "active" where no stage is
+ * above it (a feature card's visual inside the dialog the card opens into).
+ * The pause control is asked again here because that second case has no
+ * ancestor to have asked it. */
+export function useAmbientActive(): boolean {
+  const staged = useContext(AmbientActiveContext) ?? true;
+  const paused = useMotionPaused();
+  return staged && !paused;
+}

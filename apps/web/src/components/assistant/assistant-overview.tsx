@@ -28,8 +28,9 @@ import { BotIcon } from "@/components/ui/icons/bot";
 import { CopyIdButton } from "@/components/assistant/copy-id-button";
 import { PreviewVignette } from "@/components/assistant/preview-vignette";
 import { Badge, Button, Hint } from "@agent-hub/ui";
-import { formatDay } from "@/lib/format";
+
 import { countLabel } from "@/lib/pagination";
+import { useDates } from "@/components/date-format-provider";
 
 function DetailRow({
   label,
@@ -74,13 +75,15 @@ export function AssistantOverview({
   recentSources: Source[];
   sourceCount: number;
   conversations: InboxConversation[];
-  activity: UsageDashboard;
+  /** Null when the Member's Role has no Insights: the Activity and Quality cards go. */
+  activity: UsageDashboard | null;
   /** The seven days before `activity`, for the rows' deltas; null with no earlier activity. */
   previousActivity: UsageDashboard["totals"] | null;
   activityWindow: UsageDashboardFilter;
   /** The server's clock, so relative times hydrate against the same instant. */
   now: string;
 }) {
+  const dates = useDates();
   const latest = publications.reduce<Publication | null>(
     (top, p) => (top && top.version >= p.version ? top : p),
     null
@@ -124,6 +127,7 @@ export function AssistantOverview({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              size="sm"
               variant="outline"
               nativeButton={false}
               render={<Link href={`${base}/general`} />}
@@ -131,6 +135,7 @@ export function AssistantOverview({
               Edit
             </Button>
             <Button
+              size="sm"
               nativeButton={false}
               render={<Link href={`${base}/publish`} />}
             >
@@ -152,7 +157,7 @@ export function AssistantOverview({
               />
             </DetailRow>
             <DetailRow label={latest ? "Last published" : "Created"}>
-              {formatDay(latest ? latest.createdAt : assistant.createdAt)}
+              {dates.day(latest ? latest.createdAt : assistant.createdAt)}
             </DetailRow>
             <DetailRow label="Assistant ID">
               <Hint label={assistant.id}>
@@ -193,12 +198,18 @@ export function AssistantOverview({
 
       {/* A finished checklist has nothing left to say: it goes, and Activity
           and Quality share the row. */}
-      <div className={`mt-6 grid gap-6 ${setupDone ? "@3xl:grid-cols-2" : "@3xl:grid-cols-2 @5xl:grid-cols-3"}`}>
-        <OverviewChecklist steps={checklist} />
+      {(activity || !setupDone) && (
+        <div className={`mt-6 grid gap-6 ${!activity ? "" : setupDone ? "@3xl:grid-cols-2" : "@3xl:grid-cols-2 @5xl:grid-cols-3"}`}>
+          <OverviewChecklist steps={checklist} />
 
-        <OverviewActivity activity={activity} previousActivity={previousActivity} href={`/insights/observability?${scope}`} />
-        <OverviewQuality totals={activity.totals} previous={previousActivity} href={`/insights/observability?${scope}`} costsHref={`/insights/costs?${scope}`} />
-      </div>
+          {activity && (
+            <>
+              <OverviewActivity activity={activity} previousActivity={previousActivity} href={`/insights/observability?${scope}`} />
+              <OverviewQuality totals={activity.totals} previous={previousActivity} href={`/insights/observability?${scope}`} costsHref={`/insights/costs?${scope}`} />
+            </>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 @3xl:grid-cols-2">
         <OverviewFlows flows={flows} base={base} />

@@ -1,0 +1,13 @@
+-- The exports bucket is the server's alone.
+--
+-- 20260711000000_export_jobs.sql let every member of the Organization read
+-- `analytics-exports`, so a Role without Insights, and a Member limited to some
+-- Assistants, could fetch any export file from Storage with their own session,
+-- past the Capability check and the download ledger. Nothing the product does
+-- reads the bucket that way: the export runner writes with the service role and
+-- the console download route delivers with it, after its own check.
+--
+-- No policy replaces this one. RLS stays on for storage.objects, so an
+-- authenticated session now sees none of the bucket's objects, and the service
+-- role is not affected.
+drop policy if exists "org members read analytics exports" on storage.objects;

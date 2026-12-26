@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
-import { AnimatePresence, animate, cancelFrame, frame, motion, useInView, useMotionValue, usePresence, useReducedMotion, useTransform, type MotionValue, type Variants } from "motion/react";
+import { AnimatePresence, animate, cancelFrame, frame, motion, useInView, useMotionValue, usePresence, useTransform, type MotionValue, type Variants } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motionTokens } from "../motion-tokens";
 import styles from "./bar-chart.module.css";
 

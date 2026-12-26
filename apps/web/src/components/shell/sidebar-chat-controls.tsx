@@ -3,16 +3,16 @@
 import { IntentLink } from "@/components/ui/intent-link";
 import { useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Profile, Role } from "@agent-hub/core";
-import { ArrowRight, ArrowUpRight, Check, Fingerprint, House, Keyboard, LogOut, Settings, X, type LucideIcon } from "lucide-react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { ArrowRight, ArrowUpRight, Check, Fingerprint, House, Keyboard, LogOut, MessageCircle, Palette, Settings, UserRoundCog, X, type LucideIcon } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Button, Hint } from "@agent-hub/ui";
 import { signOutAction } from "@/app/actions";
 import { CieleAiPeek } from "@/components/teammates/ciele-ai-logo";
 import { useShell } from "@/components/shell/shell-provider";
 import { ROW_IDLE } from "@/components/shell/sidebar-row";
 import { SoundSwitcher } from "@/components/sound-switcher";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { AnimatedGlyph, AnimatedIcon } from "@/components/ui/animated-icon";
+import { NavIcon } from "@/components/ui/nav-icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   DropdownMenu,
@@ -21,12 +21,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MessageCircleIcon } from "@/components/ui/icons/message-circle";
-import { UserRoundCogIcon } from "@/components/ui/icons/user-round-cog";
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { chatSession } from "@/lib/chat-session";
-import { profileSetup } from "@/lib/profile-setup";
+import { profileSetup, profileSetupSummary } from "@/lib/profile-setup";
 import { navItem, navItemActive } from "@/components/shell/nav";
+import { SETTINGS_HOME, isSettingsPath } from "@/components/settings/settings-nav";
 
 /**
  * The sidebar's Chat-mode controls, apart from the console nav they sit
@@ -51,42 +50,32 @@ function profileDisplayName(profile: Profile | null, email: string): string {
  * a labelled pill and the others stay icon-only, so the row reads as "where
  * you are" at a glance. Chat is the Teammates surface, the console's
  * one place a Member talks to an AI colleague.
- *
- * Settings opens the Settings dialog, and its `href` is per Member:
- * organization settings for whoever may change them, personal settings for
- * everyone else.
  */
-const QUICK_LINKS: ({
+const QUICK_LINKS: {
   label: string;
-  /** Absent for Settings, whose destination `QuickLinks` is given per Member. */
-  href?: string;
+  icon: LucideIcon;
+  href: string;
   isActive: (pathname: string) => boolean;
-} & (
-  | { icon: LucideIcon; glyph?: never }
-  // or a local animated glyph (`ui/icons/`)
-  | { glyph: typeof MessageCircleIcon; icon?: never }
-))[] = [
+}[] = [
   {
     // Everything that is neither the Chat nor Settings is Home's: the console
     // is the home, so its pages keep Home lit, labelled, as "you are in here".
     label: "Home",
     href: "/",
     icon: House,
-    isActive: (pathname) => !isChatPath(pathname) && !pathname.startsWith("/settings"),
+    isActive: (pathname) => !isChatPath(pathname) && !isSettingsPath(pathname),
   },
   {
     label: "Chat",
     href: "/teammates",
-    glyph: MessageCircleIcon,
+    icon: MessageCircle,
     isActive: isChatPath,
   },
   {
-    // The Settings dialog, straight from the top row. Its `href` is
-    // `QuickLinks`'s `settingsHref`: organization settings for whoever may
-    // change them, personal settings for everyone else.
     label: "Settings",
+    href: SETTINGS_HOME,
     icon: Settings,
-    isActive: (pathname) => pathname.startsWith("/settings"),
+    isActive: isSettingsPath,
   },
 ];
 
@@ -97,11 +86,9 @@ const QUICK_PILL = "bg-foreground/15 ring-1 ring-foreground/10";
 export function QuickLinks({
   pathname,
   collapsed,
-  settingsHref,
 }: {
   pathname: string;
   collapsed: boolean;
-  settingsHref: string;
 }) {
   const reduce = useReducedMotion();
   // The sidebar can be mounted twice (docked and in the drawer), and two pills
@@ -115,8 +102,7 @@ export function QuickLinks({
       <div
         className={`flex gap-1 pb-2 ${collapsed ? "flex-col items-center px-2" : "items-center px-3"}`}
       >
-        {QUICK_LINKS.map(({ label, href: baseHref, icon, glyph, isActive }) => {
-          const href = baseHref ?? settingsHref;
+        {QUICK_LINKS.map(({ label, href, icon, isActive }) => {
           const active = isActive(pathname);
           const showLabel = active && !collapsed;
           return (
@@ -140,11 +126,7 @@ export function QuickLinks({
                       className={`absolute inset-0 ${QUICK_PILL}`}
                     />
                   )}
-                  {glyph ? (
-                    <AnimatedGlyph icon={glyph} size={16} className="relative shrink-0" />
-                  ) : (
-                    icon && <AnimatedIcon icon={icon} size={16} className="relative shrink-0" />
-                  )}
+                  <NavIcon icon={icon} size={16} className="relative" />
                   {showLabel && (
                     <motion.span
                       className="relative"
@@ -265,8 +247,9 @@ function ProfileQuickMenu({
   collapsed: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { openShortcuts } = useShell();
+  const { openShortcuts, openThemes } = useShell();
   const setup = profileSetup(profile, email, demo);
+  const setupSummaryId = useId();
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       {/* The tooltip names it (Notion's "New…"); it stays quiet while the
@@ -288,7 +271,7 @@ function ProfileQuickMenu({
         }
       >
         {/* The user-and-cog, swapped for the X that closes it while open. A
-            crossfade rather than a morph: it is a local animated glyph, which
+            crossfade rather than a morph: it is a PixilUI drawing, which
             morphicons cannot reshape. */}
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span
@@ -299,7 +282,7 @@ function ProfileQuickMenu({
             transition={{ duration: 0.15 }}
             className="flex"
           >
-            {open ? <X aria-hidden className="size-[18px]" /> : <AnimatedGlyph icon={UserRoundCogIcon} size={18} />}
+            {open ? <X aria-hidden className="size-[18px]" /> : <NavIcon icon={UserRoundCog} size={18} />}
           </motion.span>
         </AnimatePresence>
       </DropdownMenuTrigger>
@@ -312,7 +295,7 @@ function ProfileQuickMenu({
       >
         {/* Keep this wrapper unpositioned: the menu's sliding highlight and
             its rows share the popup as their offset parent. */}
-        <div className="bg-popover border-foreground/10 text-muted-foreground shadow-light rounded-2xl border px-2 pt-4 pb-2 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:rounded-xl [&_[data-slot=dropdown-menu-item]]:px-3 [&_[data-slot=dropdown-menu-item]]:py-2.5 [&_[data-slot=dropdown-menu-item]]:text-sm [&_[data-animate-group]>span]:text-sm [&_[data-animate-group]>label]:text-sm">
+        <div className="bg-popover border-foreground/10 text-muted-foreground shadow-light rounded-2xl border px-2 pt-4 pb-2 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:rounded-xl [&_[data-slot=dropdown-menu-item]]:px-3 [&_[data-slot=dropdown-menu-item]]:py-2.5 [&_[data-slot=dropdown-menu-item]]:text-sm">
           <DropdownMenuLabel className="flex items-center gap-3 px-3 pt-0 pb-3">
             <UserAvatar
               avatarUrl={profile?.avatarUrl}
@@ -332,13 +315,16 @@ function ProfileQuickMenu({
             </div>
           </DropdownMenuLabel>
           <DropdownMenuItem className="group/profile press-control" render={<IntentLink href="/settings/profile" />}>
-            <AnimatedIcon icon={Fingerprint} size={18} /> Profile
+            <NavIcon icon={Fingerprint} size={18} /> Profile
             <span className="ml-auto flex size-9 shrink-0 items-center justify-center">
               <ArrowUpRight aria-hidden className="size-4 transition-transform duration-150 group-hover/profile:translate-x-0.5 group-hover/profile:-translate-y-0.5 motion-reduce:transition-none" />
             </span>
           </DropdownMenuItem>
-          <ThemeSwitcher />
-          <SoundSwitcher />
+          <DropdownMenuItem data-pxi className="press-control" onClick={() => openThemes()}>
+            <NavIcon icon={Palette} size={18} /> Themes
+          </DropdownMenuItem>
+          {/* A row of the menu, not a button inside it: see `SoundSwitcher`. */}
+          <SoundSwitcher menuItem />
           <DropdownMenuItem className="press-control" onClick={() => openShortcuts()}>
             <Keyboard className="size-4.5" /> Keyboard shortcuts
             <span className="ml-auto flex size-9 shrink-0 items-center justify-center">
@@ -354,25 +340,23 @@ function ProfileQuickMenu({
             <LogOut className="size-4.5" /> Log out
           </DropdownMenuItem>
         </div>
-        <div className="px-3 pt-3 pb-1">
+        {/* A drawing of the count, not a `progressbar`: a menu owns only menu
+            items and groups, and a reader moving through it by arrow key
+            never lands on anything else. The count is read as the
+            description of the item below, which is where it leads. */}
+        <div aria-hidden="true" className="px-3 pt-3 pb-1">
           <div className="text-muted-foreground flex items-center justify-between gap-3 text-sm">
             <span>Profile setup</span>
             <span className="tabular-nums">{setup.done}/{setup.total}</span>
           </div>
-          <div
-            role="progressbar"
-            aria-label="Profile setup"
-            aria-valuemin={0}
-            aria-valuemax={setup.total}
-            aria-valuenow={setup.done}
-            aria-valuetext={`${setup.done} of ${setup.total} completed`}
-            className="bg-foreground/10 mt-2 h-1 overflow-hidden rounded-full"
-          >
+          <div className="bg-foreground/10 mt-2 h-1 overflow-hidden rounded-full">
             <div className="bg-tone-blue-ink h-full rounded-full" style={{ width: `${setup.percent}%` }} />
           </div>
         </div>
+        <span id={setupSummaryId} className="sr-only">{profileSetupSummary(setup)}</span>
         <DropdownMenuItem
           render={<IntentLink href="/settings/profile" />}
+          aria-describedby={setupSummaryId}
           className="press-control mx-1 mt-1 gap-1 rounded-xl px-2 py-2.5 text-sm"
         >
           {setup.done === setup.total ? (

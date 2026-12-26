@@ -146,6 +146,55 @@ describe("Website Source crawl target safety", () => {
     expect((await db.getSource(source.id))?.error).toMatch(/credential/i);
   });
 
+  it("tells an address the guard refused apart from a start that failed for another reason", async () => {
+    const db = getMockDb();
+    const assistant = await db.createAssistant(DEMO_ORG.id, {
+      title: "Refused address marker",
+    });
+    const collection = await db.createCollection(assistant.id, {
+      name: "Refused address marker",
+    });
+    const add = (url: string) =>
+      db.createSource({
+        collectionId: collection.id,
+        name: url,
+        kind: "website",
+        config: { url, crawlerProvider: "apify" },
+      });
+
+    // The caller that has just created the Source takes it back on this
+    // marker, so it may be set for the address and for nothing else.
+    const loopback = await add("http://127.0.0.1/admin");
+    expect(await beginWebsiteCrawl({ db, sourceId: loopback.id })).toMatchObject({
+      started: false,
+      outcome: "failed",
+      addressRefused: true,
+    });
+
+    const unresolved = await add("https://missing.example/");
+    lookupMock.mockRejectedValueOnce(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" }));
+    expect(await beginWebsiteCrawl({ db, sourceId: unresolved.id })).toMatchObject({
+      started: false,
+      outcome: "failed",
+      addressRefused: true,
+    });
+
+    // The resolver did not answer: nothing is known about the address, so the
+    // start is still refused and the Source is still worth a retry.
+    const lookupFailed = await add("https://slow-dns.example/");
+    lookupMock.mockRejectedValueOnce(Object.assign(new Error("getaddrinfo EAI_AGAIN"), { code: "EAI_AGAIN" }));
+    const temporary = await beginWebsiteCrawl({ db, sourceId: lookupFailed.id });
+    expect(temporary).toMatchObject({ started: false, outcome: "failed", reason: expect.stringContaining("Try again") });
+    expect(temporary).not.toHaveProperty("addressRefused");
+
+    const reachable = await add("https://public.example/docs");
+    startCrawlMock.mockRejectedValueOnce(new Error("The crawler did not answer"));
+    const failed = await beginWebsiteCrawl({ db, sourceId: reachable.id });
+    expect(failed).toMatchObject({ started: false, outcome: "failed" });
+    expect(failed).not.toHaveProperty("addressRefused");
+    expect((await db.getSource(reachable.id))?.status).toBe("error");
+  });
+
   it("rejects a hostname that resolves to a private address", async () => {
     const db = getMockDb();
     const assistant = await db.createAssistant(DEMO_ORG.id, {

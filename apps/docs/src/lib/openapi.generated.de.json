@@ -49,7 +49,7 @@
     {
       "name": "quick-texts",
       "x-displayName": "Schnelltexte",
-      "description": "Öffentliche Endpunkte für Quick Texts."
+      "description": "Öffentliche Endpunkte für Schnelltexte."
     },
     {
       "name": "webhooks",
@@ -144,7 +144,7 @@
     {
       "name": "providers",
       "x-displayName": "Anbieter",
-      "description": "Endpunkte für öffentliche Anbieter."
+      "description": "Endpunkte für öffentliche Provider."
     },
     {
       "name": "applications",
@@ -617,7 +617,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Elemente pro Seite; Standardwert ist 50, der Wert wird auf 1–100 begrenzt.",
+            "description": "Elemente pro Seite; Standardwert ist 50 und der Bereich ist auf 1–100 begrenzt.",
             "schema": {
               "type": "integer"
             }
@@ -896,7 +896,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -2002,7 +2002,8 @@
                     "items": {
                       "type": "string",
                       "maxLength": 253
-                    }
+                    },
+                    "description": "Hostnamen der Websites, die das Widget einbetten dürfen, zum Beispiel example.com. Ein Hostname erlaubt auch seine Subdomains. Ein Schema, ein Pfad oder ein Port wird ignoriert, und ein Eintrag, der kein Hostname ist, wird abgelehnt. Eine leere Liste erlaubt jede Website. Die Änderung ist nach der nächsten Veröffentlichung aktiv."
                   },
                   "helpDeskSettings": {},
                   "tools": {},
@@ -2228,7 +2229,7 @@
     "/api/v1/assistants/{id}/ask": {
       "post": {
         "operationId": "postAssistantsByIdAsk",
-        "summary": "Stellen Sie einem Assistant eine Frage; erhalten Sie seine veröffentlichte Antwort zusammen mit den von ihm zitierten Quellen (conversationId setzt einen Thread fort).",
+        "summary": "Stellen Sie einem Assistenten eine Frage; erhalten Sie seine veröffentlichte Antwort zusammen mit den von ihm zitierten Quellen (conversationId setzt einen Thread fort).",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "assistants"
@@ -2525,7 +2526,7 @@
             }
           },
           "429": {
-            "description": "Das Ratenlimit für assistant-ask wurde überschritten.",
+            "description": "Das Ratenlimit für assistant-ask wurde überschritten",
             "content": {
               "application/json": {
                 "schema": {
@@ -2555,7 +2556,7 @@
             },
             "headers": {
               "Retry-After": {
-                "description": "Sekunden, bis eine weitere „assistant-ask“-Anfrage zulässig ist.",
+                "description": "Sekunden, bis eine weitere Anfrage vom Typ „assistant-ask“ zulässig ist.",
                 "schema": {
                   "type": "integer"
                 }
@@ -2593,7 +2594,7 @@
     "/api/v1/assistants/{id}/duplicate": {
       "post": {
         "operationId": "postAssistantsByIdDuplicate",
-        "summary": "Duplizieren: config + Flows; Knowledge bleibt erhalten",
+        "summary": "Duplikat: config + Flows; Knowledge bleibt erhalten",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
         "tags": [
           "assistants"
@@ -2611,7 +2612,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -2949,7 +2950,7 @@
     "/api/v1/assistants/{id}/flows": {
       "get": {
         "operationId": "getAssistantsByIdFlows",
-        "summary": "Die sortierte Flow-Liste eines Assistenten",
+        "summary": "Die sortierte Flow-Liste eines Assistants",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "flows"
@@ -3788,7 +3789,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -7830,7 +7831,7 @@
     "/api/v1/assistants/{id}/flows/reorder": {
       "post": {
         "operationId": "postAssistantsByIdFlowsReorder",
-        "summary": "Flows neu anordnen (Default bleibt an letzter Stelle)",
+        "summary": "Reihenfolge der Flows ändern (Default bleibt an letzter Stelle)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "flows"
@@ -12648,7 +12649,7 @@
     "/api/v1/assistants/{id}/flows/validate": {
       "post": {
         "operationId": "postAssistantsByIdFlowsValidate",
-        "summary": "Einen gesamten Flow prüfen, ohne ihn zu erstellen (zeigt an, was gespeichert würde)",
+        "summary": "Einen ganzen Flow prüfen, ohne ihn zu erstellen (zeigt, was gespeichert würde)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "flows"
@@ -18194,7 +18195,7 @@
     "/api/v1/flows/{id}": {
       "get": {
         "operationId": "getFlowsById",
-        "summary": "Ein Flow (vollständige Routerkonfiguration)",
+        "summary": "Ein Flow (vollständige Router-Konfiguration)",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "flows"
@@ -23874,7 +23875,7 @@
       },
       "delete": {
         "operationId": "deleteFlowsById",
-        "summary": "Einen Flow löschen (Standardverhalten lehnt ab, 409)",
+        "summary": "Einen Flow löschen (Standardverhalten: Ablehnung, 409)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "flows"
@@ -24084,7 +24085,7 @@
     "/api/v1/assistants/{id}/collections": {
       "get": {
         "operationId": "getAssistantsByIdCollections",
-        "summary": "Die Wissenssammlungen eines Assistenten",
+        "summary": "Wissenssammlungen eines Assistenten",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "knowledge"
@@ -24586,7 +24587,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -25049,7 +25050,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -25727,7 +25728,7 @@
     "/api/v1/sources/{id}": {
       "get": {
         "operationId": "getSourcesById",
-        "summary": "Eine Source, Status abfragen, bis er sich stabilisiert hat",
+        "summary": "Eine Quelle, Status abfragen, bis er sich stabilisiert hat",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "knowledge"
@@ -25978,7 +25979,7 @@
       },
       "delete": {
         "operationId": "deleteSourcesById",
-        "summary": "Eine Quelle löschen (Kaskadierung von Konzepten)",
+        "summary": "Eine Quelle löschen (Kaskadierung von Concepts)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "knowledge"
@@ -26711,6 +26712,86 @@
                                     },
                                     {
                                       "type": "string",
+                                      "const": "sharepoint"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "confluence"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "notion"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zendesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "microsoft_teams"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "box"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dropbox"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "jira"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dynamics365"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshservice"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_successfactors"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_s4hana"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "hubspot"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "intercom"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "topdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zoho_desk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "github"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "gitlab"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "guru"
+                                    },
+                                    {
+                                      "type": "string",
                                       "const": "microsoft_mail"
                                     }
                                   ]
@@ -27401,7 +27482,7 @@
       },
       "delete": {
         "operationId": "deleteSourcesByIdDocumentsByDocumentIdReview",
-        "summary": "Ihre Dokumentenüberprüfung entfernen",
+        "summary": "Ihre Dokumentüberprüfung entfernen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "knowledge"
@@ -27816,7 +27897,7 @@
       },
       "patch": {
         "operationId": "patchSourcesByIdFaq",
-        "summary": "Eine FAQ bearbeiten und die vorherige Version beibehalten",
+        "summary": "Bearbeiten Sie eine FAQ und bewahren Sie die vorherige Version davon auf",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "knowledge"
@@ -28567,7 +28648,7 @@
     "/api/v1/sources/{id}/usage": {
       "get": {
         "operationId": "getSourcesByIdUsage",
-        "summary": "Anzahl der Quellenangaben und des Feedbacks anzeigen",
+        "summary": "Quellennachweise und Anzahl der Rückmeldungen anzeigen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "knowledge"
@@ -32225,7 +32306,8 @@
                             "items": {
                               "type": "string",
                               "maxLength": 253
-                            }
+                            },
+                            "description": "Hostnamen der Websites, die das Widget einbetten dürfen, zum Beispiel example.com. Ein Hostname erlaubt auch seine Subdomains. Ein Schema, ein Pfad oder ein Port wird ignoriert, und ein Eintrag, der kein Hostname ist, wird abgelehnt. Eine leere Liste erlaubt jede Website. Die Änderung ist nach der nächsten Veröffentlichung aktiv."
                           },
                           "helpDeskSettings": {},
                           "tools": {},
@@ -34728,7 +34810,7 @@
     "/api/v1/assistants/{id}/access": {
       "get": {
         "operationId": "getAssistantsByIdAccess",
-        "summary": "Mitglieder und deren Überschreibungen des Assistant-Zugriffs auflisten",
+        "summary": "Liste der Mitglieder und ihrer Überschreibungen für den Assistant-Zugriff",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "assistants"
@@ -35146,7 +35228,7 @@
     "/api/v1/assistants/{id}/access/{userId}": {
       "put": {
         "operationId": "putAssistantsByIdAccessByUserId",
-        "summary": "Eine Zugriffsüberschreibung für den Member-Assistenten festlegen",
+        "summary": "Eine Zugriffsüberschreibung für Mitglieder-Assistenten festlegen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "assistants"
@@ -35413,7 +35495,7 @@
       },
       "delete": {
         "operationId": "deleteAssistantsByIdAccessByUserId",
-        "summary": "Eine Zugriffsüberschreibung für einen Mitglieds-Assistenten aufheben",
+        "summary": "Eine Zugriffsüberschreibung für einen Mitglied-Assistenten aufheben",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "assistants"
@@ -35650,7 +35732,7 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Filtern nach Quellenstatus.",
+            "description": "Filtern nach dem Status der Quelle.",
             "schema": {
               "type": "string"
             }
@@ -36075,7 +36157,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -36808,7 +36890,7 @@
     "/api/v1/sources/{id}/direct-access": {
       "put": {
         "operationId": "putSourcesByIdDirectAccess",
-        "summary": "Direktzugriff für einen Assistenten auf einer Dateiquelle umschalten",
+        "summary": "Direktzugriff für einen Assistenten auf einer Datei-Quelle umschalten",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "knowledge"
@@ -37076,7 +37158,7 @@
     "/api/v1/knowledge/search": {
       "post": {
         "operationId": "postKnowledgeSearch",
-        "summary": "Durchsuchen Sie das Wissen und erhalten Sie Passagen mit ihren Quellen (optionales assistantId schränkt die Suche auf diesen Assistenten ein).",
+        "summary": "Durchsuchen Sie das Wissen und erhalten Sie Passagen zusammen mit ihren Quellen (das optionale assistantId schränkt die Suche auf diesen Assistenten ein).",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "knowledge"
@@ -37336,7 +37418,7 @@
             }
           },
           "429": {
-            "description": "Das Limit für die Suchrate in der Wissensdatenbank wurde überschritten",
+            "description": "Das Ratenlimit für die Wissenssuche wurde überschritten",
             "content": {
               "application/json": {
                 "schema": {
@@ -37414,7 +37496,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -38065,7 +38147,7 @@
     "/api/v1/knowledge/faqs/export": {
       "get": {
         "operationId": "getKnowledgeFaqsExport",
-        "summary": "CSV-Export der organisationsweiten FAQ",
+        "summary": "Organisationsweiter CSV-Export der FAQ",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "knowledge"
@@ -38591,7 +38673,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -40139,7 +40221,7 @@
       },
       "delete": {
         "operationId": "deleteProjectsById",
-        "summary": "Ein Projekt löschen (Entscheidungen wirken sich kaskadierend aus, Teammitglieder werden abgetrennt; stattdessen archivieren, um den Datensatz zu erhalten)",
+        "summary": "Ein Projekt löschen (Entscheidungen werden kaskadiert, Teammitglieder werden abgetrennt; stattdessen archivieren, um den Datensatz zu erhalten)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "projects"
@@ -40349,7 +40431,7 @@
     "/api/v1/projects/{id}/document": {
       "put": {
         "operationId": "putProjectsByIdDocument",
-        "summary": "Das Projektspeicher-Dokument ersetzen (der vorherige Text wird im Verlauf aufbewahrt)",
+        "summary": "Das Speicher-Dokument des Projekts ersetzen (der vorherige Text wird im Verlauf aufbewahrt)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "projects"
@@ -40645,10 +40727,10 @@
                 "properties": {
                   "body": {
                     "type": "string",
-                    "description": "Das gesamte Dokument; der vorherige Text wird im Verlauf aufbewahrt"
+                    "description": "Das gesamte Dokument; der vorherige Text wird im Verlauf aufbewahrt."
                   },
                   "note": {
-                    "description": "Warum es geändert wurde, wird im Verlauf angezeigt",
+                    "description": "Warum es geändert wurde – im Verlauf angezeigt",
                     "type": "string",
                     "maxLength": 300
                   }
@@ -40665,7 +40747,7 @@
     "/api/v1/projects/{id}/milestones": {
       "get": {
         "operationId": "getProjectsByIdMilestones",
-        "summary": "Meilensteine eines Projekts, nach ältestem Datum zuerst",
+        "summary": "Die Meilensteine eines Projekts, zuerst das älteste Datum",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "projects"
@@ -41196,7 +41278,7 @@
     "/api/v1/tasks": {
       "get": {
         "operationId": "getTasks",
-        "summary": "Aufgaben in den Projekten, die das zum Schlüssel gehörende Mitglied lesen kann, gefiltert und nach Cursor paginiert",
+        "summary": "Aufgaben in den Projekten, die das zum Schlüssel gehörende Mitglied lesen kann, nach Cursor gefiltert und paginiert",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "tasks"
@@ -41206,7 +41288,7 @@
             "name": "projectId",
             "in": "query",
             "required": false,
-            "description": "Aufgaben eines Projekts; für jedes Projekt, das das Mitglied lesen kann, auslassen.",
+            "description": "Aufgaben eines einzelnen Projekts; entfällt für alle Projekte, die das Mitglied lesen kann.",
             "schema": {
               "type": "string"
             }
@@ -41728,7 +41810,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -43951,7 +44033,7 @@
       },
       "patch": {
         "operationId": "patchTasksById",
-        "summary": "Eine Aufgabe ändern: Felder, Labels, Blocker, Reihenfolge oder sie in ein anderes Projekt verschieben",
+        "summary": "Eine Aufgabe ändern: Felder, Labels, Blocker, Reihenfolge oder in ein anderes Projekt verschieben",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "tasks"
@@ -44791,7 +44873,7 @@
     "/api/v1/tasks/{id}/comments": {
       "get": {
         "operationId": "getTasksByIdComments",
-        "summary": "Kommentare zu einer Aufgabe, zuerst die ältesten, mit ihren Reaktionen",
+        "summary": "Die Kommentare einer Aufgabe, zuerst die ältesten, zusammen mit ihren Reaktionen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "tasks"
@@ -45633,7 +45715,7 @@
       },
       "post": {
         "operationId": "postTaskLabels",
-        "summary": "Aufgaben-Label erstellen",
+        "summary": "Ein Aufgaben-Label erstellen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "tasks"
@@ -46660,7 +46742,7 @@
       "post": {
         "operationId": "postAssistantsByIdPublish",
         "summary": "Einen neuen Snapshot veröffentlichen (Admin+)",
-        "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „publish“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
+        "description": "Erfordert einen Organization-API-Schlüssel mit der Berechtigung „publish“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
         "tags": [
           "publish"
         ],
@@ -46677,7 +46759,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -47174,7 +47256,7 @@
       "post": {
         "operationId": "postAssistantsByIdRepublish",
         "summary": "Eine frühere Veröffentlichung erneut aktivieren (Admin+)",
-        "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „publish“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
+        "description": "Erfordert einen Organization-API-Schlüssel mit der Berechtigung „publish“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
         "tags": [
           "publish"
         ],
@@ -47191,7 +47273,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -47508,7 +47590,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Elemente pro Seite; Standardwert ist 50, der Wert wird auf 1–100 begrenzt.",
+            "description": "Elemente pro Seite; Standardwert ist 50 und der Bereich ist auf 1–100 begrenzt.",
             "schema": {
               "type": "integer"
             }
@@ -51529,7 +51611,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Elemente pro Seite; Standardwert ist 50, der Wert wird auf 1–100 begrenzt.",
+            "description": "Elemente pro Seite; Standardwert ist 50 und der Bereich ist auf 1–100 begrenzt.",
             "schema": {
               "type": "integer"
             }
@@ -53952,7 +54034,7 @@
     "/api/v1/memories/subjects": {
       "get": {
         "operationId": "getMemoriesSubjects",
-        "summary": "Liste der Personen, die Erinnerungen haben",
+        "summary": "Subjekte auflisten, die Erinnerungen speichern",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "memories"
@@ -53962,7 +54044,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Elemente pro Seite; Standardwert ist 50, der Wert wird auf 1–100 begrenzt.",
+            "description": "Elemente pro Seite; Standardwert ist 50 und der Bereich ist auf 1–100 begrenzt.",
             "schema": {
               "type": "integer"
             }
@@ -54198,7 +54280,7 @@
     "/api/v1/memories/subjects/{subjectId}": {
       "get": {
         "operationId": "getMemoriesSubjectsBySubjectId",
-        "summary": "Die Erinnerungen einer Person auflisten",
+        "summary": "Erinnerungen eines bestimmten Subjekts auflisten",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "memories"
@@ -54429,7 +54511,7 @@
       },
       "delete": {
         "operationId": "deleteMemoriesSubjectsBySubjectId",
-        "summary": "Alle Erinnerungen für eine Person löschen",
+        "summary": "Alle Erinnerungen für ein Subjekt löschen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "memories"
@@ -55377,7 +55459,7 @@
     "/api/v1/sso/identity/validate": {
       "post": {
         "operationId": "postSsoIdentityValidate",
-        "summary": "Überprüfen Sie die gespeicherte SSO-Verbindung",
+        "summary": "Die gespeicherte SSO-Verbindung validieren",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "sso"
@@ -56682,7 +56764,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -57524,7 +57606,7 @@
                     }
                   },
                   "grants": {
-                    "description": "Zu gewährende Domains. Erfordert einen Aufrufer auf Admin-Ebene; weglassen, wenn keine vorhanden sind.",
+                    "description": "Zu erteilende Domains. Erfordert einen Aufrufer auf Admin-Ebene; weglassen, wenn keine vorhanden sind.",
                     "maxItems": 5,
                     "type": "array",
                     "items": {
@@ -57592,7 +57674,7 @@
     "/api/v1/teammates/{id}": {
       "get": {
         "operationId": "getTeammatesById",
-        "summary": "Ein KI-Teammate",
+        "summary": "Ein KI-Teammitglied",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "teammates"
@@ -60889,7 +60971,7 @@
       },
       "put": {
         "operationId": "putTeammatesByIdGrants",
-        "summary": "Die einem Teammate zugewiesenen Domains (sowie dessen Limit/Bypass) ersetzen",
+        "summary": "Ersetzen Sie die einem Teammate gewährten Domains (sowie dessen Ceiling/Bypass)",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "teammates"
@@ -61198,7 +61280,7 @@
     "/api/v1/teammates/{id}/runtime": {
       "get": {
         "operationId": "getTeammatesByIdRuntime",
-        "summary": "Lesen Sie die Ausführungsberechtigungen eines Teammates und die verfügbaren Harnesses.",
+        "summary": "Lesen Sie die Ausführungsberechtigungen eines Teammates sowie die verfügbaren Harnesses.",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "teammates"
@@ -62105,7 +62187,7 @@
     "/api/v1/teammates/{id}/ag-ui": {
       "post": {
         "operationId": "postTeammatesByIdAgUi",
-        "summary": "Führen Sie einen persistenten Teammate-Turn über die AG-UI aus; der Server ist Eigentümer der Tools und des Verlaufs.",
+        "summary": "Führen Sie einen persistenten Teammate-Turn über die AG-UI aus; der Server besitzt die Tools und den Verlauf.",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "teammates"
@@ -62288,7 +62370,7 @@
             }
           },
           "429": {
-            "description": "Das Ratenlimit für assistant-ask wurde überschritten.",
+            "description": "Das Ratenlimit für assistant-ask wurde überschritten",
             "content": {
               "application/json": {
                 "schema": {
@@ -62318,7 +62400,7 @@
             },
             "headers": {
               "Retry-After": {
-                "description": "Sekunden, bis eine weitere „assistant-ask“-Anfrage zulässig ist.",
+                "description": "Sekunden, bis eine weitere Anfrage vom Typ „assistant-ask“ zulässig ist.",
                 "schema": {
                   "type": "integer"
                 }
@@ -63041,10 +63123,10 @@
                 "properties": {
                   "body": {
                     "type": "string",
-                    "description": "Das gesamte Dokument; der vorherige Text wird im Verlauf aufbewahrt"
+                    "description": "Das gesamte Dokument; der vorherige Text wird im Verlauf aufbewahrt."
                   },
                   "note": {
-                    "description": "Warum es geändert wurde, wird im Verlauf angezeigt",
+                    "description": "Warum es geändert wurde – im Verlauf angezeigt",
                     "type": "string",
                     "maxLength": 300
                   }
@@ -63352,7 +63434,7 @@
       },
       "post": {
         "operationId": "postTeammatesByIdRoutines",
-        "summary": "Fügen Sie eine Routine hinzu (maximal 5 pro Teammate)",
+        "summary": "Eine Routine hinzufügen (max. 5 pro Teammate)",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“. Geben Sie einen Idempotency-Key an, wenn Sie dieselbe Anfrage erneut versuchen.",
         "tags": [
           "teammates"
@@ -63370,7 +63452,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "Verwenden Sie denselben Wert nur dann erneut, wenn Sie dieselbe logische Operation wiederholen.",
+            "description": "Verwenden Sie denselben Wert nur, wenn Sie dieselbe logische Operation erneut versuchen.",
             "schema": {
               "type": "string"
             }
@@ -63776,7 +63858,7 @@
     "/api/v1/routines/{id}": {
       "patch": {
         "operationId": "patchRoutinesById",
-        "summary": "Ändern Sie die Anweisung, die Häufigkeit, die Uhrzeit oder das Aktivierungs-Flag einer Routine.",
+        "summary": "Ändern Sie die Anweisung, die Häufigkeit, die Uhrzeit oder das Aktivierungs-Flag einer Routine",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "teammates"
@@ -68763,7 +68845,7 @@
     "/api/v1/help-desks/{id}": {
       "get": {
         "operationId": "getHelpDesksById",
-        "summary": "Ein Helpdesk mit geordneten Kanälen",
+        "summary": "Ein Help Desk mit geordneten Kanälen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "help-desks"
@@ -71684,7 +71766,7 @@
     "/api/v1/help-desks/{id}/channels/reorder": {
       "post": {
         "operationId": "postHelpDesksByIdChannelsReorder",
-        "summary": "Eskalationskanäle neu anordnen",
+        "summary": "Reihenfolge der Eskalationskanäle ändern",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "help-desks"
@@ -74151,7 +74233,7 @@
     "/api/v1/business-hours/{id}": {
       "patch": {
         "operationId": "patchBusinessHoursById",
-        "summary": "Einen Zeitplan für Geschäftszeiten aktualisieren",
+        "summary": "Einen Geschäftszeitenplan aktualisieren",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "business-hours"
@@ -76777,7 +76859,7 @@
     "/api/v1/webhooks/{id}/deliveries": {
       "get": {
         "operationId": "getWebhooksByIdDeliveries",
-        "summary": "Die letzten 100 Webhook-Übermittlungen auflisten",
+        "summary": "Die letzten 100 Webhook-Zustellungen auflisten",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "webhooks"
@@ -78807,7 +78889,7 @@
       },
       "post": {
         "operationId": "postSkills",
-        "summary": "Eine Skill erstellen",
+        "summary": "Eine Kompetenz erstellen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "skills"
@@ -79578,7 +79660,7 @@
     "/api/v1/assistants/{id}/skills": {
       "get": {
         "operationId": "getAssistantsByIdSkills",
-        "summary": "Die einem Assistenten zugeordneten Skills auflisten",
+        "summary": "Liste der einem Assistenten zugeordneten Skills",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "skills"
@@ -79810,7 +79892,7 @@
       },
       "patch": {
         "operationId": "patchAssistantsByIdSkills",
-        "summary": "Die einem Assistenten zugeordneten Skills ersetzen",
+        "summary": "Die einem Assistant zugewiesenen Skills ersetzen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "skills"
@@ -80096,7 +80178,7 @@
     "/api/v1/assistants/{id}/goals": {
       "get": {
         "operationId": "getAssistantsByIdGoals",
-        "summary": "Die laufenden Ziele eines Assistants auflisten",
+        "summary": "Die laufenden Ziele eines Assistenten auflisten",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "goals"
@@ -80394,7 +80476,7 @@
       },
       "post": {
         "operationId": "postAssistantsByIdGoals",
-        "summary": "Ein fortlaufendes Ziel erstellen",
+        "summary": "Ein dauerhaftes Ziel erstellen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "goals"
@@ -81121,7 +81203,7 @@
       },
       "delete": {
         "operationId": "deleteAssistantsByIdGoalsByGoalId",
-        "summary": "Ein fortlaufendes Ziel löschen",
+        "summary": "Ein dauerhaftes Ziel löschen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "goals"
@@ -81339,7 +81421,7 @@
     "/api/v1/alerts": {
       "get": {
         "operationId": "getAlerts",
-        "summary": "Betriebliche Warnungen auflisten",
+        "summary": "Betriebsrelevante Warnungen auflisten",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "alerts"
@@ -81627,7 +81709,7 @@
     "/api/v1/alerts/{id}/resolve": {
       "post": {
         "operationId": "postAlertsByIdResolve",
-        "summary": "Einen operativen Alert lösen",
+        "summary": "Einen operativen Alert auflösen",
         "description": "Erfordert einen API-Schlüssel der Organisation mit der Berechtigung „edit“.",
         "tags": [
           "alerts"
@@ -81981,6 +82063,63 @@
                         }
                       ]
                     },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
+                      ]
+                    },
                     "traceRetentionDays": {
                       "oneOf": [
                         {
@@ -82227,6 +82366,63 @@
                         {
                           "type": "string"
                         }
+                      ]
+                    },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
                       ]
                     },
                     "traceRetentionDays": {
@@ -82489,6 +82685,54 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "branding": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "wideLogoPath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "socialImagePath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "fallback": {
+                        "type": "string",
+                        "enum": [
+                          "initial",
+                          "avatar"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "traceRetentionDays": {
                     "anyOf": [
@@ -83728,7 +83972,7 @@
       },
       "put": {
         "operationId": "putMembersByUserIdAssistants",
-        "summary": "Beschränken Sie ein Mitglied auf ausgewählte Assistenten, oder gewähren Sie ihm erneut Zugriff auf alle – jeweils mit der Rolle der betreffenden Zeile; ersetzt jede Zeile.",
+        "summary": "Beschränken Sie ein Mitglied auf ausgewählte Assistenten, oder gewähren Sie ihm erneut alle – jeweils mit der Rolle der betreffenden Zeile; ersetzt jede Zeile.",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "members"
@@ -84726,7 +84970,7 @@
     "/api/v1/roles/{roleId}": {
       "get": {
         "operationId": "getRolesByRoleId",
-        "summary": "Eine Rolle, mit der Angabe, ob eine vordefinierte Rolle bearbeitet wurde",
+        "summary": "Eine Rolle, mit der Angabe, ob eine integrierte Rolle bearbeitet wurde",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "roles"
@@ -85597,7 +85841,7 @@
     "/api/v1/roles/{roleId}/reset": {
       "post": {
         "operationId": "postRolesByRoleIdReset",
-        "summary": "Setzen Sie eine vordefinierte Rolle auf ihre Standard-Berechtigungen zurück.",
+        "summary": "Eine vordefinierte Rolle auf ihre Standard-Berechtigungen zurücksetzen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "roles"
@@ -85929,7 +86173,7 @@
     "/api/v1/roles/defaults": {
       "put": {
         "operationId": "putRolesDefaults",
-        "summary": "Wählen Sie die Rolle aus, mit der neue Einladungen und neue Zuweisungen von Assistenten beginnen.",
+        "summary": "Wählen Sie die Rolle aus, mit der neue Einladungen und neue Zuweisungen von Assistenten beginnen",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "roles"
@@ -86357,6 +86601,9 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -86630,6 +86877,9 @@
                       "type": "string"
                     },
                     "createdAt": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
                       "type": "string"
                     }
                   },
@@ -87073,7 +87323,7 @@
       "get": {
         "operationId": "getApiKeys",
         "summary": "API-Schlüssel der Organisation auflisten",
-        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageApiKeys“.",
+        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung manageApiKeys.",
         "tags": [
           "api-keys"
         ],
@@ -87384,7 +87634,7 @@
       "post": {
         "operationId": "postApiKeys",
         "summary": "Einen API-Schlüssel erstellen; das Secret wird einmalig zurückgegeben",
-        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageApiKeys“.",
+        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung manageApiKeys.",
         "tags": [
           "api-keys"
         ],
@@ -87730,7 +87980,7 @@
       "delete": {
         "operationId": "deleteApiKeysById",
         "summary": "Einen API-Schlüssel widerrufen",
-        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageApiKeys“.",
+        "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung manageApiKeys.",
         "tags": [
           "api-keys"
         ],
@@ -89872,7 +90122,7 @@
     "/api/v1/providers": {
       "get": {
         "operationId": "getProviders",
-        "summary": "Liste der Verbindungen zu Modellanbietern (sicher für Geheimnisse)",
+        "summary": "Liste der Verbindungen zu Modellanbietern (geheimnisgeschützt)",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "providers"
@@ -91690,7 +91940,7 @@
     "/api/v1/providers/federated": {
       "post": {
         "operationId": "postProvidersFederated",
-        "summary": "Eine Verbindung zu einem föderierten Cloud-Provider erstellen",
+        "summary": "Erstellen Sie eine Provider-Verbindung für eine föderierte Cloud",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "providers"
@@ -92742,6 +92992,86 @@
                               },
                               {
                                 "type": "string",
+                                "const": "sharepoint"
+                              },
+                              {
+                                "type": "string",
+                                "const": "confluence"
+                              },
+                              {
+                                "type": "string",
+                                "const": "notion"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zendesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "microsoft_teams"
+                              },
+                              {
+                                "type": "string",
+                                "const": "box"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dropbox"
+                              },
+                              {
+                                "type": "string",
+                                "const": "jira"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dynamics365"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshservice"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_successfactors"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_s4hana"
+                              },
+                              {
+                                "type": "string",
+                                "const": "hubspot"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "intercom"
+                              },
+                              {
+                                "type": "string",
+                                "const": "topdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zoho_desk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "github"
+                              },
+                              {
+                                "type": "string",
+                                "const": "gitlab"
+                              },
+                              {
+                                "type": "string",
+                                "const": "guru"
+                              },
+                              {
+                                "type": "string",
                                 "const": "microsoft_mail"
                               }
                             ]
@@ -93377,6 +93707,86 @@
                         },
                         {
                           "type": "string",
+                          "const": "sharepoint"
+                        },
+                        {
+                          "type": "string",
+                          "const": "confluence"
+                        },
+                        {
+                          "type": "string",
+                          "const": "notion"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zendesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "microsoft_teams"
+                        },
+                        {
+                          "type": "string",
+                          "const": "box"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dropbox"
+                        },
+                        {
+                          "type": "string",
+                          "const": "jira"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dynamics365"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshservice"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_successfactors"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_s4hana"
+                        },
+                        {
+                          "type": "string",
+                          "const": "hubspot"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "intercom"
+                        },
+                        {
+                          "type": "string",
+                          "const": "topdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zoho_desk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "github"
+                        },
+                        {
+                          "type": "string",
+                          "const": "gitlab"
+                        },
+                        {
+                          "type": "string",
+                          "const": "guru"
+                        },
+                        {
+                          "type": "string",
                           "const": "microsoft_mail"
                         }
                       ]
@@ -93620,7 +94030,7 @@
     "/api/v1/reviews": {
       "get": {
         "operationId": "getReviews",
-        "summary": "Anfragen zur menschlichen Überprüfung, zuerst die neuesten (Filtern nach Status, Konversation oder Assistent)",
+        "summary": "Anfragen zur manuellen Überprüfung, zuerst die neuesten (Filtern nach Status, Konversation oder Assistent)",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "reviews"
@@ -93630,7 +94040,7 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Filtern nach Prüfstatus.",
+            "description": "Filtern nach Überprüfungsstatus.",
             "schema": {
               "type": "string"
             }
@@ -93639,7 +94049,7 @@
             "name": "conversationId",
             "in": "query",
             "required": false,
-            "description": "Nach Konversation filtern.",
+            "description": "Filtern nach Konversation.",
             "schema": {
               "type": "string"
             }
@@ -94057,7 +94467,7 @@
     "/api/v1/reviews/{id}": {
       "get": {
         "operationId": "getReviewsById",
-        "summary": "Eine Anfrage für eine manuelle Überprüfung",
+        "summary": "Eine Anfrage zur manuellen Überprüfung",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "reviews"
@@ -94484,7 +94894,7 @@
     "/api/v1/reviews/{id}/decide": {
       "post": {
         "operationId": "postReviewsByIdDecide",
-        "summary": "Genehmigen oder ablehnen Sie eine manuelle Überprüfung (durch eine verantwortliche Person oder mit einem Owner-/Admin-Schlüssel); die erste Entscheidung zählt.",
+        "summary": "Genehmigen oder ablehnen Sie eine manuelle Überprüfung (durch eine zugewiesene Person oder einen Owner-/Admin-Schlüssel); die erste Entscheidung zählt.",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „member“.",
         "tags": [
           "reviews"
@@ -94943,7 +95353,7 @@
     "/api/v1/usage/meters": {
       "get": {
         "operationId": "getUsageMeters",
-        "summary": "Die Zähler des Plans: Obergrenze, verbrauchte Credits und Fenster pro Ressource (eine nicht gemessene Bereitstellung gibt dies an)",
+        "summary": "Die Zähler des Plans: Obergrenze, verbrauchte Credits und Fenster pro Ressource (eine nicht gemessene Bereitstellung weist darauf hin)",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "usage"
@@ -95253,7 +95663,7 @@
     "/api/v1/usage/spenders": {
       "get": {
         "operationId": "getUsageSpenders",
-        "summary": "Wer die Credits eines Fensters verbraucht hat, gruppiert nach Dimension (ein Turn benennt zwei, daher addieren sich die Dimensionen nicht)",
+        "summary": "Wer die Credits eines Fensters verbraucht hat, gruppiert nach Dimension (ein Turn benennt zwei, daher addieren sich die Dimensionen nicht).",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "usage"
@@ -95563,7 +95973,7 @@
     "/api/v1/audit-log": {
       "get": {
         "operationId": "getAuditLog",
-        "summary": "Das Audit-Protokoll der Organisation, zuerst die neuesten Einträge: Wer hat was geändert – über die Konsole, die API, die CLI, den MCP-Server oder ein Teammitglied?",
+        "summary": "Das Audit-Log der Organisation, zuerst die neuesten Einträge: Wer hat was geändert – über die Konsole, die API, die CLI, den MCP-Server oder ein Teammitglied?",
         "description": "Erfordert einen Organisations-API-Schlüssel mit der Berechtigung „manageMembers“.",
         "tags": [
           "audit-log"
@@ -95627,7 +96037,7 @@
             "name": "before",
             "in": "query",
             "required": false,
-            "description": "Neueste zuerst: der createdAt-Wert des letzten Eintrags, den Sie haben, um weiter zurück zu lesen.",
+            "description": "Zuerst die neuesten: der createdAt-Wert des letzten Eintrags, den Sie speichern, um weiter zurück zu lesen.",
             "schema": {
               "type": "string"
             }
@@ -95645,7 +96055,7 @@
             "name": "after",
             "in": "query",
             "required": false,
-            "description": "Älteste zuerst: der createdAt-Wert des letzten Eintrags, den Sie halten.",
+            "description": "Älteste zuerst: der createdAt-Wert des letzten Eintrags, den Sie speichern.",
             "schema": {
               "type": "string"
             }

@@ -8,5 +8,8 @@ export default async function InsightsCostsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return <CostDashboard {...await loadDashboardPage(searchParams)} />;
+  const props = await loadDashboardPage(searchParams);
+  // Without `insights:view` the console gate shows the permission page.
+  if (!props) return null;
+  return <CostDashboard {...props} />;
 }

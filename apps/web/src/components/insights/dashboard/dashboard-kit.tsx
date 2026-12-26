@@ -153,6 +153,7 @@ export function DashboardFrame({
   setFilter,
   refreshing,
   unavailable,
+  limited = false,
   assistants,
   exportRows,
   children,
@@ -163,6 +164,8 @@ export function DashboardFrame({
   setFilter: (filter: UsageDashboardFilter) => void;
   refreshing: boolean;
   unavailable: boolean;
+  /** The Member reaches only some Assistants, so the numbers are theirs alone. */
+  limited?: boolean;
   assistants: AssistantOption[];
   exportRows: () => Array<Record<string, string | number>>;
   children: ReactNode;
@@ -218,7 +221,7 @@ export function DashboardFrame({
               onChange={(assistantId) => setFilter({ ...filter, assistantId })}
             />
           )}
-          <Button variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3" onClick={exportCsv}>
+          <Button size="sm" variant="outline" aria-label="Export CSV" onClick={exportCsv}>
             <Download className="size-4" /> <span className="hidden lg:inline">Export CSV</span>
           </Button>
         </div>
@@ -235,6 +238,13 @@ export function DashboardFrame({
             The dashboards aren&apos;t ready yet. Try again in a few minutes.
           </span>
         </div>
+      )}
+
+      {limited && (
+        <p className="mx-4 mb-4 text-sm text-muted-foreground sm:mx-6">
+          These numbers cover the Assistants you have access to. Usage that belongs to no
+          Assistant is not included.
+        </p>
       )}
 
       <SlidingPanel activeKey={filter.surface} direction={slideDirection} sizing="flow" panelClassName="space-y-4 px-4 pt-5 pb-8 sm:px-6">{children}</SlidingPanel>

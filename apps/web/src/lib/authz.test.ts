@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { Session } from "@/lib/auth";
 
 /**
@@ -127,6 +128,18 @@ describe("requireMember", () => {
     await expect(requireMember("assistants:publish")).resolves.toBeTruthy();
     await expect(requireMember("members:manage")).rejects.toThrow("Your role does not allow this (Manage Members)");
     await expect(requireMember("flows:edit")).rejects.toThrow(/Create and edit Flows/);
+  });
+
+  it("tells the Member which Capability refused them, in a production build too", async () => {
+    getSessionMock.mockResolvedValue(session("viewer", true, []));
+    const thrown = await requireMember("members:manage").catch((error: unknown) => error);
+    // All a production browser holds: the framework's sentence and the digest.
+    const received = Object.assign(new Error("The specific message is omitted in production builds"), {
+      digest: (thrown as { digest?: string }).digest,
+    });
+    expect(actionErrorMessage(received, "Could not update the role")).toBe(
+      "Your role does not allow this (Manage Members)",
+    );
   });
 
   it("lets any Member through for their own things", async () => {

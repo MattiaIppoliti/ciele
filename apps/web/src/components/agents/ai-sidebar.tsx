@@ -3,9 +3,11 @@
 
 import { Button as CieleButton } from "@agent-hub/ui";
 import { FileText, Folder, FolderOpen, MoreHorizontal } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -150,37 +152,47 @@ function ResourceRow({
   const folder = row.item.kind === "folder";
   const menu = renderMenu?.(row.item, { close: () => onMenuOpenChange(false) });
 
-  const content = (
-    <motion.div
-      ref={setRef}
-      layout="position"
-      transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
-      role="treeitem"
-      aria-level={row.depth + 1}
-      aria-selected={folder ? undefined : active}
-      aria-expanded={folder ? expanded : undefined}
-      aria-disabled={row.item.disabled || undefined}
-      tabIndex={focused ? 0 : -1}
-      data-menu-open={menuOpen || undefined}
-      onFocus={onFocus}
-      onKeyDown={onKeyDown}
-      onClick={(event) => {
-        if (event.defaultPrevented || row.item.disabled) return;
-        if (folder) onToggle();
-        else onSelect();
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className={cn(
-        "group/resource relative flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl pr-3 text-sm outline-none",
-        "text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        "focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-        "data-[menu-open=true]:bg-muted data-[menu-open=true]:text-foreground",
-        !folder && active && "bg-muted text-foreground",
-        row.item.disabled && "cursor-not-allowed opacity-45",
-      )}
-      style={{ paddingLeft: `${12 + row.depth * 16}px` }}
-    >
+  // What makes a row a tree item: its role, its place in the tree, and the
+  // one tab stop the tree roves between its rows.
+  const treeItem = {
+    role: "treeitem",
+    "aria-level": row.depth + 1,
+    "aria-selected": folder ? undefined : active,
+    "aria-expanded": folder ? expanded : undefined,
+    "aria-disabled": row.item.disabled || undefined,
+    tabIndex: focused ? 0 : -1,
+    onFocus,
+  } as const;
+
+  /**
+   * The row as it is drawn: one set of props for both forms below. On its own
+   * the drawing is the tree item too and shows its own focus. Inside a
+   * wrapper it is only the drawing, and shows the focus of the tree item
+   * around it.
+   */
+  const drawingProps = (focus: string) => ({
+    layout: "position" as const,
+    transition: reduce ? { duration: 0 } : SPRING_LAYOUT,
+    "data-menu-open": menuOpen || undefined,
+    onClick: (event: MouseEvent<HTMLDivElement>) => {
+      if (event.defaultPrevented || row.item.disabled) return;
+      if (folder) onToggle();
+      else onSelect();
+    },
+    onMouseEnter: () => setHovered(true),
+    onMouseLeave: () => setHovered(false),
+    className: cn(
+      "group/resource relative flex min-h-[min(2.25rem,var(--row-chat))] min-w-0 cursor-pointer items-center gap-2.5 rounded-xl pr-3 text-sm outline-none",
+      "text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+      focus,
+      "data-[menu-open=true]:bg-muted data-[menu-open=true]:text-foreground",
+      !folder && active && "bg-muted text-foreground",
+      row.item.disabled && "cursor-not-allowed opacity-45",
+    ),
+    style: { paddingLeft: `${12 + row.depth * 16}px` },
+  });
+  const body = (
+    <>
       <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center">
         {renderIcon?.(row.item) ?? defaultIcon(row.item, expanded)}
       </span>
@@ -204,9 +216,52 @@ function ResourceRow({
           </MorphPopoverContent>
         </MorphPopover>
       ) : null}
+    </>
+  );
+
+  const standalone = (
+    <motion.div
+      ref={setRef}
+      {...treeItem}
+      onKeyDown={onKeyDown}
+      {...drawingProps("focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
+    >
+      {body}
     </motion.div>
   );
-  return wrapRow ? wrapRow(row.item, content) : content;
+  if (!wrapRow) return standalone;
+  const drawing = (
+    <motion.div
+      {...drawingProps(
+        "group-focus-visible/treeitem:bg-muted/70 group-focus-visible/treeitem:ring-2 group-focus-visible/treeitem:ring-ring group-focus-visible/treeitem:ring-inset",
+      )}
+    >
+      {body}
+    </motion.div>
+  );
+  const wrapped = wrapRow(row.item, drawing);
+  // A wrapper that hands the row back untouched wrapped nothing.
+  if (wrapped === drawing) return standalone;
+  // A tree may own tree items and groups, nothing else. A wrapper brings its
+  // own controls (a swipe row's actions button, its live region), and placed
+  // around the tree item they were children of the tree that are not tree
+  // items (axe aria-required-children). So the tree item goes around the
+  // wrapper: what the wrapper adds is then part of the item it belongs to.
+  return (
+    <div
+      ref={setRef}
+      {...treeItem}
+      // Named by the row alone, not by the wrapper's buttons as well.
+      aria-label={row.item.label}
+      // A key pressed on one of the wrapper's own controls is that control's.
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget) onKeyDown(event);
+      }}
+      className="group/treeitem min-w-0 rounded-xl outline-none"
+    >
+      {wrapped}
+    </div>
+  );
 }
 
 export function AISidebar({

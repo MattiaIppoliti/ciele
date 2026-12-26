@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import type { OperatorStatus } from "@agent-hub/core";
 import { Button } from "@agent-hub/ui";
 import { RollInText } from "@/components/motion/roll-in-text";
+import {
+  hasNewAssignment,
+  renewOperatorPresence,
+  shouldRefreshSidebar,
+  type SidebarCounts,
+} from "@/lib/operator-presence";
 import { startPolling } from "@/lib/poll-loop";
 import { toast } from "@/lib/toast";
-import {
-  getOperatorStatusAction,
-  renewOperatorPresenceAction,
-  setOperatorStatusAction,
-} from "@/app/(admin)/inbox/operator-actions";
+import { setOperatorStatusAction } from "@/app/(admin)/inbox/operator-actions";
 
 /** Keep the Available lease alive while the authenticated console is open. */
 const PRESENCE_HEARTBEAT_MS = 15_000;
@@ -19,44 +21,60 @@ const PRESENCE_HEARTBEAT_MS = 15_000;
 /**
  * An operator's Available/Away switch in the console shell (#1084). Stored
  * server-side, so it survives a reload; signing out sets Away. Shown only to
- * Members who may answer Visitors. While Available it renews a short lease and refreshes durable assignment
- * notices on any console page.
+ * Members who may answer Visitors. While Available it renews a short lease on
+ * any console page, and refreshes the shell when an assignment notice arrived
+ * or a sidebar badge is no longer the number it shows.
+ *
+ * Nothing here calls a Server Action on its own. The status it opens with is
+ * read by the layout and handed down, and the heartbeat is a request to a
+ * route handler (`lib/operator-presence.ts` says why). The one action left is
+ * the click.
  */
-export function OperatorStatusToggle({ memberId }: { memberId: string }) {
+export function OperatorStatusToggle({
+  memberId,
+  initialStatus,
+  sidebarCounts,
+}: {
+  memberId: string;
+  /** Read with the shell. Null when that read failed: no switch is shown. */
+  initialStatus: OperatorStatus | null;
+  /** The badges the shell rendered with; a new promise after each refresh. */
+  sidebarCounts: Promise<SidebarCounts> | null;
+}) {
   const router = useRouter();
   const seen = useRef(new Set<string>());
-  const [status, setStatus] = useState<OperatorStatus | null>(null);
+  // In a ref, so a refreshed shell does not restart the heartbeat.
+  const shownCounts = useRef(sidebarCounts);
+  useEffect(() => {
+    shownCounts.current = sidebarCounts;
+  }, [sidebarCounts]);
+  const askedCounts = useRef<SidebarCounts | null>(null);
+  const [status, setStatus] = useState<OperatorStatus | null>(initialStatus);
   const [reconnecting, setReconnecting] = useState(false);
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    let cancelled = false;
-    void getOperatorStatusAction()
-      .then((result) => {
-        if (!cancelled && result.ok) setStatus(result.value);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [memberId]);
 
   // Durable assignment notices arrive through the Member notification inbox.
   // This heartbeat never revives an explicit Away status.
   useEffect(() => {
     if (status !== "available") return;
     return startPolling(async (signal) => {
-      const presence = await renewOperatorPresenceAction().catch(() => null);
+      const presence = await renewOperatorPresence(signal);
       if (signal.aborted) return null;
-      if (!presence?.ok) {
+      if (!presence) {
         setReconnecting(true);
         return PRESENCE_HEARTBEAT_MS;
       }
       setReconnecting(false);
-      if (presence.value.status !== "available") { setStatus("away"); return null; }
-      if (presence.value.notificationIds) {
-        if (presence.value.notificationIds.some(id => !seen.current.has(id))) router.refresh();
-        seen.current = new Set(presence.value.notificationIds);
+      if (presence.status !== "available") { setStatus("away"); return null; }
+      const shown = await Promise.resolve(shownCounts.current).catch(() => null);
+      if (signal.aborted) return null;
+      const assigned =
+        presence.notificationIds !== null && hasNewAssignment(seen.current, presence.notificationIds);
+      if (presence.notificationIds) seen.current = new Set(presence.notificationIds);
+      const moved = shouldRefreshSidebar({ shown, asked: askedCounts.current, current: presence.counts });
+      if (assigned || moved) {
+        askedCounts.current = presence.counts;
+        router.refresh();
       }
       return PRESENCE_HEARTBEAT_MS;
     });

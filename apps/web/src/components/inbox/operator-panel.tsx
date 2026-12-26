@@ -6,6 +6,7 @@ import { effectiveOperatorState } from "@agent-hub/core";
 import { Button } from "@agent-hub/ui";
 import { Headphones } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { bottomBarRef } from "@/components/shell/bottom-bar";
 import { RollInText } from "@/components/motion/roll-in-text";
 import {
   readConversationLiveAction,
@@ -16,6 +17,9 @@ import {
 import { startPolling } from "@/lib/poll-loop";
 import { LIVE_POLL_MS } from "@/lib/widget-live";
 import { ReplyBox } from "@/components/inbox/reply-box";
+
+/** A call that never reached the server. Without it the buttons stay disabled. */
+const UNREACHABLE = { ok: false as const, error: "Check your connection, then try again." };
 
 /**
  * Answering a Visitor from the Inbox (#1082): Take over, a reply box while you
@@ -72,7 +76,7 @@ export function OperatorPanel({
 
   async function takeOver() {
     setBusy(true);
-    const result = await takeOverConversationAction(conversationId);
+    const result = await takeOverConversationAction(conversationId).catch(() => UNREACHABLE);
     setBusy(false);
     if (!result.ok) return void toast.error(result.error);
     setOperator(result.value.conversation.operator ?? null);
@@ -81,7 +85,7 @@ export function OperatorPanel({
 
   async function release() {
     setBusy(true);
-    const result = await releaseConversationAction(conversationId);
+    const result = await releaseConversationAction(conversationId).catch(() => UNREACHABLE);
     setBusy(false);
     if (!result.ok) return void toast.error(result.error);
     setOperator(result.value.conversation.operator ?? null);
@@ -90,7 +94,7 @@ export function OperatorPanel({
 
   async function send(text: string): Promise<boolean> {
     setBusy(true);
-    const result = await replyToConversationAction(conversationId, text);
+    const result = await replyToConversationAction(conversationId, text).catch(() => UNREACHABLE);
     setBusy(false);
     if (!result.ok) {
       toast.error(result.error);
@@ -103,7 +107,9 @@ export function OperatorPanel({
   if (!operator) return null;
 
   return (
-    <div className="bg-background sticky bottom-0 space-y-2 border-t px-4 py-3">
+    // A sticky bottom bar: it publishes its height, or the notification banner
+    // sits on Take over and Release.
+    <div ref={bottomBarRef} className="bg-background sticky bottom-0 space-y-2 border-t px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Headphones className="text-muted-foreground size-4" aria-hidden />
         <span className="text-muted-foreground min-w-0 flex-1">

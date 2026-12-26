@@ -2,8 +2,19 @@ import { createHash, randomBytes } from "node:crypto";
 import type { ApplicationCredentials } from "@agent-hub/agent";
 import type { ApplicationProvider } from "@agent-hub/core";
 import { openSecret, sealSecret } from "@agent-hub/core";
+import {
+  APPLICATION_KEY_PROVIDERS,
+  APPLICATION_OAUTH_DESCRIPTORS,
+  applicationOAuthDescriptor,
+  type ApplicationGrant,
+  type ApplicationKeyProvider,
+  type ApplicationOAuthDescriptor,
+  type ApplicationProviderSettings,
+  type DescribedOAuthProvider,
+} from "./application-oauth-providers";
 
-export type ApplicationOAuthProvider = ApplicationProvider;
+/** Every provider with a consent redirect; the others connect with a key. */
+export type ApplicationOAuthProvider = Exclude<ApplicationProvider, ApplicationKeyProvider>;
 
 export const APPLICATION_OAUTH_PROVIDERS: ApplicationOAuthProvider[] = [
   "salesforce",
@@ -12,22 +23,13 @@ export const APPLICATION_OAUTH_PROVIDERS: ApplicationOAuthProvider[] = [
   "onedrive",
   "google_drive",
   "microsoft_mail",
+  ...(Object.keys(APPLICATION_OAUTH_DESCRIPTORS) as DescribedOAuthProvider[]),
 ];
 
 export const APPLICATION_OAUTH_COOKIE = "application_oauth_txn";
 export const APPLICATION_OAUTH_MAX_AGE = 10 * 60;
 
-export interface ApplicationOAuthProviderSettings {
-  /** Human-readable name chosen by the Organization administrator. */
-  connectionName?: string;
-  /** Salesforce production, sandbox, or validated My Domain origin. */
-  loginUrl?: string;
-  /** Instance-specific ServiceNow origin. */
-  baseUrl?: string;
-  /** Customer-owned ServiceNow OAuth registration. */
-  clientId?: string;
-  clientSecret?: string;
-}
+export type ApplicationOAuthProviderSettings = ApplicationProviderSettings;
 
 export interface ApplicationOAuthTransaction {
   nonce: string;
@@ -93,18 +95,19 @@ export function openApplicationOAuthTransaction(
 }
 
 /**
- * The two Entra-backed providers (#841): one app registration, one
- * authorization and token endpoint, one Graph profile call; only the consent
- * differs. Every branch that treats them alike asks this rather than spelling
- * the pair out, so a third Microsoft provider is one edit here.
+ * The two Entra-backed providers without a descriptor (#841): one app
+ * registration, one authorization and token endpoint, one Graph profile call;
+ * only the consent differs. A newer Microsoft provider is a file in
+ * `application-oauth-providers/`, not an entry here.
  */
 export function isMicrosoftProvider(provider: ApplicationOAuthProvider): boolean {
   return provider === "onedrive" || provider === "microsoft_mail";
 }
 
-function providerPrefix(
-  provider: Exclude<ApplicationOAuthProvider, "salesforce" | "servicenow">
-) {
+function providerPrefix(provider: ApplicationOAuthProvider): string | null {
+  const descriptor = applicationOAuthDescriptor(provider);
+  if (descriptor) return descriptor.deploymentClient;
+  if (provider === "salesforce" || provider === "servicenow") return null;
   if (provider === "slack") return "SLACK";
   if (isMicrosoftProvider(provider)) return "MICROSOFT";
   return "GOOGLE";
@@ -114,21 +117,16 @@ function providerClient(transaction: ApplicationOAuthTransaction): {
   clientId: string;
   clientSecret: string;
 } {
-  if (
-    transaction.provider === "salesforce" ||
-    transaction.provider === "servicenow"
-  ) {
+  const prefix = providerPrefix(transaction.provider);
+  if (prefix === null) {
     const clientId = transaction.providerSettings.clientId?.trim() ?? "";
     const clientSecret =
       transaction.providerSettings.clientSecret?.trim() ?? "";
     if (!clientId || !clientSecret) {
-      const label =
-        transaction.provider === "salesforce" ? "Salesforce" : "ServiceNow";
-      throw new Error(`${label} OAuth client details are required`);
+      throw new Error("OAuth client details are required");
     }
     return { clientId, clientSecret };
   }
-  const prefix = providerPrefix(transaction.provider);
   const clientId = process.env[`${prefix}_APPLICATION_CLIENT_ID`] ?? "";
   const clientSecret =
     process.env[`${prefix}_APPLICATION_CLIENT_SECRET`] ?? "";
@@ -139,47 +137,34 @@ function providerClient(transaction: ApplicationOAuthTransaction): {
 }
 
 export type ApplicationOAuthAvailability = Record<
-  ApplicationOAuthProvider,
+  ApplicationProvider,
   { configured: boolean; guidance: string }
 >;
 
+/** Whether this deployment can start each provider's connection. */
 export function applicationOAuthAvailability(): ApplicationOAuthAvailability {
-  const configured = (prefix: string) =>
-    Boolean(
-      process.env[`${prefix}_APPLICATION_CLIENT_ID`] &&
-        process.env[`${prefix}_APPLICATION_CLIENT_SECRET`]
-    );
-  return {
-    salesforce: {
-      configured: true,
-      guidance: "Enter the OAuth registration for your Salesforce Organization.",
-    },
-    servicenow: {
-      configured: true,
-      guidance: "Enter the OAuth registration for your ServiceNow instance.",
-    },
-    slack: {
-      configured: configured("SLACK"),
-      guidance:
-        "Configure SLACK_APPLICATION_CLIENT_ID and SLACK_APPLICATION_CLIENT_SECRET.",
-    },
-    onedrive: {
-      configured: configured("MICROSOFT"),
-      guidance:
-        "Configure MICROSOFT_APPLICATION_CLIENT_ID and MICROSOFT_APPLICATION_CLIENT_SECRET.",
-    },
-    google_drive: {
-      configured: configured("GOOGLE"),
-      guidance:
-        "Configure GOOGLE_APPLICATION_CLIENT_ID and GOOGLE_APPLICATION_CLIENT_SECRET.",
-    },
-    // Same Entra app registration as OneDrive (#841); the consent differs.
-    microsoft_mail: {
-      configured: configured("MICROSOFT"),
-      guidance:
-        "Configure MICROSOFT_APPLICATION_CLIENT_ID and MICROSOFT_APPLICATION_CLIENT_SECRET.",
-    },
-  };
+  const entries = APPLICATION_OAUTH_PROVIDERS.map((provider) => {
+    const prefix = providerPrefix(provider);
+    if (prefix === null) {
+      return [
+        provider,
+        { configured: true, guidance: "Enter your Organization's OAuth registration." },
+      ] as const;
+    }
+    const id = `${prefix}_APPLICATION_CLIENT_ID`;
+    const secret = `${prefix}_APPLICATION_CLIENT_SECRET`;
+    return [
+      provider,
+      {
+        configured: Boolean(process.env[id] && process.env[secret]),
+        guidance: `Configure ${id} and ${secret}.`,
+      },
+    ] as const;
+  });
+  const keys = Object.keys(APPLICATION_KEY_PROVIDERS).map(
+    (provider) => [provider, { configured: true, guidance: "Enter your API key." }] as const
+  );
+  return Object.fromEntries([...entries, ...keys]) as ApplicationOAuthAvailability;
 }
 
 export function newApplicationOAuthTransaction(input: {
@@ -205,6 +190,25 @@ function challenge(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
+/** One field of every descriptor, keyed by provider. */
+function mapDescriptors<T>(
+  read: (descriptor: ApplicationOAuthDescriptor) => T
+): Record<DescribedOAuthProvider, T> {
+  return Object.fromEntries(
+    Object.entries(APPLICATION_OAUTH_DESCRIPTORS).map(([provider, descriptor]) => [
+      provider,
+      read(descriptor),
+    ])
+  ) as Record<DescribedOAuthProvider, T>;
+}
+
+function resolveUrl(
+  url: ApplicationOAuthDescriptor["tokenUrl"],
+  settings: ApplicationProviderSettings
+): string {
+  return typeof url === "function" ? url(settings) : url;
+}
+
 /**
  * Which providers get S256 PKCE, stated once (#801, CYB-15).
  *
@@ -216,10 +220,7 @@ function challenge(verifier: string): string {
  *
  * `unsupported` is an exception that has to be argued for, not a default.
  */
-export const APPLICATION_OAUTH_PKCE: Record<
-  ApplicationOAuthProvider,
-  "s256" | "unsupported"
-> = {
+export const APPLICATION_OAUTH_PKCE = {
   salesforce: "s256",
   // Enforced per OAuth application registry entry. An instance with PKCE off
   // ignores both parameters, so sending them costs nothing and the control
@@ -233,7 +234,8 @@ export const APPLICATION_OAUTH_PKCE: Record<
   onedrive: "s256",
   google_drive: "s256",
   microsoft_mail: "s256",
-};
+  ...mapDescriptors((descriptor) => descriptor.pkce),
+} satisfies Record<ApplicationOAuthProvider, "s256" | "unsupported">;
 
 function trustedProviderOrigin(
   raw: string,
@@ -254,6 +256,10 @@ function trustedProviderOrigin(
 }
 
 function authorizationEndpoint(transaction: ApplicationOAuthTransaction): string {
+  const descriptor = applicationOAuthDescriptor(transaction.provider);
+  if (descriptor) {
+    return resolveUrl(descriptor.authorizationUrl, transaction.providerSettings);
+  }
   if (transaction.provider === "salesforce") {
     const origin = trustedProviderOrigin(
       transaction.providerSettings.loginUrl ?? "https://login.salesforce.com",
@@ -289,6 +295,7 @@ export const APPLICATION_OAUTH_DEFAULT_SCOPES: Record<ApplicationOAuthProvider, 
   microsoft_mail: ["offline_access", "Mail.Send", "User.Read"],
   salesforce: ["api", "refresh_token"],
   servicenow: ["useraccount"],
+  ...mapDescriptors((descriptor) => descriptor.scopes),
 };
 
 /**
@@ -314,12 +321,19 @@ export function invalidApplicationOAuthScope(scopes: readonly string[] | undefin
  * is refused here rather than spliced into the provider's query string.
  */
 export function applicationOAuthScopes(
-  transaction: Pick<ApplicationOAuthTransaction, "provider" | "scopes">
+  transaction: Pick<ApplicationOAuthTransaction, "provider" | "scopes"> &
+    Partial<Pick<ApplicationOAuthTransaction, "providerSettings">>
 ): string[] {
   const invalid = invalidApplicationOAuthScope(transaction.scopes);
   if (invalid !== null) throw new Error(`Invalid OAuth scope "${invalid}"`);
   const extra = (transaction.scopes ?? []).map((scope) => scope.trim()).filter(Boolean);
-  return [...new Set([...APPLICATION_OAUTH_DEFAULT_SCOPES[transaction.provider], ...extra])];
+  const site =
+    applicationOAuthDescriptor(transaction.provider)?.siteScopes?.(
+      transaction.providerSettings ?? {}
+    ) ?? [];
+  return [
+    ...new Set([...APPLICATION_OAUTH_DEFAULT_SCOPES[transaction.provider], ...site, ...extra]),
+  ];
 }
 
 export function applicationAuthorizationUrl(input: {
@@ -336,7 +350,13 @@ export function applicationAuthorizationUrl(input: {
   if (transaction.provider === "slack") {
     url.searchParams.set("scope", requested.join(","));
   } else {
-    url.searchParams.set("scope", requested.join(" "));
+    const descriptor = applicationOAuthDescriptor(transaction.provider);
+    // A provider that takes no scopes (Notion) must not see an empty one.
+    if (requested.length > 0) {
+      url.searchParams.set("scope", requested.join(descriptor?.scopeSeparator ?? " "));
+    }
+    const extra = descriptor?.authorizationParams ?? {};
+    for (const [name, value] of Object.entries(extra)) url.searchParams.set(name, value);
     if (transaction.provider === "google_drive") {
       url.searchParams.set("access_type", "offline");
       url.searchParams.set("prompt", "consent");
@@ -350,13 +370,7 @@ export function applicationAuthorizationUrl(input: {
   return url.toString();
 }
 
-export interface ApplicationOAuthResult {
-  credentials: ApplicationCredentials;
-  name: string;
-  providerAccountId: string | null;
-  scopes: string[];
-  metadata: Record<string, unknown>;
-}
+export type ApplicationOAuthResult = ApplicationGrant;
 
 async function oauthJson(
   url: string,
@@ -372,6 +386,8 @@ async function oauthJson(
 }
 
 function tokenEndpoint(transaction: ApplicationOAuthTransaction): string {
+  const descriptor = applicationOAuthDescriptor(transaction.provider);
+  if (descriptor) return resolveUrl(descriptor.tokenUrl, transaction.providerSettings);
   if (transaction.provider === "salesforce") {
     return `${trustedProviderOrigin(
       transaction.providerSettings.loginUrl ?? "https://login.salesforce.com",
@@ -401,29 +417,39 @@ export async function exchangeApplicationOAuthCode(input: {
   const { transaction, code } = input;
   const fetcher = input.fetcher ?? fetch;
   const { clientId, clientSecret } = providerClient(transaction);
-  const form = new URLSearchParams({
-    client_id: clientId,
-    client_secret: clientSecret,
+  const descriptor = applicationOAuthDescriptor(transaction.provider);
+  const json = descriptor?.tokenRequest?.format === "json";
+  const basic = descriptor?.tokenRequest?.clientAuth === "basic";
+  const fields: Record<string, string> = {
+    ...(basic ? {} : { client_id: clientId, client_secret: clientSecret }),
     code,
     redirect_uri: transaction.redirectUri,
     grant_type: "authorization_code",
-  });
+  };
   if (APPLICATION_OAUTH_PKCE[transaction.provider] === "s256") {
-    form.set("code_verifier", transaction.codeVerifier);
+    fields.code_verifier = transaction.codeVerifier;
   }
   const token = await oauthJson(
     tokenEndpoint(transaction),
     {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form,
+      headers: {
+        "content-type": json ? "application/json" : "application/x-www-form-urlencoded",
+        ...descriptor?.tokenRequest?.headers,
+        ...(basic
+          ? {
+              authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+            }
+          : {}),
+      },
+      body: json ? JSON.stringify(fields) : new URLSearchParams(fields),
       cache: "no-store",
     },
     fetcher
   );
   const accessToken = String(token.access_token ?? "");
   if (!accessToken) throw new Error("OAuth exchange returned no access token");
-  const expiresIn = token.expires_in === undefined ? null : Number(token.expires_in);
+  const expiresIn = token.expires_in == null ? null : Number(token.expires_in);
   const credentials: ApplicationCredentials = {
     accessToken,
     refreshToken: token.refresh_token ? String(token.refresh_token) : undefined,
@@ -433,9 +459,25 @@ export async function exchangeApplicationOAuthCode(input: {
     clientId,
     clientSecret,
   };
-  const scopes = String(token.scope ?? "")
-    .split(/[ ,]/)
-    .filter(Boolean);
+  // HubSpot answers with a `scopes` list instead of the standard string.
+  const scopes = Array.isArray(token.scopes)
+    ? token.scopes.map(String)
+    : String(token.scope ?? "").split(/[ ,]/).filter(Boolean);
+
+  if (descriptor) {
+    const { credentials: extra, ...account } = await descriptor.identify({
+      token,
+      accessToken,
+      settings: transaction.providerSettings,
+      fetcher,
+    });
+    return {
+      ...account,
+      name: transaction.providerSettings.connectionName?.trim() || account.name,
+      credentials: { ...credentials, ...extra },
+      scopes,
+    };
+  }
 
   if (transaction.provider === "salesforce") {
     const instanceUrl = trustedProviderOrigin(

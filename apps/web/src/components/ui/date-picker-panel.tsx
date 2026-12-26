@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 // Adapted from BoardUI's date-picker/shared and date-range-picker components.
 // https://www.boardui.com/components/date-picker
 import { useContext, useState } from "react";
@@ -14,33 +15,30 @@ import {
 } from "@internationalized/date";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@agent-hub/ui";
-import { parseDateChip, validDateDay, type PickerPreset } from "@/lib/date-picker";
+import { validDateDay, type PickerPreset } from "@/lib/date-picker";
 import { cn } from "@/lib/utils";
 
 function dateValue(value: string): CalendarDate | null {
   return validDateDay(value) ? parseDate(value) : null;
 }
-function chipValue(value: string) {
-  return value ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : "";
-}
-
 function DateChip({ value, label, onCommit, onValidityChange }: {
   value: string; label: string; onCommit: (value: string) => void;
   onValidityChange: (invalid: boolean) => void;
 }) {
-  const [text, setText] = useState(chipValue(value));
-  const invalid = text !== "" && !parseDateChip(text);
+  const dates = useDates();
+  const [text, setText] = useState(dates.toInput(value));
+  const invalid = text !== "" && !dates.parseInput(text);
   const commit = () => {
-    const parsed = parseDateChip(text);
+    const parsed = dates.parseInput(text);
     onValidityChange(!parsed);
     if (parsed) onCommit(parsed);
   };
   return <input type="text" inputMode="numeric" aria-label={label} aria-invalid={invalid || undefined}
-    placeholder="DD/MM/YYYY" value={text} className="date-picker-chip"
-    onChange={event => { setText(event.target.value); onValidityChange(!parseDateChip(event.target.value)); }}
+    placeholder={dates.inputPattern} value={text} className="date-picker-chip"
+    onChange={event => { setText(event.target.value); onValidityChange(!dates.parseInput(event.target.value)); }}
     onBlur={commit} onKeyDown={event => {
       if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); commit(); }
-      if (event.key === "Escape") { event.stopPropagation(); setText(chipValue(value)); onValidityChange(false); }
+      if (event.key === "Escape") { event.stopPropagation(); setText(dates.toInput(value)); onValidityChange(false); }
     }} />;
 }
 
@@ -106,6 +104,7 @@ export default function DatePickerPanel({ mode, from, to, label, allowClear, pre
   allowClear?: boolean; presets?: PickerPreset[];
   onCancel: () => void; onApply: (from: string, to: string) => void;
 }) {
+  const dates = useDates();
   const start = dateValue(from), end = dateValue(to);
   const [single, setSingle] = useState(start);
   const [range, setRange] = useState(start && end && start.compare(end) <= 0 ? { start, end } : null);
@@ -163,8 +162,8 @@ export default function DatePickerPanel({ mode, from, to, label, allowClear, pre
           setRevision(old => old + 1);
         }}>Clear</Button>}
       </div>
-      {invalidDates && <p role="alert" className="w-full text-xs text-destructive">Enter a valid date as DD/MM/YYYY.</p>}
-      <div className="ml-auto flex gap-2"><Button variant="secondary" size="sm" onClick={onCancel}>Cancel</Button>
+      {invalidDates && <p role="alert" className="w-full text-xs text-destructive">Enter a valid date as {dates.inputPattern}.</p>}
+      <div className="ml-auto flex gap-2"><Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
         <Button size="sm" disabled={!canApply} onClick={() => onApply(a, mode === "range" ? b : "")}>Apply</Button></div>
     </div>
   </div>;

@@ -200,6 +200,7 @@ export type {
 
 // The one email transport (also used internally by deferred effects).
 export { sendEmail } from "./email";
+export { brandMemberEmail, renderBrandedEmail } from "./email-layout";
 export type { EmailMessage, EmailDelivery, EmailTransport } from "./email";
 
 // Builder "Test request": run an api_request config with sample values.

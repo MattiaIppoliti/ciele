@@ -1,13 +1,15 @@
 "use client";
 
+import type { OperatorStatus } from "@agent-hub/core";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { OperatorStatusToggle } from "@/components/shell/operator-status";
+import type { SidebarCounts } from "@/lib/operator-presence";
 import { prefetchFind } from "@/lib/find-client";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useSyncExternalStore } from "react";
+import { PanelLeftOpen, Search } from "lucide-react";
 import { Badge } from "@agent-hub/ui";
 import { Button as CieleButton, Hint } from "@agent-hub/ui";
-import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { NavIcon } from "@/components/ui/nav-icon";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,9 +25,8 @@ import { PortalSlot, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { DEFAULT_WIDTH, isRailWidth } from "@/components/shell/sidebar-drag";
 import { breadcrumbTrail, documentTitle } from "@/components/shell/breadcrumb-trail";
 import { assistantIdFromPath } from "@/components/shell/nav";
-import { useUnderlyingPathname } from "@/components/shell/use-underlying-pathname";
 import { useTopBarContent } from "@/components/shell/top-bar-slots";
-import { settingsTabLabel } from "@/components/settings/settings-nav";
+import { isSettingsPath } from "@/components/settings/settings-nav";
 import { usePathname } from "next/navigation";
 
 const subscribeNoop = () => () => {};
@@ -41,8 +42,20 @@ function useIsLocalhost(): boolean {
 }
 
 /** Global top bar: scope switcher on the left, page title centered. */
-export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?: string | null }) {
-  const [toggleHovered, setToggleHovered] = useState(false);
+export function TopBar({
+  demo,
+  operatorId = null,
+  operatorStatus = null,
+  sidebarCounts = null,
+}: {
+  demo: boolean;
+  /** The signed-in Member, when their Role lets them answer Visitors. */
+  operatorId?: string | null;
+  /** Their Available/Away status as the layout read it, null when it could not. */
+  operatorStatus?: OperatorStatus | null;
+  /** What the sidebar shows, for the operator heartbeat to compare with. */
+  sidebarCounts?: Promise<SidebarCounts> | null;
+}) {
   const {
     sidebarDocked,
     setSidebarDocked,
@@ -52,27 +65,19 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
     setNavDrawerOpen,
     openFind,
   } = useShell();
-  // The page under an open Settings dialog: the bar belongs to it, not to the
-  // dialog, the same way the sidebar keeps it lit.
-  const underlying = useUnderlyingPathname();
   const pathname = usePathname();
   const { title, actions, form, crumbLabel } = useTopBarContent();
-  const trail = breadcrumbTrail(underlying, crumbLabel);
+  const trail = breadcrumbTrail(pathname, crumbLabel);
   // The trail is the page's name, so it is also the tab's (#1073). Next's
   // metadata writes the root title into <head> after hydration on a hard load,
   // so the title is held rather than set once.
-  // Settings is a dialog over the page, so it names its own tab rather than
-  // the page under it, and a switch between tabs is announced.
-  const settingsTab = settingsTabLabel(pathname);
   // An Assistant's sections share labels, so the title names the Assistant.
   // The bar already waits for this list (the scope switcher reads it), so
   // reading it here adds no wait.
   const assistants = useShellAssistants();
-  const scopedId = assistantIdFromPath(underlying);
+  const scopedId = assistantIdFromPath(pathname);
   const assistantName = scopedId ? assistants.find((a) => a.id === scopedId)?.title : null;
-  const tabTitle = settingsTab
-    ? `${settingsTab} · Settings · Ciele`
-    : documentTitle(trail, underlying, assistantName, crumbLabel !== null);
+  const tabTitle = documentTitle(trail, pathname, assistantName, crumbLabel !== null);
   useEffect(() => {
     const apply = () => {
       if (document.title !== tabTitle) document.title = tabTitle;
@@ -100,13 +105,9 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
           data-desktop-nav-toggle
           aria-expanded={navDrawerOpen}
           onClick={() => setNavDrawerOpen(true)}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "mouse") setToggleHovered(true);
-          }}
-          onPointerLeave={() => setToggleHovered(false)}
           className="press-control text-muted-foreground hover:bg-muted hover:text-foreground z-10 flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden"
         >
-          <SidebarToggleIcon isOpen={toggleHovered ? !navDrawerOpen : navDrawerOpen} className="size-4" />
+          <NavIcon icon={PanelLeftOpen} size={16} />
         </CieleButton>
         {navInBar && (
           <Hint label={onRail ? "Expand sidebar" : "Show sidebar"}>
@@ -115,16 +116,12 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
               aria-label={onRail ? "Expand sidebar" : "Show sidebar"}
               data-desktop-nav-toggle
               aria-expanded={false}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") setToggleHovered(true);
-              }}
-              onPointerLeave={() => setToggleHovered(false)}
               onClick={() =>
                 onRail ? setSidebarWidth(DEFAULT_WIDTH) : setSidebarDocked(true)
               }
               className="press-control text-muted-foreground hover:bg-muted hover:text-foreground z-10 hidden size-8 shrink-0 items-center justify-center rounded-lg transition-colors md:flex"
             >
-              <SidebarToggleIcon isOpen={toggleHovered} className="size-4" />
+              <NavIcon icon={PanelLeftOpen} size={16} />
             </CieleButton>
           </Hint>
         )}
@@ -140,7 +137,7 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
               navInBar ? "flex" : "flex md:hidden"
             }`}
           >
-            <AnimatedIcon icon={Search} size={16} />
+            <NavIcon icon={Search} size={16} />
           </CieleButton>
         </Hint>
       </div>
@@ -151,7 +148,8 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
           whatever Find and the actions leave, each truncating in
           place rather than pushing the row wider than the screen. */}
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-        <ScopeSwitcher />
+        {/* Settings belongs to the Member and the Organization, not to an Assistant. */}
+        {!isSettingsPath(pathname) && <ScopeSwitcher />}
         {/* A page may supply its own trail (Teammate Configure, whose links
             ask about unsaved edits first); every other page gets the one the
             route derives. */}
@@ -174,7 +172,7 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
             <BreadcrumbList className="flex-nowrap">
               {trail.map((crumb, index) => (
                 <BreadcrumbItem key={crumb.key}>
-                  {index === 0 ? (
+                  {index === 0 ? isSettingsPath(pathname) ? null : (
                     <span
                       aria-hidden
                       className="text-muted-foreground/50 shrink-0 text-lg font-light select-none"
@@ -206,9 +204,9 @@ export function TopBar({ demo, operatorId = null }: { demo: boolean; operatorId?
         <div className="z-10 flex shrink-0 items-center gap-1 sm:gap-2">
           {actions}
           {form}
-          {operatorId && <OperatorStatusToggle memberId={operatorId} />}
+          {operatorId && <OperatorStatusToggle key={operatorId} memberId={operatorId} initialStatus={operatorStatus} sidebarCounts={sidebarCounts} />}
           <DeveloperPanelButton />
-          {demo && !isLocalhost && (
+          {demo && !isLocalhost && !isPublicDemo() && (
             <Badge variant="secondary" className="text-muted-foreground">
               {/* The full sentence needs room the phone header doesn't have. */}
               <span className="hidden lg:inline">

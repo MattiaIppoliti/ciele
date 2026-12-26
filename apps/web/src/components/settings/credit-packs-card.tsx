@@ -7,8 +7,9 @@ import {
 } from "@agent-hub/ui";
 import { startTopupCheckoutAction } from "@/app/(admin)/settings/billing/actions";
 import { RollingNumber } from "@/components/motion/rolling-number";
-import { formatCount, formatDay, formatEur } from "@/lib/format";
+import { formatCount, formatEur } from "@/lib/format";
 import { PendingSubmitButton } from "@/components/settings/pending-submit-button";
+import { serverDates } from "@/lib/server-dates";
 
 /**
  * Top-up credit packs on Billing (#852).
@@ -40,7 +41,7 @@ const SOURCE_LABELS: Record<string, string> = {
   onboarding: "Onboarding",
 };
 
-export function CreditPacksCard({
+export async function CreditPacksCard({
   packs,
   balance,
   grants,
@@ -52,6 +53,7 @@ export function CreditPacksCard({
   /** What a credit costs inside the current plan, for the comparison. */
   planCreditPriceEur: number | null;
 }) {
+  const dates = await serverDates();
   if (packs.length === 0) return null;
   return (
     <Card className="mt-6">
@@ -111,10 +113,10 @@ export function CreditPacksCard({
             <ul className="text-muted-foreground mt-1 space-y-1 text-xs">
               {grants.map((grant) => (
                 <li key={grant.id} className="tabular-nums">
-                  {formatDay(grant.createdAt)} ·{" "}
+                  {dates.day(grant.createdAt)} ·{" "}
                   {formatCount(grant.credits)} credits ·{" "}
                   {SOURCE_LABELS[grant.source] ?? grant.source}
-                  {grant.expiresAt ? ` · expires ${formatDay(grant.expiresAt)}` : ""}
+                  {grant.expiresAt ? ` · expires ${dates.day(grant.expiresAt)}` : ""}
                 </li>
               ))}
             </ul>

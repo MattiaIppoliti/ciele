@@ -1,30 +1,29 @@
 import { Skeleton } from "@agent-hub/ui";
+import { cn } from "@/lib/utils";
 
 /**
- * A Settings tab while it loads, inside the dialog's content pane (which
- * already pads it). Mirrors SettingsPanel, measured against the rendered
- * General tab: the centred max-w-3xl column, the icon tile beside the title and its
- * one-line description, then either the grouped cards of a form tab or the
- * toolbar and rows of a list tab. The shared RouteSkeleton added a second
- * layer of padding and a title-bar button no tab has.
+ * A Settings tab while it loads. Mirrors `SettingsPanel`: the centred column,
+ * the title over its one line, then either a form tab's cards of rows or a
+ * list tab's toolbar and table.
  */
 export function SettingsPanelSkeleton({ variant }: { variant: "form" | "list" }) {
   return (
-    <div className="mx-auto max-w-3xl pr-6" role="status" aria-busy="true">
+    <div
+      className={cn("mx-auto pb-16", variant === "list" ? "max-w-5xl" : "max-w-3xl")}
+      role="status"
+      aria-busy="true"
+    >
       {/* A skeleton is silent to a screen reader; this is what it hears. */}
       <span className="sr-only">Loading settings…</span>
-      <div className="flex items-center gap-5">
-        <Skeleton className="size-16 shrink-0 rounded-2xl" />
-        <div className="min-w-0 flex-1">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="mt-1 h-5 w-80 max-w-full" />
-        </div>
-      </div>
+      <Skeleton className="h-8 w-40" />
+      <Skeleton className="mt-1.5 h-5 w-80 max-w-full" />
       {variant === "form" ? (
-        <div className="mt-8 space-y-9">
-          <Skeleton className="h-38.5 w-full rounded-xl" />
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-25.5 w-full rounded-xl" />
+        <div className="mt-8 space-y-10">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i}>
+              <Skeleton className="h-6 w-28" />
+              <Skeleton className="mt-3 h-52 w-full rounded-xl" />
+            </div>
           ))}
         </div>
       ) : (

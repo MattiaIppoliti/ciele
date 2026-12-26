@@ -3,40 +3,14 @@
 import { createOpenAPIPage } from 'fumadocs-openapi/ui';
 
 export const OpenAPIPage = createOpenAPIPage({
-  playground: { enabled: false },
+  playground: {
+    enabled: false,
+    // The samples take their credential from the playground's fields, which start
+    // empty and print a bare `Authorization: Bearer `. Any value here is masked,
+    // so the header reads `Bearer ********`.
+    transformAuthInputs: (fields) =>
+      fields.map((field) => ({ ...field, defaultValue: 'ciele_sk' })),
+  },
   showResponseSchema: true,
   generateTypeScriptDefinitions: false,
-  content: {
-    renderPageLayout: ({ operations, webhooks }) => (
-      <div className="ciele-openapi-page">
-        {operations?.map(({ item, children }) => (
-          <div key={`${item.method} ${item.path}`}>{children}</div>
-        ))}
-        {webhooks?.map(({ item, children }) => (
-          <div key={`${item.method} ${item.name}`}>{children}</div>
-        ))}
-      </div>
-    ),
-    renderOperationLayout: (slots) => (
-      <div className="ciele-openapi-operation-layout">
-        <div className="ciele-openapi-operation-content">
-          {slots.header}
-          {slots.apiPlayground}
-          {slots.description}
-          {slots.authSchemes}
-          {slots.parameters}
-          {slots.body}
-          {slots.responses && (
-            <section className="ciele-openapi-response-section">
-              {slots.responses}
-            </section>
-          )}
-          {slots.callbacks}
-        </div>
-        <div className="ciele-openapi-operation-example">
-          {slots.apiExample}
-        </div>
-      </div>
-    ),
-  },
 });

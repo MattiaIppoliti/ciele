@@ -1,4 +1,4 @@
-import { i18n } from '@/lib/i18n';
+import { homeUrl, i18n } from '@/lib/i18n';
 import { source } from '@/lib/source';
 
 export const DOCS_ORIGIN = new URL('https://docs.ciele.app');
@@ -26,6 +26,11 @@ function isTranslatedApiReference(url: string, language: string): boolean {
 
 function localizedUrls() {
   const result = new Map<string, Record<string, string>>();
+
+  // The home page is a route of its own, not a page of the source.
+  result.set('/', Object.fromEntries(
+    i18n.languages.map((language) => [language, new URL(homeUrl(language), DOCS_ORIGIN).toString()]),
+  ));
 
   for (const [language, pages] of pagesByLanguage) {
     for (const page of pages) {

@@ -45,21 +45,4 @@ export function useResolvedDark(): boolean {
   return useSyncExternalStore(subscribeTheme, rootDark, () => true);
 }
 
-const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 
-function subscribeReduced(onChange: () => void): () => void {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const mq = window.matchMedia(REDUCED_QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-
-function reducedSnapshot(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia(REDUCED_QUERY).matches;
-}
-
-/** Live `prefers-reduced-motion`, reduced users get a static frame. */
-export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReduced, reducedSnapshot, () => false);
-}

@@ -9,6 +9,7 @@ import {
 } from "@ciele/ops";
 import { requireMember } from "@/lib/authz";
 import { runOperation } from "@/lib/operations";
+import { INSIGHTS_CAPABILITY } from "@/lib/insights/access";
 import {
   defaultInsightsFilter,
   getInsightsOverviewCached,
@@ -57,8 +58,12 @@ async function readContext(): Promise<FindReadContext> {
       capabilitiesAllow(session.capabilities, listOrgApiKeysOp.capability)
         ? runOperation(listOrgApiKeysOp, {})
         : null,
-    insights: () =>
-      getInsightsOverviewCached(session.organization.id, defaultInsightsFilter(new Date())),
+    // The Insights row previews the overview's numbers, so it needs the
+    // Capability that reads them; without it the row shows no preview.
+    insights: async () =>
+      capabilitiesAllow(session.capabilities, INSIGHTS_CAPABILITY)
+        ? getInsightsOverviewCached(session.organization.id, defaultInsightsFilter(new Date()))
+        : null,
   };
 }
 

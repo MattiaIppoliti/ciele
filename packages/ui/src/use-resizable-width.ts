@@ -207,6 +207,6 @@ export function useResizableWidth({
      * tracks 1:1, and present otherwise so the snap-back animates. Returned
      * rather than left to each caller, because one of three callers forgot it.
      */
-    widthTransition: resizing ? "" : "transition-[width] duration-200 ease-out",
+    widthTransition: resizing ? "" : "transition-[width] duration-200 ease-out motion-reduce:transition-none",
   };
 }

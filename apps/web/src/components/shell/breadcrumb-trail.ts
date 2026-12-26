@@ -5,6 +5,7 @@ import {
   assistantSectionFromPath,
   setupHref,
 } from "@/components/shell/nav";
+import { settingsTabLabel } from "@/components/settings/settings-nav";
 import { KNOWLEDGE_TAB_LABELS, isKnowledgeTabSlug } from "@/lib/knowledge-hub";
 
 export interface Crumb {
@@ -127,10 +128,14 @@ function below(pathname: string): Step[] {
       }
       return generic(parts, 3);
     }
-    case "settings":
+    case "settings": {
+      if (!second) return [];
+      const tab = { label: settingsTabLabel(pathname) ?? humanize(second), href: at(2) };
+      if (second !== "roles" || !third) return [tab];
+      return [tab, { label: third === "new" ? "New role" : "Role" }];
+    }
     case "setup":
-      // Settings is a dialog over tab routes and the setup picker has one
-      // level; neither nests.
+      // The setup picker has one level.
       return [];
     default:
       return generic(parts, 1);

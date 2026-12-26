@@ -1,7 +1,10 @@
 "use client";
 
 import { useRef, type ReactNode, type RefObject } from "react";
-import { Maximize2, Minimize2, PanelRightOpen } from "lucide-react";
+import { IconExpand } from "@pixilui/icons/react/expand";
+import { IconMinimize } from "@pixilui/icons/react/minimize";
+import { IconSidebarRight } from "@pixilui/icons/react/sidebar-right";
+import { StateIcon } from "@/components/ui/state-icon";
 import { Button, Dialog, DialogContent, DialogTitle } from "@agent-hub/ui";
 
 /** The supplied Agent Screen frame, fed only by the authenticated computer viewer. */
@@ -45,7 +48,7 @@ export function AgentScreen({
         )}
         <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/screen:bg-black/20 group-focus-visible/screen:bg-black/20 motion-reduce:transition-none">
           <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground opacity-0 shadow-light transition-opacity group-hover/screen:opacity-100 group-focus-visible/screen:opacity-100 [@media(hover:none)]:opacity-100 motion-reduce:transition-none">
-            <Maximize2 size={14} aria-hidden />
+            <StateIcon icon={IconExpand} size={14} />
             Open
           </span>
         </span>
@@ -70,11 +73,11 @@ export function AgentScreen({
               {live && <span className="rounded-full bg-white/10 px-2 py-1 text-xs">Live</span>}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] text-white/70 hover:bg-white/10 hover:text-white" aria-label="Open workspace sidebar" onClick={() => { onOpenChange(false); onOpenWorkspace(); }}>
-                <PanelRightOpen size={16} />
+              <Button variant="ghost" size="icon" aria-label="Open workspace sidebar" onClick={() => { onOpenChange(false); onOpenWorkspace(); }}>
+                <StateIcon icon={IconSidebarRight} />
               </Button>
-              <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] text-white/70 hover:bg-white/10 hover:text-white" aria-label="Collapse agent screen" onClick={() => onOpenChange(false)}>
-                <Minimize2 size={16} />
+              <Button variant="ghost" size="icon" aria-label="Collapse agent screen" onClick={() => onOpenChange(false)}>
+                <StateIcon icon={IconMinimize} />
               </Button>
             </div>
           </header>

@@ -2,7 +2,8 @@
 
 import { Button as CieleButton } from "@agent-hub/ui";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { SmilePlus } from "lucide-react";
 import {
   FEEDBACK_REACTIONS,

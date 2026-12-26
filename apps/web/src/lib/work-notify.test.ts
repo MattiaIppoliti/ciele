@@ -50,7 +50,7 @@ describe("raiseWorkNotifications", () => {
     expect(await db.table("memberNotifications").list({ organizationId: org })).toHaveLength(3);
     // Martina has no row, so every switch is on; Andrea turned mentions off;
     // a comment is never emailed.
-    expect(sent.map((m) => [m.to, m.subject])).toEqual([["martina.binacci@example.com", "WEB-7 was assigned to you: Fix the footer"]]);
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([["martina.bergman@example.com", "WEB-7 was assigned to you: Fix the footer"]]);
   });
 
   it("names the Teammate that acted, not the Member who invoked it", async () => {

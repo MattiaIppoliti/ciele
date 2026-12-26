@@ -8,13 +8,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { Button, Hint } from "@agent-hub/ui";
 import {
   ResizeHandle,
   useResizableWidth,
 } from "@/components/ui/resizable-panel";
+import { useRightRail } from "@/components/shell/right-rail";
 import { useModalFocus } from "@/components/motion/use-modal-focus";
 import { useTableOrder } from "@/components/ui/table-preferences";
 import { SPRING_REFOLD, SPRING_UNFOLD } from "@/lib/ease";
@@ -89,6 +91,10 @@ export function WorkspacePanel({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
+  // What lies between the workspace and the viewport's right edge (the page
+  // padding, an open Developer Panel), or null when the workspace is inside a
+  // dialog, where the notification stack is behind the backdrop anyway.
+  const [rightGap, setRightGap] = useState<number | null>(0);
   const [fullScreen, setFullScreen] = useState(false);
   const [listDragging, setListDragging] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -102,6 +108,17 @@ export function WorkspacePanel({
       maxWidth,
     });
   const panelWidth = expanded ? available : Math.min(width, maxWidth);
+  // Published to the right rail while docked, so the notification stack moves
+  // aside instead of sitting on the detail's lower right corner (where a Task's
+  // comment box and its button are). The width on screen, not the remembered
+  // one: a narrow window docks the panel narrower than that. Measured from the
+  // viewport's edge, as the rail is, so a Developer Panel open beside the
+  // detail is counted too. Expanded, the panel is the page.
+  useRightRail(
+    open && !expanded && rightGap !== null
+      ? { width: panelWidth + rightGap, animated: !resizing && !listDragging }
+      : null,
+  );
 
   // The remembered width lands after hydration (browser storage), so it is
   // applied then, and written back when a drag ends.
@@ -136,9 +153,22 @@ export function WorkspacePanel({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const observer = new ResizeObserver(() => setAvailable(host.clientWidth));
+    const inDialog = host.closest('[role="dialog"]') !== null;
+    const measure = () => {
+      setAvailable(host.clientWidth);
+      setRightGap(
+        inDialog
+          ? null
+          : Math.max(0, Math.round(window.innerWidth - host.getBoundingClientRect().right)),
+      );
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(host);
-    return () => observer.disconnect();
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
 
   // A docked task is non-modal: keyboard users can still reach the list.

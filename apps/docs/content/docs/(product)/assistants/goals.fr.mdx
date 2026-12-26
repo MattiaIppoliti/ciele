@@ -1,10 +1,10 @@
 ---
 title: Objectifs
-description: Planifiez des vérifications reproductibles pour les réponses importantes de l'Assistant.
+description: Planifiez des vérifications répétables pour les réponses importantes de l’Assistant.
 ---
 
-Un Goal pose une question permanente et vérifie la réponse par rapport à des
-attentes déterministes. Un Goal en échec génère une Alert.
+Un Goal pose une question permanente et compare la réponse à des attentes
+déterministes. Un Goal en échec génère une Alert.
 
 ## Créer un objectif
 
@@ -13,35 +13,35 @@ attentes déterministes. Un Goal en échec génère une Alert.
 3. Sélectionnez **Add** dans la section **Goals**.
 4. Saisissez la question que Ciele doit poser.
 5. Ajoutez une ou plusieurs attentes.
-6. Enregistrez le Goal.
+6. Enregistrez l'objectif.
 
 ## Attentes disponibles
 
 | Expectation | Check |
 | --- | --- |
-| Doit citer une source | La réponse contient au moins une citation de source. |
+| Must cite a source | La réponse contient au moins une citation de source. |
 | Cited URL contains | Une URL citée contient le texte configuré. |
 | Answer contains | La réponse contient chacun des fragments de texte configurés. |
-| Non-fallback answer | Le runtime n'a pas renvoyé son résultat de secours. |
+| Non-fallback answer | Le runtime n’a pas renvoyé son résultat de secours. |
 
-Ciele vérifie toujours qu'il s'agit d'une réponse non fallback. Les autres
-attentes dépendent de la configuration de l'objectif (Goal).
+Ciele vérifie toujours qu’il s’agit d’une réponse non-fallback. Les autres
+attentes dépendent de la configuration de l’objectif (Goal).
 
 ## Statut de l'objectif
 
-Un Goal actif s'exécute selon son propre calendrier. Ciele peut mettre un Goal
-en quarantaine après des problèmes d'exécution répétés.
+Un Goal actif s'exécute selon son propre calendrier. Ciele peut mettre en pause
+un Goal après des problèmes d'exécution répétés.
 
-Un Goal mis en quarantaine n'exécute pas son programme habituel. Examinez le
-Goal et son Alert avant de le réactiver.
+Un Goal en pause ne poursuit pas son calendrier normal. Examinez le Goal et son
+Alert avant de sélectionner **Resume**.
 
 ## Examiner un échec
 
 1. Ouvrez **Alerts**.
-2. Sélectionnez l'échec de l'objectif.
-3. Examinez la réponse et l'attente non satisfaite.
+2. Sélectionnez l’échec de l’objectif.
+3. Examinez la réponse et l’attente non satisfaite.
 4. Corrigez la Knowledge, le Flow ou le Goal.
 5. Exécutez à nouveau le Goal.
 
-Les objectifs utilisent des vérifications exactes. Ils n'utilisent pas
-d'évaluateur de modèle à réponse ouverte.
+Les Goals utilisent des vérifications exactes. Ils n’utilisent pas de model
+grader ouvert.

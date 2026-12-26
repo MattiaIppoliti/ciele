@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { ApplicationProvider } from "@agent-hub/core";
+import { IMPROVEMENT_WORKFLOW, type ApplicationProvider } from "@agent-hub/core";
 import { APP_BRANDS, AppBrandMark } from "@/components/ui/app-brand";
-import { Bell, BookText, CircleAlert, CloudUpload, GripVertical, Lock, Plane, Plus, RefreshCw, Search, Sparkles, Trash2, Terminal, Workflow, type LucideIcon } from "lucide-react";
-import { Check, ChevronDown, Code2, Globe, Pencil, SquareArrowOutUpRight } from "lucide-react";
+import { Bell, BookText, Braces, CircleAlert, CloudUpload, GripVertical, Lock, Plane, Plus, RefreshCw, Search, Trash2, Terminal, Workflow, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Code2, Globe, Pencil, PanelRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "@/components/ui/section-heading";
 
@@ -81,9 +81,9 @@ const WEBSITES = [
   { name: "help.acme.com", url: "https://help.acme.com", documents: "96 Documents", cadence: "Weekly", state: "Re-crawling", tone: "warn" as const },
 ];
 
-/* The five providers that actually connect today, read from the same registry
-   the console reads, so this shot cannot claim an integration that does not
-   exist or miss one that does. Status lines are fixtures. */
+/* Five of the providers that connect today, read from the same registry the
+   console reads, so this shot cannot claim an integration that does not exist.
+   Status lines are fixtures. */
 const APPLICATIONS: {
   provider: ApplicationProvider;
   scope: string;
@@ -441,7 +441,7 @@ export function FlowsMock() {
 
 const CHANNELS = [
   { icon: Code2, name: "Website launcher", meta: "Floating button, bottom right", state: "Live" },
-  { icon: SquareArrowOutUpRight, name: "Pop-up window", meta: "Opens the chat in its own window", state: "Live" },
+  { icon: PanelRight, name: "Side panel", meta: "Opens a full-height panel", state: "Live" },
   { icon: Globe, name: "iFrame embed", meta: "Inline, sized by the host page", state: "Ready" },
 ];
 
@@ -469,18 +469,21 @@ export function PublishingMock() {
         ))}
       </div>
       <pre className="bg-muted/60 text-muted-foreground mt-auto overflow-hidden rounded-xl border p-3 font-mono text-2xs leading-relaxed">
-        {`<script src="https://cdn.ciele.app/launcher.js"
-  data-assistant="aK3mPqR7xT2w" defer></script>`}
+        {`<script src="https://ciele.app/widget.js"
+  data-assistant="aK3mPqR7xT2w" async></script>`}
       </pre>
     </div>
   );
 }
 
-const FIELDS = [
-  { name: "user.name", example: "Giulia Ferrari" },
-  { name: "user.role", example: "Student" },
-  { name: "user.programme", example: "MSc Management" },
-  { name: "user.year", example: "2" },
+/* The Authentication section as it is: the Organization's one Microsoft Entra
+   ID connection with the identity claim it verifies, and the switch that puts
+   an Assistant's chat behind it. Nothing here imports profile fields, groups
+   or roles, so the picture shows none. */
+const ENTRA_DETAILS = [
+  { label: "Application (client) ID", value: "3f2a9c1e-7b4d-4e8a-9c1f-5d2b8a6e0c47" },
+  { label: "Directory (tenant) ID", value: "b81d6f02-4a3c-4f7e-8d59-1c9e2a7b3f60" },
+  { label: "Identity claim", value: "Email address (email claim)" },
 ];
 
 export function AuthenticationMock() {
@@ -491,42 +494,48 @@ export function AuthenticationMock() {
         title="Authentication"
 
       />
-      <div className="bg-card flex items-center gap-3 rounded-xl border p-4">
-        <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg border">
-          <Lock className="text-muted-foreground size-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Identity provider</span>
-          <span className="text-muted-foreground block text-xs">
-            Visitors sign in before the assistant answers anything account-specific.
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <Check className="size-3.5 text-emerald-500" />
-          <Pill tone="ok">Connected</Pill>
-        </span>
-      </div>
-
       <div className="bg-card rounded-xl border">
-        <div className="text-muted-foreground border-b px-3.5 py-2 text-xs font-medium">
-          User data fields
+        <div className="flex items-center gap-3 border-b px-3.5 py-3">
+          <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg border">
+            <Lock className="text-muted-foreground size-4" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            Microsoft Entra ID
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <Check className="size-3.5 text-emerald-500" />
+            <Pill tone="ok">Validated</Pill>
+          </span>
         </div>
-        {FIELDS.map((field) => (
+        {ENTRA_DETAILS.map((detail) => (
           <div
-            key={field.name}
+            key={detail.label}
             className="flex items-center justify-between gap-3 border-b px-3.5 py-2.5 text-sm last:border-b-0"
           >
-            <span className="text-muted-foreground font-mono text-xs">
-              {`{{${field.name}}}`}
-            </span>
-            <span className="truncate">{field.example}</span>
+            <span className="text-muted-foreground shrink-0 text-xs">{detail.label}</span>
+            <span className="truncate font-mono text-xs">{detail.value}</span>
           </div>
         ))}
       </div>
 
+      <div className="bg-card flex items-center gap-3 rounded-xl border p-4">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Require sign-in</span>
+          <span className="text-muted-foreground block text-xs">
+            When on, visitors must sign in before this assistant will chat.
+          </span>
+        </span>
+        <span className="bg-foreground relative h-5 w-9 shrink-0 rounded-full">
+          <span className="bg-background absolute right-0.5 top-0.5 size-4 rounded-full shadow-sm" />
+        </span>
+      </div>
+
       <div className="text-muted-foreground border-border mt-auto flex items-center gap-2 rounded-xl border border-dashed px-3.5 py-3 text-xs">
-        <Sparkles className="size-4" />
-        Flows can gate on the role your provider returns.
+        <Braces className="size-4 shrink-0" />
+        <span className="min-w-0">
+          An API integration can send the verified claim as{" "}
+          <span className="font-mono">{"{{identity.claim}}"}</span>.
+        </span>
       </div>
     </div>
   );
@@ -534,30 +543,30 @@ export function AuthenticationMock() {
 
 const BOARD = [
   {
-    lane: "In review",
+    lane: IMPROVEMENT_WORKFLOW.in_review.label,
     title: "Clarify VPN reset for contractors",
     id: "IMP-31",
-    status: "In review",
+    status: IMPROVEMENT_WORKFLOW.in_review.label,
     dot: "bg-emerald-500",
     priority: "Low",
     owner: "Adrien",
     tag: "Acme Helpdesk",
   },
   {
-    lane: "In progress",
+    lane: IMPROVEMENT_WORKFLOW.in_progress.label,
     title: "Add annual billing to the pricing FAQ",
     id: "IMP-28",
-    status: "In progress",
+    status: IMPROVEMENT_WORKFLOW.in_progress.label,
     dot: "bg-amber-500",
     priority: "Medium",
     owner: "Alex",
     tag: "Sales Copilot",
   },
   {
-    lane: "Done",
+    lane: IMPROVEMENT_WORKFLOW.done.label,
     title: "Rewrite the day-one checklist answer",
     id: "IMP-24",
-    status: "Done",
+    status: IMPROVEMENT_WORKFLOW.done.label,
     dot: "bg-indigo-500",
     priority: "High",
     owner: "Yann",
@@ -565,7 +574,7 @@ const BOARD = [
   },
 ];
 
-/** Three board cards, overlapped around the centre and stepping down as they
+/** Three board cards, side by side around the centre and stepping down as they
  *  go, dissolving at both edges: a board that carries on past the frame. */
 export function KanbanMock() {
   return (
@@ -586,9 +595,8 @@ export function KanbanMock() {
           className="bg-card absolute left-1/2 w-64 rounded-2xl border p-4 shadow-xl shadow-black/10 dark:shadow-black/40"
           style={{
             // Centred on the middle card, the other two stepping out and down.
-            transform: `translateX(calc(-50% + ${(index - 1) * 15}rem))`,
+            transform: `translateX(calc(-50% + ${(index - 1) * 17}rem))`,
             top: `${20 + index * 16}px`,
-            zIndex: 3 - index,
           }}
         >
           <span className="text-muted-foreground text-2xs font-medium uppercase tracking-wide">

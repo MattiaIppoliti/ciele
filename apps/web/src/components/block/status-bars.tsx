@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantStatusDay } from "@agent-hub/core";
 import { availabilitySummary } from "@agent-hub/core";
@@ -32,6 +33,7 @@ export function StatusBars({
   maxDays?: number;
   loading?: boolean;
 }) {
+  const dates = useDates();
   const root = useRef<HTMLDivElement>(null),
     buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tooltipId = useId();
@@ -63,12 +65,7 @@ export function StatusBars({
   const selected = visible.find((d) => d.date === active),
     state = current ?? visible.at(-1)?.status ?? "none";
   const formatDate = (date: string, withYear = false) =>
-    new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
-      day: "numeric",
-      month: "short",
-      year: withYear ? "numeric" : undefined,
-      timeZone: "UTC",
-    });
+    withYear ? dates.day(date) : dates.shortDay(date);
   const percent = (value: number) =>
     new Intl.NumberFormat(undefined, {
       style: "percent",

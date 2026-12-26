@@ -13,6 +13,7 @@ import {
   decodeRuntimeEvents,
   type ChatReplyPart,
 } from "@agent-hub/agent/client";
+import { randomId } from "@/lib/random-id";
 
 interface StudyContextValue {
   first: Map<string, StudyExercise>;
@@ -83,7 +84,7 @@ export function StudyProvider({
           ...(typeof request === "function" ? request() : request),
           studyAnswer,
           message: studyAnswer.answer,
-          turnId: crypto.randomUUID(),
+          turnId: randomId(),
         }),
       });
       if (!response.ok || !response.body)

@@ -1,11 +1,13 @@
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
+
 export type CelebrationVariant = "default" | "fireworks";
 
 /** Optional visual feedback must never turn a successful operation into an error. */
 export async function celebrate(variant: CelebrationVariant = "default"): Promise<void> {
-  if (typeof window === "undefined" || document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof window === "undefined" || document.hidden || prefersReducedMotion()) return;
   try {
     const { default: confetti } = await import("canvas-confetti");
-    if (document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.hidden || prefersReducedMotion()) return;
     const canvas = document.createElement("canvas");
     canvas.dataset.celebration = variant;
     canvas.setAttribute("aria-hidden", "true");

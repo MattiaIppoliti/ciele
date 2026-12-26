@@ -15,6 +15,7 @@ import type {
 import { modelSelector, sameModel, shortId } from "@agent-hub/core";
 
 import { PROVIDER_NAMES, currentModelId } from "@agent-hub/agent/client";
+import { actionErrorMessage } from "@/lib/action-error";
 import { modelCatalogWith } from "@/lib/platform-model-catalog";
 import {
   ModelAllowList,
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { GripVertical, Plus, X } from "lucide-react";
 import { moveOrderedId, reorderItemsByIds } from "@/lib/list-order";
+import { bottomBarRef } from "@/components/shell/bottom-bar";
 import { toast } from "@/lib/toast";
 import { MARKDOWN_TOOLBAR_BASIC, MarkdownEditor } from "@/components/ui/markdown-editor";
 import { updateAssistantAction, uploadAssistantAvatarAction } from "@/app/actions";
@@ -54,10 +56,13 @@ import {
 } from "@/components/ui/sortable-list";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useTopBarFormActions } from "@/components/settings/form-actions";
 
 import { VoiceSettings, EMPTY_VOICE_SETTINGS } from "./voice-settings";
 
+const TITLE_MAX = 200;
+const SUGGESTED_QUESTION_MAX = 500;
 const DESCRIPTION_MAX = 500;
 const AI_DISCLAIMER_MAX = 1000;
 const ANSWERING_STYLE_MAX = 10000;
@@ -102,11 +107,14 @@ export function GeneralForm(props: Omit<Parameters<typeof GeneralFormBody>[0], "
 
 function GeneralFormBody({
   assistant,
+  canEdit,
   unavailableProviders,
   platformModels,
   modelSources,
   onDiscard,
 }: {
+  /** False for a Role that may read the Assistant but not edit it: Save stays off. */
+  canEdit: boolean;
   /** Throws the draft away (see `GeneralForm`). */
   onDiscard: () => void;
   assistant: Assistant;
@@ -200,16 +208,17 @@ function GeneralFormBody({
     JSON.stringify(quickReplies) !==
       JSON.stringify(assistant.quickReplies ?? []);
 
-  // A reload or closed tab would drop every unsaved field without a word; the
-  // browser's own "Leave site?" prompt is the whole guard here, since the
-  // editor's navigation is links this form does not own.
-  useUnsavedChanges({ dirty });
+  // A reload or closed tab would drop every unsaved field without a word, and
+  // so would the sidebar, the top bar or another SETUP section: the browser
+  // prompts for the first two, the hook asks before the links.
+  const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
+  useUnsavedChanges({ dirty: canEdit && dirty, saving: isPending, confirmDelete });
 
   // The same Cancel and Save in the top bar.
   const formActions = useTopBarFormActions({
     dirty,
     saving: isPending,
-    saveDisabled: isUploading,
+    saveDisabled: isUploading || !canEdit,
     onSave: handleSave,
     onCancel: onDiscard,
   });
@@ -245,7 +254,7 @@ function GeneralFormBody({
       });
       toast.success("Settings saved");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save settings");
+        toast.error(actionErrorMessage(error, "Could not save settings"));
       }
     });
   }
@@ -266,7 +275,7 @@ function GeneralFormBody({
         toast.success("Avatar uploaded");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not upload the avatar");
+      toast.error(actionErrorMessage(error, "Could not upload the avatar"));
     } finally {
       // A failed upload must not leave the local preview posing as the logo.
       URL.revokeObjectURL(previewUrl);
@@ -314,6 +323,9 @@ function GeneralFormBody({
           aria-invalid={titleError ? true : undefined}
           name="title"
           autoComplete="off"
+          // The limits the save validates: past them it failed with a server
+          // error instead of a message.
+          maxLength={TITLE_MAX}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
@@ -339,6 +351,7 @@ function GeneralFormBody({
 
           name="nickname"
           autoComplete="off"
+          maxLength={TITLE_MAX}
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
         />
@@ -591,8 +604,11 @@ function GeneralFormBody({
                   )
                 }
                 placeholder="e.g. How do I reset my password?"
+                // The hint is not a value: Tab moves on instead of filling it in.
+                data-text-completion="off"
                 aria-label={`Suggested question ${i + 1}`}
                 autoComplete="off"
+                maxLength={SUGGESTED_QUESTION_MAX}
               />
               <Hint label="Remove question">
                 <Button
@@ -714,7 +730,7 @@ function GeneralFormBody({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label={`Remove button ${i + 1}`}
                       onClick={() =>
                         setQuickReplies(quickReplies.filter((_, j) => j !== i))
@@ -786,14 +802,15 @@ function GeneralFormBody({
       {/* Save bar */}
       {/* `z-10`: above the fields scrolling under it, or a select trigger (its
           focus ring stacks it) paints over the bar. */}
-      <div className="bg-content sticky bottom-0 z-10 -mx-2 flex items-center justify-end gap-3 border-t px-2 py-4">
+      <div ref={bottomBarRef} className="bg-content sticky bottom-0 z-10 -mx-2 flex items-center justify-end gap-3 border-t px-2 py-4">
         {/* The live region stays mounted: one that appears together with its
             text is not reliably announced. */}
         <span role="status" aria-live="polite" className="text-muted-foreground text-sm">
-          <RollInText text={dirty ? "Unsaved changes" : ""} />
+          {dirty && <RollInText text="Unsaved changes" />}
         </span>
         {formActions}
       </div>
+      {confirmDeleteModal}
     </div>
   );
 }

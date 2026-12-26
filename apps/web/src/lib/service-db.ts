@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { createDb, getMockDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { createDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { getDemoDb } from "./demo/db";
 
 let serviceDb: Db | null = null;
 
@@ -24,7 +25,7 @@ let serviceDb: Db | null = null;
  * Falls back to the in-memory demo store, so both surfaces work in demo mode.
  */
 export function getServiceRoleDb(): Db {
-  if (!isSupabaseConfigured()) return getMockDb();
+  if (!isSupabaseConfigured()) return getDemoDb();
   if (!serviceDb) {
     const key =
       process.env.SUPABASE_SERVICE_ROLE_KEY ??

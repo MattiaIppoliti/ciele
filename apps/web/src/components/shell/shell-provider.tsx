@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  lazy,
   Suspense,
   use,
   useCallback,
@@ -27,16 +28,15 @@ import {
   rightRailReducer,
   type RightRailOccupant,
 } from "@/components/shell/right-rail-occupant";
-import { DEFAULT_WIDTH as SIDEBAR_DEFAULT_WIDTH } from "@/components/shell/sidebar-drag";
+import { DEFAULT_WIDTH as SIDEBAR_DEFAULT_WIDTH, isRailWidth } from "@/components/shell/sidebar-drag";
 import type { SnippetTab } from "@/lib/developer-panel/types";
 import { chatSession } from "@/lib/chat-session";
 import { TopBarSlotsProvider } from "@/components/shell/top-bar-slots";
-import { requestCreate, resolveHotkey, type PendingSequence } from "@/components/shell/shell-hotkeys";
+import { SETTINGS_SEARCH_EVENT, requestCreate, resolveHotkey, type PendingSequence } from "@/components/shell/shell-hotkeys";
 import { ShortcutsDialog } from "@/components/shell/shortcuts-dialog";
 import { isTypingTarget } from "@/lib/typing-target";
-import { canManageMembers } from "@/lib/rbac";
-import { PERSONAL_SETTINGS_HOME } from "@/components/settings/settings-nav";
-import type { Role } from "@agent-hub/core";
+import { guardNavigation } from "@/components/ui/use-unsaved-changes";
+import { isSettingsPath } from "@/components/settings/settings-nav";
 
 interface ShellContextValue {
   /** Streamed from the server — resolve via {@link useShellAssistants}. */
@@ -44,6 +44,8 @@ interface ShellContextValue {
   openFind: () => void;
   /** The `?` dialog, also offered in the account and Support menus (#1071). */
   openShortcuts: () => void;
+  /** The Themes dialog: mode, color and density. */
+  openThemes: () => void;
   /** Whether the sidebar is docked (visible in the layout flow). Only consulted
    * from `md` up, below it the sidebar is never in the flow at all. */
   sidebarDocked: boolean;
@@ -98,6 +100,8 @@ export interface ChatSidebarSlot {
 
 const ShellContext = createContext<ShellContextValue | null>(null);
 
+const ThemesDialog = lazy(() => import("@/components/appearance/themes-dialog"));
+
 const SNIPPET_TAB_KEY = "developer-panel-tab";
 
 export function useShell(): ShellContextValue {
@@ -124,34 +128,21 @@ export function useShellAssistants(): AssistantSummary[] {
 export function ShellProvider({
   assistants,
   findScope,
-  role,
   children,
 }: {
   assistants: Promise<AssistantSummary[]>;
   /** Organization, Member and Role, as one string: the Find store's identity. */
   findScope: Promise<string>;
-  /** The Member's Role, for the one shortcut whose target depends on it (`G S`). */
-  role: Promise<Role | null>;
   children: React.ReactNode;
 }) {
-  // Organization settings are an admin's; everyone else's Settings are their
-  // own. A ref, read at the keypress: nothing renders from it.
-  const managesSettings = useRef(false);
-  useEffect(() => {
-    let live = true;
-    void role.then((value) => {
-      if (live) managesSettings.current = canManageMembers(value);
-    });
-    return () => {
-      live = false;
-    };
-  }, [role]);
   const [findOpen, setFindOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Its code is fetched on the first open, and it stays mounted to close.
+  const [themes, setThemes] = useState({ mounted: false, open: false });
   // A `G` waiting for its second key; a ref, because no render depends on it.
   const pendingSequence = useRef<PendingSequence>(null);
-  const [sidebarDocked, setSidebarDocked] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const [dockedChoice, setSidebarDocked] = useState(true);
+  const [widthChoice, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [rail, dispatchRail] = useReducer(rightRailReducer, INITIAL_RIGHT_RAIL);
   // A stack, because the docked sidebar, the hover peek and the phone drawer
   // can be mounted at once: the most recent one is the one on screen, and
@@ -169,6 +160,11 @@ export function ShellProvider({
     variables: Record<string, string>;
   }>({ path: "", variables: {} });
   const pathname = usePathname();
+  // Settings' list lives in the sidebar, so there it is always shown and wide
+  // enough to read. The Member's own choice is kept and comes back on leaving.
+  const inSettings = isSettingsPath(pathname);
+  const sidebarDocked = inSettings || dockedChoice;
+  const sidebarWidth = inSettings && isRailWidth(widthChoice) ? SIDEBAR_DEFAULT_WIDTH : widthChoice;
   // Tapping a row in the drawer navigates, and the drawer covers the very page
   // it just navigated to, so it has to close itself. Storing *which route it
   // was opened on* makes that a derivation rather than an effect: any route
@@ -245,7 +241,7 @@ export function ShellProvider({
           altKey: event.altKey,
           typing: isTypingTarget(event.target),
         },
-        { pageHasApiDomains },
+        { pageHasApiDomains, inSettings },
         pendingSequence.current,
         Date.now()
       );
@@ -265,25 +261,38 @@ export function ShellProvider({
       // Also keeps the browser's own answer (Cmd+O's "open file") away.
       event.preventDefault();
       if (typeof command === "object") {
-        router.push(command.go === "settings" && !managesSettings.current ? PERSONAL_SETTINGS_HOME : navItem(command.go).href);
+        const { href } = navItem(command.go);
+        // A form with unsaved edits asks first, as it does for a sidebar link.
+        guardNavigation(href, () => router.push(href));
       }
       else if (command === "find") setFindOpen(true);
+      else if (command === "settingsSearch") {
+        // No list on screen (a phone, its menu closed): `/` finds, as elsewhere.
+        const asked = new Event(SETTINGS_SEARCH_EVENT, { cancelable: true });
+        if (window.dispatchEvent(asked)) setFindOpen(true);
+      }
       else if (command === "shortcuts") setShortcutsOpen(true);
-      else if (command === "toggleSidebar") setSidebarDocked((docked) => !docked);
+      else if (command === "toggleSidebar") {
+        if (!inSettings) setSidebarDocked((docked) => !docked);
+      }
       else if (command === "developerPanel") dispatchRail({ type: "toggle", occupant: "developer" });
       else if (command === "newTask") {
-        // The open page creates it if it can; otherwise All tasks does.
-        if (!requestCreate("task")) router.push("/tasks?new=task");
+        // The open page creates it if it can; otherwise All tasks does, and
+        // leaving for it asks a form with unsaved edits first.
+        if (!requestCreate("task")) guardNavigation("/tasks?new=task", () => router.push("/tasks?new=task"));
       } else if (command === "newProject") {
-        if (!requestCreate("project")) router.push("/projects?new=project");
+        if (!requestCreate("project")) guardNavigation("/projects?new=project", () => router.push("/projects?new=project"));
       } else if (command === "newChat") {
-        router.push(navItem("teammates").href);
-        chatSession.requestNewChat();
+        const href = navItem("teammates").href;
+        guardNavigation(href, () => {
+          router.push(href);
+          chatSession.requestNewChat();
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pageHasApiDomains, router]);
+  }, [pageHasApiDomains, inSettings, router]);
 
   const assistantId = assistantIdFromPath(pathname);
   const setSnippetVariables = useCallback(
@@ -300,6 +309,7 @@ export function ShellProvider({
       assistants,
       openFind: () => setFindOpen(true),
       openShortcuts: () => setShortcutsOpen(true),
+      openThemes: () => setThemes({ mounted: true, open: true }),
       sidebarDocked,
       setSidebarDocked,
       sidebarWidth,
@@ -350,6 +360,11 @@ export function ShellProvider({
       </Suspense>
       {/* Mounted while closed, so closing plays the same path as opening. */}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {themes.mounted && (
+        <Suspense fallback={null}>
+          <ThemesDialog open={themes.open} onOpenChange={(open) => setThemes({ mounted: true, open })} />
+        </Suspense>
+      )}
     </ShellContext.Provider>
   );
 }

@@ -163,10 +163,9 @@ export const menuItems: MenuItem[] = [
 /* The Docs panel's right half: one tile per top-level docs area, in the order
    the docs sidebar uses (Start here → Build → Connect → Run → Cloud/self-host).
    Icons, not vendor logos: the docs are product documentation, not an SDK
-   reference, so what belongs here is the shape of the manual. These are the
-   `@lucide-animated` icons, rendered through `AnimatedIcon` so the animation is
-   driven by the tile's own hover, the glyph is 19px inside a 44px target, and
-   the icon's built-in listeners would only fire on the glyph itself. */
+   reference, so what belongs here is the shape of the manual. Drawn
+   through `NavIcon`, so the animation plays from the tile's own hover rather
+   than from the 19px glyph inside its 44px target. */
 export const docsAreas = [
   { name: "Getting started", href: "/getting-started", Icon: Rocket },
   { name: "Assistants", href: "/assistants", Icon: MousePointerClick },

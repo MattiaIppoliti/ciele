@@ -10,23 +10,23 @@ generativas utilizan el contenido configurado sin que el modelo lo reescriba.
 
 | Acción | Uso del modelo | Comportamiento actual |
 | --- | :---: | --- |
-| Message | No | Emite el texto configurado tal cual. |
+| Message | No | Emite el texto configurado exactamente tal cual. |
 | Button | No | Añade un botón de enlace o un botón que envía texto al chat. |
 | Search knowledge | Sí | Ejecuta el bucle del agente de Knowledge y devuelve citas. |
 | Follow-ups | Opcional | Utiliza las preguntas configuradas o genera preguntas sugeridas. |
 | Iframe | No | Incrusta en el chat el contenido externo configurado. |
 | API request | No | Llama a un endpoint HTTP, introducido como URL o nombrado en una definición Swagger/OpenAPI, y mapea su resultado. |
 | Send email | No | Envía un correo electrónico a través del transporte Resend configurado. |
-| Improvement | No | Crea una mejora para la respuesta correspondiente. |
-| Handover | Depende del destino | Continúa una vez en otro asistente publicado. |
-| HTTP webhook | No | Te suscribes a un sistema y esperas su callback. Consulta [HTTP y webhooks](/flows/http). |
+| Improvement | No | Crea una mejora para la respuesta aplicable. |
+| Handover | Depende del destino | Continúa una sola vez en otro asistente publicado. |
+| HTTP webhook | No | Se suscribe a un sistema y espera su callback. Consulta [HTTP y webhooks](/flows/http). |
 | Response | No | Responde a la solicitud HTTP entrante que inició el flujo. Consulta [HTTP y webhooks](/flows/http). |
 | Connector | No | Ejecuta una acción en ServiceNow, Salesforce, Slack, OneDrive o Google Drive a través de una aplicación conectada. Consulta [Connector](/flows/connector). |
 | Human review | No | Detiene el Flow hasta que un compañero lo apruebe por correo electrónico o Slack. Consulta [Human review](/flows/human-review). |
 
-El flujo de interacción básica integrado también utiliza **Basic reply**. La
-recomendación del Help Desk utiliza una acción en tiempo de ejecución que no
-aparece en el selector de acciones directas.
+El Basic Interaction Flow integrado también utiliza **Basic reply**. La
+recomendación del Help Desk utiliza una acción en tiempo de ejecución que el
+selector de acciones directas no muestra.
 
 ## Mensaje
 
@@ -36,14 +36,14 @@ parafrasea este texto. Las variables de plantilla, como `{{user.name}}` o
 
 ## Respuesta básica
 
-La respuesta básica gestiona saludos breves, agradecimientos y despedidas.
+La respuesta básica se encarga de saludos breves, agradecimientos y despedidas.
 Utiliza una sola llamada al modelo y no emplea herramientas de Knowledge, citas
 ni eventos de Thinking.
 
-Introduce el texto de acción fija para omitir el modelo. El mismo texto sirve
+Introduce el texto de acción fijo para omitir el modelo. El mismo texto sirve
 como alternativa cuando no hay ningún modelo de chat disponible.
 
-## Buscar en el conocimiento
+## Buscar en la base de conocimientos
 
 Search knowledge utiliza las herramientas de Knowledge disponibles hasta
 alcanzar el límite de pasos en tiempo de ejecución. Puede devolver citas de
@@ -52,13 +52,13 @@ fuentes con nombre y Thinking Steps.
 Utiliza sus ajustes de unresolved-query para ofrecer la derivación al servicio
 de asistencia o para crear una mejora.
 
-**Search guidelines** indica a la búsqueda qué buscar. **Answering style**
-establece el tono y el formato de esta respuesta. Cada campo admite hasta 10 000
+**Search guidelines** le indica a la búsqueda qué buscar. **Answering style**
+define el tono y el formato de esta respuesta. Cada campo admite hasta 10 000
 caracteres.
 
 De forma predeterminada, el estilo de respuesta de la acción se suma al estilo
-del asistente. Selecciona **Override answering style** para sustituir el estilo
-del asistente en esta acción.
+del asistente. Selecciona **Replace the answering style** para sustituir el
+estilo del asistente en esta acción.
 
 ## Botón
 
@@ -84,8 +84,8 @@ respuesta, y elige de dónde procede el endpoint en **Endpoint**.
 **A URL** recibe un método y una URL de endpoint que tú introduces.
 
 **An operation in a Swagger/OpenAPI definition** recibe un **Swagger URL** y un
-**Operation ID**. Ciele lee la definición cuando se ejecuta la acción y extrae
-de ella el método y la URL. El flujo sigue funcionando cuando la API cambia de
+**Operation ID**. Ciele lee la definición cuando se ejecuta la acción y toma de
+ella el método y la URL. El Flow sigue funcionando cuando la API cambia de
 ubicación. La definición se lee en cada ejecución y no se almacena en caché. Un
 parámetro de ruta como `{refundId}` se convierte en la variable de plantilla
 `{{refundId}}`, de modo que una acción anterior puede proporcionar su valor. La
@@ -97,9 +97,22 @@ has configurado.
 Las variables de plantilla pueden proporcionar valores del contexto actual. Usa
 **Test API** antes de guardar el Flow.
 
-La acción puede mostrar mensajes distintos para indicar si se ha completado con
-éxito o si ha fallado. Las reglas de salida de red se aplican a la URL final y a
-la URL de Swagger.
+El generador no guarda un Flow cuando la URL del endpoint no empieza por
+`https://` o `http://`. La URL no debe contener un nombre de usuario, una
+contraseña ni una variable de plantilla en el nombre del host. El generador
+tampoco guarda un Flow cuando el cuerpo no es un JSON válido. Muestra el motivo
+debajo del campo. Se permiten variables de plantilla en la ruta de la URL, en la
+consulta y en el cuerpo. En un cuerpo JSON, coloca una variable que contenga
+texto entre comillas, por ejemplo `"{{workflow.message}}"`.
+
+Para enviar un cuerpo que no sea JSON, añade un encabezado `Content-Type` para
+indicar su formato, por ejemplo `application/x-www-form-urlencoded`. A
+continuación, el generador no comprueba el cuerpo. Un Flow que hayas guardado
+antes de esta comprobación se abrirá como de costumbre. Corrige el campo y, a
+continuación, guarda el Flow.
+
+La acción puede mostrar mensajes distintos para indicar éxito o fallo. Las
+reglas de salida de red se aplican a la URL final y a la URL de Swagger.
 
 ## Webhook HTTP
 
@@ -108,21 +121,21 @@ cuando ese sistema realiza una llamada de retorno. Configura la llamada de
 suscripción, la llamada de cancelación de suscripción, el tiempo de espera y lo
 que lee el Visitor mientras tanto.
 
-Incluye `{{webhook.callbackUrl}}` en el URI de suscripción o en el cuerpo. Es la
-forma en que el otro sistema sabe dónde responder. El cuerpo de la llamada de
+Incluye `{{webhook.callbackUrl}}` en el URI o en el cuerpo de la suscripción. Es
+la forma en que el otro sistema sabe dónde responder. El cuerpo de la llamada de
 retorno llega a las acciones posteriores como `{{webhook.body}}`. **Response
 mapping** extrae de él los valores con nombre.
 
 El comportamiento completo, incluido lo que permite la dirección de callback, se
 describe en [HTTP and webhooks](/flows/http).
 
-## Respuesta
+## Response
 
 Response responde a la solicitud HTTP entrante que inició el Flow, con un código
 de estado y, de forma opcional, cabeceras y cuerpo. Solo está disponible en el
-desencadenante **On HTTP request** y finaliza el flujo.
+desencadenante **On HTTP request** y finaliza el Flow.
 
-Consulta [HTTP y webhooks](/flows/http).
+Consulta [HTTP and webhooks](/flows/http).
 
 ## Enviar correo electrónico
 
@@ -144,7 +157,8 @@ Selecciona otro Assistant en la misma Organization. El destino debe tener una
 Publication actual.
 
 Ciele hace pasar el mismo mensaje del visitante por el asistente de destino una
-sola vez. No procede a un segundo traspaso a partir de ese turno de destino.
+sola vez. No procede a una segunda transferencia a partir de ese turno de
+destino.
 
 ## Conector
 
@@ -157,8 +171,8 @@ catálogo, los campos y lo que ve el Visitor.
 
 ## Revisión humana
 
-Indica los revisores, el canal y las entradas que rellenan. El flujo se detiene
-en esta acción y solo continúa tras la aprobación. Las entradas del revisor se
+Indica los revisores, el canal y los campos que rellenan. El flujo se detiene en
+esta acción y solo continúa tras la aprobación. Las entradas del revisor se
 convierten en variables de plantilla `{{review.*}}`. Consulta
 [Human review](/flows/human-review).
 

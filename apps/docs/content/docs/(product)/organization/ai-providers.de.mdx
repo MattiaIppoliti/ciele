@@ -1,6 +1,6 @@
 ---
 title: KI-Anbieter
-description: Verbinden Sie einen Modellanbieter und wählen Sie das Modell für jeden Assistenten aus.
+description: Verbinden Sie einen Modellanbieter und wählen Sie für jeden Assistenten das entsprechende Modell aus.
 ---
 
 Ciele verwendet eine einzige Provider-Abstraktion für Modelle von Anthropic,
@@ -19,8 +19,8 @@ aus.
 Ein Mitgliedsabonnement betreibt nur die eigenen Chats dieses Mitglieds: die
 Assistant Preview sowie dessen Chats mit einem KI-Teammate. Es bedient kein
 veröffentlichtes Widget und führt keinen Chat eines anderen Mitglieds aus.
-Wählen Sie ein Platform-Abonnement oder eine API-Schlüssel-Verbindung für den
-veröffentlichten Traffic aus.
+Wählen Sie einen Platform-Plan oder eine API-Key-Verbindung für veröffentlichten
+Traffic aus.
 
 ## Eine API-Schlüssel-Verbindung hinzufügen
 
@@ -37,17 +37,17 @@ Ein AI Gateway-Schlüssel ist ein einziger Schlüssel für Modelle von Anthropic
 OpenAI und Google. Ciele leitet diese Aufrufe über Ihr eigenes Vercel AI
 Gateway-Konto weiter, und dieses Konto übernimmt die Kosten dafür.
 
-Wenn die Organisation keinen AI-Gateway-Schlüssel hat, kann Ciele den
-AI-Gateway-Schlüssel der Plattform verwenden, sofern die Bereitstellung über
-einen solchen verfügt. Der Plattformplan übernimmt die Kosten für diese Aufrufe.
+Wenn die Organisation keinen AI Gateway-Schlüssel hat, kann Ciele den AI
+Gateway-Schlüssel der Plattform verwenden, sofern die Bereitstellung über einen
+solchen verfügt. Der Plattformtarif übernimmt die Kosten für diese Aufrufe.
 
-AI Gateway unterstützt nicht jedes Modell. Ein Modell, das das AI Gateway nicht
+AI Gateway bedient nicht jedes Modell. Ein Modell, das das AI Gateway nicht
 bedient, zeigt das AI Gateway nicht als Quelle an.
 
 ## Andere Verbindungstypen
 
 - **OpenAI-compatible endpoints** Verbinden Sie einen Server wie Ollama, vLLM
-  oder LM Studio. Geben Sie die Basis-URL, die Modelle und **Context window** in
+  oder LM Studio. Geben Sie die Base-URL, die Modelle und **Context window** in
   Form von Tokens ein. Verwenden Sie die auf diesem Server konfigurierte
   Kontextgröße. Der API-Schlüssel ist optional. Die Base URL muss HTTPS
   verwenden und auf einen öffentlichen Host verweisen. Ciele akzeptiert keine
@@ -55,18 +55,20 @@ bedient, zeigt das AI Gateway nicht als Quelle an.
   `192.168.x.x`. Um einen Endpoint in einem privaten Netzwerk zu verwenden,
   konfigurieren Sie ihn in der Deployment-Umgebung. Siehe
   [Configuration](/self-hosting/configuration).
-- **Keyless enterprise auth** verbindet Google Vertex, Anthropic oder Azure
-  OpenAI über die Workload Identity Federation. Ciele speichert keinen
-  statischen Schlüssel für diese Verbindungen.
+- **Keyless enterprise auth** stellt die Verbindung zu Google Vertex über die
+  Workload Identity Federation her. Ciele speichert keinen statischen Schlüssel
+  für diese Verbindung. Die Konsole listet hier auch Anthropic und Azure OpenAI
+  auf, aber Ciele führt derzeit noch kein Modell über diese beiden Verbindungen
+  aus. Verwenden Sie für sie einen API-Schlüssel.
 
 Ciele verschlüsselt die Anmeldeinformationen, bevor sie gespeichert werden.
 Verwenden Sie keinen persönlichen Schlüssel erneut, der über nicht
 zusammenhängende Berechtigungen verfügt.
 
 ElevenLabs-Verbindungen stellen Sprachmodelle bereit. Wählen Sie diese Modelle
-in den **General**-Einstellungen des Assistenten unter **Voice mode** aus. Auch
-Verbindungen zu Google und OpenAI können Sprachmodelle bereitstellen. Welche
-Modelle verfügbar sind, hängt vom verbundenen Konto und dessen
+in den **General**-Einstellungen des Assistenten unter **Voice mode** aus.
+Google- und OpenAI-Verbindungen können ebenfalls Sprachmodelle bereitstellen.
+Welche Modelle verfügbar sind, hängt vom verbundenen Konto und dessen
 API-Berechtigungen ab. ElevenLabs wird weder im Textmodell noch in den
 Auswahlfeldern für Knowledge Embedding angezeigt.
 
@@ -84,8 +86,8 @@ Auswahlfeldern für Knowledge Embedding angezeigt.
 
 Ein Modell kann über mehr als eine Quelle verfügbar sein. Beispielsweise kann
 Claude Sonnet 5 sowohl Ihren Anthropic-API-Schlüssel als auch AI Gateway
-verwenden. Der Quellenauswahlbereich zeigt an, wenn ein Modell zwei oder mehr
-Quellen hat.
+verwenden. Der Source Selector zeigt an, wenn ein Modell zwei oder mehr Quellen
+hat.
 
 - **Automatic** verwendet die erste verfügbare Quelle. Die Reihenfolge ist wie
   folgt: Ihr API-Schlüssel, die schlüssellose Enterprise-Authentifizierung, der
@@ -96,7 +98,7 @@ Quellen hat.
 
 **AI Gateway · your key** verwendet die AI-Gateway-Verbindung der Organisation,
 und Ihr Gateway-Konto übernimmt die Kosten. **AI Gateway · platform** verwendet
-den AI-Gateway-Schlüssel der Plattform, und der Plattformplan übernimmt die
+den AI-Gateway-Schlüssel der Plattform, und der Plattform-Plan übernimmt die
 Kosten.
 
 Wenn die ausgewählte Quelle das Modell nicht bedienen kann, antwortet Ciele mit

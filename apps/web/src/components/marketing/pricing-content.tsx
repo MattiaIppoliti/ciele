@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ArrowDown, Check, Minus } from "lucide-react";
-import React from "react";
 import {
   Badge,
   Button,
@@ -422,39 +421,50 @@ export function PricingContent() {
             account, and you keep the whole product.
           </p>
 
-          {/* Three columns still will not fit a small phone; scroll the grid
-              inside its own container rather than letting the page scroll
-              sideways. */}
-          <div className="mt-8 overflow-x-auto">
+          {/* All three columns fit a common phone, so the paid edition is never
+              off screen. Below that the grid scrolls inside its own container
+              rather than letting the page scroll sideways. The table roles
+              tie each value to its edition for a screen reader. */}
+          <div
+            role="table"
+            aria-label="Compare the two editions"
+            className="mt-8 overflow-x-auto"
+          >
             <GridBeam
-              className="border-border/70 mx-auto min-w-[560px] max-w-4xl overflow-hidden rounded-2xl border"
+              className="border-border/70 mx-auto min-w-[340px] max-w-4xl overflow-hidden rounded-2xl border sm:min-w-[560px]"
               cols={COMPARISON_COLUMNS.length + 1}
               columnsTemplate="minmax(0, 1.4fr) repeat(2, minmax(0, 1fr))"
               rows={COMPARISON_ROWS.length + 1}
             >
               {/* Header row: an empty corner cell, then the two editions. */}
-              <div className="px-4 py-3.5" />
-              {/* The whole header row stays grey: the names label the columns,
-                  and picking one out in full contrast would read as a
-                  recommendation this page deliberately does not make. */}
-              {COMPARISON_COLUMNS.map((column) => (
-                <div
-                  key={column}
-                  className="text-muted-foreground px-4 py-3.5 font-mono text-2xs font-medium tracking-widest uppercase"
-                >
-                  {column}
+              <div role="row" className="contents">
+                <div role="columnheader" className="px-2.5 py-3.5 sm:px-4">
+                  <span className="sr-only">Feature</span>
                 </div>
-              ))}
+                {/* The whole header row stays grey: the names label the columns,
+                    and picking one out in full contrast would read as a
+                    recommendation this page deliberately does not make. */}
+                {COMPARISON_COLUMNS.map((column) => (
+                  <div
+                    key={column}
+                    role="columnheader"
+                    className="text-muted-foreground px-2.5 py-3.5 font-mono text-2xs font-medium tracking-widest uppercase sm:px-4"
+                  >
+                    {column}
+                  </div>
+                ))}
+              </div>
 
               {COMPARISON_ROWS.map((row) => (
-                <React.Fragment key={row.label}>
-                  <div className="text-foreground px-4 py-3.5 text-sm leading-snug">
+                <div key={row.label} role="row" className="contents">
+                  <div role="rowheader" className="text-foreground px-2.5 py-3.5 text-sm leading-snug sm:px-4">
                     {row.label}
                   </div>
                   {row.cells.map((cell, index) => (
                     <div
                       key={`${row.label}-${COMPARISON_COLUMNS[index]}`}
-                      className="text-muted-foreground px-4 py-3.5 text-sm leading-snug tabular-nums"
+                      role="cell"
+                      className="text-muted-foreground px-2.5 py-3.5 text-sm leading-snug tabular-nums sm:px-4"
                     >
                       {cell === true ? (
                         <>
@@ -477,7 +487,7 @@ export function PricingContent() {
                       )}
                     </div>
                   ))}
-                </React.Fragment>
+                </div>
               ))}
             </GridBeam>
           </div>
@@ -571,7 +581,7 @@ const FAQ_ITEMS: BouncyAccordionItem[] = [
     id: "byok",
     title: "Can we bring our own models?",
     description:
-      "Yes, in both editions. Self-hosted runs entirely on your own keys: any supported provider, or an OpenAI-compatible endpoint including a local one. Enterprise includes an allowance on our accounts and lets you connect your own keys on top, or use keyless federated access through Google Vertex, Anthropic workload identity or Azure OpenAI, so no long-lived key is ever stored with us.",
+      "Yes, in both editions. Self-hosted runs entirely on your own keys: any supported provider, or an OpenAI-compatible endpoint including a local one. Enterprise includes an allowance on our accounts and lets you connect your own keys on top, or use keyless federated access through Google Vertex, so no long-lived key is ever stored with us.",
   },
   {
     id: "migrate",

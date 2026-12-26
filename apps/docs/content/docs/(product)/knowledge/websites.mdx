@@ -48,6 +48,10 @@ The API and CLI support recrawl only for website Sources.
 
 The crawler must reach the URL from the deployment network. Authentication-protected content is not available without a supported access path.
 
+The crawler refuses a private or internal address, for example `localhost` or `10.0.0.8`. It also refuses a host name that does not resolve. If you add such a URL, Ciele does not create the Source. The form stays open and shows the reason. Correct the URL and add the website again.
+
+If the address lookup itself fails, for example because the name server does not answer, Ciele keeps the Source in **Error**. Retry the Source later.
+
 The built-in crawler follows a redirect to the same site. For example, `https://example.com` can go to `https://www.example.com`, and `http` can go to `https`. A redirect to a different domain or subdomain stops the crawl with an error.
 
 ## Use your own Apify account

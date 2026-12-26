@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import { Label } from "@agent-hub/ui";
 import { evaluationLeaderboard, modelSelector, recommendedEvaluationModel, type EvaluationCandidate, type EvaluationRun, type EvaluationStage } from "@agent-hub/core";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { evaluationDefaultContextAction, saveEvaluationDefaultAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { EvaluationModelOption } from "@/lib/evaluation-models";
 import { Table } from "@/components/motion/table";
 import { toast } from "@/lib/toast";
@@ -24,6 +26,7 @@ export function DefaultModelSettings({ assistants, canEdit }: {
   assistants: AssistantOption[];
   canEdit: boolean;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [assistantId, setAssistantId] = useState(assistants[0]?.id ?? "");
   const [stage, setStage] = useState<EvaluationStage>("answer");
@@ -40,7 +43,7 @@ export function DefaultModelSettings({ assistants, canEdit }: {
     evaluationDefaultContextAction(assistantId, stage).then(value => {
       if (disposed) return;
       setContext(value); setSelected(value.current ? modelSelector(value.current) : "");
-    }).catch(cause => { if (!disposed) setError(cause instanceof Error ? cause.message : "Could not load the default model."); })
+    }).catch(cause => { if (!disposed) setError(actionErrorMessage(cause, "Could not load the default model.")); })
       .finally(() => { if (!disposed) setLoading(false); });
     return () => { disposed = true; };
   }, [assistantId, stage, revision]);
@@ -58,11 +61,11 @@ export function DefaultModelSettings({ assistants, canEdit }: {
       if (!result.ok) throw new Error(result.error);
       toast.show({ message: "Default model saved", state: "success" });
       resetContext(); setRevision(value => value + 1); router.refresh();
-    } catch (cause) { setSelected(current ? modelSelector(current) : ""); toast.show({ message: cause instanceof Error ? cause.message : "Could not save the default model.", state: "error" }); }
+    } catch (cause) { setSelected(current ? modelSelector(current) : ""); toast.show({ message: actionErrorMessage(cause, "Could not save the default model."), state: "error" }); }
     finally { setSaving(false); }
   }
   return <section className="mt-8 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-lg font-medium">Default model</h2>
+    <h2 className="text-base font-semibold">Default model</h2>
 
     <div className="grid gap-4 @xl/settings:grid-cols-3">
       <div className="space-y-1.5"><Label>Assistant</Label><Select value={assistantId} onValueChange={value => { resetContext(); setAssistantId(value); }} disabled={saving || !assistants.length}><SelectTrigger aria-label="Default model Assistant"><SelectValue placeholder="Choose an Assistant" /></SelectTrigger><SelectContent>{assistants.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></div>
@@ -79,7 +82,7 @@ export function DefaultModelSettings({ assistants, canEdit }: {
           getRowId={({ run, row }) => `${run.id}:${modelSelector(row.candidate)}`}
           searchValue={({ run, row }) => `${run.datasetName} ${row.candidate.modelId} ${run.status}`}
           columns={[
-            { key: "run", header: "Run", accessor: ({ run }) => run.createdAt, sortable: true, cell: ({ run }) => <><Link href={`/eval/${run.id}`} className="text-brand-ink hover:underline">{new Date(run.createdAt).toLocaleDateString("en-GB")}</Link><div className="text-xs text-muted-foreground">{run.datasetName}</div></> },
+            { key: "run", header: "Run", accessor: ({ run }) => run.createdAt, sortable: true, cell: ({ run }) => <><Link href={`/eval/${run.id}`} className="text-brand-ink hover:underline">{dates.day(run.createdAt)}</Link><div className="text-xs text-muted-foreground">{run.datasetName}</div></> },
             { key: "status", header: "Status", accessor: ({ run }) => run.status, filterLabel: "Status", filterAnyLabel: "All statuses",
               filterOptions: ["completed", "failed", "running"].map(value => ({ value, label: value })),
               cell: ({ run }) => <StatusPill status={run.status === "completed" ? "online" : run.status === "failed" ? "error" : run.status === "running" ? "info" : "away"} animated={run.status === "running"} primaryText={run.status} /> },

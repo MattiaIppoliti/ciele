@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@agent-hub/ui";
 import { extractSourceMemoriesAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { RollInText } from "@/components/motion/roll-in-text";
 
@@ -43,9 +44,7 @@ export function ExtractMemoriesButton({
                   }.`
             );
           } catch (error) {
-            toast.error(
-              error instanceof Error ? error.message : "Could not start extraction"
-            );
+            toast.error(actionErrorMessage(error, "Could not start extraction"));
           }
         })
       }

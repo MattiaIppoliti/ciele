@@ -12,8 +12,12 @@ Establece `PUBLIC_URL` como el origen público de la aplicación. Establece
 `SUPABASE_PUBLIC_URL` como el origen de la pasarela de base de datos accesible
 desde el navegador.
 
+Utiliza una dirección `https` para `SUPABASE_PUBLIC_URL` si usas
+[Branding](/organization/branding). Ciele no incluye el logotipo en un correo
+electrónico cuando su dirección no es `https`.
+
 Vuelve a compilar la aplicación después de cambiar `SUPABASE_PUBLIC_URL`. El
-paquete del navegador contiene este valor en tiempo de compilación.
+paquete del navegador contiene este valor en el momento de la compilación.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build app
@@ -29,15 +33,66 @@ independiente. Forman una única configuración de firma.
 
 ## Cuentas y correo electrónico
 
-La primera cuenta se convierte en la propietaria de la organización. Establece
-`DISABLE_SIGNUP=true` una vez que existan las cuentas necesarias.
+Una instalación autoalojada te permite crear una cuenta en `/signup`. La página
+de inicio de sesión muestra **Create account**. La primera cuenta crea la
+Organization y se convierte en su Owner.
+
+La pila establece `CIELE_SELF_HOSTED=1` en la aplicación. Este valor habilita la
+creación de cuentas. No lo establezcas en una instalación que deba permanecer
+cerrada. Sin este valor, `/signup` no muestra ningún formulario.
+
+Establece `DISABLE_SIGNUP=true` después de que existan las cuentas necesarias.
+El enlace **Create account** y el formulario desaparecen. Una persona que tenga
+una invitación para su dirección aún puede crear una cuenta desde la página de
+invitación.
 
 Sin la configuración de SMTP, `MAILER_AUTOCONFIRM=true` confirma automáticamente
-las nuevas cuentas.
+las nuevas cuentas. La aplicación y el servicio de autenticación leen el mismo
+valor.
+
+<Callout type="warn">
+With `MAILER_AUTOCONFIRM=true`, Ciele does not check who owns an address. A person who has an invitation link can create the account for the invited address and choose its password. Send each link only to its person.
+</Callout>
+
+Después de establecer los valores de `SMTP_*` y de que llegue un mensaje de
+prueba, establece `MAILER_AUTOCONFIRM=false`. A continuación, Ciele envía un
+mensaje a la dirección invitada, y la persona elige la contraseña después de
+abrir el mensaje.
+
+### Correo electrónico desde Flows y centros de asistencia
 
 Las acciones de correo electrónico en tiempo de ejecución utilizan
 `RESEND_API_KEY` y `EMAIL_FROM`. Informan de un resultado no configurado cuando
 falta alguno de los dos valores.
+
+### Recuperación de contraseña
+
+La recuperación de contraseña envía un correo electrónico. Solo funciona después
+de que establezcas los valores `SMTP_*`. Sin ellos, la página **Forgot
+password?** acepta una solicitud y no llega ningún mensaje.
+
+El enlace del mensaje abre `/auth/confirm` en la dirección indicada en
+`PUBLIC_URL`. Asegúrate de que `PUBLIC_URL` sea la dirección que las personas
+usan en el navegador.
+
+### Direcciones de correo electrónico personales
+
+La base de datos rechaza una nueva cuenta cuya dirección pertenezca a un
+proveedor de correo electrónico personal, por ejemplo, `gmail.com` o
+`outlook.com`. Acepta una dirección de este tipo en dos casos:
+
+- La dirección tiene una invitación que no ha caducado, procedente de cualquier
+  Organization de la instalación.
+- La dirección está en la lista de excepciones.
+
+Para añadir una dirección a la lista de excepciones, ejecuta esta sentencia en
+la base de datos. Escribe la dirección en minúsculas.
+
+```sql
+insert into private.signup_email_exceptions (email) values ('person@gmail.com');
+```
+
+Para aceptar todas las direcciones, añade `*` en lugar de una dirección.
 
 ## Endpoints de modelos
 
@@ -49,9 +104,9 @@ toda la solicitud antes de llamar al modelo. Si el contenido necesario supera
 esta ventana, utiliza un modelo más grande o reduce la solicitud.
 
 La búsqueda de conocimiento utiliza la coincidencia léxica cuando no hay ningún
-modelo de *embedding* disponible.
+modelo de incrustación disponible.
 
-## Capacidad de chat
+## Capacidad del chat
 
 Cada turno de chat que llama a un modelo ocupa un slot antes de su primera
 llamada al modelo. Los slots están en la base de datos, por lo que todas las
@@ -66,47 +121,73 @@ instancias de la aplicación comparten un único contador.
 Establece un límite en `0` o `off` para eliminarlo. Deja la variable vacía para
 usar el valor predeterminado.
 
-Un turno que no consigue una ranura durante el tiempo de espera no se ejecuta.
-El widget le indica al visitante que lo intente de nuevo dentro de unos
-segundos.
+Un turno que no obtiene una ranura durante el tiempo de espera no se ejecuta. El
+widget le indica al visitante que lo intente de nuevo dentro de unos segundos.
 
 Cuando un proveedor rechaza una solicitud debido a su límite de tasa, la
 aplicación vuelve a intentar la solicitud tras un retraso aleatorio. El widget
 muestra el mismo mensaje si todos los intentos fallan.
 
 El widget también limita a cada Visitor a 12 mensajes por minuto. Una única
-dirección de red puede enviar 300 mensajes por minuto a un único asistente.
+dirección de red puede enviar 300 mensajes por minuto a un único Assistant.
 Muchos Visitantes pueden compartir una misma dirección, por ejemplo, en una red
 de oficina.
+
+Un mensaje puede tener un máximo de 20 000 caracteres. Cada Visitor puede enviar
+10 solicitudes de asistencia en 10 minutos, y una única dirección de red puede
+enviar 100 a un mismo Assistant. Cada Visitor puede adjuntar 15 archivos en 10
+minutos, y una dirección de red puede adjuntar 200 a un Assistant.
+
+Los endpoints del widget también limitan el tamaño de cada solicitud. Estos
+límites son fijos. El widget no alcanza esos límites en condiciones de uso
+normal. Si una solicitud supera el tamaño permitido, recibe el código de estado
+HTTP `413` y la aplicación no la procesa.
+
+| Solicitud | Tamaño máximo |
+|---|---|
+| Chat message | 512 KB |
+| Proactive trigger | 16 KB |
+| Support request | 256 KB |
+| Feedback | 32 KB |
+| Attached file | 8 MB |
+| Grabación de voz | 4 MB |
+
+Un formulario de solicitud de asistencia puede tener un máximo de 50 campos. Un
+campo puede tener un máximo de 20 000 caracteres, y todos los campos juntos 50
+000 caracteres.
+
+Si usas un proxy inverso, puedes establecer su límite de tamaño de solicitud
+para `/api/widget/` en 9 MB. A continuación, el proxy rechaza una solicitud de
+mayor tamaño antes de que llegue a la aplicación.
 
 La aplicación lee la dirección de red del encabezado `X-Forwarded-For`. De forma
 predeterminada, utiliza la primera dirección del encabezado. Esto es correcto
 sin proxy y con la superposición TLS incluida, porque Caddy elimina el valor que
 envió el cliente.
 
-Algunos proxies añaden su elemento caller al final del encabezado y conservan el
-valor del cliente. Algunos ejemplos son nginx con `$proxy_add_x_forwarded_for` y
-la mayoría de los balanceadores de carga en la nube. Cuando haya tales proxies,
-establece `CIELE_TRUSTED_PROXY_HOPS` al número de esos proxies. A continuación,
-la aplicación utiliza la dirección que añadió el proxy más externo, y un cliente
-no puede cambiarla.
+Algunos proxies añaden su elemento llamante al final de la cabecera y conservan
+el valor del cliente. Algunos ejemplos son nginx con
+`$proxy_add_x_forwarded_for` y la mayoría de los balanceadores de carga en la
+nube. Cuando haya tales proxies, establece `CIELE_TRUSTED_PROXY_HOPS` en el
+número de esos proxies. A continuación, la aplicación utiliza la dirección que
+añadió el proxy más externo, y un cliente no puede cambiarla.
 
-Las suscripciones personales activadas no ocupan una plaza.
+Las activaciones de una suscripción personal no ocupan una ranura.
 
 ## Endpoint MCP alojado
 
 Establece `CIELE_MCP_READ_ONLY=1` en `deploy/.env` para que el endpoint MCP
 alojado, `/api/mcp`, rechace todas las acciones de mutación. El ajuste se aplica
-a todas las claves API. Se aplica cuando la aplicación responde al endpoint y
+a todas las claves de API. Se aplica cuando la aplicación responde al endpoint y
 cuando el servicio Rust responde a él.
 
 ## Servicio de API de Rust
 
-El servicio Rust opcional ejecuta algunas operaciones en lugar de la aplicación.
-También responde directamente a algunos endpoints de `/api/v1`. Está desactivado
-de forma predeterminada. La pila lee su archivo Compose,
-`deploy/docker-compose.rust.yml`, únicamente cuando `COMPOSE_FILE` lo incluye en
-su lista.
+El servicio opcional de Rust ejecuta algunas operaciones en lugar de la
+aplicación. También responde directamente a algunos endpoints de `/api/v1`. Está
+desactivado de forma predeterminada. La pila lee su archivo Compose,
+`deploy/docker-compose.rust.yml`, solo cuando `COMPOSE_FILE` lo incluye en la
+lista.
 
 Ejecuta el script de arranque con la opción `--rust`:
 
@@ -140,20 +221,20 @@ las respuestas de la aplicación. Todos los demás endpoints van a la aplicació
 
 El servicio también responde al endpoint MCP alojado, `/api/mcp`, con las mismas
 herramientas. En el servicio se ejecuta una herramienta para uno de los
-endpoints mencionados anteriormente. Otras herramientas invocan a la aplicación
+endpoints mencionados anteriormente. Otras herramientas llaman a la aplicación
 con la clave API del llamante.
 
 Un cambio realizado a través del servicio no actualiza la consola. Las páginas
 Alerts, Projects y Tasks pueden mostrar datos antiguos hasta que las vuelvas a
-cargar. La paleta de búsqueda puede mostrar el nombre anterior de una etiqueta
+cargar. La paleta de búsqueda puede mostrar el nombre anterior de una Label
 durante un máximo de 30 segundos.
 
 Si el servicio se detiene, la aplicación no responde a estos endpoints en su
 nombre. Las solicitudes fallan hasta que el servicio se reinicia. Para
-recuperarte de inmediato, elimina `docker-compose.rust.yml` de `COMPOSE_FILE` y
-reinicia la pila.
+recuperarte inmediatamente, elimina `docker-compose.rust.yml` de `COMPOSE_FILE`
+y reinicia la pila.
 
-### Puntos de conexión de widgets
+### Endpoints de widgets
 
 El servicio también puede responder a algunos endpoints públicos de widgets.
 Esta opción está desactivada de forma predeterminada. Para activarlo, establece
@@ -166,8 +247,8 @@ CIELE_RUST_WIDGET_ROUTES=config,session
 
 El servicio puede responder a estos endpoints de widgets: `config`, `session`,
 `feedback`, `conversation-feedback`, `conversations`, `help-desks`, `memories` y
-`sources`. El endpoint `sources` es la descarga de un archivo Source. Todos los
-demás endpoints de widgets van a la aplicación.
+`sources`. El endpoint `sources` corresponde a la descarga de un archivo Source.
+Todos los demás endpoints de widgets van a la aplicación.
 
 La pila proporciona al servicio la clave de cifrado, las claves del modelo y el
 almacenamiento de archivos de la aplicación. Por este motivo, un Visitor que
@@ -180,8 +261,8 @@ recuperarte inmediatamente, establece `CIELE_RUST_WIDGET_ROUTES` con un valor
 vacío y reinicia la pila.
 
 Para detener el servicio, elimina `docker-compose.rust.yml` de `COMPOSE_FILE`. A
-continuación, reinicia la pila. A continuación, todas las operaciones se
-ejecutan de nuevo en la aplicación.
+continuación, reinicia la pila. A continuación, todas las operaciones vuelven a
+ejecutarse en la aplicación.
 
 ## TLS
 

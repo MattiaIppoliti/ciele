@@ -1,5 +1,5 @@
 "use client";
-import { useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { defaultChannelAvailability, type BusinessHours, type BusinessHoursInput } from "@agent-hub/core";
 import { Badge, Button, Card, Input, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@agent-hub/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,6 +13,8 @@ import { timezoneOptions } from "@/lib/flow-conditions";
 import { toast } from "@/lib/toast";
 import { createBusinessHoursAction, updateBusinessHoursAction, deleteBusinessHoursAction, setDefaultTimezoneAction } from "@/app/(admin)/settings/business-hours/actions";
 
+const subscribeNoop = () => () => {};
+
 export function BusinessHoursClient({ items, available, defaultTimezone }: { items: BusinessHours[]; available: boolean; defaultTimezone: string }) {
   const [editing, setEditing] = useState<{ id: string | null; initial: string; draft: BusinessHoursInput } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,11 +22,14 @@ export function BusinessHoursClient({ items, available, defaultTimezone }: { ite
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
   const { leave } = useUnsavedChanges({ dirty: Boolean(editing && JSON.stringify(editing.draft) !== editing.initial), saving: pending, confirmDelete });
   const fieldId = useId();
+  // The server and the browser carry different time zone data, so an offset can
+  // differ between them (Havana did). The list is the browser's alone.
+  const inBrowser = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const zones = useMemo(() => {
-    const options = timezoneOptions();
+    const options = inBrowser ? timezoneOptions() : [];
     for (const value of ["UTC", defaultTimezone, editing?.draft.timezone]) if (value && !options.some(option => option.value === value)) options.unshift({ value, label: value });
     return options;
-  }, [defaultTimezone, editing?.draft.timezone]);
+  }, [inBrowser, defaultTimezone, editing?.draft.timezone]);
   const close = () => { if (!pending) leave(() => setEditing(null)); };
   const edit = (schedule?: BusinessHours) => {
     const draft: BusinessHoursInput = schedule ? { name: schedule.name, timezone: schedule.timezone, hours: structuredClone(schedule.hours), holidays: structuredClone(schedule.holidays), isDefault: schedule.isDefault } : { name: "", timezone: defaultTimezone, hours: defaultChannelAvailability(defaultTimezone).hours, holidays: [], isDefault: items.length === 0 };
@@ -36,7 +41,7 @@ export function BusinessHoursClient({ items, available, defaultTimezone }: { ite
       const result = await setDefaultTimezoneAction(zone);
       if (!result.ok) toast.error(result.error); else toast.success("Default timezone saved");
     })}><SelectTrigger id={`${fieldId}-default-zone`}><SelectValue /></SelectTrigger><SelectContent>{zones.map(zone => <SelectItem key={zone.value} value={zone.value}>{zone.label}</SelectItem>)}</SelectContent></Select><p className="text-muted-foreground text-xs">Starting timezone for new schedules, channel availability and Flow Schedule conditions.</p></div>
-    <Button disabled={!available || pending} onClick={() => edit()}>Add schedule</Button>
+    <Button size="sm" disabled={!available || pending} onClick={() => edit()}>Add schedule</Button>
     {!available && <p className="text-muted-foreground text-sm">Business hours aren&apos;t available yet. Try again in a few minutes.</p>}
     {available && !items.length && <EmptyState size="sm" title="No schedules yet" />}
     {items.map((schedule, index) => <RollRow key={schedule.id} index={index}><Card size="sm" className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium"><RollInText text={schedule.name} /> {schedule.isDefault && <Badge tone="gray"><RollInText text="Default" /></Badge>}</p><p className="text-muted-foreground text-xs"><RollInText text={schedule.timezone} /></p></div><div className="flex gap-2"><Button size="sm" variant="outline" disabled={pending} onClick={() => edit(schedule)}>Edit</Button><Button size="sm" variant="destructive" disabled={pending} onClick={() => confirmDelete({ title: `Delete ${schedule.name}?`, description: "Channels and Flows that use this schedule must select another one first.", onConfirm: async () => {
@@ -62,7 +67,7 @@ export function BusinessHoursClient({ items, available, defaultTimezone }: { ite
             <div className="grid grid-cols-2 gap-3">{(["startDate", "endDate"] as const).map(key => <div key={key} className="space-y-2"><Label htmlFor={`${fieldId}-${holiday.id}-${key}`}>{key === "startDate" ? "From" : "Through"}</Label><Input id={`${fieldId}-${holiday.id}-${key}`} type="date" required value={holiday[key]} onChange={event => patch({ holidays: editing.draft.holidays.map(row => row.id === holiday.id ? { ...row, [key]: event.target.value } : row) })} /></div>)}</div>
             <div className="flex items-center justify-between gap-3"><label className="flex items-center gap-2 text-sm"><Checkbox checked={holiday.yearly} onCheckedChange={checked => patch({ holidays: editing.draft.holidays.map(row => row.id === holiday.id ? { ...row, yearly: checked === true } : row) })} />Repeat every year</label><Button type="button" size="sm" variant="destructive" onClick={() => confirmDelete({ title: "Remove this holiday?", description: "Save the schedule to apply this change.", onConfirm: () => patch({ holidays: editing.draft.holidays.filter(row => row.id !== holiday.id) }) })}>Remove holiday</Button></div>
           </fieldset></RollRow>)}
-          <Button type="button" variant="outline" disabled={editing.draft.holidays.length >= 100} onClick={() => patch({ holidays: [...editing.draft.holidays, { id: crypto.randomUUID(), name: "", startDate: "", endDate: "", yearly: false }] })}>Add holiday</Button>
+          <Button size="sm" type="button" variant="outline" disabled={editing.draft.holidays.length >= 100} onClick={() => patch({ holidays: [...editing.draft.holidays, { id: crypto.randomUUID(), name: "", startDate: "", endDate: "", yearly: false }] })}>Add holiday</Button>
         </div>
         {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
       </form>}

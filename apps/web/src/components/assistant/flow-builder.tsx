@@ -22,6 +22,8 @@ import type {
 import { MousePointerClick, Trash2, Workflow, type LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowUp, Copy, Check, ChevronDown, ChevronLeft, Info, LayoutList, ListFilter, MessageSquareReply, Redo2, Undo2, Zap } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { bottomBarRef } from "@/components/shell/bottom-bar";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   draftDiffers,
@@ -560,7 +562,7 @@ export function FlowBuilder({
         }
       } catch (error) {
         if (isRedirectError(error)) throw error;
-        toast.error(error instanceof Error ? error.message : "The flow could not be saved");
+        toast.error(actionErrorMessage(error, "The flow could not be saved"));
         return;
       }
       clearStoredDraft();
@@ -635,7 +637,9 @@ export function FlowBuilder({
         name="name"
         autoComplete="off"
         disabled={!canEdit || (isEdit && flow.builtIn)}
-        className="h-9 min-w-0 flex-1 font-semibold"
+        // A floor, so the row wraps before the name does: with the Preview open
+        // the other controls used to squeeze this field down to a few letters.
+        className="h-9 min-w-48 flex-1 font-semibold"
       />
       {isEdit &&
         (trust ? (
@@ -727,7 +731,6 @@ export function FlowBuilder({
             type="button"
             variant="ghost"
             size="sm"
-            className="text-muted-foreground"
             onClick={discardDraft}
           >
             Discard
@@ -741,16 +744,14 @@ export function FlowBuilder({
           {canDelete && (
             <Button
               type="button"
-              variant="ghost"
-              className="text-destructive hover:text-destructive font-semibold"
+              variant="destructive"
               onClick={handleDelete}
             >
               Delete
             </Button>
           )}
           <Button
-            variant="outline"
-            className="rounded-xl px-5 font-semibold"
+            variant="ghost"
             nativeButton={false}
             render={<Link href={flowsHref} />}
           >
@@ -762,7 +763,7 @@ export function FlowBuilder({
   );
 
   const footer = (
-    <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-light backdrop-blur">
+    <div ref={bottomBarRef} className="sticky bottom-2 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-light backdrop-blur">
       <StatusItem ok={triggerOk} required label="Trigger set" />
       <StatusItem
         rolling
@@ -786,11 +787,11 @@ export function FlowBuilder({
           </span>
         )}
         {canEdit ? (
-          <Button loading={isPending}
+          <Button
+            loading={isPending}
             type="button"
             disabled={!canSave || isPending}
             onClick={save}
-            className="h-9 rounded-lg px-4 font-semibold"
           >
             <RollInText text={isPending ? "Saving…" : isEdit ? "Save changes" : "Create flow"} />
           </Button>
@@ -833,7 +834,7 @@ export function FlowBuilder({
         <DialogFooter className="flex justify-end gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             onClick={() => setPendingTrigger(null)}
           >
             Keep current trigger
@@ -980,7 +981,7 @@ export function FlowBuilder({
                     <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-semibold">{meta.label}</h3>
+                        <h3 className="text-sm font-medium">{meta.label}</h3>
                         {meta.beta && (
                           <Badge
                             variant="outline"

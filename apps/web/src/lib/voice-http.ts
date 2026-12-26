@@ -1,6 +1,7 @@
 import "server-only";
 import type { AssistantVoiceSettings, ProviderConnection, VoiceModelRef } from "@agent-hub/core";
 import type { NextRequest } from "next/server";
+import { carryActionMessage } from "@/lib/action-error";
 import { createRateLimiter, clientAddress } from "@/lib/rate-limit";
 import { getVoiceCatalog, synthesizeVoice, transcribeVoice } from "@/lib/voice-providers";
 import { availableVoiceLanguages, isVoiceLanguage, selectedVoiceLanguage, voiceSample } from "@/lib/voice-languages";
@@ -11,7 +12,11 @@ const callerLimit = createRateLimiter({ limit: 12, windowMs: 60_000 });
 const orgLimit = createRateLimiter({ limit: 120, windowMs: 60_000 });
 
 export class VoiceRequestError extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  constructor(message: string, public status = 400) {
+    super(message);
+    // Every message is written for a person, and saving an Assistant's voice throws one from an action.
+    carryActionMessage(this);
+  }
 }
 
 export function checkVoiceRate(request: NextRequest, organizationId: string, subject?: string) {

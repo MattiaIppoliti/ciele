@@ -11,9 +11,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { SPRING_PANEL } from "@/lib/ease";
-import { History, Keyboard, Monitor, Moon, PanelLeft, PanelRight, Plus, Search, Sun, Type, X } from "lucide-react";
+import { History, Keyboard, Monitor, Palette, Moon, PanelLeft, PanelRight, Plus, Search, Sun, Type, X } from "lucide-react";
 import { Button as CieleButton, Dialog, DialogContent, DialogTitle } from "@agent-hub/ui";
 import { findStore, useFindSnapshot } from "@/lib/find-client";
 import { createPointerAim, WARM_LIMIT } from "@/lib/find-store";
@@ -51,6 +52,7 @@ import {
   type AssistantSummary,
 } from "@/components/shell/nav";
 import { canAutoFocus } from "@/lib/auto-focus";
+import { guardNavigation } from "@/components/ui/use-unsaved-changes";
 
 /** Open width of the preview pane, px. Fixed so its content never reflows while it slides. */
 const PREVIEW_WIDTH = 392;
@@ -120,7 +122,7 @@ export function CommandMenu({
     () => "⌘"
   );
   const query = filters.query;
-  const { openShortcuts, sidebarDocked, setSidebarDocked } = useShell();
+  const { openShortcuts, openThemes, sidebarDocked, setSidebarDocked } = useShell();
   const { setTheme } = useTheme();
   // The last five queries something was opened from, per Organization and
   // Member, read again each time the palette opens and after each new one.
@@ -226,14 +228,17 @@ export function CommandMenu({
     });
     const actionItems: FindItem[] = includeStatic
       ? [
+          // The open page creates it in place if it can. Otherwise the command
+          // leaves the page, so a form with unsaved edits asks first.
           action("new-task", "New task", Plus, () => {
-            if (!requestCreate("task")) router.push("/tasks?new=task");
+            if (!requestCreate("task")) guardNavigation("/tasks?new=task", () => router.push("/tasks?new=task"));
           }),
           action("new-project", "New project", Plus, () => {
-            if (!requestCreate("project")) router.push("/projects?new=project");
+            if (!requestCreate("project")) guardNavigation("/projects?new=project", () => router.push("/projects?new=project"));
           }),
           action("shortcuts", "Keyboard shortcuts", Keyboard, openShortcuts),
           action("sidebar", "Toggle sidebar", PanelLeft, () => setSidebarDocked(!sidebarDocked)),
+          action("themes", "Themes", Palette, openThemes),
           action("theme-light", "Theme: Light", Sun, () => setTheme("light")),
           action("theme-dark", "Theme: Dark", Moon, () => setTheme("dark")),
           action("theme-system", "Theme: System", Monitor, () => setTheme("system")),
@@ -261,7 +266,7 @@ export function CommandMenu({
         : [];
 
     return [...recentItems, ...recordItems, ...staticItems, ...actionItems];
-  }, [records, filters, query, scopedId, scopedTitle, recent, router, openShortcuts, sidebarDocked, setSidebarDocked, setTheme, hoverIntent]);
+  }, [records, filters, query, scopedId, scopedTitle, recent, router, openShortcuts, openThemes, sidebarDocked, setSidebarDocked, setTheme, hoverIntent]);
 
   // How many results each Type would leave, given everything else (#1072).
   const kindCounts = useMemo(() => {
@@ -380,7 +385,8 @@ export function CommandMenu({
       return;
     }
     handleOpenChange(false);
-    router.push(item.href);
+    // A form with unsaved edits asks first, as it does for a sidebar link.
+    guardNavigation(item.href, () => router.push(item.href));
   }
 
   function onKeyDown(event: React.KeyboardEvent) {

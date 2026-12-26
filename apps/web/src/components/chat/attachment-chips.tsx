@@ -1,12 +1,20 @@
 "use client";
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import { FileText, Upload, X } from "lucide-react";
-import { Image as ImageIcon, Loader2 } from "lucide-react";
+import { IconFile } from "@pixilui/icons/react/file";
+import { IconGenerateImage as IconImage } from "@pixilui/icons/react/generate-image";
+import { Upload, X } from "lucide-react";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { isImageAttachment } from "@/lib/attachment-policy";
 import type { AttachmentEntry } from "@/components/chat/use-attachments";
 import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
+
+const ICON_STATE: Record<AttachmentEntry["state"], IconState> = {
+  reading: "working",
+  ready: "done",
+  failed: "failed",
+};
 
 /**
  * The strip above the composer: what is attached, and therefore what is still
@@ -40,13 +48,12 @@ export function AttachmentChips({
             }`}
           >
             <span aria-hidden="true" className="shrink-0 [&_svg]:size-3.5">
-              {entry.state === "reading" ? (
-                <Loader2 className="animate-spin motion-reduce:animate-none" />
-              ) : isImageAttachment(entry.name) ? (
-                <ImageIcon />
-              ) : (
-                <FileText />
-              )}
+              <StateIcon
+                icon={isImageAttachment(entry.name) ? IconImage : IconFile}
+                state={ICON_STATE[entry.state]}
+                size={14}
+                settles
+              />
             </span>
             <span className="min-w-0 truncate font-medium"><RollInText text={entry.name} /></span>
             {/* Polite: a file finishing its read, or failing, is news the

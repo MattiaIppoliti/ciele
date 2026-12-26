@@ -22,8 +22,10 @@ git clone <this repo> && cd ciele
 ```
 
 First run pulls images and builds the app, so give it several minutes. When it
-finishes, open <http://localhost:3000> and sign up, **the first account
-becomes the owner of its organization**.
+finishes, open <http://localhost:3000> and select **Create account** on the
+sign-in page (`/signup`), **the first account becomes the owner of its
+organization**. The form is there because the compose file sets
+`CIELE_SELF_HOSTED=1` on the app; `DISABLE_SIGNUP=true` takes it away again.
 
 Add `--seed` to load sanitized demo content (an organization with example
 assistants) so you can see a populated product before adding your own.
@@ -371,6 +373,17 @@ start, usually a Postgres password mismatch from a half-initialised volume.
 **Signup emails never arrive**: with no SMTP configured, accounts are
 auto-confirmed (`MAILER_AUTOCONFIRM=true`), so just sign in. Set the `SMTP_*`
 variables and flip it to `false` when you want real confirmation.
+
+**"The account was not created"**: the database refuses a personal mail domain
+(`gmail.com`, `outlook.com`, ...) unless the address has a pending invitation
+or is on the exception list. Allow one address, in lowercase, with
+`insert into private.signup_email_exceptions (email) values ('you@gmail.com');`
+or every address with `'*'`.
+
+**The password recovery email never arrives**: recovery needs a mail server.
+Set the `SMTP_*` variables; without them the request is accepted and nothing
+is sent. The link in the mail opens `PUBLIC_URL/auth/confirm`, so `PUBLIC_URL`
+has to be the address people use in the browser.
 
 **The app can't reach Ollama on the host**: inside Docker, `localhost` is the
 container. Use `http://host.docker.internal:11434/v1` (Docker Desktop) or the

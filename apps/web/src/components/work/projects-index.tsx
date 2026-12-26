@@ -2,8 +2,8 @@
 
 import { IntentLink } from "@/components/ui/intent-link";
 import { useMemo, useState, useTransition } from "react";
-import { LayoutGrid, List, Lock, Plus, Search, Star } from "lucide-react";
-import { Badge, Button, Card, Input } from "@agent-hub/ui";
+import { GalleryVerticalEnd, LayoutGrid, Lock, Plus, Star } from "lucide-react";
+import { Badge, Button, Card } from "@agent-hub/ui";
 import type { Project, ProjectStatus } from "@agent-hub/core";
 import { PROJECT_STATUSES } from "@agent-hub/core";
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
@@ -19,6 +19,9 @@ import { ProjectFormDialog } from "./project-form-dialog";
 import { ProjectGlyph } from "./work-icons";
 import { useWorkDirectory } from "./work-directory";
 import { useCreateShortcut } from "./use-create-shortcut";
+import { useDates } from "@/components/date-format-provider";
+import { SearchField } from "@/components/ui/search-field";
+import { ViewToggle } from "@/components/ui/view-toggle";
 
 /**
  * The Projects index (#1053): every Project the viewer can see, as cards or
@@ -93,10 +96,7 @@ export function ProjectsIndex({
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-1.5">
-            <div className="relative w-full max-w-64 @md:w-56">
-              <Search aria-hidden className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects" aria-label="Search projects" className="h-8 pl-8" />
-            </div>
+            <SearchField className="w-full max-w-64 @md:w-56" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects" aria-label="Search projects" />
             <Select value={status} onValueChange={(v) => setStatus(v as ProjectStatus | "all")}>
               <SelectTrigger aria-label="Status" className="h-8 w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -118,17 +118,15 @@ export function ProjectsIndex({
             <Button size="sm" variant={showArchived ? "secondary" : "ghost"} onClick={() => setShowArchived(!showArchived)} aria-pressed={showArchived}>
               Archived ({archived.length})
             </Button>
-            <div className="ml-auto flex rounded-lg" role="radiogroup" aria-label="Layout">
-              {(
-                [
-                  ["grid", LayoutGrid, "Grid"],
-                  ["list", List, "List"],
-                ] as const
-              ).map(([value, Icon, label]) => (
-                <Button key={value} size="icon-sm" variant={layout === value ? "secondary" : "ghost"} role="radio" aria-checked={layout === value} aria-label={label} onClick={() => setLayout(value)}>
-                  <Icon className="size-4" />
-                </Button>
-              ))}
+            <div className="ml-auto">
+              <ViewToggle
+                value={layout}
+                onChange={setLayout}
+                options={[
+                  { value: "grid", icon: LayoutGrid, label: "Grid view" },
+                  { value: "list", icon: GalleryVerticalEnd, label: "List view" },
+                ]}
+              />
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -192,6 +190,7 @@ function ProgressBar({ percent }: { percent: number }) {
 }
 
 function ProjectCard({ project, progress }: { project: Project; progress?: { done: number; total: number; percent: number } }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const lead = dir.person(project.leadId);
   return (
@@ -226,7 +225,7 @@ function ProjectCard({ project, progress }: { project: Project; progress?: { don
         </div>
         <div className="text-muted-foreground flex items-center gap-2 text-xs">
           {lead && <UserAvatar userId={lead.userId} email={lead.email} avatarUrl={lead.avatarUrl} size="size-5" />}
-          {project.dueDate && <span>Target {dueLabel(project.dueDate, dir.today).text}</span>}
+          {project.dueDate && <span>Target {dueLabel(project.dueDate, dir.today, dates).text}</span>}
         </div>
       </div>
     </Card>
@@ -234,6 +233,7 @@ function ProjectCard({ project, progress }: { project: Project; progress?: { don
 }
 
 function ProjectRow({ project, progress }: { project: Project; progress?: { done: number; total: number; percent: number } }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   return (
     <div className="press hover:bg-alpha-lighter relative flex items-center gap-3 px-3 py-2">
@@ -250,7 +250,7 @@ function ProjectRow({ project, progress }: { project: Project; progress?: { done
         <ProgressBar percent={progress?.percent ?? 0} />
       </span>
       <span className="text-muted-foreground hidden w-20 text-right text-xs @lg:inline">
-        {project.dueDate ? dueLabel(project.dueDate, dir.today).text : "—"}
+        {project.dueDate ? dueLabel(project.dueDate, dir.today, dates).text : "—"}
       </span>
       <span className="relative z-10">
         <FavoriteToggle project={project} />

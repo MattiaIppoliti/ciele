@@ -9,7 +9,7 @@
   "info": {
     "title": "API de Ciele",
     "version": "1.0.0",
-    "description": "La API pública de la organización para Ciele. Las solicitudes y las respuestas usan JSON. Crea una clave API en Ajustes → Claves API y envíala como `Authorization: Bearer ciele_sk_…`. Las operaciones protegidas indican la capacidad que requieren. Las listas usan los parámetros de paginación que se muestran en cada operación. Este contrato describe la superficie pública de `/api/v1`; las rutas internas de la consola y de los widgets no son puntos de conexión de claves API.",
+    "description": "La API pública de la organización para Ciele. Las solicitudes y las respuestas usan JSON. Crea una clave de API en Ajustes → Claves de API y envíala como `Authorization: Bearer ciele_sk_…`. Las operaciones protegidas indican la capacidad que requieren. Las listas usan los parámetros de paginación que se muestran en cada operación. Este contrato describe la superficie pública de `/api/v1`; las rutas internas de la consola y de los widgets no son puntos de conexión de claves API.",
     "license": {
       "name": "AGPL-3.0-only",
       "url": "https://spdx.org/licenses/AGPL-3.0-only.html"
@@ -34,7 +34,7 @@
     {
       "name": "knowledge",
       "x-displayName": "Conocimiento",
-      "description": "Endpoints públicos de Knowledge."
+      "description": "Endpoints públicos de conocimiento."
     },
     {
       "name": "publish",
@@ -104,12 +104,12 @@
     {
       "name": "skills",
       "x-displayName": "Habilidades",
-      "description": "Endpoints públicos de habilidades."
+      "description": "Puntos de conexión públicos de habilidades."
     },
     {
       "name": "goals",
       "x-displayName": "Objetivos",
-      "description": "Endpoints públicos de objetivos."
+      "description": "Puntos de conexión públicos de objetivos."
     },
     {
       "name": "alerts",
@@ -119,12 +119,12 @@
     {
       "name": "organization",
       "x-displayName": "Organización",
-      "description": "Endpoints públicos de la organización."
+      "description": "Endpoints públicos de organización."
     },
     {
       "name": "members",
       "x-displayName": "Miembros",
-      "description": "Puntos de conexión públicos de miembros."
+      "description": "Endpoints públicos de miembros."
     },
     {
       "name": "roles",
@@ -144,7 +144,7 @@
     {
       "name": "providers",
       "x-displayName": "Proveedores",
-      "description": "Endpoints públicos de proveedores."
+      "description": "Puntos de conexión públicos de proveedores."
     },
     {
       "name": "applications",
@@ -153,8 +153,8 @@
     },
     {
       "name": "reviews",
-      "x-displayName": "Reseñas",
-      "description": "Endpoints públicos de reseñas."
+      "x-displayName": "Valoraciones",
+      "description": "Puntos de conexión públicos de reseñas."
     },
     {
       "name": "usage",
@@ -185,7 +185,7 @@
     "/api/v1/meta": {
       "get": {
         "operationId": "getMeta",
-        "summary": "Descubrimiento: versión de la API, versión del servidor, dominios incluidos",
+        "summary": "Descubrimiento: versión de la API, versión del servidor, dominios entregados",
         "description": "No se requiere ninguna clave API.",
         "tags": [
           "discovery"
@@ -572,7 +572,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -733,7 +733,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -763,7 +763,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -981,7 +981,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -1011,7 +1011,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -1357,7 +1357,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -1387,7 +1387,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -1604,7 +1604,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -1634,7 +1634,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -2002,7 +2002,8 @@
                     "items": {
                       "type": "string",
                       "maxLength": 253
-                    }
+                    },
+                    "description": "Nombres de host de los sitios web que pueden insertar el Widget, por ejemplo, example.com. Un nombre de host también permite sus subdominios. Se omite el esquema, la ruta o el puerto, y se rechaza cualquier entrada que no sea un nombre de host. Una lista vacía permite cualquier sitio web. El cambio se aplicará tras la próxima Publicación."
                   },
                   "helpDeskSettings": {},
                   "tools": {},
@@ -2043,7 +2044,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2073,7 +2074,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -2228,7 +2229,7 @@
     "/api/v1/assistants/{id}/ask": {
       "post": {
         "operationId": "postAssistantsByIdAsk",
-        "summary": "Hazle una pregunta a un Asistente; obtén su respuesta publicada junto con las Fuentes que ha citado (conversationId continúa un hilo).",
+        "summary": "Hazle una pregunta a un asistente; obtén su respuesta publicada junto con las fuentes que ha citado (conversationId continúa un hilo).",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "assistants"
@@ -2375,7 +2376,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2405,7 +2406,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -2696,7 +2697,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2726,7 +2727,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -2949,7 +2950,7 @@
     "/api/v1/assistants/{id}/flows": {
       "get": {
         "operationId": "getAssistantsByIdFlows",
-        "summary": "Lista ordenada de Flujos de un Asistente",
+        "summary": "Tu lista de flujos ordenada de un asistente",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "flows"
@@ -3617,7 +3618,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -3647,7 +3648,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -5325,7 +5326,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -5355,7 +5356,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -8498,7 +8499,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -8528,7 +8529,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -8705,7 +8706,7 @@
     "/api/v1/flows/catalog": {
       "get": {
         "operationId": "getFlowsCatalog",
-        "summary": "Qué puede contener un flujo: desencadenantes, acciones, tipos de condiciones, reglas de emparejamiento",
+        "summary": "Qué puede contener un Flow: desencadenantes, acciones, tipos de condiciones, reglas de emparejamiento",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "flows"
@@ -8979,7 +8980,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -9009,7 +9010,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -10187,7 +10188,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -10217,7 +10218,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -13712,7 +13713,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -13742,7 +13743,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -16163,7 +16164,7 @@
     "/api/v1/flows/{id}/runs": {
       "get": {
         "operationId": "getFlowsByIdRuns",
-        "summary": "Ejecuciones entrantes recientes de un flujo desencadenado por HTTP (?limit=)",
+        "summary": "Ejecuciones entrantes recientes de un Flow desencadenado por HTTP (?limit=)",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "flows"
@@ -16356,7 +16357,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -16386,7 +16387,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -17073,7 +17074,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -17103,7 +17104,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -18039,7 +18040,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -18069,7 +18070,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -19740,7 +19741,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -19770,7 +19771,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -21439,7 +21440,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -21469,7 +21470,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -23899,7 +23900,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -23929,7 +23930,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -24151,7 +24152,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -24181,7 +24182,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -24415,7 +24416,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -24445,7 +24446,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -24675,7 +24676,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -24705,7 +24706,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -25092,7 +25093,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -25122,7 +25123,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -25519,7 +25520,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -25549,7 +25550,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -25727,7 +25728,7 @@
     "/api/v1/sources/{id}": {
       "get": {
         "operationId": "getSourcesById",
-        "summary": "Una sola fuente: consulta su estado hasta que se estabilice",
+        "summary": "Una fuente, consulta su estado hasta que se estabilice",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "knowledge"
@@ -25825,7 +25826,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -25855,7 +25856,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -25978,7 +25979,7 @@
       },
       "delete": {
         "operationId": "deleteSourcesById",
-        "summary": "Eliminar una fuente (eliminación en cascada de conceptos)",
+        "summary": "Eliminar una fuente (cascada de conceptos)",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "knowledge"
@@ -26003,7 +26004,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -26033,7 +26034,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -26228,7 +26229,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -26258,7 +26259,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -26711,6 +26712,86 @@
                                     },
                                     {
                                       "type": "string",
+                                      "const": "sharepoint"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "confluence"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "notion"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zendesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "microsoft_teams"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "box"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dropbox"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "jira"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dynamics365"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshservice"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_successfactors"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_s4hana"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "hubspot"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "intercom"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "topdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zoho_desk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "github"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "gitlab"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "guru"
+                                    },
+                                    {
+                                      "type": "string",
                                       "const": "microsoft_mail"
                                     }
                                   ]
@@ -27022,7 +27103,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -27052,7 +27133,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -27218,7 +27299,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -27248,7 +27329,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -27434,7 +27515,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -27464,7 +27545,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -27663,7 +27744,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -27693,7 +27774,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -27868,7 +27949,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -27898,7 +27979,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -28155,7 +28236,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -28185,7 +28266,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -28362,7 +28443,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -28392,7 +28473,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -28664,7 +28745,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -28694,7 +28775,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -28877,7 +28958,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -28907,7 +28988,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -29234,7 +29315,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -29264,7 +29345,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -29549,7 +29630,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -29579,7 +29660,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -30015,7 +30096,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -30045,7 +30126,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -30323,7 +30404,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -30353,7 +30434,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -31624,7 +31705,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -31654,7 +31735,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -31779,7 +31860,7 @@
     "/api/v1/assistants/import": {
       "post": {
         "operationId": "postAssistantsImport",
-        "summary": "Importa un paquete como un nuevo Asistente",
+        "summary": "Importa un paquete como un nuevo asistente",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "assistants"
@@ -31817,7 +31898,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -31847,7 +31928,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -32225,7 +32306,8 @@
                             "items": {
                               "type": "string",
                               "maxLength": 253
-                            }
+                            },
+                            "description": "Nombres de host de los sitios web que pueden insertar el Widget, por ejemplo, example.com. Un nombre de host también permite sus subdominios. Se omite el esquema, la ruta o el puerto, y se rechaza cualquier entrada que no sea un nombre de host. Una lista vacía permite cualquier sitio web. El cambio se aplicará tras la próxima Publicación."
                           },
                           "helpDeskSettings": {},
                           "tools": {},
@@ -34961,7 +35043,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -34991,7 +35073,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -35146,7 +35228,7 @@
     "/api/v1/assistants/{id}/access/{userId}": {
       "put": {
         "operationId": "putAssistantsByIdAccessByUserId",
-        "summary": "Establece una anulación del acceso al Asistente para un miembro",
+        "summary": "Establece una anulación del acceso de un miembro al Asistente",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "assistants"
@@ -35187,7 +35269,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -35217,7 +35299,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -35446,7 +35528,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -35476,7 +35558,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -35912,7 +35994,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -35942,7 +36024,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -36164,7 +36246,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -36194,7 +36276,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -36599,7 +36681,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -36629,7 +36711,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -36867,7 +36949,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -36897,7 +36979,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -37186,7 +37268,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -37216,7 +37298,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -37336,7 +37418,7 @@
             }
           },
           "429": {
-            "description": "Se ha superado el límite de tasa de búsquedas en el conocimiento",
+            "description": "Se ha superado el límite de solicitudes de búsqueda en la base de conocimiento",
             "content": {
               "application/json": {
                 "schema": {
@@ -37468,7 +37550,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -37498,7 +37580,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -37857,7 +37939,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -37887,7 +37969,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -38088,7 +38170,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -38118,7 +38200,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -38428,7 +38510,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -38458,7 +38540,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -38765,7 +38847,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -38795,7 +38877,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -39509,7 +39591,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -39539,7 +39621,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -39845,7 +39927,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -39875,7 +39957,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -40139,7 +40221,7 @@
       },
       "delete": {
         "operationId": "deleteProjectsById",
-        "summary": "Eliminar un proyecto (las decisiones se propagan en cascada, se desvinculan los compañeros de equipo; en su lugar, archívalo para conservar el registro)",
+        "summary": "Eliminar un proyecto (las decisiones se propagan en cascada, los compañeros de equipo se desvinculan; en su lugar, archívalo para conservar el registro)",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "projects"
@@ -40164,7 +40246,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -40194,7 +40276,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -40455,7 +40537,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -40485,7 +40567,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -40648,7 +40730,7 @@
                     "description": "El documento completo; el cuerpo anterior se conserva en el historial"
                   },
                   "note": {
-                    "description": "Motivo del cambio, mostrado en el historial",
+                    "description": "Por qué cambió, mostrado en el historial",
                     "type": "string",
                     "maxLength": 300
                   }
@@ -40740,7 +40822,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -40770,7 +40852,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -40968,7 +41050,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -40998,7 +41080,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -41206,7 +41288,7 @@
             "name": "projectId",
             "in": "query",
             "required": false,
-            "description": "Tareas de un solo proyecto; omite los proyectos que el miembro pueda leer.",
+            "description": "Tareas de un solo proyecto; omite para todos los proyectos que el miembro pueda leer.",
             "schema": {
               "type": "string"
             }
@@ -41233,7 +41315,7 @@
             "name": "label",
             "in": "query",
             "required": false,
-            "description": "Un ID de etiqueta.",
+            "description": "El ID de una etiqueta.",
             "schema": {
               "type": "string"
             }
@@ -41251,7 +41333,7 @@
             "name": "dueTo",
             "in": "query",
             "required": false,
-            "description": "Con fecha de vencimiento en este día o antes (AAAA-MM-DD).",
+            "description": "Con fecha límite en este día o antes (AAAA-MM-DD).",
             "schema": {
               "type": "string"
             }
@@ -41565,7 +41647,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -41595,7 +41677,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -41975,7 +42057,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -42005,7 +42087,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -43798,7 +43880,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -43828,7 +43910,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -44207,7 +44289,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -44237,7 +44319,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -44606,7 +44688,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -44636,7 +44718,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -44952,7 +45034,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -44982,7 +45064,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -45216,7 +45298,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -45246,7 +45328,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -45480,7 +45562,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -45510,7 +45592,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -45709,7 +45791,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -45739,7 +45821,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -46012,7 +46094,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -46042,7 +46124,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -46249,7 +46331,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -46279,7 +46361,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -46506,7 +46588,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -46536,7 +46618,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -46712,7 +46794,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -46742,7 +46824,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -46963,7 +47045,7 @@
       },
       "delete": {
         "operationId": "deleteAssistantsByIdPublish",
-        "summary": "Anular la publicación (admin+)",
+        "summary": "Anular publicación (admin+)",
         "description": "Necesitas una clave API de organización con la capacidad de publicar.",
         "tags": [
           "publish"
@@ -46988,7 +47070,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -47018,7 +47100,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -47173,7 +47255,7 @@
     "/api/v1/assistants/{id}/republish": {
       "post": {
         "operationId": "postAssistantsByIdRepublish",
-        "summary": "Reactivar una publicación anterior (admin+)",
+        "summary": "Reactivar una Publicación anterior (admin+)",
         "description": "Necesitas una clave API de organización con la capacidad de publicar. Proporciona una Idempotency-Key cuando vuelvas a intentar la misma solicitud.",
         "tags": [
           "publish"
@@ -47226,7 +47308,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -47256,7 +47338,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -48131,7 +48213,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -48161,7 +48243,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -49055,7 +49137,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -49085,7 +49167,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -49208,7 +49290,7 @@
       },
       "patch": {
         "operationId": "patchConversationsById",
-        "summary": "Anclar o desanclar una conversación",
+        "summary": "Fija o suelta una conversación",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "inbox"
@@ -49778,7 +49860,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -49808,7 +49890,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -49975,7 +50057,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -50005,7 +50087,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -50700,7 +50782,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -50730,7 +50812,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -51078,7 +51160,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -51108,7 +51190,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -51332,7 +51414,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -51362,7 +51444,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -51565,7 +51647,7 @@
             "name": "priority",
             "in": "query",
             "required": false,
-            "description": "alto, medio, bajo o ninguno.",
+            "description": "alta, media, baja o ninguna.",
             "schema": {
               "type": "string"
             }
@@ -51798,7 +51880,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -51828,7 +51910,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -52955,7 +53037,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -52985,7 +53067,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -53108,7 +53190,7 @@
       },
       "patch": {
         "operationId": "patchImprovementsById",
-        "summary": "Actualiza una Mejora",
+        "summary": "Actualiza una mejora",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "improvements"
@@ -53269,7 +53351,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -53299,7 +53381,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -53564,7 +53646,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -53594,7 +53676,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -53748,7 +53830,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -53778,7 +53860,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -54043,7 +54125,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -54073,7 +54155,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -54276,7 +54358,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -54306,7 +54388,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -54454,7 +54536,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -54484,7 +54566,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -54664,7 +54746,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -54694,7 +54776,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -54849,7 +54931,7 @@
     "/api/v1/sso/identity": {
       "get": {
         "operationId": "getSsoIdentity",
-        "summary": "Consulta la configuración de la reclamación de identidad SSO",
+        "summary": "Lee la configuración de la declaración de identidad SSO",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "sso"
@@ -54945,7 +55027,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -54975,7 +55057,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -55166,7 +55248,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -55196,7 +55278,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -55429,7 +55511,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -55459,7 +55541,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -55934,7 +56016,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -55964,7 +56046,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -56431,7 +56513,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -56461,7 +56543,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -57227,7 +57309,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -57257,7 +57339,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -57945,7 +58027,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -57975,7 +58057,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -58451,7 +58533,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -58481,7 +58563,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -58792,7 +58874,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -58822,7 +58904,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -59530,7 +59612,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -59560,7 +59642,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -60496,7 +60578,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -60526,7 +60608,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -60736,7 +60818,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -60766,7 +60848,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -60889,7 +60971,7 @@
       },
       "put": {
         "operationId": "putTeammatesByIdGrants",
-        "summary": "Sustituye los dominios concedidos a un Teammate (y su límite / omisión de aprobaciones)",
+        "summary": "Sustituye los dominios concedidos a un Teammate (y su límite / omisión)",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "teammates"
@@ -60974,7 +61056,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -61004,7 +61086,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -61328,7 +61410,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -61358,7 +61440,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -61834,7 +61916,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -61864,7 +61946,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -62138,7 +62220,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -62168,7 +62250,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -62414,7 +62496,7 @@
     "/api/v1/teammates/{id}/memory": {
       "get": {
         "operationId": "getTeammatesByIdMemory",
-        "summary": "La capa de memoria del Agente: lo que este Teammate ha aprendido, con historial",
+        "summary": "La capa de memoria del Agente: lo que este Teammate ha aprendido, con su historial",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "teammates"
@@ -62592,7 +62674,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -62622,7 +62704,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -62745,7 +62827,7 @@
       },
       "put": {
         "operationId": "putTeammatesByIdMemory",
-        "summary": "Sustituye el documento de memoria del Agente (el cuerpo anterior se conserva en el historial)",
+        "summary": "Sustituye el documento de memoria del agente (el cuerpo anterior se conserva en el historial)",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "teammates"
@@ -62851,7 +62933,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -62881,7 +62963,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -63044,7 +63126,7 @@
                     "description": "El documento completo; el cuerpo anterior se conserva en el historial"
                   },
                   "note": {
-                    "description": "Motivo del cambio, mostrado en el historial",
+                    "description": "Por qué cambió, mostrado en el historial",
                     "type": "string",
                     "maxLength": 300
                   }
@@ -63199,7 +63281,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -63229,7 +63311,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -63352,7 +63434,7 @@
       },
       "post": {
         "operationId": "postTeammatesByIdRoutines",
-        "summary": "Añade una rutina (máx. 5 por compañero de equipo)",
+        "summary": "Añade una rutina (máximo 5 por compañero de equipo)",
         "description": "Necesitas una clave API de organización con capacidad de edición. Proporciona una Idempotency-Key cuando vuelvas a intentar la misma solicitud.",
         "tags": [
           "teammates"
@@ -63488,7 +63570,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -63518,7 +63600,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -63903,7 +63985,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -63933,7 +64015,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -64120,7 +64202,7 @@
       },
       "delete": {
         "operationId": "deleteRoutinesById",
-        "summary": "Eliminar una rutina",
+        "summary": "Elimina una rutina",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "teammates"
@@ -64145,7 +64227,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -64175,7 +64257,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -64330,7 +64412,7 @@
     "/api/v1/channels": {
       "get": {
         "operationId": "getChannels",
-        "summary": "Muestra los canales de Teammate en los que está el Miembro asociado a esta clave",
+        "summary": "Muestra los canales de Teammate en los que está el Member de esta clave",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "channels"
@@ -64467,7 +64549,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -64497,7 +64579,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -64693,7 +64775,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -64723,7 +64805,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -65033,7 +65115,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -65063,7 +65145,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -65218,7 +65300,7 @@
     "/api/v1/channels/oversight/{id}": {
       "get": {
         "operationId": "getChannelsOversightById",
-        "summary": "Transcripción de un canal sin estar asignado a él (propietario/administrador)",
+        "summary": "Transcripción de un canal sin estar asignado a él (Propietario/Administrador)",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "channels"
@@ -65885,7 +65967,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -65915,7 +65997,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -66737,7 +66819,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -66767,7 +66849,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -66972,7 +67054,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67002,7 +67084,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -67154,7 +67236,7 @@
       },
       "delete": {
         "operationId": "deleteChannelsById",
-        "summary": "Cierra un canal (su transcripción se elimina con él)",
+        "summary": "Cierra un canal (su transcripción va con él)",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "channels"
@@ -67179,7 +67261,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67209,7 +67291,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -67359,7 +67441,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67389,7 +67471,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -67571,7 +67653,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67601,7 +67683,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -67751,7 +67833,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67781,7 +67863,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -67963,7 +68045,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -67993,7 +68075,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -68252,7 +68334,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -68282,7 +68364,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -68405,7 +68487,7 @@
       },
       "post": {
         "operationId": "postHelpDesks",
-        "summary": "Crea un servicio de asistencia técnica",
+        "summary": "Crea un servicio de asistencia",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "help-desks"
@@ -68553,7 +68635,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -68583,7 +68665,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -69154,7 +69236,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -69184,7 +69266,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -69464,7 +69546,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -69494,7 +69576,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -69672,7 +69754,7 @@
       },
       "delete": {
         "operationId": "deleteHelpDesksById",
-        "summary": "Elimina un servicio de asistencia técnica",
+        "summary": "Eliminar un servicio de asistencia técnica",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "help-desks"
@@ -69697,7 +69779,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -69727,7 +69809,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -70446,7 +70528,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -70476,7 +70558,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -71250,7 +71332,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -71280,7 +71362,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -71499,7 +71581,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -71529,7 +71611,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -71946,7 +72028,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -71976,7 +72058,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -72153,7 +72235,7 @@
     "/api/v1/help-desks/{id}/ticketing": {
       "delete": {
         "operationId": "deleteHelpDesksByIdTicketing",
-        "summary": "Desconecta la integración de ticketing",
+        "summary": "Desconecta la integración de gestión de incidencias",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "help-desks"
@@ -72178,7 +72260,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -72208,7 +72290,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -72518,7 +72600,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -72548,7 +72630,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -72963,7 +73045,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -72993,7 +73075,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -73116,7 +73198,7 @@
       },
       "post": {
         "operationId": "postBusinessHours",
-        "summary": "Crea un horario comercial",
+        "summary": "Crea un horario laboral",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "business-hours"
@@ -73511,7 +73593,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -73541,7 +73623,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -74555,7 +74637,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -74585,7 +74667,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -75186,7 +75268,7 @@
       },
       "delete": {
         "operationId": "deleteBusinessHoursById",
-        "summary": "Elimina un horario laboral que no se esté usando",
+        "summary": "Elimina un horario comercial que no se esté usando",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "business-hours"
@@ -75211,7 +75293,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -75241,7 +75323,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -75427,7 +75509,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -75457,7 +75539,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -75735,7 +75817,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -75765,7 +75847,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -76017,7 +76099,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -76047,7 +76129,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -76342,7 +76424,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -76372,7 +76454,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -76592,7 +76674,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -76622,7 +76704,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -77130,7 +77212,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -77160,7 +77242,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -77315,7 +77397,7 @@
     "/api/v1/webhooks/{id}/test": {
       "post": {
         "operationId": "postWebhooksByIdTest",
-        "summary": "Poner en cola un evento de webhook de prueba",
+        "summary": "Pon en cola un evento de prueba de webhook",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "webhooks"
@@ -77355,7 +77437,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -77385,7 +77467,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -77624,7 +77706,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -77654,7 +77736,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -77850,7 +77932,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -77880,7 +77962,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -78156,7 +78238,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -78186,7 +78268,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -78399,7 +78481,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -78429,7 +78511,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -78654,7 +78736,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -78684,7 +78766,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -78866,7 +78948,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -78896,7 +78978,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -79154,7 +79236,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -79184,7 +79266,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -79368,7 +79450,7 @@
       },
       "delete": {
         "operationId": "deleteSkillsById",
-        "summary": "Eliminar una habilidad",
+        "summary": "Elimina una habilidad",
         "description": "Necesitas una clave API de organización con la capacidad de edición.",
         "tags": [
           "skills"
@@ -79393,7 +79475,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -79423,7 +79505,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -79657,7 +79739,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -79687,7 +79769,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -79889,7 +79971,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -79919,7 +80001,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -80241,7 +80323,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -80271,7 +80353,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -80528,7 +80610,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -80558,7 +80640,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -80895,7 +80977,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -80925,7 +81007,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -81154,7 +81236,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -81184,7 +81266,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -81472,7 +81554,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -81502,7 +81584,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -81758,7 +81840,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -81788,7 +81870,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -81981,6 +82063,63 @@
                         }
                       ]
                     },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
+                      ]
+                    },
                     "traceRetentionDays": {
                       "oneOf": [
                         {
@@ -82038,7 +82177,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -82068,7 +82207,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -82229,6 +82368,63 @@
                         }
                       ]
                     },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
+                      ]
+                    },
                     "traceRetentionDays": {
                       "oneOf": [
                         {
@@ -82286,7 +82482,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -82316,7 +82512,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -82489,6 +82685,54 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "branding": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "wideLogoPath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "socialImagePath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "fallback": {
+                        "type": "string",
+                        "enum": [
+                          "initial",
+                          "avatar"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "traceRetentionDays": {
                     "anyOf": [
@@ -82697,7 +82941,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -82727,7 +82971,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -83024,7 +83268,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -83054,7 +83298,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -83233,7 +83477,7 @@
       },
       "delete": {
         "operationId": "deleteMembersByUserId",
-        "summary": "Eliminar a un miembro",
+        "summary": "Eliminar un miembro",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "members"
@@ -83258,7 +83502,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -83288,7 +83532,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -83545,7 +83789,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -83575,7 +83819,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -83827,7 +84071,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -83857,7 +84101,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -84212,7 +84456,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -84242,7 +84486,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -84503,7 +84747,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -84533,7 +84777,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -84873,7 +85117,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -84903,7 +85147,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -85026,7 +85270,7 @@
       },
       "patch": {
         "operationId": "patchRolesByRoleId",
-        "summary": "Cambia el nombre, la descripción, las Capacidades o la disponibilidad de un Rol",
+        "summary": "Cambia el nombre, la descripción, las capacidades o la disponibilidad de un rol",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "roles"
@@ -85173,7 +85417,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -85203,7 +85447,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -85412,7 +85656,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -85442,7 +85686,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -85597,7 +85841,7 @@
     "/api/v1/roles/{roleId}/reset": {
       "post": {
         "operationId": "postRolesByRoleIdReset",
-        "summary": "Restablece un rol predefinido a sus capacidades predeterminadas",
+        "summary": "Restablece un rol integrado a sus capacidades predeterminadas",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "roles"
@@ -85744,7 +85988,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -85774,7 +86018,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -85929,7 +86173,7 @@
     "/api/v1/roles/defaults": {
       "put": {
         "operationId": "putRolesDefaults",
-        "summary": "Elige el Rol con el que comienzan las nuevas invitaciones y las nuevas asignaciones de Asistentes",
+        "summary": "Elige el Rol con el que empiezan las nuevas invitaciones y las nuevas asignaciones de Asistentes",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "roles"
@@ -86078,7 +86322,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -86108,7 +86352,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -86357,6 +86601,9 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -86378,7 +86625,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -86408,7 +86655,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -86631,6 +86878,9 @@
                     },
                     "createdAt": {
                       "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -86646,7 +86896,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -86676,7 +86926,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -86887,7 +87137,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -86917,7 +87167,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -87200,7 +87450,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -87230,7 +87480,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -87383,7 +87633,7 @@
       },
       "post": {
         "operationId": "postApiKeys",
-        "summary": "Genera una clave API; el secreto se devuelve una sola vez",
+        "summary": "Crea una clave API; el secreto se devuelve una sola vez",
         "description": "Necesitas una clave API de organización con la capacidad manageApiKeys.",
         "tags": [
           "api-keys"
@@ -87512,7 +87762,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -87542,7 +87792,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -87754,7 +88004,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -87784,7 +88034,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -87939,7 +88189,7 @@
     "/api/v1/assistants/{id}/api-integration": {
       "get": {
         "operationId": "getAssistantsByIdApiIntegration",
-        "summary": "Consulta la integración de la API de un asistente (segura para secretos)",
+        "summary": "Lee la integración de la API de un asistente (segura para secretos)",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "api-integrations"
@@ -88116,7 +88366,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -88146,7 +88396,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -88468,7 +88718,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -88498,7 +88748,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -88835,7 +89085,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -88865,7 +89115,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -89020,7 +89270,7 @@
     "/api/v1/sso/connection": {
       "get": {
         "operationId": "getSsoConnection",
-        "summary": "Consulta la configuración completa de SSO no secreta",
+        "summary": "Lee la configuración completa de SSO no secreta",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "sso"
@@ -89141,7 +89391,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -89171,7 +89421,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -89445,7 +89695,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -89475,7 +89725,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -89687,7 +89937,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -89717,7 +89967,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -89872,7 +90122,7 @@
     "/api/v1/providers": {
       "get": {
         "operationId": "getProviders",
-        "summary": "Muestra las conexiones de proveedores de modelos (sin revelar secretos)",
+        "summary": "Muestra una lista de las conexiones de proveedores de modelos (sin revelar secretos)",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "providers"
@@ -90117,7 +90367,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -90147,7 +90397,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -90773,7 +91023,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -90803,7 +91053,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -91464,7 +91714,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -91494,7 +91744,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -91924,7 +92174,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -91954,7 +92204,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -92244,7 +92494,7 @@
             "description": "Sin contenido"
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -92274,7 +92524,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -92467,7 +92717,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -92497,7 +92747,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -92742,6 +92992,86 @@
                               },
                               {
                                 "type": "string",
+                                "const": "sharepoint"
+                              },
+                              {
+                                "type": "string",
+                                "const": "confluence"
+                              },
+                              {
+                                "type": "string",
+                                "const": "notion"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zendesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "microsoft_teams"
+                              },
+                              {
+                                "type": "string",
+                                "const": "box"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dropbox"
+                              },
+                              {
+                                "type": "string",
+                                "const": "jira"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dynamics365"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshservice"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_successfactors"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_s4hana"
+                              },
+                              {
+                                "type": "string",
+                                "const": "hubspot"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "intercom"
+                              },
+                              {
+                                "type": "string",
+                                "const": "topdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zoho_desk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "github"
+                              },
+                              {
+                                "type": "string",
+                                "const": "gitlab"
+                              },
+                              {
+                                "type": "string",
+                                "const": "guru"
+                              },
+                              {
+                                "type": "string",
                                 "const": "microsoft_mail"
                               }
                             ]
@@ -92849,7 +93179,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -92879,7 +93209,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -93164,7 +93494,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -93194,7 +93524,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -93377,6 +93707,86 @@
                         },
                         {
                           "type": "string",
+                          "const": "sharepoint"
+                        },
+                        {
+                          "type": "string",
+                          "const": "confluence"
+                        },
+                        {
+                          "type": "string",
+                          "const": "notion"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zendesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "microsoft_teams"
+                        },
+                        {
+                          "type": "string",
+                          "const": "box"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dropbox"
+                        },
+                        {
+                          "type": "string",
+                          "const": "jira"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dynamics365"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshservice"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_successfactors"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_s4hana"
+                        },
+                        {
+                          "type": "string",
+                          "const": "hubspot"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "intercom"
+                        },
+                        {
+                          "type": "string",
+                          "const": "topdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zoho_desk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "github"
+                        },
+                        {
+                          "type": "string",
+                          "const": "gitlab"
+                        },
+                        {
+                          "type": "string",
+                          "const": "guru"
+                        },
+                        {
+                          "type": "string",
                           "const": "microsoft_mail"
                         }
                       ]
@@ -93410,7 +93820,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -93440,7 +93850,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -93902,7 +94312,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -93932,7 +94342,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -94329,7 +94739,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -94359,7 +94769,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -94484,7 +94894,7 @@
     "/api/v1/reviews/{id}/decide": {
       "post": {
         "operationId": "postReviewsByIdDecide",
-        "summary": "Aprueba o rechaza una revisión humana (un asignado o una clave de propietario/administrador); prevalece la primera decisión.",
+        "summary": "Aprueba o rechaza una revisión humana (un asignado o una clave de Propietario/Administrador); prevalece la primera decisión.",
         "description": "Necesitas una clave de API de organización con la capacidad de miembro.",
         "tags": [
           "reviews"
@@ -94756,7 +95166,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -94786,7 +95196,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -94943,7 +95353,7 @@
     "/api/v1/usage/meters": {
       "get": {
         "operationId": "getUsageMeters",
-        "summary": "Los medidores del plan: límite, créditos consumidos y ventana por recurso (una implementación sin medidor lo indica)",
+        "summary": "Los medidores del plan: límite, créditos usados y ventana por recurso (un despliegue sin medición lo indica)",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "usage"
@@ -95068,7 +95478,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -95098,7 +95508,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -95253,7 +95663,7 @@
     "/api/v1/usage/spenders": {
       "get": {
         "operationId": "getUsageSpenders",
-        "summary": "Quién gastó los créditos de una ventana, agrupados por dimensión (un turno nombra dos, por lo que las dimensiones no suman)",
+        "summary": "Quién gastó los créditos de una ventana, agrupado por dimensión (un turno nombra dos, por lo que las dimensiones no suman)",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "usage"
@@ -95378,7 +95788,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -95408,7 +95818,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {
@@ -95563,7 +95973,7 @@
     "/api/v1/audit-log": {
       "get": {
         "operationId": "getAuditLog",
-        "summary": "El registro de auditoría de la organización, con los elementos más recientes primero: quién cambió qué, desde la consola, la API, la CLI, el servidor MCP o un compañero de equipo",
+        "summary": "El registro de auditoría de la organización, con las entradas más recientes primero: quién cambió qué, ya sea desde la consola, la API, la CLI, el servidor MCP o un compañero de equipo.",
         "description": "Necesitas una clave API de la organización con la capacidad manageMembers.",
         "tags": [
           "audit-log"
@@ -95618,7 +96028,7 @@
             "name": "order",
             "in": "query",
             "required": false,
-            "description": "más reciente (por defecto) o más antiguo.",
+            "description": "Más reciente (por defecto) o más antiguo.",
             "schema": {
               "type": "string"
             }
@@ -95627,7 +96037,7 @@
             "name": "before",
             "in": "query",
             "required": false,
-            "description": "Más recientes primero: el createdAt de la última entrada que tienes, para leer más atrás.",
+            "description": "Más recientes primero: el createdAt de la última entrada que tienes, para seguir leyendo hacia atrás.",
             "schema": {
               "type": "string"
             }
@@ -95645,7 +96055,7 @@
             "name": "after",
             "in": "query",
             "required": false,
-            "description": "Más antiguas primero: el createdAt de la última entrada que tienes.",
+            "description": "Más antiguos primero: el createdAt de la última entrada que tienes.",
             "schema": {
               "type": "string"
             }
@@ -95876,7 +96286,7 @@
             }
           },
           "400": {
-            "description": "Solicitud u operación con datos de entrada no válidos",
+            "description": "Solicitud u entrada de operación no válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -95906,7 +96316,7 @@
             }
           },
           "401": {
-            "description": "Clave API faltante, no válida o revocada",
+            "description": "Clave de API faltante, no válida o revocada",
             "content": {
               "application/json": {
                 "schema": {

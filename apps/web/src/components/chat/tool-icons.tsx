@@ -1,18 +1,21 @@
-import type { ReactNode } from "react";
-import {
-  BookOpen,
-  Brain,
-  FileText,
-  List,
-  Palette,
-  Plug,
-  Search,
-  Workflow,
-  Wrench,
-  GraduationCap,
-} from "lucide-react";
+import { isValidElement, type ReactElement } from "react";
+import type { Icon } from "@pixilui/icons/types/react";
+import { BookOpen, GraduationCap, Palette, Search, Workflow } from "lucide-react";
+import { IconAgent } from "@pixilui/icons/react/agent";
+import { IconBrowse } from "@pixilui/icons/react/browse";
+import { IconComputerUse } from "@pixilui/icons/react/computer-use";
+import { IconConnector } from "@pixilui/icons/react/connector";
+import { IconDeepResearch } from "@pixilui/icons/react/deep-research";
+import { IconFile } from "@pixilui/icons/react/file";
+import { IconMcp } from "@pixilui/icons/react/mcp";
+import { IconMemory } from "@pixilui/icons/react/memory";
+import { IconPlan } from "@pixilui/icons/react/plan";
+import { IconReasoning } from "@pixilui/icons/react/reasoning";
+import { IconTerminal } from "@pixilui/icons/react/terminal";
+import { IconTool } from "@pixilui/icons/react/tool";
 import type { StepStage, TurnStep } from "@agent-hub/agent/client";
 import { FeatherIcon } from "@/components/ui/feather-icon";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { isStudyStep } from "./stored-trace";
 
 /**
@@ -20,11 +23,13 @@ import { isStudyStep } from "./stored-trace";
  * Thinking Step gets the icon that matches what it is, flow (routing),
  * palette (generating the answer), search, book (knowledge), or wrench
  * (any tool call), in the panel's muted monochrome palette, never one icon
- * reused for every step.
+ * reused for every step. The PixilUI ones also draw the step's status: they run
+ * while the tool does, then turn into a check or a cross.
  */
 
 interface IconSpec {
-  icon: ReactNode;
+  /** A PixilUI icon follows the step's status; anything else is drawn as it is. */
+  icon: Icon | ReactElement;
   /** Human label, used for the icon's tooltip/title. */
   name: string;
 }
@@ -42,37 +47,30 @@ const TOOL_ICONS: Record<string, IconSpec> = {
     icon: <FeatherIcon size={14} className="flex items-center justify-center" />,
     name: "Getting ready to answer",
   },
-  searchKnowledge: {
-    icon: <Search className="size-3.5" />,
-    name: "Knowledge search",
-  },
-  readKnowledgeSource: {
-    icon: <FileText className="size-3.5" />,
-    name: "Reading a source",
-  },
-  getApiDetails: {
-    icon: <List className="size-3.5" />,
-    name: "API endpoint catalogue",
-  },
-  viewEndpointDetails: {
-    icon: <FileText className="size-3.5" />,
-    name: "Endpoint details",
-  },
-  queryApi: {
-    icon: <Plug className="size-3.5" />,
-    name: "API query",
-  },
-  readApiResponse: {
-    icon: <Plug className="size-3.5" />,
-    name: "Reading an API response",
-  },
+  searchKnowledge: { icon: IconDeepResearch, name: "Knowledge search" },
+  readKnowledgeSource: { icon: IconFile, name: "Reading a source" },
+  getApiDetails: { icon: IconPlan, name: "API endpoint catalogue" },
+  viewEndpointDetails: { icon: IconFile, name: "Endpoint details" },
+  queryApi: { icon: IconConnector, name: "API query" },
+  readApiResponse: { icon: IconConnector, name: "Reading an API response" },
+  fetchUrl: { icon: IconBrowse, name: "Reading a web page" },
+  remember: { icon: IconMemory, name: "Saving a memory" },
+  searchMemories: { icon: IconMemory, name: "Searching memories" },
+  referToTeammate: { icon: IconAgent, name: "Referring to a teammate" },
 };
 
-/** Any tool call without a more specific icon (remember, fetchUrl, …). */
-const TOOL_ICON: IconSpec = {
-  icon: <Wrench className="size-3.5" />,
-  name: "Tool call",
-};
+/** Any tool call without a more specific icon. */
+const TOOL_ICON: IconSpec = { icon: IconTool, name: "Tool call" };
+
+/** Teammate actions are named after their operation, `computer.exec` or `computer_exec`. */
+function toolSpec(tool: string | undefined): IconSpec {
+  if (!tool) return TOOL_ICON;
+  if (Object.hasOwn(TOOL_ICONS, tool)) return TOOL_ICONS[tool];
+  if (/^computer[._]exec$/.test(tool)) return { icon: IconTerminal, name: "Computer terminal" };
+  if (/^computer[._]/.test(tool)) return { icon: IconComputerUse, name: "Computer use" };
+  if (/^mcp[._]/.test(tool)) return { icon: IconMcp, name: "MCP tool" };
+  return TOOL_ICON;
+}
 
 const STAGE_ICONS: Record<StepStage, IconSpec> = {
   classify: {
@@ -83,20 +81,14 @@ const STAGE_ICONS: Record<StepStage, IconSpec> = {
     icon: <Palette className="size-3.5" />,
     name: "Generating answer",
   },
-  search: {
-    icon: <Search className="size-3.5" />,
-    name: "Searching",
-  },
+  search: { icon: IconDeepResearch, name: "Searching" },
   found: {
     icon: <BookOpen className="size-3.5" />,
     name: "Found results",
   },
 };
 
-const THOUGHT_ICON: IconSpec = {
-  icon: <Brain className="size-3.5" />,
-  name: "Reasoning",
-};
+const THOUGHT_ICON: IconSpec = { icon: IconReasoning, name: "Reasoning" };
 
 const DEFAULT_STEP_ICON: IconSpec = {
   icon: <Search className="size-3.5" />,
@@ -105,9 +97,7 @@ const DEFAULT_STEP_ICON: IconSpec = {
 
 function iconSpecFor(step: TurnStep): IconSpec {
   if (isStudyStep(step)) return { icon: <GraduationCap className="size-3.5" />, name: "Study Mode" };
-  if (step.kind === "tool") {
-    return (step.tool && TOOL_ICONS[step.tool]) || TOOL_ICON;
-  }
+  if (step.kind === "tool") return toolSpec(step.tool);
   if (step.kind === "thought") return THOUGHT_ICON;
   if (step.kind === "notice") {
     // Routing notices get the Flow glyph; every other diagnostic falls back to
@@ -131,6 +121,12 @@ function iconSpecFor(step: TurnStep): IconSpec {
   return (step.stage && STAGE_ICONS[step.stage]) || DEFAULT_STEP_ICON;
 }
 
+const STEP_STATE: Record<TurnStep["status"], IconState> = {
+  running: "working",
+  done: "done",
+  error: "failed",
+};
+
 /** The muted icon circle for one step, same palette as the rest of the panel. */
 export function StepIcon({
   step,
@@ -145,7 +141,17 @@ export function StepIcon({
       title={spec.name}
       className={`inline-flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground ${className}`}
     >
-      {spec.icon}
+      {isValidElement(spec.icon) ? (
+        spec.icon
+      ) : (
+        // The panel is monochrome, so the check stays muted; a failure does not.
+        <StateIcon
+          icon={spec.icon as Icon}
+          state={STEP_STATE[step.status]}
+          size={14}
+          tone={step.status === "error"}
+        />
+      )}
     </span>
   );
 }

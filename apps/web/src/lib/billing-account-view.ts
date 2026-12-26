@@ -13,28 +13,18 @@
  *     environment (the same reason `format.ts` exists).
  */
 
+import type { Dates } from "@/lib/date-format";
 import type { BillingInvoice } from "@agent-hub/agent";
-
-/** Fixed so two admins in different time zones read the same date. */
-const DATE_LOCALE = "en-GB";
-const DATE_ZONE = "UTC";
 
 /** What an empty value prints as, everywhere on the tab. */
 export const EMPTY_FIELD = "N/A";
 
-/** "28 Jul 2026", or the em dash when there is no date. */
-export function formatBillingDate(iso: string | null): string {
+/** A UTC day, so two admins in different time zones read the same date. */
+export function formatBillingDate(iso: string | null, dates: Dates): string {
   if (!iso) return EMPTY_FIELD;
-  const date = new Date(iso);
   // An unparseable instant is a provider or storage bug; printing "Invalid Date"
   // in a billing table would be worse than admitting we have nothing.
-  if (Number.isNaN(date.getTime())) return EMPTY_FIELD;
-  return date.toLocaleDateString(DATE_LOCALE, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: DATE_ZONE,
-  });
+  return dates.day(iso) || EMPTY_FIELD;
 }
 
 /**
@@ -46,7 +36,7 @@ export function formatBillingMoney(
   currency: string,
 ): string {
   if (amountMinor === null || !Number.isFinite(amountMinor)) return EMPTY_FIELD;
-  return (amountMinor / 100).toLocaleString(DATE_LOCALE, {
+  return (amountMinor / 100).toLocaleString("en-GB", {
     style: "currency",
     currency: currency.toUpperCase(),
   });
@@ -96,12 +86,12 @@ export interface InvoiceRow {
 }
 
 /** The rows for the invoice table, in the order the provider returned them. */
-export function invoiceRows(invoices: BillingInvoice[]): InvoiceRow[] {
+export function invoiceRows(invoices: BillingInvoice[], dates: Dates): InvoiceRow[] {
   return invoices.map((invoice) => {
     const status = invoiceStatusView(invoice.status);
     return {
       id: invoice.id,
-      dateLabel: formatBillingDate(invoice.issuedAt),
+      dateLabel: formatBillingDate(invoice.issuedAt, dates),
       numberLabel: invoice.number ?? EMPTY_FIELD,
       amountLabel: formatBillingMoney(invoice.amountMinor, invoice.currency),
       statusLabel: status.label,

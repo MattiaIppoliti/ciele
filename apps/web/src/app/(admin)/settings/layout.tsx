@@ -1,20 +1,20 @@
-import { SettingsDialog } from "@/components/settings/settings-dialog";
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { requirePageMember } from "@/lib/authz";
 import { canManageMembers } from "@/lib/rbac";
 
 /**
- * Every `/settings/*` route renders inside the Settings modal. The tabs the rail
- * offers follow each tab's `opens`, and its page enforces the same rule (a direct
- * URL must not be readable just because the rail hid the link).
+ * Every `/settings/*` route renders inside the Settings area. The tabs its
+ * list offers follow each tab's `opens`, and its page enforces the same rule (a direct
+ * URL must not be readable just because the list hid the link).
  */
 export default function SettingsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  // Not awaited: the dialog and each tab's loading.tsx open at once, and only
-  // the rail's cross-scope link waits for the role. A redirecting read (no
-  // session) surfaces through the page itself, so the rail just hides it.
+  // Not awaited: each tab's loading.tsx shows at once, and only the phone
+  // menu waits for the Role. A redirecting read (no
+  // session) surfaces through the page itself.
   // The personal tabs read the session from here instead of asking again.
   const session = requirePageMember().then(
     ({ session, role, capabilities }) => {
@@ -38,8 +38,8 @@ export default function SettingsLayout({
   );
 
   return (
-    <SettingsDialog session={session}>
+    <SettingsShell session={session}>
       {children}
-    </SettingsDialog>
+    </SettingsShell>
   );
 }

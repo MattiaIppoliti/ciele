@@ -1,5 +1,5 @@
 "use client";
-import { FaqImportWarnings } from "./faq-import-warnings";
+import { FaqImportSkipped, FaqImportWarnings } from "./faq-import-warnings";
 
 import { FaqDuplicateCheck } from "./faq-duplicate-check";
 import { FaqHistory } from "./faq-history";
@@ -33,7 +33,10 @@ import {
   updateOrgFaqAction,
   uploadOrgFileSourceAction,
 } from "@/app/actions";
-import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX } from "@/lib/faq-csv";
+import { actionErrorMessage } from "@/lib/action-error";
+import { FAQ_ANSWER_MAX, FAQ_QUESTION_MAX, faqImportOutcome } from "@/lib/faq-csv";
+import { validateKnowledgeFile } from "@/lib/storage/assets";
+import { websiteNotStartedMessage, websiteUrlProblem } from "@/lib/website-url";
 import { ingestionStarted } from "@/lib/ingestion-bus";
 import { formatCount } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -167,7 +170,7 @@ export function LinkAssistantsDialog({
             />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button
@@ -349,13 +352,30 @@ export function AddWebsiteDialog({
     description: "This website has not been added yet.",
   });
 
+  // This dialog has no <form>, so the browser's own URL check never runs here.
+  // The reason goes under the field from the first refused submit on, and not
+  // before: every address is unusable until its last letters are typed.
+  const urlProblem = websiteUrlProblem(url);
+  const [urlRefused, setUrlRefused] = useState(false);
+  // The crawler's own refusal of an address that parses (a private host, a
+  // host that does not resolve). It stays under the field until the address
+  // is edited.
+  const [crawlRefusal, setCrawlRefusal] = useState<{ url: string; reason: string } | null>(null);
+  const shownUrlProblem = urlRefused && url.trim() !== ""
+    ? urlProblem ?? (crawlRefusal?.url === url.trim() ? crawlRefusal.reason : null)
+    : null;
   const submit = () =>
     startTransition(async () => {
+      if (urlProblem) {
+        setUrlRefused(true);
+        toast.error(urlProblem);
+        return;
+      }
       try {
-        await addOrgWebsiteSourceAction(
+        const result = await addOrgWebsiteSourceAction(
           {
             name,
-            url,
+            url: url.trim(),
             includeGlobs: includeGlobs || undefined,
             excludeGlobs: excludeGlobs || undefined,
             throttle,
@@ -364,13 +384,21 @@ export function AddWebsiteDialog({
           },
           selected,
         );
-        ingestionStarted();
-        toast.success("Website added, crawling in the background.");
+        if (result.started) {
+          ingestionStarted();
+          toast.success("Website added, crawling in the background.");
+        } else {
+          toast.error(websiteNotStartedMessage(result));
+          // Nothing was written: keep the dialog open so the address can be corrected.
+          if (!result.created) {
+            setCrawlRefusal({ url: url.trim(), reason: result.reason });
+            setUrlRefused(true);
+            return;
+          }
+        }
         onClose();
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not add the website.",
-        );
+        toast.error(actionErrorMessage(error, "Could not add the website."));
       }
     });
 
@@ -407,7 +435,14 @@ export function AddWebsiteDialog({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com"
+                aria-invalid={shownUrlProblem !== null}
+                aria-describedby={shownUrlProblem ? "hub-site-url-problem" : undefined}
               />
+              {shownUrlProblem && (
+                <p id="hub-site-url-problem" className="text-destructive text-xs">
+                  {shownUrlProblem}
+                </p>
+              )}
             </div>
             <CollapsibleSection title="Custom URL filtering rules">
               <div className="space-y-1.5">
@@ -483,7 +518,7 @@ export function AddWebsiteDialog({
             />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button
@@ -521,10 +556,15 @@ export function AddFileDialog({
     onClose,
     description: "This file has not been uploaded yet.",
   });
+  // The same check the server runs, made before the bytes travel: a file that
+  // is too large never reached the action at all, so the Member got the
+  // framework's error instead of the reason.
+  const fileCheck = file ? validateKnowledgeFile({ name: file.name, size: file.size }) : null;
+  const fileProblem = fileCheck && !fileCheck.ok ? fileCheck.error : null;
 
   const submit = () =>
     startTransition(async () => {
-      if (!file) return;
+      if (!file || fileProblem) return;
       const formData = new FormData();
       formData.set("file", file);
       formData.set("assistantIds", JSON.stringify(selected));
@@ -538,9 +578,7 @@ export function AddFileDialog({
         toast.success("File uploaded, indexing in the background.");
         onClose();
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not upload the file.",
-        );
+        toast.error(actionErrorMessage(error, "Could not upload the file."));
       }
     });
 
@@ -556,8 +594,15 @@ export function AddFileDialog({
             <Input
               type="file"
               aria-label="File to upload"
+              aria-invalid={fileProblem !== null}
+              aria-describedby={fileProblem ? "hub-file-problem" : undefined}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
+            {fileProblem && (
+              <p id="hub-file-problem" role="alert" className="text-destructive text-xs">
+                {fileProblem}
+              </p>
+            )}
             <AssistantMultiSelect
               assistants={assistants}
               selected={selected}
@@ -565,12 +610,12 @@ export function AddFileDialog({
             />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button
               loading={isPending}
-              disabled={isPending || !file || selected.length === 0}
+              disabled={isPending || !file || fileProblem !== null || selected.length === 0}
               onClick={submit}
             >
               <RollInText text={isPending ? "Uploading…" : "Upload"} />
@@ -658,9 +703,7 @@ export function FaqDialog({
         toast.success(editing ? "FAQ updated." : "FAQ created.");
         onClose();
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not save the FAQ.",
-        );
+        toast.error(actionErrorMessage(error, "Could not save the FAQ."));
       }
     });
 
@@ -741,7 +784,7 @@ export function FaqDialog({
           </DialogBody>
           {editing && <div className="px-6 pb-4"><FaqHistory sourceId={editing.id} onRestored={faq => { setQuestion(faq.question); setAnswer(faq.answer); setLoaded(faq); setLoad("ready"); }} /></div>}
       <DialogFooter>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button
@@ -776,6 +819,9 @@ export function ImportFaqsDialog({
   onClose: () => void;
 }) {
   const [summary, setSummary] = useState<import("@agent-hub/core").FaqImportDuplicate[]>([]);
+  const [skippedRows, setSkippedRows] = useState<string[]>([]);
+  /** Remounts the file input after an import, so it stops naming a file that is no longer chosen. */
+  const [inputKey, setInputKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
@@ -795,17 +841,21 @@ export function ImportFaqsDialog({
       formData.set("assistantIds", JSON.stringify(selected));
       try {
         const { imported, skipped, duplicates, duplicateCheckIncomplete } = await importOrgFaqsAction(formData);
-        toast.success(
-          `Imported ${imported} FAQ${imported === 1 ? "" : "s"}${
-            skipped.length > 0 ? ` (${skipped.length} skipped)` : ""
-          }.`,
-        );
+        const outcome = faqImportOutcome({ imported, skipped });
+        setSkippedRows(skipped);
+        if (!outcome.ok) {
+          // Nothing landed: say why, and keep the choices for another file.
+          toast.error(outcome.message);
+          return;
+        }
+        toast.success(outcome.message);
         if (duplicates?.length) toast.warning(`${duplicates.length} imported rows may duplicate another FAQ. Review the import summary.`);
         if (duplicateCheckIncomplete) toast.warning("Some duplicate checks were unavailable. The import completed.");
         setSummary(duplicates ?? []);
         setFile(null);
+        setInputKey((n) => n + 1);
         setSelected([]);
-        if (!duplicates?.length) onClose();
+        if (!duplicates?.length && skipped.length === 0) onClose();
       } catch {
         toast.error(
           "Import failed. Check the CSV has two columns and try again.",
@@ -825,6 +875,7 @@ export function ImportFaqsDialog({
           </DialogHeader>
           <DialogBody className="space-y-3">
             <Input
+              key={inputKey}
               type="file"
               accept=".csv,text/csv"
               aria-label="FAQ CSV file"
@@ -835,10 +886,11 @@ export function ImportFaqsDialog({
               selected={selected}
               onChange={setSelected}
             />
+            <FaqImportSkipped skipped={skippedRows} />
             <FaqImportWarnings duplicates={summary} />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="ghost" onClick={requestClose}>
               Cancel
             </Button>
             <Button

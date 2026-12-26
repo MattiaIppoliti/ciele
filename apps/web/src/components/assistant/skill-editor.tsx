@@ -10,6 +10,7 @@ import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { createSkillAction, updateSkillAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { canAutoFocus } from "@/lib/auto-focus";
 import { toast } from "@/lib/toast";
 
@@ -99,7 +100,7 @@ export function SkillEditor({
         router.push(back);
       } catch (error) {
         // The draft stays, so a failure can be retried as it was.
-        toast.error(error instanceof Error ? error.message : "Could not save the skill");
+        toast.error(actionErrorMessage(error, "Could not save the skill"));
       }
     });
   }
@@ -109,14 +110,14 @@ export function SkillEditor({
       {confirmDeleteModal}
       <SlotPortal id={TOP_BAR_SLOT}>
         <Button
-          variant="outline"
-          className="h-8 rounded-lg px-3"
+          size="sm"
+          variant="ghost"
           disabled={pending}
           onClick={() => leave(() => router.push(back))}
         >
           Cancel
         </Button>
-        <Button loading={pending} className="h-8 rounded-lg px-3 font-semibold" disabled={pending} onClick={save}>
+        <Button size="sm" loading={pending} disabled={pending} onClick={save}>
           <RollInText text={pending ? "Saving…" : skill ? "Save skill" : "Create skill"} />
         </Button>
       </SlotPortal>

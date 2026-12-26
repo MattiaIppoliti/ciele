@@ -2,14 +2,14 @@
 
 import { Button as CieleButton, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from "@agent-hub/ui";
 import dynamic from "next/dynamic";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import type { QuickReplyButton, WidgetStyle, StudyModeSettings } from "@agent-hub/core";
 import { googleFontHref, resolveWidgetStyle } from "@/lib/widget-style";
 import { reviewStatusSentence } from "@/lib/review-status";
 import type { ChatReplyPart } from "@agent-hub/agent/client";
 import { consumeTurnStream, type TurnView } from "@agent-hub/agent/client";
-import { feedbackReactionScore, type FeedbackReactionId } from "@agent-hub/core";
+import { feedbackReactionScore, openedConversationId, type FeedbackReactionId } from "@agent-hub/core";
 import { playFeedback } from "@agent-hub/ui/feedback";
 import { toast } from "@/lib/toast";
 import { ChatHeader } from "@/components/chat/chat-header";
@@ -34,8 +34,28 @@ import {
 } from "@/components/agents/message";
 import { PromptInput } from "@/components/agents/prompt-input";
 import { SpeechPlayback } from "@/components/chat/speech-playback";
+import { canRecordVoice } from "@/components/chat/voice-input-button";
 import { chatMessagesFromStored } from "@/components/chat/stored-messages";
 import { patchLastBot, runTurn } from "@/components/chat/turn-session";
+import { MAX_WIDGET_MESSAGE_CHARS } from "@/lib/widget-limits";
+import { randomId } from "@/lib/random-id";
+import {
+  ESCAPE_OVERLAY_SELECTOR,
+  cutOffAnswer,
+  escapeAction,
+  messageTooLongText,
+  noticeLiveRole,
+  readWidgetConversation,
+  tooLongNotice,
+  unansweredTurn,
+  viewOpenerSelector,
+  waitingNotice,
+  withoutTooLongNotice,
+  type LoadedWidgetConversation,
+  type RetryableMessage,
+  type WidgetNotice,
+  type WidgetView,
+} from "./widget-turn";
 import { AUTO_CHAT_MODEL, toPromptModels, useChatModels } from "@/components/chat/use-chat-models";
 import { useComposerTrigger, replaceToken } from "@/components/chat/use-composer-trigger";
 import { useHelpDesks } from "@/components/chat/use-help-desks";
@@ -50,11 +70,12 @@ import { StreamingResponse } from "@/components/agents/streaming-response";
 import { Citations, type CitationItem } from "@/components/agents/citations";
 import { toCitationItems } from "@/components/chat/citation-items";
 import {
+  composerClosed as isComposerClosed,
   latestHelpDeskId,
-  repliesClosed,
   visibleReplyParts,
 } from "@/components/chat/visible-reply-parts";
 import {
+  READY_MESSAGE,
   UNREAD_MESSAGE,
   chatOpenFiresOnMount,
   readTriggerMessage,
@@ -68,6 +89,16 @@ import { EmojiFeedback } from "@/components/chat/emoji-feedback";
 import { sentAtLabel } from "@/lib/format";
 import { startPolling } from "@/lib/poll-loop";
 import { visitorId } from "./visitor-id";
+import type { EscalationDrafts } from "./widget-escalation-draft";
+import {
+  RESUME_TIMEOUT_MS,
+  forgetConversation,
+  rememberConversation,
+  rememberedConversation,
+  resumeDecision,
+  widgetStore,
+} from "./widget-resume";
+import { createConversationLane, placeNotification } from "./widget-lane";
 import {
   mergeById,
   nextLivePollDelay,
@@ -84,7 +115,7 @@ function DeferredChatMarkdown({ text, className }: { text: string; className?: s
   const plain = (
     <p className={`leading-relaxed whitespace-pre-wrap ${className ?? ""}`}>{text}</p>
   );
-  // Plain text never mounts the lazy component â€” React.lazy starts fetching
+  // Plain text never mounts the lazy component: React.lazy starts fetching
   // on first render, so gating here keeps the markdown chunk off the initial
   // load (e.g. an unformatted welcome message) until a message needs it.
   if (!hasMarkdownSyntax(text)) return plain;
@@ -189,9 +220,9 @@ function widgetCitations(
 
 /**
  * One assistant turn: the agent-activity stream, then each reply part. Text
- * parts render as beui StreamingResponse prose â€” the last one carries the
- * completion actions (copy, ðŸ‘/ðŸ‘Ž wired to message feedback) and the sources
- * disclosure built from the turn's Conceptâ†’Source citations.
+ * parts render as beui StreamingResponse prose, and the last one carries the
+ * completion actions (copy, the reaction wired to message feedback) and the
+ * sources disclosure built from the turn's Concept→Source citations.
  */
 function BotMessageView({
   msg,
@@ -202,6 +233,7 @@ function BotMessageView({
   onSend,
   onOpenSupport,
   onVote,
+  onRetry,
   voiceEnabled,
   conversationId,
 }: {
@@ -213,6 +245,8 @@ function BotMessageView({
   onSend: (text: string, options?: { faq?: boolean }) => void;
   onOpenSupport: (helpDeskId?: string) => void;
   onVote: (reaction: FeedbackReactionId | null) => void;
+  /** Sends the unanswered message again. Set only where that is possible. */
+  onRetry?: () => void;
   voiceEnabled?: boolean;
   conversationId: string | null;
 }) {
@@ -424,7 +458,12 @@ function BotMessageView({
         {msg.streamingText !== null && (
           <StreamingResponse status="streaming">
             <DeferredChatMarkdown text={msg.streamingText} />
-            <span className="animate-pulse">â, </span>
+            {/* The block caret, written as an escape so no editor can re-encode
+                it. Decoration: the text beside it is what a screen reader
+                reads, and it holds still under reduced motion. */}
+            <span aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+              {"\u258D"}
+            </span>
           </StreamingResponse>
         )}
         {lastTextIndex === -1 && msg.id && parts.length > 0 && (
@@ -432,6 +471,17 @@ function BotMessageView({
             value={msg.feedbackReaction ?? null}
             onChange={onVote}
           />
+        )}
+        {msg.retry && onRetry && (
+          <CieleButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            onClick={onRetry}
+            className="press-control rounded-xl border px-4 py-2 text-sm font-semibold"
+          >
+            Try again
+          </CieleButton>
         )}
       </MessageContent>
     </Message>
@@ -452,20 +502,28 @@ interface BotMsg extends TurnView {
   feedbackReaction?: FeedbackReactionId | null;
   /** Set when a person from the support team wrote this (#1082). */
   author?: { name: string; title?: string; avatarSeed: string };
+  /**
+   * The message this bubble failed to answer, and the id of the turn that
+   * carried it. Sending it again under the same id is what keeps the server
+   * from saving the Visitor's words twice.
+   */
+  retry?: RetryableMessage;
 }
 
 /** A line about the Conversation itself: "Dana joined the conversation". */
-interface NoticeMsg {
-  role: "notice";
-  id?: string;
-  text: string;
-  sentAt?: string;
-}
+type NoticeMsg = WidgetNotice;
 
 type Msg = { role: "user"; id?: string; text: string; sentAt: string | null } | BotMsg | NoticeMsg;
 
-/** What a Visitor reads when the request itself failed and no turn answered. */
-const TURN_FAILED = "I can't answer right now. Try again in a moment.";
+/**
+ * One running turn. `detached` is set when the Visitor moves to another
+ * Conversation while it streams: the request is aborted, and whatever is
+ * still in flight must not write into the transcript now on screen.
+ */
+interface RunningTurn {
+  controller: AbortController;
+  detached: boolean;
+}
 
 function emptyBot(): BotMsg {
   return {
@@ -482,6 +540,40 @@ function emptyBot(): BotMsg {
     terminal: null,
     feedback: 0,
   };
+}
+
+/** What a trigger's stream delivered, or null for one that said nothing. */
+function deliveredNotification(
+  bubble: BotMsg | null,
+  done: { conversationId: string; messageId: string | null } | null
+): { conversationId: string; bubble: BotMsg } | null {
+  if (!bubble || !done) return null;
+  return { conversationId: done.conversationId, bubble: { ...bubble, id: done.messageId } };
+}
+
+/** Whether this page can record never changes while it is open. */
+const neverChanges = () => () => {};
+
+/**
+ * A stored transcript as this Widget shows it. One that ends on the Visitor's
+ * own question says that its answer was cut off, and offers to ask again. One
+ * in which they wait for a person says so: that line is the Widget's own, and
+ * no stored message carries it.
+ */
+function reopenedMessages(loaded: LoadedWidgetConversation): Msg[] {
+  const rows: Msg[] = chatMessagesFromStored(loaded.messages);
+  if (loaded.live?.state === "waiting") return [...rows, waitingNotice()];
+  const missing = cutOffAnswer(loaded);
+  if (!missing) return rows;
+  return [
+    ...rows,
+    {
+      ...emptyBot(),
+      phase: "done",
+      parts: [{ type: "text", action: "fallback", text: missing.text }],
+      retry: missing.retry ?? undefined,
+    },
+  ];
 }
 
 export function WidgetChat({
@@ -556,7 +648,10 @@ export function WidgetChat({
   const fontHref = googleFontHref(ws.fontFamily);
 
   const [messages, setMessages] = useState<Msg[]>([]);
+  // The Conversation on screen. What a request names is `lane.current()`,
+  // read when it is sent (widget-lane.ts); this is the same id for rendering.
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [lane] = useState(createConversationLane);
   // Who answers this Conversation (#1082, #1083): null until the server says.
   const [live, setLive] = useState<WidgetLiveState | null>(null);
   const lastVisitorMessageAt = useRef<number | null>(null);
@@ -564,7 +659,7 @@ export function WidgetChat({
   const [history, setHistory] = useState<WidgetConversationSummary[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   // The ?c= Context Hint is resolved client-side so the page shell can stay
-  // static â€” one cached page per assistant, not per hint. Embeds can still
+  // static: one cached page per assistant, not per hint. Embeds can still
   // anchor a conversation to a collection via the URL; there is no in-chat tag
   // control.
   const searchParams = useSearchParams();
@@ -625,6 +720,9 @@ export function WidgetChat({
       window.removeEventListener("message", onMessage);
     };
   }, [searchParams]);
+  // A page inside an http website has no microphone to offer, so its Widget
+  // shows no button for one.
+  const canRecord = useSyncExternalStore(neverChanges, canRecordVoice, () => false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   // The picker's rows, and the Visitor's standing choice within this session.
@@ -745,12 +843,23 @@ export function WidgetChat({
   });
   const [view, setView] = useState<"chat" | "support">("chat");
   const [supportHelpDeskId, setSupportHelpDeskId] = useState<string>();
+  // Held here, so the text outlives the support view and its forms.
+  const [escalationDrafts] = useState<EscalationDrafts>(() => new Map());
   // Mirror of the preview panel's fullscreen: the layout centers in here,
   // and the embedding host (widget.js floater / docs drawer) is asked to
-  // expand the iframe via postMessage â€” the iframe can't resize itself.
+  // expand the iframe via postMessage, since the iframe can't resize itself.
   const [fullscreen, setFullscreen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  const turnRef = useRef<RunningTurn | null>(null);
+  // Counts Conversation switches, so a slow load that a later pick or a New
+  // chat overtook is dropped instead of replacing what the Visitor chose.
+  const loadSeq = useRef(0);
+  // Set by Try again, read by the effect that moves focus to the composer.
+  const refocusComposer = useRef(false);
+  // Why the last message was not sent at all (it was too long). Read out by
+  // the transcript's status region, as the unanswered bubble's sentence is,
+  // and by that region only: the line in the transcript is not a second one.
+  const [refusal, setRefusal] = useState("");
   // Widget SSO gate. `null` while we don't yet know (avoids flashing the gate);
   // resolved from the per-visitor /session endpoint.
   const [gate, setGate] = useState<{
@@ -821,7 +930,7 @@ export function WidgetChat({
       window.location.href
     )}`;
     const popup = window.open(url, "ciele-sso-login", "width=480,height=680");
-    // Popup blocked â†’ fall back to a top-level redirect (breaks out of the
+    // Popup blocked → fall back to a top-level redirect (breaks out of the
     // iframe); the callback returns to `returnTo` with the gate cookie set.
     if (!popup || popup.closed) {
       (window.top ?? window).location.href = url;
@@ -834,34 +943,119 @@ export function WidgetChat({
     setMessages((prev) => patchLastBot(prev, update));
   }
 
-  async function send(text: string, options?: { faq?: boolean }) {
+  /**
+   * Stops the running turn because the Visitor left its Conversation. The
+   * composer is free at once, and nothing the turn still emits is applied.
+   */
+  function detachTurn() {
+    const turn = turnRef.current;
+    if (!turn) return;
+    turn.detached = true;
+    turnRef.current = null;
+    turn.controller.abort();
+    setPending(false);
+  }
+
+  /** The message did not go: its words return to the composer, with why. */
+  function refuseTooLong(message: string, text: string) {
+    setDraft(message);
+    setRefusal(text);
+    setMessages((prev) => [...withoutTooLongNotice(prev), tooLongNotice(text)]);
+  }
+
+  /**
+   * The Visitor is in this Conversation: they wrote in it, picked it, or
+   * asked for a person in it. Remembered, so the next page of the host site
+   * opens on it (widget-resume.ts). A Conversation that only a proactive
+   * trigger opened is not remembered until the Visitor answers it.
+   */
+  function enterConversation(id: string) {
+    lane.enter(id);
+    setConversationId(id);
+    rememberConversation(widgetStore(), assistantId, id);
+  }
+
+  function send(text: string, options?: { faq?: boolean }) {
     const message = text.trim();
     if (!message || pending) return;
+    // The route refuses a longer message; saying so here costs no request.
+    // The composer stops typing at the limit, so this is dictation or a paste
+    // into an older page.
+    if (message.length > MAX_WIDGET_MESSAGE_CHARS) {
+      refuseTooLong(message, messageTooLongText());
+      return;
+    }
     setDraft("");
+    const sentAt = new Date().toISOString();
+    setMessages((prev) => [
+      // Only the newest unanswered message can be sent again: an older one
+      // would land after everything said since.
+      ...withoutTooLongNotice(prev).map((row) =>
+        row.role === "bot" && row.retry ? { ...row, retry: undefined } : row
+      ),
+      { role: "user", text: message, sentAt },
+      emptyBot(),
+    ]);
+    void deliver({
+      message,
+      turnId: randomId(),
+      faq: options?.faq === true,
+    });
+  }
+
+  /** Sends the newest unanswered message again, as the same turn. */
+  function retry() {
+    const last = messages.at(-1);
+    if (pending || last?.role !== "bot" || !last.retry) return;
+    const again = last.retry;
+    setMessages((prev) => {
+      const failed = prev.at(-1);
+      return failed?.role === "bot" && failed.retry
+        ? [...prev.slice(0, -1), emptyBot()]
+        : prev;
+    });
+    // The button leaves with the bubble; focus would fall to the page.
+    refocusComposer.current = true;
+    void deliver(again);
+  }
+
+  async function deliver(sending: RetryableMessage) {
+    const { message } = sending;
     setPending(true);
+    setRefusal("");
     // The two moments a Visitor hears (#817): the message going, and the
     // answer coming back on `done` below. Both mechanical, from the shared
     // vocabulary, so the widget and the console agree about this exchange.
     playFeedback("send");
-    const sentAt = new Date().toISOString();
     lastVisitorMessageAt.current = Date.now();
     // Two minutes back, so a Visitor clock ahead of the server's never skips
     // an operator's message; what was already shown is de-duplicated by id.
     liveCursor.current ??= new Date(Date.now() - 120_000).toISOString();
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", text: message, sentAt },
-      emptyBot(),
-    ]);
 
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const turn: RunningTurn = { controller: new AbortController(), detached: false };
+    turnRef.current = turn;
+    // An `error` event with no capacity code: the turn broke after it started.
+    let erroredInStream = false;
+    let answered = false;
 
     try {
-      const outcome = await runTurn<BotMsg>({
-        signal: controller.signal,
-        request: (signal, turnId) =>
-          fetch(`/api/widget/${assistantId}/chat`, {
+      // Waits until it is known which Conversation this is in, and keeps
+      // triggers out until the answer is whole.
+      const outcome = await lane.request((conversationId) => runTurn<BotMsg>({
+        signal: turn.controller.signal,
+        turnId: sending.turnId,
+        request: (signal, turnId) => {
+          // Remembered before it goes, by the id the server will give it: a
+          // Visitor who leaves the page at once never hears that id. Not after
+          // New chat stopped this turn, which forgot the Conversation.
+          if (!turn.detached) {
+            rememberConversation(
+              widgetStore(),
+              assistantId,
+              conversationId ?? openedConversationId(assistantId, turnId)
+            );
+          }
+          return fetch(`/api/widget/${assistantId}/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -880,12 +1074,25 @@ export function WidgetChat({
               // request's own referer is this iframe, not the host page. Gates URL
               // Flow Conditions server-side (spec #550).
               pageUrl: searchParams.get("u"),
-              ...(options?.faq ? { faq: true } : {}),
+              ...(sending.faq ? { faq: true } : {}),
             }),
             signal,
-          }),
-        update: updateLastBot,
+          });
+        },
+        update: (apply) => {
+          if (!turn.detached) updateLastBot(apply);
+        },
+        // The Conversation is known before the answer is: a turn that then
+        // fails still leaves the next message, or a retry, in the same one.
+        onStart: ({ conversationId }) => {
+          if (!turn.detached) enterConversation(conversationId);
+        },
         onEvent: (event) => {
+          if (turn.detached) return;
+          // An error after `done` (work that follows the saved answer) is
+          // not an unanswered message: the answer is whole and stays as it is.
+          if (event.type === "done") answered = true;
+          if (event.type === "error" && !event.code && !answered) erroredInStream = true;
           if (event.type !== "operator") return;
           // A person answers here, or is on the way: no AI reply is coming,
           // so the empty bubble goes and the Widget starts listening.
@@ -902,103 +1109,142 @@ export function WidgetChat({
           }));
         },
         onDone: ({ conversationId }) => {
-          setConversationId(conversationId);
+          if (turn.detached) return;
+          enterConversation(conversationId);
           playFeedback("reply");
         },
-      });
+      }), turn.controller.signal);
+      // The Visitor moved to another Conversation: this turn has nothing left
+      // to say on the one now on screen.
+      if (turn.detached) return;
       // An abort is the Visitor's own. A failure has no toast here, so the
-      // bubble says it: left alone, it renders as nothing at all. The last
-      // row is not a bubble when a person took over mid-turn, and then an
-      // older answer must not be the one that apologises.
-      if (outcome.status === "failed") {
+      // bubble says it: left alone, it renders as nothing at all.
+      const unanswered = unansweredTurn(outcome, erroredInStream);
+      if (unanswered?.kind === "too_long") {
+        // Nothing was sent, so the message and its empty bubble leave the
+        // transcript and the words go back to be shortened.
+        setMessages((prev) => {
+          const bot = prev.at(-1);
+          const user = prev.at(-2);
+          return bot?.role === "bot" && user?.role === "user" && user.text === message
+            ? prev.slice(0, -2)
+            : prev;
+        });
+        refuseTooLong(message, unanswered.text);
+      } else if (unanswered) {
+        const text = unanswered.text;
+        // The last row is not a bubble when a person took over mid-turn, and
+        // then an older answer must not be the one that apologises.
         setMessages((prev) =>
           prev.at(-1)?.role === "bot"
             ? patchLastBot(prev, (bot) => ({
                 ...bot,
                 phase: "done",
-                parts: [...bot.parts, { type: "text", action: "fallback", text: TURN_FAILED }],
+                parts: text
+                  ? [...bot.parts, { type: "text", action: "fallback", text }]
+                  : bot.parts,
+                retry: sending,
               }))
             : prev
         );
       }
     } finally {
-      abortRef.current = null;
-      setPending(false);
+      if (turnRef.current === turn) {
+        turnRef.current = null;
+        setPending(false);
+      }
     }
   }
 
   /**
    * Reports a proactive trigger and renders whatever it delivers (#541).
    *
-   * A trigger with nothing configured for it streams zero bytes, so the bot
-   * bubble is appended lazily â€” on the first event â€” and a silent turn leaves the
-   * conversation untouched rather than showing an empty message. Each trigger is
-   * reported once per mount; the delivery rule itself is enforced server-side.
+   * A trigger with nothing configured for it streams zero bytes, and a silent
+   * turn leaves the conversation untouched rather than showing an empty message.
+   * Each trigger is reported once per mount; the delivery rule itself is
+   * enforced server-side. When it is sent, and whether its Conversation becomes
+   * this one, is the lane's to decide (widget-lane.ts).
    */
   const firedTriggers = useRef<Set<string>>(new Set());
   const fireTrigger = useCallback(
-    async (report: TriggerReport) => {
+    (report: TriggerReport) => {
       const key = triggerReportKey(report);
       if (firedTriggers.current.has(key)) return;
       firedTriggers.current.add(key);
-      try {
-        const response = await fetch(`/api/widget/${assistantId}/trigger`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            visitorId: visitorId(),
-            conversationId,
-            collectionId: anchored?.id ?? null,
-            trigger: report.trigger,
-            ...(report.url ? { pageUrl: report.url } : {}),
-            ...(report.elapsedSeconds !== undefined
-              ? { elapsedSeconds: report.elapsedSeconds }
-              : {}),
-          }),
-        });
-        if (!response.ok || !response.body) return;
-        let appended = false;
-        await consumeTurnStream<BotMsg>(response.body, {
-          update: (apply) => {
-            if (!appended) {
-              appended = true;
-              setMessages((prev) => [...prev, { ...emptyBot(), phase: "done" }]);
-              // The host owns the launcher, so only it can badge itself â€” and
-              // only it knows whether the chat is currently on screen.
-              window.parent?.postMessage(UNREAD_MESSAGE, "*");
-            }
-            updateLastBot(apply);
-          },
-          onDone: ({ conversationId, messageId }) => {
-            setConversationId(conversationId);
-            if (appended) updateLastBot((bot) => ({ ...bot, id: messageId }));
-          },
-        });
-      } catch {
-        /* network error â€” a nudge is best-effort by nature */
-      }
+      void lane.trigger(
+        async (conversationId) => {
+          // The Visitor's next message waits for this answer, so it may not
+          // take for ever either.
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), RESUME_TIMEOUT_MS);
+          try {
+            const response = await fetch(`/api/widget/${assistantId}/trigger`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                visitorId: visitorId(),
+                conversationId,
+                collectionId: anchored?.id ?? null,
+                trigger: report.trigger,
+                ...(report.url ? { pageUrl: report.url } : {}),
+                ...(report.elapsedSeconds !== undefined
+                  ? { elapsedSeconds: report.elapsedSeconds }
+                  : {}),
+              }),
+              signal: controller.signal,
+            });
+            if (!response.ok || !response.body) return null;
+            let bubble: BotMsg | null = null;
+            let done: { conversationId: string; messageId: string | null } | null = null;
+            await consumeTurnStream<BotMsg>(response.body, {
+              update: (apply) => {
+                bubble = apply(bubble ?? { ...emptyBot(), phase: "done" });
+              },
+              onDone: (event) => {
+                done = event;
+              },
+            });
+            return deliveredNotification(bubble, done);
+          } finally {
+            clearTimeout(timeout);
+          }
+        },
+        ({ bubble }) => {
+          setConversationId(lane.current());
+          // `turnRef` is set while a message the Visitor wrote is on its way.
+          const sending = turnRef.current !== null;
+          setMessages((prev) => placeNotification<Msg>(prev, bubble, sending));
+          // The host owns the launcher, so only it can badge itself, and
+          // only it knows whether the chat is currently on screen.
+          window.parent?.postMessage(UNREAD_MESSAGE, "*");
+        }
+      );
     },
-    // The report carries whichever conversation is current when the event fires;
-    // re-firing after it changes is a no-op thanks to the per-trigger guard.
-    [assistantId, anchored, conversationId]
+    [assistantId, anchored, lane]
   );
 
-  // Proactive triggers. The floater script reports what only it can see â€” that
+  // Proactive triggers. The floater script reports what only it can see: that
   // the host page loaded, its URL, and that the chat was opened (the frame is
   // warmed long before it is shown). Every other embed renders the chat visible
   // immediately, so for those mounting is opening.
+  //
+  // A report waits in the lane until this load has decided whether to reopen
+  // the Conversation from the page before. Sent earlier, it would carry no
+  // Conversation and its notification would open a second one. The lane also
+  // holds it while the Visitor has to sign in, so the listener, and the word
+  // to the launcher that it is there, do not wait for that.
   useEffect(() => {
-    if (gated) return;
     if (chatOpenFiresOnMount(new URLSearchParams(searchParams.toString()))) {
-      void fireTrigger({ trigger: "chat_open" });
+      fireTrigger({ trigger: "chat_open" });
     }
     function onMessage(event: MessageEvent) {
-      const report = readTriggerMessage(event.data);
-      if (report) void fireTrigger(report);
+      const next = readTriggerMessage(event.data);
+      if (next) fireTrigger(next);
     }
     window.addEventListener("message", onMessage);
+    window.parent?.postMessage(READY_MESSAGE, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, [gated, searchParams, fireTrigger]);
+  }, [searchParams, fireTrigger]);
 
   async function refreshHistory() {
     try {
@@ -1050,20 +1296,35 @@ export function WidgetChat({
   }
 
   async function loadConversation(id: string) {
-    const response = await fetch(
-      `/api/widget/${assistantId}/conversations?visitorId=${visitorId()}&messages=${id}`,
-      { cache: "no-store" }
+    const seq = ++loadSeq.current;
+    const loaded = await readWidgetConversation(() =>
+      fetch(
+        `/api/widget/${assistantId}/conversations?visitorId=${visitorId()}&messages=${id}`,
+        { cache: "no-store" }
+      )
     );
-    const data = await response.json();
+    // A later pick, or a New chat, overtook this one.
+    if (seq !== loadSeq.current) return;
+    if (!loaded) {
+      // Nothing changes: the chat the Visitor is in, and any answer still
+      // streaming into it, stay as they are. Info, not error: inside the
+      // Widget only a sent message and its answer make a sound.
+      toast.info("Could not open that conversation");
+      return;
+    }
+    // Stopped only now that the other transcript is in hand. Left running,
+    // the answer would stream into the transcript that replaces it and its
+    // `done` would point the next message back at the Conversation just left.
+    detachTurn();
     attachments.clear();
-    setConversationId(id);
+    enterConversation(id);
     setHistoryOpen(false);
-    const stored: StoredMessage[] = data.messages ?? [];
-    setMessages(chatMessagesFromStored(stored));
+    const stored = loaded.messages;
+    setMessages(reopenedMessages(loaded));
     seenLiveIds.current = new Set(stored.map((message) => message.id));
     liveCursor.current = stored.at(-1)?.createdAt ?? new Date().toISOString();
     lastVisitorMessageAt.current = null;
-    setLive(data.live ?? null);
+    setLive(loaded.live);
   }
 
   // The live poll (#1082, #1083): only while a person answers this
@@ -1071,6 +1332,72 @@ export function WidgetChat({
   // Visitor last wrote so a takeover reaches them. Otherwise no requests.
   const seenLiveIds = useRef<Set<string>>(new Set());
   const liveState = live?.state ?? null;
+
+  // Reopens the Conversation this browser was last in with the Assistant
+  // (widget-resume.ts), so the chat does not empty when the Visitor moves to
+  // another page of the host site. Once per load; after sign-in where the
+  // Assistant asks for one, because the transcript belongs to the signed-in
+  // Visitor; and never when the Visitor has picked a Conversation or started a
+  // new chat in the meantime. A message they already wrote is a message in the
+  // Conversation that comes back: it waits for this answer, and goes there.
+  // A browser that remembers nothing asks the server nothing.
+  useEffect(() => {
+    if (gated || lane.settled()) return;
+    const stillHere = lane.here();
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
+      const store = widgetStore();
+      const remembered = rememberedConversation(store, assistantId);
+      // Not this Visitor's any more, or deleted: asking again cannot work.
+      let gone = false;
+      // Triggers wait for this answer, so it may not take for ever.
+      const timeout = setTimeout(() => controller.abort(), RESUME_TIMEOUT_MS);
+      const loaded = remembered
+        ? await readWidgetConversation(async () => {
+            const response = await fetch(
+              `/api/widget/${assistantId}/conversations?visitorId=${visitorId()}&messages=${encodeURIComponent(remembered)}`,
+              { cache: "no-store", signal: controller.signal }
+            );
+            gone = response.status === 404;
+            return response;
+          })
+        : null;
+      clearTimeout(timeout);
+      if (cancelled) return;
+      const now = loaded?.serverNow ?? Date.now();
+      const decision = loaded
+        ? resumeDecision({ messages: loaded.messages, live: loaded.live, now })
+        : null;
+      if (remembered && loaded && decision?.resume) {
+        if (stillHere()) {
+          const stored = loaded.messages;
+          setConversationId(remembered);
+          // Before what the Visitor wrote while this was loading.
+          const reopened = reopenedMessages(loaded);
+          setMessages((prev) => [...reopened, ...prev]);
+          seenLiveIds.current = new Set(stored.map((message) => message.id));
+          // Two minutes back when nothing is stored yet (a wait for a person
+          // that began without a message), as a first turn does.
+          liveCursor.current =
+            stored.at(-1)?.createdAt ?? new Date(now - 120_000).toISOString();
+          // The Widget goes on listening for a Member who takes over, for
+          // what is left of the time it would have listened on the page before.
+          lastVisitorMessageAt.current ??=
+            decision.visitorIdleMs === null ? null : Date.now() - decision.visitorIdleMs;
+          setLive(loaded.live);
+          lane.enter(remembered);
+        }
+      } else if (remembered && (gone || decision)) {
+        forgetConversation(store, assistantId, remembered);
+      }
+      lane.settle();
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [gated, assistantId, lane]);
   useEffect(() => {
     if (!conversationId) return;
     const nextDelay = (state: WidgetLiveState["state"] | null) =>
@@ -1150,12 +1477,24 @@ export function WidgetChat({
   );
   const recommendedHelpDeskId = latestHelpDeskId(botReplies);
   // A one-way notification closes the composer rather than letting the visitor
-  // type into a dead end.
-  const composerClosed = repliesClosed(botReplies);
+  // type into a dead end, unless they are already in this Conversation.
+  const composerClosed = isComposerClosed({
+    visitorWrote: messages.some((message) => message.role === "user"),
+    replies: botReplies,
+    live,
+  });
 
   function newChat() {
+    // A Conversation still loading must not land on top of the new chat.
+    loadSeq.current += 1;
+    // Nor may the next page of the host site reopen the one just left.
+    lane.leave();
+    forgetConversation(widgetStore(), assistantId);
     attachments.clear();
-    abortRef.current?.abort();
+    detachTurn();
+    // From the history view too: left open, it shows no composer to type in.
+    setHistoryOpen(false);
+    setRefusal("");
     setMessages([]);
     setConversationId(null);
     setLive(null);
@@ -1163,6 +1502,15 @@ export function WidgetChat({
     lastVisitorMessageAt.current = null;
     seenLiveIds.current = new Set();
   }
+
+  // The sentence in the newest bubble when it could not answer.
+  const lastRow = messages.at(-1);
+  const unansweredText =
+    lastRow?.role === "bot" && lastRow.retry
+      ? (lastRow.parts
+          .filter((part) => part.type === "text" && part.action === "fallback")
+          .at(-1) as { text?: string } | undefined)?.text ?? ""
+      : "";
 
   const applyFullscreen = useCallback((next: boolean) => {
     setFullscreen(next);
@@ -1174,15 +1522,67 @@ export function WidgetChat({
     );
   }, []);
 
-  // Escape exits fullscreen â€” same affordance as the editor preview.
+  // Escape (`escapeAction`): whatever is open closes first, then the chat.
+  // The launcher on the host page hears `ciele:close`, hides the frame and
+  // takes focus back. In the support view the key is its Back button: the
+  // view hands its own Back over through `supportBack`, and until its code
+  // has loaded there is one step to take, out of it.
+  const supportBack = useRef<(() => void) | null>(null);
+  const supportOpen = view === "support";
   useEffect(() => {
-    if (!fullscreen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") applyFullscreen(false);
+    function onKey(event: KeyboardEvent) {
+      const action = escapeAction({
+        key: event.key,
+        composing: event.isComposing,
+        overlayOpen: document.querySelector(ESCAPE_OVERLAY_SELECTOR) !== null,
+        supportOpen,
+        historyOpen,
+        fullscreen,
+      });
+      if (action === "none") return;
+      event.preventDefault();
+      if (action === "support-back") {
+        if (supportBack.current) supportBack.current();
+        else {
+          setSupportHelpDeskId(undefined);
+          setView("chat");
+        }
+      } else if (action === "close-history") setHistoryOpen(false);
+      else if (action === "exit-fullscreen") applyFullscreen(false);
+      else window.parent?.postMessage("ciele:close", "*");
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen, applyFullscreen]);
+    // Capture, so "is something open" is read before that something closes.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [supportOpen, historyOpen, fullscreen, applyFullscreen]);
+
+  // Leaving the support or the history view unmounts the control that had
+  // focus, and focus falls to the page: a keyboard or screen reader user
+  // would start again from the top of the frame. It returns to the control
+  // that opened the view, which is still here. Each view takes focus itself
+  // when it opens (its title), so the way in and the way out are a pair.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shown: WidgetView = view === "support" ? "support" : historyOpen ? "history" : "chat";
+  const lastShown = useRef(shown);
+  useEffect(() => {
+    const left = lastShown.current;
+    lastShown.current = shown;
+    if (shown !== "chat" || left === "chat") return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    (
+      rootRef.current?.querySelector<HTMLElement>(viewOpenerSelector(left)) ??
+      rootRef.current?.querySelector("textarea")
+    )?.focus();
+  }, [shown]);
+
+  // Try again leaves with its bubble, and focus with it: it goes to the
+  // composer once the bubble is gone.
+  useEffect(() => {
+    if (!pending || !refocusComposer.current) return;
+    refocusComposer.current = false;
+    rootRef.current?.querySelector("textarea")?.focus();
+  }, [pending]);
 
   async function submitConversationFeedback(text: string): Promise<boolean> {
     if (!conversationId) {
@@ -1205,7 +1605,7 @@ export function WidgetChat({
     return true;
   }
 
-  // â”€â”€ Escalation view ("How would you like to contact â€¦?") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Escalation view ("How would you like to contact …?")
   if (view === "support") {
     return (
       <WidgetEscalation
@@ -1213,15 +1613,18 @@ export function WidgetChat({
         conversationId={conversationId}
         brandColor={ws.buttonColor}
         initialHelpDeskId={supportHelpDeskId}
+        drafts={escalationDrafts}
+        backRef={supportBack}
         onBack={() => {
           setSupportHelpDeskId(undefined);
           setView("chat");
         }}
         onHide={close}
-        onConversationCreated={setConversationId}
+        inConversation={(run) => lane.request(run)}
+        onConversationCreated={enterConversation}
         onWaiting={(waiting) => {
           // The Visitor stays in this chat and waits for a person (#1083).
-          setConversationId(waiting.conversationId);
+          enterConversation(waiting.conversationId);
           liveCursor.current ??= new Date(Date.now() - 120_000).toISOString();
           setLive({
             state: "waiting",
@@ -1232,7 +1635,7 @@ export function WidgetChat({
           });
           setMessages((prev) => [
             ...prev,
-            { role: "notice", text: "You asked to talk to a person. Someone from the team will join here shortly." },
+            waitingNotice(),
           ]);
           setSupportHelpDeskId(undefined);
           setView("chat");
@@ -1241,10 +1644,11 @@ export function WidgetChat({
     );
   }
 
-  // â”€â”€ Chat view â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Chat view
   return (
     <StudyProvider replies={messages.flatMap(message => message.role === "bot" ? [message.parts] : [])} endpoint={studyMode?.enabled ? `/api/widget/${assistantId}/chat` : undefined} request={() => ({ visitorId: visitorId(), conversationId })} disabled={pending || gated}>
     <div
+      ref={rootRef}
       className="text-foreground relative flex h-screen flex-col bg-background"
       style={{
         ["--brand" as string]: ws.bubbleColor,
@@ -1261,7 +1665,7 @@ export function WidgetChat({
           brandColor={ws.buttonColor}
         />
       )}
-      {/* Header â€” shared with the editor preview (chat-header.tsx). */}
+      {/* Header, shared with the editor preview (chat-header.tsx). */}
       <ChatHeader
         headerColor={ws.headerColor || undefined}
         nickname={nickname}
@@ -1281,7 +1685,7 @@ export function WidgetChat({
         onSendFeedback={() => setFeedbackOpen(true)}
       />
 
-      {/* History â€” full panel, mirrors the editor preview (replaces the
+      {/* History: full panel, mirrors the editor preview (replaces the
           chat body while open rather than stacking a list above it). */}
       {historyOpen ? (
         <WidgetHistory
@@ -1295,11 +1699,15 @@ export function WidgetChat({
         />
       ) : (
       <>
-      {/* Body â€” beui MessageScroller: follows streamed output while the
+      {/* Body, the beui MessageScroller: follows streamed output while the
           visitor stays at the live edge, with a message navigation rail. */}
       <MessageScroller
         className="min-h-0 flex-1"
         busy={pending}
+        // Said to a screen reader when a message got no answer or was not
+        // sent. The scroller keeps this region mounted, outside the log that
+        // is muted while a turn runs.
+        status={refusal || unansweredText}
         navigation="rail"
         viewportClassName={`py-5 ${WIDEN_TRANSITION} ${
           fullscreen ? FULLSCREEN_GUTTER : "px-4"
@@ -1349,7 +1757,7 @@ export function WidgetChat({
 
         {messages.map((msg, i) =>
           msg.role === "notice" ? (
-            <p key={i} role="status" className="text-muted-foreground py-1 text-center text-xs">
+            <p key={i} role={noticeLiveRole(msg)} className="text-muted-foreground py-1 text-center text-xs">
               {msg.text}
             </p>
           ) : msg.role === "user" ? (
@@ -1380,6 +1788,11 @@ export function WidgetChat({
               onSend={send}
               onOpenSupport={openSupport}
               onVote={(value) => vote(msg, value)}
+              onRetry={
+                i === messages.length - 1 && !pending && !gated && !composerClosed
+                  ? retry
+                  : undefined
+              }
             />
           )
         )}
@@ -1395,6 +1808,7 @@ export function WidgetChat({
           <div className="flex justify-center pb-3">
             <CieleButton variant="secondary" size="sm"
               type="button"
+              data-contact-support=""
               onClick={() => openSupport(recommendedHelpDeskId)}
               className="press bg-muted hover:bg-muted/80 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors"
             >
@@ -1460,7 +1874,7 @@ export function WidgetChat({
         <ComposerPulse loading={pending}>
           <PromptInput
             leadingAction={<StudyMenu settings={studyMode} disabled={pending || composerClosed} onSelect={prefix => { setDraft(prefix + draft.replace(/^@(quiz|dwords|truefalse|flashcards|study)\s*/i, "")); composerTextarea()?.focus(); }} />}
-            voiceInput={voiceEnabled ? { endpoint: `/api/widget/${assistantId}/voice/transcribe`, visitorId } : undefined}
+            voiceInput={voiceEnabled && canRecord ? { endpoint: `/api/widget/${assistantId}/voice/transcribe`, visitorId } : undefined}
             value={draft}
             onValueChange={(value) => {
               setDraft(value);
@@ -1506,8 +1920,9 @@ export function WidgetChat({
               }
             }}
             loading={pending}
-            onStop={() => abortRef.current?.abort()}
+            onStop={() => turnRef.current?.controller.abort()}
             disabled={composerClosed}
+            maxLength={MAX_WIDGET_MESSAGE_CHARS}
             minRows={1}
             maxRows={6}
             onFocus={() => {
@@ -1536,7 +1951,7 @@ export function WidgetChat({
       </>
       )}
 
-      {/* Send feedback (chat-level, from the â‹¯ menu) â€” shared dialog. */}
+      {/* Send feedback (chat-level, from the ⋯ menu), the shared dialog. */}
       <FeedbackDialog
         open={feedbackOpen}
         onOpenChange={setFeedbackOpen}

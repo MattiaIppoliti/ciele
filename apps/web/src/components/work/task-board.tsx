@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { CheckCheck, ChevronsLeftRight, Ellipsis, ListOrdered, Plus, Repeat } from "lucide-react";
 import { Button, Input } from "@agent-hub/ui";
 import type { Task, TaskLabelLink, TaskStatus, WorkViewQuery } from "@agent-hub/core";
@@ -21,6 +22,7 @@ import {
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { SPRING_SWAP } from "@/lib/ease";
 import { dueLabel } from "@/lib/work/work-format";
@@ -35,6 +37,7 @@ import { useWorkDirectory } from "./work-directory";
 import { useWorkViewContext } from "./use-work-view-context";
 import { useCollapsedGroups } from "./use-collapsed-groups";
 import { LabelChip, WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The Board layout (#1064): five status columns, cards in their manual order,
@@ -101,18 +104,19 @@ export function TaskBoard({
     <div ref={scroller} className="flex h-full min-h-0 items-start gap-3 overflow-x-auto px-6 pt-3.5 pb-6" role="list" aria-label="Board">
       {columns.map(({ status, tasks: cards }) =>
         folded.isCollapsed(status) ? (
-          <button
-            key={status}
-            type="button"
-            role="listitem"
-            onClick={() => folded.setCollapsed(status, false)}
-            className="press bg-alpha-lighter border-alpha-medium hover:bg-alpha-light flex w-11 shrink-0 flex-col items-center gap-2 self-stretch rounded-xl border pt-2"
-            aria-label={`Expand ${TASK_STATUS_LABELS[status]}`}
-          >
-            <TaskStatusIcon status={status} />
-            <RollingNumber value={cards.length} className="text-muted-foreground text-xs" />
-            <span className="text-muted-foreground text-sm font-medium [writing-mode:vertical-rl]">{TASK_STATUS_LABELS[status]}</span>
-          </button>
+          // The list item wraps the button: a button given the item's role stops being announced as a button.
+          <div key={status} role="listitem" className="flex shrink-0 self-stretch">
+            <button
+              type="button"
+              onClick={() => folded.setCollapsed(status, false)}
+              className="press bg-alpha-lighter border-alpha-medium hover:bg-alpha-light flex w-11 shrink-0 flex-col items-center gap-2 self-stretch rounded-xl border pt-2"
+              aria-label={`Expand ${TASK_STATUS_LABELS[status]}`}
+            >
+              <TaskStatusIcon status={status} />
+              <RollingNumber value={cards.length} className="text-muted-foreground text-xs" />
+              <span className="text-muted-foreground text-sm font-medium [writing-mode:vertical-rl]">{TASK_STATUS_LABELS[status]}</span>
+            </button>
+          </div>
         ) : (
           <BoardColumn
             key={status}
@@ -187,9 +191,9 @@ function BoardColumn({
       data-over={target.over || undefined}
       className="group/col bg-alpha-lighter border-alpha-medium data-[over]:border-ring/50 data-[over]:bg-alpha-light flex max-h-full w-71 shrink-0 flex-col rounded-xl border transition-colors"
     >
-      <header className="flex h-10 shrink-0 items-center gap-1.75 pt-1 pr-2 pl-3 text-sm font-semibold">
+      <header className="flex h-10 shrink-0 items-center gap-1.75 pt-1 pr-2 pl-3 text-sm font-medium">
         <TaskStatusIcon status={status} className="size-3.5" />
-        <h3>{TASK_STATUS_LABELS[status]}</h3>
+        <h3 className="text-sm font-medium">{TASK_STATUS_LABELS[status]}</h3>
         <RollingNumber value={cards.length} className="text-muted-foreground font-medium" />
         <div className="ml-auto flex items-center opacity-0 transition-opacity group-hover/col:opacity-100 [@media(hover:none)]:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100">
           {dir.canEdit && composeProject && (
@@ -234,7 +238,8 @@ function BoardColumn({
           </DropdownMenu>
         </div>
       </header>
-      <ol className="flex min-h-15 flex-col gap-1.5 overflow-y-auto px-2 pt-1 pb-2">
+      {/* Roles, not ol/li: each card sits inside its context-menu wrapper, and an ol may only hold li directly. */}
+      <div role="list" className="flex min-h-15 flex-col gap-1.5 overflow-y-auto px-2 pt-1 pb-2">
         {cards.map((task, index) => (
           <RollRow key={task.id} index={index}>
             <TaskContextMenu
@@ -261,7 +266,7 @@ function BoardColumn({
             </TaskContextMenu>
           </RollRow>
         ))}
-      </ol>
+      </div>
       {composing && composeProject && (
         <form
           className="px-2 pb-2"
@@ -271,7 +276,7 @@ function BoardColumn({
             const title = input.value.trim();
             if (!title) return setComposing(false);
             startTransition(async () => {
-              const result = await createTaskAction({ projectId: composeProject, title, status });
+              const result = await attempt(() => createTaskAction({ projectId: composeProject, title, status }));
               if (!result.ok) return toast.error(result.error);
               input.value = "";
             });
@@ -325,19 +330,20 @@ function BoardCard({
   onStep: (direction: -1 | 1) => void;
   mutations: Mutations;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
-  const ref = useRef<HTMLLIElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
   const dragging = useDraggableTask(ref, task.id, { disabled: !dir.canEdit });
   const target = useTaskDropTarget(ref, { data: { kind: "card", taskId: task.id }, edges: true, disabled: !dir.canEdit, onDrop: onDropOnCard });
   const assignee = dir.person(task.assigneeMemberId);
   const project = dir.project(task.projectId);
-  const due = task.dueDate ? dueLabel(task.dueDate, dir.today, task.status) : null;
+  const due = task.dueDate ? dueLabel(task.dueDate, dir.today, dates, task.status) : null;
   const done = subtasks.filter((s) => s.status === "done").length;
 
   // Alt+Up/Down from anywhere on the card. A picker's popover is portalled out
   // of the card, so keys typed in it never move the card.
-  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!dir.canEdit || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
     if (!event.currentTarget.contains(event.target as Node)) return;
     event.preventDefault();
@@ -345,7 +351,8 @@ function BoardCard({
   };
 
   return (
-    <motion.li
+    <motion.div
+      role="listitem"
       ref={ref}
       layout={!reduceMotion}
       transition={SPRING_SWAP}
@@ -443,6 +450,6 @@ function BoardCard({
           />
         </span>
       </div>
-    </motion.li>
+    </motion.div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import { cn } from "@agent-hub/ui";
 
 /* Painterly hero clouds. On load they slide in from the side edges to
    their resting spot; from there scroll drives them back out toward the
@@ -20,7 +21,7 @@ const SCROLL_RANGE = 480;
 const PARALLAX_STRENGTH = 20;
 const PARALLAX_EASE = 0.05;
 
-export function HeroClouds() {
+export function HeroClouds({ compact = false }: { compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const leftWrapRef = useRef<HTMLDivElement>(null);
   const rightWrapRef = useRef<HTMLDivElement>(null);
@@ -106,15 +107,24 @@ export function HeroClouds() {
     };
   }, []);
 
+  /* On a phone the pair meets behind the header and the page's small label, so
+     at night it is dimmer there: light text has to read on it.
+
+     The feature pages open on a wide left-aligned heading, not a centred one,
+     so there the pair is sized from the gutter beside it instead of running
+     behind the text. */
   return (
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 dark:brightness-[.65] dark:saturate-[.85]"
+      className="pointer-events-none absolute inset-0 dark:brightness-[.65] max-md:dark:brightness-40 dark:saturate-[.85]"
     >
       <div
         ref={leftWrapRef}
-        className="home-cloud-wrap-left absolute -left-24 top-4 w-[24rem] md:w-[34rem]"
+        className={cn(
+          "home-cloud-wrap-left absolute -left-24 top-4 w-[24rem]",
+          compact ? "md:w-[clamp(0rem,50vw-22rem,26rem)]" : "md:w-[34rem]"
+        )}
       >
         {/* `sizes` must track the wrapper's width above. Without it the
             browser assumes the image fills the viewport and preloads a
@@ -126,13 +136,16 @@ export function HeroClouds() {
           width={1212}
           height={641}
           priority
-          sizes="(min-width: 768px) 34rem, 24rem"
+          sizes={compact ? "(min-width: 768px) 26rem, 24rem" : "(min-width: 768px) 34rem, 24rem"}
           className="home-cloud w-full"
         />
       </div>
       <div
         ref={rightWrapRef}
-        className="home-cloud-wrap-right absolute -right-28 top-0 w-[26rem] md:w-[36rem]"
+        className={cn(
+          "home-cloud-wrap-right absolute -right-28 top-0 w-[26rem]",
+          compact ? "md:w-[clamp(0rem,50vw-22rem,26rem)]" : "md:w-[36rem]"
+        )}
       >
         <Image
           src="/images/home/cloud-right.png"
@@ -140,7 +153,7 @@ export function HeroClouds() {
           width={1180}
           height={620}
           priority
-          sizes="(min-width: 768px) 36rem, 26rem"
+          sizes={compact ? "26rem" : "(min-width: 768px) 36rem, 26rem"}
           className="home-cloud home-cloud-slow w-full"
         />
       </div>

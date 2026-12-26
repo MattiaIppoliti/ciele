@@ -8,7 +8,7 @@ import {
   FlaskConical,
   LayoutGrid,
   Lock,
-  MousePointerClick,
+  Bot,
   Plane,
   Terminal,
   Workflow,
@@ -53,7 +53,10 @@ export interface FeatureEntry {
   shot: FeatureShot;
   /** Three supporting points, shown under the screenshot. */
   points: { title: string; body: string }[];
-  /** Page <title>/description. */
+  /** Page <title>: says what the feature is to a reader who has only the
+   *  search result, where the nav label alone means nothing. */
+  metaTitle: string;
+  /** Page description. */
   meta: string;
   /** An optional second act: another claim over another picture, a static
    *  mock, or the widget preview playing its scripted conversation on loop. */
@@ -75,6 +78,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Create an assistant, give it a name and a job, and edit it beside a live preview of the widget your visitors will see.",
     shot: { kind: "pane", view: "Assistants" },
+    metaTitle: "Build and manage AI assistants | Ciele",
     meta: "Create, edit and duplicate the assistants your organization runs, each with its own knowledge, flows and channels.",
     points: [
       {
@@ -99,13 +103,14 @@ export const FEATURES: FeatureEntry[] = [
   },
   {
     slug: "teammates",
-    icon: MousePointerClick,
+    icon: Bot,
     label: "Teammates",
     eyebrow: "Inside the company",
     headline: "AI Teammates who read what you read",
     standfirst:
       "A Teammate is an AI colleague your people talk to in the console. It answers from the knowledge you give it, and it can do the work it has been granted.",
     shot: { kind: "teammates" },
+    metaTitle: "Internal AI teammates for your team | Ciele",
     meta: "AI colleagues your team chats with in the console, scoped to the knowledge you choose and the actions you grant.",
     points: [
       {
@@ -137,7 +142,8 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Point an assistant at your websites, the tools your team already works in, your files and your FAQs. It answers from those, and cites the source behind every claim.",
     shot: { kind: "mock", mock: "knowledge" },
-    meta: "Crawl websites, connect Salesforce, ServiceNow, Slack, OneDrive and Google Drive, upload files and curate FAQs. Assistants answer from your organization's content and cite the source.",
+    metaTitle: "AI answers from your knowledge base | Ciele",
+    meta: "Crawl websites, connect SharePoint, Confluence, Salesforce, ServiceNow and more, upload files and curate FAQs. Assistants answer from your organization's content and cite the source.",
     points: [
       {
         title: "Crawled and kept current",
@@ -145,7 +151,7 @@ export const FEATURES: FeatureEntry[] = [
       },
       {
         title: "The tools you already work in",
-        body: "Connect Salesforce, ServiceNow, Slack, OneDrive or Google Drive and import what you choose: published Knowledge articles, named channels, one folder. The connection runs on the account that authorised it, so an assistant never reaches further than the person who connected it could.",
+        body: "Connect SharePoint, Confluence, Notion, Salesforce, ServiceNow, Zendesk, Slack, Google Drive and others, and import what you choose: published articles, named channels, one folder. The connection runs on the account that authorised it, so an assistant never reaches further than the person who connected it could.",
       },
       {
         title: "Files and curated FAQs",
@@ -166,6 +172,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Flows are the router. Intent classification picks the one that matches, then its actions run in order, no guessing what the model will do.",
     shot: { kind: "mock", mock: "flows" },
+    metaTitle: "AI chatbot flows and routing | Ciele",
     meta: "Route each conversation through an ordered list of flows, with verbatim messages, retrieval, API calls, escalation and handover as actions.",
     points: [
       {
@@ -191,6 +198,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "When the assistant cannot answer, it offers the right desk, with the channel, the form and the opening hours you configured.",
     shot: { kind: "pane", view: "Help Desks" },
+    metaTitle: "AI to human help desk escalation | Ciele",
     meta: "Organization-level help desks with email, phone, live chat, ticketing and API channels, each with its own form and availability.",
     points: [
       {
@@ -199,7 +207,7 @@ export const FEATURES: FeatureEntry[] = [
       },
       {
         title: "Forms that arrive filled in",
-        body: "Build the form field by field, and attach the chat summary, full transcript or session details, so whoever picks it up already has the context.",
+        body: "Build the form field by field, and attach the chat summary or the full transcript, so whoever picks it up already has the context.",
       },
       {
         title: "Open when you are",
@@ -214,9 +222,10 @@ export const FEATURES: FeatureEntry[] = [
     eyebrow: "Distribution",
     headline: "One assistant, every channel",
     standfirst:
-      "Publish to your website as a floating launcher, embed it in a page, or open it in its own window. Same assistant, one snippet each.",
+      "Publish to your website as a floating launcher, open it as a side panel, or embed it in a page. Same assistant, one snippet each.",
     shot: { kind: "mock", mock: "publishing" },
-    meta: "Publish an assistant to your website as a launcher, an iframe embed or a pop-up window, from one snippet per channel.",
+    metaTitle: "Embed an AI chat widget on your website | Ciele",
+    meta: "Publish an assistant to your website as a floating launcher, a side panel or an iframe embed, from one snippet per channel.",
     points: [
       {
         title: "Copy one snippet",
@@ -241,6 +250,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Every conversation, end to end: which flow handled each turn, which sources the answer cited, and how the visitor rated it.",
     shot: { kind: "pane", view: "Inbox" },
+    metaTitle: "AI conversation inbox and transcripts | Ciele",
     meta: "Review every conversation with workflow markers, citations, ratings, session context and escalation status.",
     points: [
       {
@@ -266,6 +276,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Flag an answer from the Inbox, or let an escalation raise one for you. Each item lands on a board with an owner and a priority.",
     shot: { kind: "pane", view: "Improvements" },
+    metaTitle: "Improve AI answer quality | Ciele",
     meta: "A board for answer quality: items raised from the Inbox or automatically on escalation, triaged with owners and priorities.",
     points: [
       {
@@ -297,6 +308,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "Resolution rate, ratings, escalations, languages and volume, over any window, filtered to the assistants you care about.",
     shot: { kind: "pane", view: "Insights" },
+    metaTitle: "AI assistant analytics | Ciele",
     meta: "Track resolution rate, answer ratings, escalations, languages and conversation volume across your assistants.",
     points: [
       {
@@ -326,21 +338,22 @@ export const FEATURES: FeatureEntry[] = [
     eyebrow: "Identity",
     headline: "Answers for a known visitor",
     standfirst:
-      "Put the chat behind your identity provider, and let the assistant use what it then knows about the person asking.",
+      "Put the chat behind Microsoft Entra ID sign-in, and let the assistant work from a verified identity instead of a typed one.",
     shot: { kind: "mock", mock: "authentication" },
-    meta: "Connect an identity provider so the assistant knows who is asking, and personalize answers from imported user data.",
+    metaTitle: "SSO for your AI chat widget | Ciele",
+    meta: "Require Microsoft Entra ID sign-in before the chat starts, and send a verified identity claim to your own API so each visitor gets their own data.",
     points: [
       {
         title: "Sign in first",
-        body: "Connect an OIDC provider and the widget asks the visitor to connect their account before it answers anything account-specific.",
+        body: "Connect Microsoft Entra ID once for the organization. An assistant that requires it asks the visitor to sign in before the chat starts.",
       },
       {
-        title: "Roles that change the answer",
-        body: "Groups and roles from your provider are conditions a flow can gate on, so staff and customers do not get the same reply to the same question.",
+        title: "A claim the token proves",
+        body: "Choose email or username as the identity claim and Ciele reads it from the signed token. An API integration can send it on, so each signed-in visitor gets only their own data.",
       },
       {
-        title: "Fields you can address",
-        body: "Imported user data becomes fields the assistant can use by name, so a message can greet someone properly instead of guessing.",
+        title: "Remembered, if you switch it on",
+        body: "Long-term memory carries durable facts into a signed-in visitor's later conversations. It is off by default, and the visitor can read and delete what was kept.",
       },
     ],
   },
@@ -353,6 +366,7 @@ export const FEATURES: FeatureEntry[] = [
     standfirst:
       "An integration whose credentials stop working raises an alert, and clears it once the connection recovers. No silent decay.",
     shot: { kind: "mock", mock: "alerts" },
+    metaTitle: "AI assistant integration alerts | Ciele",
     meta: "Operational alerts for integrations that stop working, resolved automatically when the connection recovers.",
     points: [
       {
@@ -374,19 +388,20 @@ export const FEATURES: FeatureEntry[] = [
     icon: Terminal,
     label: "Developers",
     eyebrow: "API, CLI, MCP",
-    headline: "Everything the console does, your agent can do too",
+    headline: "Run Ciele from your own tools and agents",
     standfirst:
-      "One operations layer behind three doors: a REST API, the ciele command line, and an MCP server your coding agent connects to. The console is not a privileged client.",
+      "One operations layer behind three doors: a REST API, the ciele command line, and an MCP server your coding agent connects to. A call passes the same role check as the console button it mirrors.",
     shot: { kind: "mock", mock: "developers" },
-    meta: "The Ciele API, the ciele CLI and the MCP server: the same operations the console runs, reachable from a script or an AI agent.",
+    metaTitle: "AI assistant API, CLI and MCP server | Ciele",
+    meta: "The Ciele API, the ciele CLI and the MCP server: manage assistants, flows, knowledge and more from a script or an AI agent, under the same role checks as the console.",
     points: [
       {
         title: "One implementation, three doors",
-        body: "A console button and an API call execute the same operation, with the same role check. Nothing is reachable from one and not the others, so an integration cannot fall behind the product.",
+        body: "A console button and an API call execute the same operation, with the same role check. The API covers assistants, flows, knowledge, publishing, the Inbox, help desks, teammates, tasks, members and roles, and the CLI and the MCP server call that same API. A few actions stay in the console on purpose, such as uploading an avatar or posting in a Teammate channel.",
       },
       {
         title: "Snippets on the page you are already on",
-        body: "Open the developer panel from any screen and it shows that screen's operations as CLI, cURL and MCP calls, with the ids in front of you already filled in.",
+        body: "Open the developer panel on a screen that has API operations and it shows them as CLI, cURL and MCP calls, with the ids in front of you already filled in.",
       },
       {
         title: "Your agent connects in one line",

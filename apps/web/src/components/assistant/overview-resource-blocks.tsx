@@ -1,28 +1,27 @@
 "use client";
 
 import { IntentLink } from "@/components/ui/intent-link";
-import type { Flow, InboxConversation, Source, SourceKind } from "@agent-hub/core";
-import { BookOpen, FileText, Globe, HelpCircle, MessagesSquare, Plug, ThumbsDown, ThumbsUp, Type, Workflow } from "lucide-react";
+import type { Flow, InboxConversation, Source } from "@agent-hub/core";
+import { BookOpen, MessagesSquare, ThumbsDown, ThumbsUp, Workflow } from "lucide-react";
 import { Badge, Button } from "@agent-hub/ui";
 import { OverviewCard } from "./overview-blocks";
+import { SourceIcon } from "@/components/knowledge/source-icon";
 import { SourceStatusBadge } from "@/components/knowledge/source-status-badge";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { flowsInRoutingOrder } from "@/lib/assistant-overview";
-import { formatDay } from "@/lib/format";
+
 import { knowledgeTabForKind } from "@/lib/knowledge-hub";
 import { subjectName } from "@/lib/inbox/conversation-filter";
 import { relativeTimeLabel } from "@/lib/source-documents";
 import { countLabel } from "@/lib/pagination";
+import { useDates } from "@/components/date-format-provider";
 
 function EmptyLine({ children, action, title }: { children: string; action?: React.ReactNode; title: string }) {
   return <EmptyState size="sm" title={title} description={children} action={action} />;
 }
-const SOURCE_ICONS: Record<SourceKind, React.ComponentType<{ className?: string }>> = {
-  file: FileText, url: Globe, website: Globe, text: Type, faq: HelpCircle, application: Plug,
-};
 
 export function OverviewFlows({ flows, base }: { flows: Flow[]; base: string }) {
   const orderedFlows = flowsInRoutingOrder(flows);
@@ -85,6 +84,7 @@ export type OverviewSource = Pick<Source, "id" | "kind" | "name" | "status" | "e
 export function OverviewKnowledge({ sources, sourceCount, collectionCount, base, now }: {
   sources: OverviewSource[]; sourceCount: number; collectionCount: number; base: string; now: string;
 }) {
+  const dates = useDates();
   const nowDate = new Date(now);
   return (
 <OverviewCard
@@ -115,17 +115,16 @@ export function OverviewKnowledge({ sources, sourceCount, collectionCount, base,
           ) : (
             <ul>
               {sources.map((source) => {
-                const Icon = SOURCE_ICONS[source.kind] ?? FileText;
                 return (
                   <li key={source.id}>
                     <IntentLink
                       href={`/library/${knowledgeTabForKind(source.kind)}/${source.id}`}
                       className="press hover:bg-muted flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm"
                     >
-                      <Icon className="text-muted-foreground size-4 shrink-0" />
+                      <SourceIcon kind={source.kind} status={source.status} />
                       <span className="min-w-0 flex-1 truncate font-medium"><RollInText text={source.name} /></span>
                       <SourceStatusBadge status={source.status} error={source.error} />
-                      <span className="text-muted-foreground w-24 shrink-0 text-right text-xs" title={formatDay(source.createdAt)}>
+                      <span className="text-muted-foreground w-24 shrink-0 text-right text-xs" title={dates.day(source.createdAt)}>
                         {relativeTimeLabel(source.createdAt, nowDate)}
                       </span>
                     </IntentLink>
@@ -142,6 +141,7 @@ export type OverviewConversation = Pick<InboxConversation, "id" | "title" | "met
 export function OverviewConversations({ conversations, assistantId, now, className }: {
   conversations: OverviewConversation[]; assistantId: string; now: string; className?: string;
 }) {
+  const dates = useDates();
   const nowDate = new Date(now);
   return (
 <OverviewCard
@@ -176,7 +176,7 @@ export function OverviewConversations({ conversations, assistantId, now, classNa
                   <span className="text-muted-foreground w-20 text-xs tabular-nums">
                     <RollInText text={countLabel(conversation.messageCount, "message")} />
                   </span>
-                  <span className="text-muted-foreground w-24 text-right text-xs" title={formatDay(conversation.updatedAt)}>
+                  <span className="text-muted-foreground w-24 text-right text-xs" title={dates.day(conversation.updatedAt)}>
                     {relativeTimeLabel(conversation.updatedAt, nowDate)}
                   </span>
                 </IntentLink>

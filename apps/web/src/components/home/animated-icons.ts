@@ -1,13 +1,11 @@
 "use client";
 
 import React from "react";
-import type { AnimatedIcon } from "@/components/ui/animated-icon";
+import type { NavIcon } from "@/components/ui/nav-icon";
 
 /* The docs tiles are the only animated icons the marketing header draws, and
-   importing `animated-icon` eagerly is what put its whole barrel, ~75 animated
-   variants plus the ~80 lucide glyphs its lookup map keys on, into every public
-   page, for 12 tiles behind a hover. Measured at ~16-18 KB gzip per route on
-   /home, /pricing, /features/*, /security and /policies/*.
+   importing `nav-icon` eagerly would put every navigation drawing and its CSS
+   into every public page, for 12 tiles behind a hover.
 
    Same treatment the hero mock already gets in preview-panes.tsx: render the
    plain lucide glyph, fetch the animated module on the first pointer into the
@@ -20,7 +18,7 @@ import type { AnimatedIcon } from "@/components/ui/animated-icon";
    `loadAnimatedIcons` on the first pointer into the nav and nav-panel is now
    loaded lazily: importing the loader from there would have pulled the panel
    (and `motion/react` with it) straight back into the first-load bundle. */
-type AnimatedIconRenderer = typeof AnimatedIcon;
+type AnimatedIconRenderer = typeof NavIcon;
 
 let animatedIcon: AnimatedIconRenderer | null = null;
 let animatedIconPending = false;
@@ -31,8 +29,8 @@ export function loadAnimatedIcons() {
   // while the first import is still in flight.
   if (animatedIcon || animatedIconPending) return;
   animatedIconPending = true;
-  void import("@/components/ui/animated-icon").then((module) => {
-    animatedIcon = module.AnimatedIcon;
+  void import("@/components/ui/nav-icon").then((module) => {
+    animatedIcon = module.NavIcon;
     for (const notify of animatedIconListeners) notify();
   });
 }

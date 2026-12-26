@@ -2,17 +2,18 @@
 
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useMemo, useState, useTransition } from "react";
 import type { OrgApiKey } from "@agent-hub/core";
 import { Ban, BookOpen, ChevronDown, KeyRound, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { createApiKeyAction, deleteApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { Table, type TableColumn } from "@/components/motion/table";
-import { formatDay } from "@/lib/format";
+
 import { roleLabel } from "@/lib/rbac";
 import { assignableRoleChoices, type RoleChoice } from "@/lib/member-rows";
 import { DialogBody, DialogFooter,
@@ -29,6 +30,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useDates } from "@/components/date-format-provider";
+import { ModalHeader } from "@/components/ui/modal-header";
 
 /** The two confirmations a key row can ask for: revoke an active key, delete a revoked one. */
 const CONFIRM = {
@@ -67,6 +70,7 @@ export function ApiKeysClient({
   demo: boolean;
   apiDocumentationUrl: string;
 }) {
+  const dates = useDates();
   const [name, setName] = useState("");
   const assignable = useMemo(
     () => assignableRoleChoices(roles, { canManageOwners: isOwner, capabilities }),
@@ -99,9 +103,7 @@ export function ApiKeysClient({
         setMintedSecret(secret);
         setName("");
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not create the key",
-        );
+        toast.error(actionErrorMessage(error, "Could not create the key"));
       }
     });
   }
@@ -115,11 +117,7 @@ export function ApiKeysClient({
         toast.success(done);
         setPending(null);
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : `Could not ${verb.toLowerCase()} the key`,
-        );
+        toast.error(actionErrorMessage(error, `Could not ${verb.toLowerCase()} the key`));
       }
     });
   }
@@ -172,7 +170,7 @@ export function ApiKeysClient({
       width: "16%",
       hideBelowSm: true,
       cell: (key) => (
-        <span className="text-muted-foreground"><RollInText text={formatDay(key.createdAt)} /></span>
+        <span className="text-muted-foreground"><RollInText text={dates.day(key.createdAt)} /></span>
       ),
     },
     {
@@ -184,7 +182,7 @@ export function ApiKeysClient({
       hideBelowSm: true,
       cell: (key) => (
         <span className="text-muted-foreground">
-          <RollInText text={key.lastUsedAt ? formatDay(key.lastUsedAt) : "Never"} />
+          <RollInText text={key.lastUsedAt ? dates.day(key.lastUsedAt) : "Never"} />
         </span>
       ),
     },
@@ -216,7 +214,6 @@ export function ApiKeysClient({
               variant="ghost"
               size="icon"
               aria-label={`Delete ${key.name}`}
-              className="text-destructive hover:text-destructive"
               onClick={() => setPending({ key, action: "delete" })}
             >
               <AnimatedIcon icon={Trash2} size={16} />
@@ -241,10 +238,11 @@ export function ApiKeysClient({
 
   return (
     <div className={`mt-8 ${isPending ? "opacity-70" : ""}`}>
-      <SectionTimeline>
-        <TimelineSection title="API keys">
+      <SettingsSections>
+        <SettingsSection title="API keys">
           <div className="space-y-4">
             <Button
+              size="sm"
               variant="outline"
               render={
                 <a
@@ -277,9 +275,9 @@ export function ApiKeysClient({
               })}
             />
           </div>
-        </TimelineSection>
+        </SettingsSection>
 
-        <TimelineSection title="Create key" boxed>
+        <SettingsSection title="Create key" boxed>
           <p className="text-muted-foreground text-sm">
             The secret is shown only once. Store it somewhere safe.
           </p>
@@ -322,8 +320,8 @@ export function ApiKeysClient({
               <RollInText text={isPending ? "Creating…" : "Create key"} />
             </Button>
           </form>
-        </TimelineSection>
-      </SectionTimeline>
+        </SettingsSection>
+      </SettingsSections>
 
       {/* The one and only time the plaintext secret exists client-side. */}
       <MorphingModal
@@ -336,14 +334,7 @@ export function ApiKeysClient({
         placement="bottom"
       >
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-muted rounded-full p-2">
-              <AnimatedIcon icon={KeyRound} size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">Your new API key</h3>
-            </div>
-          </div>
+          <ModalHeader icon={KeyRound} tone="neutral">Your new API key</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
               Copy it now: this is the only time it will be shown. Only a hash
@@ -367,7 +358,7 @@ export function ApiKeysClient({
                   }
                 })
               }
-              className="bg-muted hover:bg-muted/70 flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left font-mono text-sm break-all transition-colors"
+              className="flex w-full text-left font-mono break-all"
             >
               {mintedSecret}
               <CopyFeedbackIcon
@@ -407,18 +398,10 @@ export function ApiKeysClient({
       >
         {dialog && (
           <div className="ui-modal-stack">
-            <div className="ui-modal-header flex items-start gap-3">
-              <div className="bg-destructive/10 text-destructive rounded-full p-2">
-                <AnimatedIcon icon={dialog.icon} size={20} />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold">
+            <ModalHeader icon={dialog.icon}>
                   {dialog.verb} &ldquo;
                   <RollInText text={dialog.name} />
-                  &rdquo;?
-                </h3>
-              </div>
-            </div>
+                  &rdquo;?</ModalHeader>
             <DialogBody>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
                 {dialog.body}

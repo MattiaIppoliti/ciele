@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@agent-hub/ui";
 import {
@@ -215,7 +216,7 @@ function DocsAreaGrid({ onNavigate }: { onNavigate: () => void }) {
           onClick={onNavigate}
           className="press-control text-muted-foreground/70 hover:bg-muted hover:text-foreground flex size-11 items-center justify-center rounded-xl duration-150"
         >
-          {Animated ? <Animated icon={Icon} size={19} /> : <Icon size={19} />}
+          {Animated ? <Animated icon={Icon} size={19} /> : <Icon size={19} strokeWidth={1.5} />}
           <span className="sr-only">{name}</span>
         </Link>
       ))}

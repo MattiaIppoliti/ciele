@@ -3,14 +3,8 @@
 // layoutId) into a centered dialog. https://motion-primitives.com
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  type Transition,
-  type Variant,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Transition, type Variant } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import React, {
   createContext,
   useCallback,

@@ -10,13 +10,19 @@ import type { ApplicationProvider } from "@agent-hub/core";
 import { APP_BRANDS, AppBrandMark } from "@/components/ui/app-brand";
 import { GhostMark } from "@/components/auth/ghost-mark";
 
-type SharedProvider = Exclude<ApplicationProvider, "salesforce" | "servicenow">;
-
-const PROVIDER_DESTINATIONS: Record<SharedProvider, string> = {
+/** Where each one-consent provider signs the person in. */
+const PROVIDER_DESTINATIONS: Partial<Record<ApplicationProvider, string>> = {
   slack: "slack.com",
   onedrive: "login.microsoftonline.com",
   google_drive: "accounts.google.com",
   microsoft_mail: "login.microsoftonline.com",
+  sharepoint: "login.microsoftonline.com",
+  microsoft_teams: "login.microsoftonline.com",
+  confluence: "auth.atlassian.com",
+  jira: "auth.atlassian.com",
+  notion: "api.notion.com",
+  box: "account.box.com",
+  dropbox: "www.dropbox.com",
 };
 
 export function ApplicationConnect({
@@ -27,7 +33,7 @@ export function ApplicationConnect({
   configured,
   showSetupGuide,
 }: {
-  provider: SharedProvider;
+  provider: ApplicationProvider;
   returnTo: string;
   connectionId?: string;
   organizationName: string;
@@ -77,7 +83,7 @@ export function ApplicationConnect({
           </div>
           <div className="space-y-3">
             <p className="font-brand text-xl">Ciele</p>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-semibold">
               {configured ? `Connect ${label} to Ciele` : `${label} needs to be enabled`}
             </h1>
             <p className="text-sm text-muted-foreground">{organizationName}</p>

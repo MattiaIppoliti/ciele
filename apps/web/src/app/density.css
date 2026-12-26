@@ -1,0 +1,70 @@
+/* Interface density (Settings, Preferences). Compact tightens the vertical
+   rhythm of the console and nothing else: text, icons, controls and widths
+   keep their size, which is why this multiplies the vertical half of the
+   padding, gap and stack utilities instead of touching --spacing or the root
+   font size. With no preference both factors are 1 and every value is
+   Tailwind's own.
+
+   Tailwind emits its own utility first and these second, so these win.
+   `--tw-sort` keeps `space-y-*` in that order; `density.test.ts` holds it. */
+@utility p-* {
+  /* From 3 up: p-1 to p-2.5 are trays with concentric corners, equal on all sides. */
+  padding: calc(var(--spacing) * --value('3', '3.5', '4', '5', '6', '7', '8', '10') * var(--density-pad, 1)) calc(var(--spacing) * --value('3', '3.5', '4', '5', '6', '7', '8', '10'));
+}
+@utility py-* { padding-block: calc(var(--spacing) * --value(number) * var(--density-pad, 1)); }
+@utility pt-* { padding-top: calc(var(--spacing) * --value(number) * var(--density-pad, 1)); }
+@utility pb-* { padding-bottom: calc(var(--spacing) * --value(number) * var(--density-pad, 1)); }
+@utility gap-* { gap: calc(var(--spacing) * --value(number) * var(--density, 1)) calc(var(--spacing) * --value(number)); }
+@utility gap-y-* { row-gap: calc(var(--spacing) * --value(number) * var(--density, 1)); }
+@utility space-y-* {
+  :where(& > :not(:last-child)) {
+    --tw-sort: row-gap;
+    --tw-space-y-reverse: 0;
+    margin-block-start: calc(var(--spacing) * --value(number) * var(--density, 1) * var(--tw-space-y-reverse));
+    margin-block-end: calc(var(--spacing) * --value(number) * var(--density, 1) * calc(1 - var(--tw-space-y-reverse)));
+  }
+}
+
+/* Rows with a fixed height, which padding cannot shrink. */
+:root {
+  --row-head: 34px;
+  --row-cell: 2.25rem;
+  --row-task: 2.5rem;
+  --row-subtask: 2rem;
+  --row-record: 56px;
+  --row-nav: 2rem;
+  --row-nav-nested: 34px;
+  --row-inbox: 88px;
+  --row-chat: 36px;
+  --row-group-chat: 40px;
+}
+
+/* Touch and narrow windows are always comfortable, whatever is stored. */
+@media (min-width: 1024px) and (pointer: fine) {
+  html[data-app-surface="admin"][data-density="compact"] {
+    --density: 0.7;
+    --density-pad: 0.7;
+    --row-head: 1.75rem;
+    --row-cell: 1.75rem;
+    --row-task: 2rem;
+    --row-subtask: 1.75rem;
+    --row-record: 2.5rem;
+    --row-nav: 1.75rem;
+    --row-nav-nested: 28px;
+    --row-inbox: 76px;
+    --row-chat: 30px;
+    --row-group-chat: 32px;
+  }
+  /* A control keeps its size; only the space between controls tightens. */
+  html[data-density="compact"] :where(button, input, select, textarea, [role="button"], [role="tab"], [role^="menuitem"], [role="option"]) {
+    --density-pad: 1;
+  }
+  /* A list row that happens to be a <button> opts back in. */
+  html[data-density="compact"] :where([data-density-row]) { --density-pad: var(--density); }
+  /* What must not follow: the Flow canvas, whose card height is arithmetic,
+     and the Assistant's widget as a Visitor sees it. */
+  html[data-density="compact"] :is([data-density-fixed], [data-widget-look]) {
+    --density: 1;
+    --density-pad: 1;
+  }
+}

@@ -237,6 +237,40 @@ export function sharedAssistantNames(
 }
 
 /**
+ * The Sources that answer for this Assistant and no other, from every link the
+ * Source has. The rest belong to the Organization: another Assistant answers
+ * from them too, so a Role on this one does not change them.
+ */
+export function soleSourceIds(
+  assistantId: string,
+  items: Array<{ id: string; linkedAssistants: Array<{ assistantId: string }> }>
+): string[] {
+  return items
+    .filter(
+      (item) =>
+        item.linkedAssistants.length > 0 &&
+        item.linkedAssistants.every((link) => link.assistantId === assistantId)
+    )
+    .map((item) => item.id);
+}
+
+/** What a Member may do to the Sources in one Assistant's editor (ADR-0028). */
+export interface SourceWriteAccess {
+  /** The Capability on this Assistant, which their Role there can raise. */
+  assistant: boolean;
+  /** The Capability in the Organization, which a shared Source needs. */
+  organization: boolean;
+  /** The Sources that answer for this Assistant alone. */
+  soleSourceIds: readonly string[];
+}
+
+/** Whether the server would accept a write on this Source from this Member. */
+export function mayWriteSource(access: SourceWriteAccess, sourceId: string | null | undefined): boolean {
+  if (!access.assistant) return false;
+  return access.organization || Boolean(sourceId && access.soleSourceIds.includes(sourceId));
+}
+
+/**
  * What the assistant editor's remove button offers for one Source, given who
  * else answers from it.
  *
@@ -257,6 +291,11 @@ export function sourceRemovalChoice(input: {
   deleteLabel: string;
   /** One sentence naming what that delete takes with it. */
   deleteEffect: string;
+  /**
+   * False when the Source belongs to more than the Member's Role here covers:
+   * only taking it off this Assistant is offered. Defaults to true.
+   */
+  mayDelete?: boolean;
 }): {
   mode: "delete" | "unlink";
   name: string;
@@ -265,6 +304,15 @@ export function sourceRemovalChoice(input: {
   secondaryLabel?: string;
 } {
   const others = input.sharedWith ?? [];
+  if (input.mayDelete === false) {
+    // The names are not given: this Member may not see every linked Assistant.
+    return {
+      mode: "unlink",
+      name: input.name,
+      description: "It stays in the Library and keeps answering for the other assistants linked to it.",
+      confirmLabel: "Remove from this assistant",
+    };
+  }
   if (others.length === 0) {
     return {
       mode: "delete",
@@ -314,6 +362,8 @@ export function bulkRemovalChoice(input: {
   deleteLabel: string;
   /** One sentence naming what that delete takes with it. */
   deleteEffect: string;
+  /** False when one ticked row is not the Member's to delete. Defaults to true. */
+  mayDelete?: boolean;
 }): {
   mode: "delete" | "unlink";
   title: string;
@@ -323,6 +373,16 @@ export function bulkRemovalChoice(input: {
 } {
   const one = input.count === 1;
   const what = countLabel(input.count, input.noun, input.pluralNoun);
+  if (input.mayDelete === false) {
+    return {
+      mode: "unlink",
+      title: `Remove ${what} from this assistant?`,
+      description: one
+        ? "It stays in the Library and keeps answering for the other assistants linked to it."
+        : "They stay in the Library and keep answering for the other assistants linked to them.",
+      confirmLabel: "Remove from this assistant",
+    };
+  }
   if (input.sharedCount === 0) {
     return {
       mode: "delete",

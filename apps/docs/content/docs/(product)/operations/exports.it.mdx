@@ -1,13 +1,13 @@
 ---
 title: Esportazioni
-description: Crea e scarica report Insights ed esportazioni Conversation.
+description: Crea e scarica report Insights ed esportazioni delle conversazioni.
 ---
 
 Ciele offre due tipi di esportazione. Un esportazione di Insights è un file di
 report relativo alle tue misure di Insights. Un'esportazione di Conversation
 contiene i record completi delle Conversation selezionate.
 
-## Crea un esportazione di Insights
+## Crea un'esportazione di Insights
 
 1. Apri **Insights**.
 2. Seleziona **Exports**.
@@ -19,9 +19,9 @@ contiene i record completi delle Conversation selezionate.
 7. Seleziona il tipo di file: **CSV**, **JSON** o **XLSX**.
 8. Seleziona **Create**.
 
-Ciele crea il file come processo in background. L'esportazione viene
-visualizzata nell'elenco con il suo nome, il tipo e il tipo di file. Quando lo
-stato è **Ready**, seleziona **Download**.
+Ciele crea il file come job in background. L'esportazione viene visualizzata
+nell'elenco con il suo nome, il tipo e il tipo di file. Quando lo stato è
+**Ready**, seleziona **Download**.
 
 I filtri sono gli stessi della pagina Insights. Un'esportazione e la pagina
 Insights mostrano gli stessi numeri per gli stessi filtri.
@@ -44,6 +44,21 @@ selezionarlo. Ciele non registra ancora questi clic.
 Ciele verifica il tuo accesso ogni volta che scarichi un file. Ciele registra
 anche ogni download.
 
+Per creare, riprovare o scaricare un'esportazione di Insights, un Member deve
+disporre della capability **View Insights**. Tutti i Roles predefiniti la
+possiedono per impostazione predefinita.
+
+Un'esportazione di Insights copre tutti gli Assistenti nell'Organization. Un
+Member con accesso limitato ad alcuni Assistenti non può visualizzare, creare,
+pianificare, riprovare o scaricare gli esporti di Insights. Per quel Member, la
+pagina **Exports** indica il motivo. Un Owner non ha alcuna limitazione di
+questo tipo.
+
+Le esportazioni dei registri di audit vengono visualizzate nello stesso elenco.
+Per visualizzarli, riprovare a generarli o scaricarli, un Member deve disporre
+della capability **View the audit log**. Il Member non ha bisogno di **View
+Insights**.
+
 ## Contenuto dell'esportazione delle conversazioni
 
 Ogni record di Conversation utilizza l'attuale formato di esportazione a 29
@@ -56,7 +71,7 @@ un'opzione di esportazione.
 
 ## Accesso tramite API e CLI
 
-L'API accetta gli ID delle conversazioni selezionati in
+L'API accetta gli ID delle conversazioni selezionate in
 `POST /api/v1/conversations/export`.
 
 La CLI può scrivere lo stesso formato di record su un file:
@@ -66,7 +81,7 @@ ciele conversations export <conversation-id> --out export.json
 ```
 
 Anche lo strumento MCP `read_inbox` può richiedere un'esportazione. La sua
-azione di esportazione rimane disponibile in modalità di sola lettura di MCP.
+azione di esportazione rimane disponibile in modalità di sola lettura MCP.
 
 ## Pianifica un'esportazione di Insights
 
@@ -83,12 +98,12 @@ giorno del mese quando necessario.
 
 **Exports** elenca le pianificazioni e i relativi destinatari. Gli editor
 possono mettere in pausa, riprendere o eliminare una pianificazione.
-L'eliminazione di una pianificazione lascia intatti i file generati in
+L'eliminazione di una pianificazione lascia invariati i file generati in
 precedenza.
 
 Ogni slot in scadenza crea un normale job di esportazione. Dopo un periodo di
-inattività, il worker crea solo l'ultimo report saltato. Non riproduce ogni slot
-saltato.
+inattività, il worker crea solo l'ultimo report non generato. Non riproduce ogni
+slot saltato.
 
 I destinatari ricevono un'email quando il file è pronto. L'email contiene un
 link alla console e richiede l'accesso. Non contiene dati del report né

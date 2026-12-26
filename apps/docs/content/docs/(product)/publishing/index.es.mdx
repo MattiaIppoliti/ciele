@@ -1,32 +1,64 @@
 ---
-title: Publica un Asistente
+title: Publica un asistente
 description: Crea una instantánea inmutable del widget y controla dónde puede ejecutarse.
 ---
 
-Una publicación congela la configuración actual del asistente. El widget en vivo
-lee la publicación activa en lugar del borrador.
+Una Publication congela la configuración actual del asistente. El widget en
+producción lee la Publication activa en lugar del borrador.
 
 ## Prepara la publicación
 
-1. Prueba el borrador en Vista previa.
-2. Confirma que las Fuentes de conocimiento necesarias estén listas.
-3. Prueba los mensajes de flujo coincidentes y no coincidentes.
-4. Prueba el servicio de asistencia y las rutas de autenticación cuando estén
-   habilitadas.
+1. Prueba el borrador en Preview.
+2. Confirma que las Knowledge Sources necesarias estén listas.
+3. Prueba los mensajes de Flow que coinciden y los que no coinciden.
+4. Prueba Help Desk y las rutas de autenticación cuando estén habilitadas.
 5. Abre **Publish**.
 
 ## Configura los dominios permitidos
 
-Añade cada origen de sitio web que pueda incrustar el Asistente. Utiliza
-exactamente el esquema y el host que envía el navegador.
+Añade el nombre de host de cada sitio web que pueda incrustar el asistente, por
+ejemplo, `www.example.com`. Separa los nombres de host con comas. Un nombre de
+host también permite sus subdominios. Si pegas una dirección completa, la
+consola conserva únicamente el nombre del host. La API, la CLI y el servidor MCP
+aplican la misma regla. Rechazan cualquier entrada que no sea un nombre de host.
 
 No añadas un dominio amplio cuando solo una aplicación necesite el widget.
+
+Cuando la lista está vacía, cualquier sitio web puede insertar el Asistente.
+
+Cuando la lista contiene entradas, solo esos sitios web pueden mostrar el
+widget:
+
+- En un sitio web que no esté en la lista, el navegador no carga el widget.
+- El botón de inicio desaparece de ese sitio web. Escribe un mensaje en la
+  consola del navegador que indica el nombre de host que debes añadir.
+- El servidor rechaza un mensaje procedente de un sitio web que no está en la
+  lista.
+
+La regla se aplica a HTTP y HTTPS, y a cada puerto de un nombre de host incluido
+en la lista. Siempre puedes abrir el widget directamente en tu dirección de
+Ciele. La vista previa en la consola no se ve afectada.
+
+Si un sitio web incluido en la lista se muestra dentro de otro sitio web, por
+ejemplo, un portal, añade también el nombre de host de ese sitio web. El
+navegador comprueba cada sitio web que rodea al widget.
+
+Cualquier cambio en la lista se aplicará con la siguiente Publication. Guarda la
+lista y, a continuación, vuelve a publicar. Después de publicar, el navegador
+puede seguir aplicando la lista anterior durante un máximo de un minuto.
+
+Antes de guardar una lista, la consola analiza las 100 conversaciones más
+recientes de los últimos 30 días. Muestra una advertencia si una de ellas se
+inició en un sitio web que no está en la lista. Selecciona **Save anyway** solo
+si ese sitio web debe perder el widget. La ausencia de advertencias no significa
+que ningún sitio web se vea afectado. Compara la lista con tus sitios web antes
+de publicar.
 
 ## Crea la publicación
 
 1. Selecciona **Publish**.
 2. Confirma la acción de publicación.
-3. Copia el código de incrustación.
+3. Copia el código de inserción.
 4. Añade el código a un sitio web permitido.
 5. Abre el sitio web en una sesión privada del navegador.
 6. Envía un mensaje de prueba.
@@ -34,16 +66,47 @@ No añadas un dominio amplio cuando solo una aplicación necesite el widget.
 Los cambios posteriores en el borrador no modifican esta Publicación. Vuelve a
 publicar para crear y activar una nueva instantánea inmutable.
 
+## Conversaciones entre páginas
+
+El widget vuelve a cargarse en cada página de tu sitio web. Abre la Conversation
+en la que estaba el Visitor en la página anterior. El último mensaje de esa
+conversación debe tener 30 minutos o menos. Transcurridos 30 minutos, el widget
+se abre sin ninguna Conversation. El visitante puede seleccionar **View
+history** para abrir una conversación anterior.
+
+Estas condiciones modifican el comportamiento:
+
+- Un Member responde a la Conversation, o el Visitor espera a una persona. A
+  partir de entonces, el widget abre esa Conversation en todo momento.
+- El visitante selecciona **New chat**. A continuación, la página siguiente
+  también se abre sin ninguna Conversation.
+- La Conversation contiene únicamente una Notification, y el Visitor no ha
+  respondido. El widget no la vuelve a abrir.
+- El asistente requiere que inicies sesión. La Conversation se abre después de
+  que el Visitor inicie sesión.
+
+Si el Visitante cambia de página antes de que se complete una respuesta, el
+widget abre la Conversación e indica que la respuesta no está completa. El
+visitante puede seleccionar **Try again** para obtener la respuesta. La
+Conversation no muestra la pregunta dos veces.
+
+El navegador conserva el identificador de la Conversation. Si abres un navegador
+o dispositivo diferente, no se carga ninguna Conversation.
+
+Una Notification con la regla de entrega **Once per conversation** no se repite
+en la página siguiente mientras la misma Conversation esté abierta. Consulta
+[Notifications](/flows/notifications).
+
 ## Restaurar una publicación
 
-Selecciona una publicación anterior cuando debas restaurar su configuración. La
-acción de restauración vuelve a activar esa versión inmutable.
+Selecciona una Publication anterior cuando tengas que restaurar su
+configuración. La acción de restauración vuelve a activar esa versión inmutable.
 
 ## Anular la publicación
 
-Utiliza **Unpublish** para desconectar la configuración del widget. El código de
-incrustación existente no puede cargar un Asistente activo después de la
-operación.
+Usa **Unpublish** para poner la configuración del widget en modo sin conexión.
+El código de inserción existente no puede cargar un asistente activo después de
+la operación.
 
 <Callout type="warn" title="Test before publication">
 A Publication can change Visitor routing, external API calls, email actions, and Help Desk paths. Test these actions in Preview first.

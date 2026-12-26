@@ -12,14 +12,15 @@ Desk a varios asistentes.
 | Canal | Resultado para el visitante |
 | --- | --- |
 | Correo electrónico | Ciele envía un correo electrónico de escalamiento cuando está configurado el transporte de correo electrónico. |
-| Teléfono | El widget muestra el contacto telefónico configurado. |
+| Phone | El widget muestra el contacto telefónico configurado. |
 | Live chat | El widget muestra la ruta de contacto de Live chat configurada. |
 | External link | El widget abre el destino configurado. |
 | API endpoint | El widget muestra el formulario del canal y lo envía al endpoint configurado. |
-| Create a ticket | El widget muestra el formulario del canal y registra un caso de Salesforce o un registro de ServiceNow. El visitante ve el número de ticket. |
+| Create a ticket | El widget muestra el formulario del canal y registra un Salesforce Case o un registro de ServiceNow. El visitante ve el número de ticket. |
 | Live operator | El visitante permanece en el chat y espera a una persona de tu equipo. |
 
-Configura un canal únicamente después de probar su ruta completa del visitante.
+Configura un canal únicamente después de probar su ruta completa para el
+visitante.
 
 ## Crea un ticket
 
@@ -29,10 +30,10 @@ añadir el canal.
 
 ### Establece el destino de los tickets
 
-1. Conecta Salesforce o ServiceNow en **Knowledge → Applications**. La conexión
-   debe pertenecer a la Organization. No se muestra ninguna conexión personal.
+1. Conecta Salesforce o ServiceNow en **Library → Applications**. La conexión
+   debe pertenecer a la Organization. No se muestra una conexión personal.
 2. Abre el Help Desk.
-3. En **Ticketing Integration**, selecciona **Choose a connection**.
+3. En **Ticketing integration**, selecciona **Choose a connection**.
 4. Selecciona la conexión.
 5. Para ServiceNow, introduce el **Table**. El valor predeterminado es
    `incident`. También puedes introducir un **Requester email column**. No puede
@@ -47,19 +48,19 @@ El formulario del canal comienza con tres campos: Email, Subject y Description.
 | Campo del formulario | Caso de Salesforce | Registro de ServiceNow |
 | --- | --- | --- |
 | Correo electrónico | Correo electrónico web (`SuppliedEmail`) | La columna del correo electrónico del solicitante. Si no estableces ninguna columna, el correo electrónico se incluye en la descripción. |
-| Subject | Asunto | `short_description` |
+| Asunto | Asunto | `short_description` |
 | Description | Description | `description` |
 
 Los demás campos que rellena el visitante se incluyen en la descripción como
-líneas `Label: value`. Si el **Conversation Data** del canal incluye el
+líneas `Label: value`. Si el **Conversation data** del canal incluye el
 historial completo del chat, la transcripción va a continuación de la
-descripción. Un caso de Salesforce recibe el origen `Web`.
+descripción. Un Salesforce Case recibe el origen `Web`.
 
-El límite para el campo `subject` es de 255 caracteres. El límite de la
-descripción es de 32 000 caracteres, incluidos los valores del formulario, el
-resumen y la transcripción. Ciele te pide que acortes una solicitud demasiado
-larga antes de registrar un ticket. No recorta el texto. El sistema externo
-puede imponer límites inferiores.
+El límite para el asunto es de 255 caracteres. El límite de la descripción es de
+32 000 caracteres, incluidos los valores del formulario, el resumen y la
+transcripción. Ciele te pide que acortes una solicitud demasiado larga antes de
+registrar un ticket. No recorta el texto. El sistema externo puede imponer
+límites inferiores.
 
 ### Permisos
 
@@ -75,9 +76,12 @@ puede imponer límites inferiores.
 - La bandeja de entrada muestra el número de ticket en el panel **Escalation**,
   con un enlace al registro. Un ticket enviado antes del primer mensaje del chat
   también crea una Conversation allí.
+- Si el visitante abandona el formulario y vuelve, el texto sigue ahí. El widget
+  conserva el texto hasta que el envío se complete correctamente o se cierre la
+  página.
 - Si el navegador vuelve a intentar el mismo envío, Ciele no registra un segundo
   registro. Una solicitud que aún está en curso permanece en el formulario.
-  Selecciona **Submit** de nuevo para comprobar su estado.
+  Vuelve a seleccionar **Submit** para comprobar su estado.
 - Si Salesforce o ServiceNow rechazan el registro o no responden, el widget te
   muestra los demás canales del Help Desk. La conversación no está marcada como
   escalada. Si se pierde una respuesta, es posible que el registro exista en el
@@ -90,16 +94,16 @@ puede imponer límites inferiores.
 
 Anteriormente, un Help Desk podía conectar ServiceNow con un nombre de usuario y
 una contraseña. Esa integración ya no registra tickets. Un Help Desk que aún la
-tenga muestra una alerta. Conecta ServiceNow en **Knowledge → Applications** y
+tenga muestra una alerta. Conecta ServiceNow en **Library → Applications** y
 selecciona esa conexión como destino de los tickets.
 
 ## Resumen del chat
 
-La pestaña **Conversation Data** de un canal de correo electrónico, de un
-endpoint de API o de «Crear un ticket» tiene el ajuste **Chat summary**. Cuando
-está activado, Ciele redacta un breve resumen de la conversación cuando un
-visitante escala el caso. El resumen informa a tu equipo de lo que preguntó el
-Visitor y de lo que ya respondió el Assistant.
+La pestaña **Conversation data** de un canal de correo electrónico, de un
+endpoint de API o de un canal «Crear un ticket» tiene el ajuste **Chat
+summary**. Cuando está activado, Ciele redacta un breve resumen de la
+conversación cuando un visitante escala el caso. El resumen informa a tu equipo
+de lo que preguntó el visitante y de lo que el asistente ya respondió.
 
 - En una derivación por correo electrónico, el resumen aparece encima de los
   campos del formulario. Si **Full chat history** también está activado, la
@@ -118,38 +122,39 @@ misma escalada, Ciele utiliza el mismo resumen y no vuelve a llamar al modelo.
 Si Ciele no puede redactar el resumen, la escalada se envía de todos modos. El
 correo electrónico muestra la línea «Summary unavailable». La carga útil de la
 API tiene `summary` establecido en `null` y `summaryNote` establecido en
-«Summary unavailable». Una escalada que se produce antes de que el visitante
+«Summary unavailable». Una derivación que se produce antes de que el visitante
 envíe un mensaje no tiene resumen.
 
 ## Canal de operador en tiempo real
 
-Un canal **Live operator** te permite, como visitante, solicitar hablar con una
-persona sin salir del chat. El canal tiene un nombre, un formulario opcional, un
-horario de disponibilidad y un tiempo límite de espera. El tiempo de espera
-predeterminado es de 5 minutos.
+Un canal **Live operator** te permite solicitar hablar con una persona sin salir
+del chat. El canal tiene un nombre, un formulario opcional, un horario de
+disponibilidad y un tiempo límite de espera. El tiempo de espera predeterminado
+es de 5 minutos.
 
-Cuando un visitante selecciona el canal:
+Cuando un Visitor selecciona el canal:
 
 1. El visitante rellena el formulario, si el canal tiene uno.
 2. La conversación pasa a la lista **Waiting** situada en la parte superior de
-   la bandeja de entrada. La espera más antigua aparece en primer lugar, y cada
+   la bandeja de entrada (Inbox). La espera más antigua aparece primero, y cada
    fila muestra el tiempo de espera y el Help Desk.
 3. El elemento de navegación Inbox muestra cuántos visitantes están esperando.
-4. La ventana de chat le indica al Visitante que se va a unir una persona. El
-   asistente no responde mientras el visitante espera, pero guarda cada mensaje.
+4. La ventana de chat le indica al Visitante que se va a incorporar una persona.
+   El asistente no responde mientras el visitante espera, pero guarda cada
+   mensaje.
 5. Un Member selecciona la Conversation y selecciona **Take over**. La espera
    finaliza y el Member responde en el mismo chat. Consulta
    [Inbox](/operations/inbox).
 
 Si nadie se hace cargo antes de que se agote el tiempo de espera, la ventana de
-chat se lo comunica al Visitor. El asistente vuelve a responder, y la ventana
+chat se lo comunica al visitante. El asistente vuelve a responder, y la ventana
 del chat te muestra los demás canales del Help Desk.
 
 ### Operadores y estado
 
 Un Help Desk con un canal de operador en tiempo real tiene una sección
 **Operators**. Selecciona los Members que responden en este canal. Cada operador
-tiene una capacidad, que es el número máximo de Conversaciones que el operador
+tiene una capacidad, que es el número máximo de conversaciones que el operador
 puede mantener simultáneamente. La capacidad predeterminada es 3.
 
 Cada operador establece **Available** o **Away** con el botón de estado de la
@@ -166,8 +171,8 @@ Cuando un Visitor empieza a esperar, Ciele asigna la Conversation a un operador
 del Help Desk:
 
 - El operador debe estar **Available** y por debajo de su capacidad.
-- Ciele selecciona al operador con menos Conversations. Cuenta una Conversación
-  que el operador está manteniendo o que está a la espera de que la atienda.
+- Ciele selecciona al operador con menos Conversations. Cuenta una Conversation
+  que el operador esté atendiendo o que esté a la espera de que la atienda.
 - Si dos operadores tienen el mismo número, Ciele selecciona al operador que
   recibió una asignación hace más tiempo.
 
@@ -182,20 +187,20 @@ list sin asignación. Ciele la asigna cuando un operador libera una Conversation
 o cambia a **Available**.
 
 Ciele registra la escalada en la Conversation, al igual que en los demás tipos
-de canales. Los detalles de la Bandeja de entrada muestran el nombre del canal y
-los valores del formulario. Si el Help Desk crea mejoras al derivar, este canal
-también lo hace.
+de canales. Los detalles de la bandeja de entrada muestran el nombre del canal y
+los valores del formulario. Si el Help Desk crea Improvements al derivar, este
+canal también lo hace.
 
-## Selección de escalamiento
+## Selección de derivación
 
 Un asistente puede mostrar una acción **Contact support** siempre disponible.
 Ciele puede recomendarte un Help Desk conectado a partir de su descripción y del
-contexto de la Conversation.
+contexto de la conversación.
 
 El visitante selecciona uno de los canales disponibles. A continuación, el
 widget muestra el formulario configurado o la acción de contacto.
 
-Un visitante también puede escribir **@** en el cuadro de mensaje. La ventana de
+Un Visitor también puede escribir **@** en el cuadro de mensajes. La ventana de
 chat muestra los Help Desks que este asistente puede recomendar. Cuando el
 visitante selecciona uno, la ventana de chat elimina el **@** y muestra ese Help
 Desk. El texto no se envía al asistente.
@@ -214,7 +219,7 @@ Un Help Desk sin ningún canal activo no aparece en esta lista.
 
 ### Presencia en la consola
 
-La consola renueva **Available** mientras el operador que ha iniciado sesión
+La consola renueva **Available** mientras el operador con sesión iniciada
 permanece conectado. Si cierras todas las pestañas de la consola o pierdes la
 sesión, el operador pasará a estar **Away** en un plazo de dos minutos.
 

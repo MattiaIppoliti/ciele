@@ -33,7 +33,10 @@ export function ProgressiveBlur({
   tint,
 }: {
   className?: string;
-  /** Blur radius (px) of the strongest, bottom-most band. */
+  /**
+   * Blur radius (px) of the strongest, bottom-most band. 0 drops the blur
+   * layers and leaves the `tint` fade alone.
+   */
   maxBlur?: number;
   /**
    * Optional CSS color the bottom edge fades toward (pass the surface's own
@@ -106,7 +109,7 @@ export function ProgressiveBlur({
       // shorter than the viewport must never flash the veil.
       style={{ opacity: 0 }}
     >
-      {Array.from({ length: LAYER_COUNT }, (_, i) => {
+      {Array.from({ length: maxBlur > 0 ? LAYER_COUNT : 0 }, (_, i) => {
         // Halve the blur per step up the stack: …2, 4, 8, 16 for maxBlur 16.
         const blur = maxBlur / 2 ** (LAYER_COUNT - 1 - i);
         const stop = (n: number) => `${Math.min(n * segment, 100)}%`;

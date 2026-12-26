@@ -13,6 +13,7 @@ import { SpendTrendCard, TokenActivityCard, SurfaceSpendCard, ModelSpendCard, Mo
 import { activityStats, costStats, observabilityStats } from "@/lib/insights/dashboard-stats";
 import { formatCount } from "@/lib/format";
 import { BLOCK_DASHBOARD, EMPTY_BLOCK_DASHBOARD, BLOCK_PREVIOUS } from "./block-data";
+import { useDates } from "@/components/date-format-provider";
 
 const PREVIEW_BASE = "#block-preview";
 const NOW = "2026-09-22T12:00:00Z";
@@ -48,6 +49,7 @@ function UsagePreview({ dashboard }: { dashboard: UsageDashboard }) {
 }
 
 export default function BlockPreview({ slug }: { slug: string }) {
+  const dates = useDates();
   const [state, setState] = useState("populated");
   const [variant, setVariant] = useState(slug === "metric-grid" ? "activity" : slug === "rate-cards" ? "reliability" : "distribution");
   const [surface, setSurface] = useState<DashboardSurface | "">("");
@@ -71,7 +73,7 @@ export default function BlockPreview({ slug }: { slug: string }) {
     case "flow-list": block = <OverviewFlows flows={empty ? [] : FLOWS} base={PREVIEW_BASE} />; break;
     case "knowledge-list": block = <OverviewKnowledge sources={empty ? [] : SOURCES} sourceCount={empty ? 0 : 2} collectionCount={empty ? 0 : 1} base={PREVIEW_BASE} now={NOW} />; break;
     case "conversation-list": block = <OverviewConversations conversations={empty ? [] : CONVERSATIONS} assistantId="catalog" now={NOW} />; break;
-    case "metric-grid": block = <DashboardStatCards specs={(variant === "costs" ? costStats : variant === "observability" ? observabilityStats : activityStats)(dashboard, BLOCK_PREVIOUS)} loading={loading} />; break;
+    case "metric-grid": block = <DashboardStatCards specs={(variant === "costs" ? costStats : variant === "observability" ? observabilityStats : activityStats)(dashboard, BLOCK_PREVIOUS, dates)} loading={loading} />; break;
     case "usage": block = <UsagePreview dashboard={dashboard} />; break;
     case "conversation-depth": block = <ConversationDepthCard labels={dashboard.days} series={[{ key: "Avg. conversation time", values: dashboard.days.map((_, index) => empty ? 0 : 80 + index * 4) }, { key: "Questions / Conversation", values: dashboard.days.map((_, index) => empty ? 0 : 2 + index % 4) }]} avgConversationSeconds={empty ? null : 120} questionsPerConversation={empty ? null : 3.2} />; break;
     case "spend-trend": block = <SpendTrendCard daily={dashboard.daily} surface={surface} />; break;

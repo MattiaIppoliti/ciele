@@ -1,7 +1,8 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { type SVGProps, useCallback, useEffect, useRef, useState } from "react";
 import { Cursor } from "@/components/core/cursor";
 

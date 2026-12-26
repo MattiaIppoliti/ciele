@@ -4,7 +4,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 // beui.dev/components/agents/todo-list
 
 import { ChevronDown, ListTodo } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type ReactNode,
   useEffect,

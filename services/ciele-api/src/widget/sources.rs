@@ -20,7 +20,7 @@ use sqlx::{PgPool, Row};
 
 use super::conversations::query_param;
 use super::publication::resolve;
-use super::subject::{SubjectId, widget_subject};
+use super::subject::{SubjectId, sign_in_missing, widget_subject};
 use super::{WidgetState, now_ms, rate_limit::client_address, response};
 use crate::js::js_trim;
 
@@ -216,7 +216,9 @@ pub async fn download(
             .ok()
             .flatten()
     });
-    let allowed = can_serve_original(direct, column("kind").as_deref(), original.as_deref());
+    // A forwarded citation link must not outlive the sign-in gate.
+    let allowed = !sign_in_missing(&ctx.publication, &headers, &state.keys)
+        && can_serve_original(direct, column("kind").as_deref(), original.as_deref());
 
     // An SSO gate is a verified identity; otherwise the visitor id the widget
     // sends is a correlation hint, and "anonymous" when it sends none.

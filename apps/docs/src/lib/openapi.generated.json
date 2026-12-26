@@ -2002,7 +2002,8 @@
                     "items": {
                       "type": "string",
                       "maxLength": 253
-                    }
+                    },
+                    "description": "Host names of the websites that may embed the Widget, for example example.com. A host name also allows its subdomains. A scheme, a path or a port is dropped, and an entry that is not a host name is refused. An empty list allows every website. The change is live after the next Publication."
                   },
                   "helpDeskSettings": {},
                   "tools": {},
@@ -26711,6 +26712,86 @@
                                     },
                                     {
                                       "type": "string",
+                                      "const": "sharepoint"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "confluence"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "notion"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zendesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "microsoft_teams"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "box"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dropbox"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "jira"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "dynamics365"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshservice"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_successfactors"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "sap_s4hana"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "hubspot"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "freshdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "intercom"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "topdesk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "zoho_desk"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "github"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "gitlab"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "guru"
+                                    },
+                                    {
+                                      "type": "string",
                                       "const": "microsoft_mail"
                                     }
                                   ]
@@ -32225,7 +32306,8 @@
                             "items": {
                               "type": "string",
                               "maxLength": 253
-                            }
+                            },
+                            "description": "Host names of the websites that may embed the Widget, for example example.com. A host name also allows its subdomains. A scheme, a path or a port is dropped, and an entry that is not a host name is refused. An empty list allows every website. The change is live after the next Publication."
                           },
                           "helpDeskSettings": {},
                           "tools": {},
@@ -81981,6 +82063,63 @@
                         }
                       ]
                     },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
+                      ]
+                    },
                     "traceRetentionDays": {
                       "oneOf": [
                         {
@@ -82227,6 +82366,63 @@
                         {
                           "type": "string"
                         }
+                      ]
+                    },
+                    "branding": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "wideLogoPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "socialImagePath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "fallback": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "const": "initial"
+                            },
+                            {
+                              "type": "string",
+                              "const": "avatar"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "wideLogoPath",
+                        "socialImagePath",
+                        "color",
+                        "fallback"
                       ]
                     },
                     "traceRetentionDays": {
@@ -82489,6 +82685,54 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "branding": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "wideLogoPath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "socialImagePath": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "fallback": {
+                        "type": "string",
+                        "enum": [
+                          "initial",
+                          "avatar"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "traceRetentionDays": {
                     "anyOf": [
@@ -86357,6 +86601,9 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -86630,6 +86877,9 @@
                       "type": "string"
                     },
                     "createdAt": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
                       "type": "string"
                     }
                   },
@@ -92742,6 +92992,86 @@
                               },
                               {
                                 "type": "string",
+                                "const": "sharepoint"
+                              },
+                              {
+                                "type": "string",
+                                "const": "confluence"
+                              },
+                              {
+                                "type": "string",
+                                "const": "notion"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zendesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "microsoft_teams"
+                              },
+                              {
+                                "type": "string",
+                                "const": "box"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dropbox"
+                              },
+                              {
+                                "type": "string",
+                                "const": "jira"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dynamics365"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshservice"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_successfactors"
+                              },
+                              {
+                                "type": "string",
+                                "const": "sap_s4hana"
+                              },
+                              {
+                                "type": "string",
+                                "const": "hubspot"
+                              },
+                              {
+                                "type": "string",
+                                "const": "freshdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "intercom"
+                              },
+                              {
+                                "type": "string",
+                                "const": "topdesk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "zoho_desk"
+                              },
+                              {
+                                "type": "string",
+                                "const": "github"
+                              },
+                              {
+                                "type": "string",
+                                "const": "gitlab"
+                              },
+                              {
+                                "type": "string",
+                                "const": "guru"
+                              },
+                              {
+                                "type": "string",
                                 "const": "microsoft_mail"
                               }
                             ]
@@ -93374,6 +93704,86 @@
                         {
                           "type": "string",
                           "const": "google_drive"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sharepoint"
+                        },
+                        {
+                          "type": "string",
+                          "const": "confluence"
+                        },
+                        {
+                          "type": "string",
+                          "const": "notion"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zendesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "microsoft_teams"
+                        },
+                        {
+                          "type": "string",
+                          "const": "box"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dropbox"
+                        },
+                        {
+                          "type": "string",
+                          "const": "jira"
+                        },
+                        {
+                          "type": "string",
+                          "const": "dynamics365"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshservice"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_successfactors"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sap_s4hana"
+                        },
+                        {
+                          "type": "string",
+                          "const": "hubspot"
+                        },
+                        {
+                          "type": "string",
+                          "const": "freshdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "intercom"
+                        },
+                        {
+                          "type": "string",
+                          "const": "topdesk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "zoho_desk"
+                        },
+                        {
+                          "type": "string",
+                          "const": "github"
+                        },
+                        {
+                          "type": "string",
+                          "const": "gitlab"
+                        },
+                        {
+                          "type": "string",
+                          "const": "guru"
                         },
                         {
                           "type": "string",

@@ -65,11 +65,11 @@ const FEATURES: Feature[] = [
   },
   {
     title: "Insights, not guesswork",
-    body: "Track resolution rate, answer ratings and conversation trends, see how your assistants perform and where to improve.",
+    body: "Track resolution rate, answer ratings and conversation volume, see how your assistants perform and where to improve.",
     visual: () => <InsightsVisual />,
     details: [
-      "One live dashboard shows AI resolution rate, emoji feedback, escalations, unique users and CSAT, all filterable by assistant, channel and date range.",
-      "Generate AI trend reports over any window and export the underlying data, so you know which answers to improve next.",
+      "One live dashboard shows AI resolution rate, answer ratings, escalations, languages and unique users, all filterable by assistant, channel and date range.",
+      "Costs and Observability dashboards add estimated spend, latency and answer accuracy. Export the underlying data as CSV, JSON or XLSX, so you know which answers to improve next.",
     ],
   },
 ];

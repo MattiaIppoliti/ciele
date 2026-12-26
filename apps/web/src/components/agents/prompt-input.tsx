@@ -6,8 +6,9 @@ import { RollInText } from "@/components/motion/roll-in-text";
 // beui.dev/components/agents/prompt-input
 
 import { Plus } from "lucide-react";
-import { MorphIcon } from "morphicons/react";
-import { motion, useReducedMotion } from "motion/react";
+import { IconSendStop } from "@pixilui/icons/react/send-stop";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { VoiceBeam } from "voice-glow";
 import {
   Fragment,
@@ -39,15 +40,6 @@ import {
 } from "@/components/motion/select";
 import { SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-
-// Stable Lucide icon data lets MorphIcon reshape one SVG path in place.
-const ArrowUpData = [
-  ["path", { d: "m5 12 7-7 7 7" }],
-  ["path", { d: "M12 19V5" }],
-] as const;
-const StopData = [
-  ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "2" }],
-] as const;
 
 export interface PromptModel {
   value: string;
@@ -320,7 +312,6 @@ export function PromptInput({
               variant="ghost"
               disabled={disabled || inputBusy}
               aria-label="Add to prompt"
-              className="size-8 rounded-full"
             >
               <motion.span
                 aria-hidden="true"
@@ -452,13 +443,10 @@ export function PromptInput({
         aria-label={loading ? stopLabel : "Send prompt"}
         title={loading ? stopLabel : undefined}
         onClick={loading ? onStop : undefined}
-        className="size-8 rounded-full"
       >
-        <MorphIcon
-          icon={loading ? StopData : ArrowUpData}
-          size={16}
-          fill={loading ? "currentColor" : "none"}
-        />
+        <span aria-hidden="true" data-state={loading ? "running" : undefined}>
+          <IconSendStop size={16} className="block" />
+        </span>
       </Button>
       </div>
   );

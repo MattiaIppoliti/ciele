@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 use sqlx::Row;
 
 use super::publication::resolve;
+use super::subject::sign_in_missing;
 use super::{WidgetState, response, truthy};
 use crate::js::js_trim;
 
@@ -21,6 +22,9 @@ pub async fn get(
         Ok(ctx) => ctx,
         Err(response) => return *response,
     };
+    if sign_in_missing(&ctx.publication, &headers, &state.keys) {
+        return response::sign_in_required(&ctx.cors);
+    }
     let selected: Vec<String> = ctx.publication.assistant()["helpDeskSettings"]["selectedIds"]
         .as_array()
         .map(|ids| {
@@ -135,7 +139,7 @@ fn escalation_channel(row: &Value) -> Value {
         .cloned()
         .unwrap_or(json!(""));
     let title = match js_trim(form_title) {
-        "" => "Helpdesk form",
+        "" => "Contact form",
         trimmed => trimmed,
     };
     let form_of = |fields: Vec<Value>| json!({ "title": title, "fields": fields, "confirmationMessage": confirmation });
@@ -287,7 +291,7 @@ mod tests {
             "form_title": "", "form": [], "confirmation_message": "Thanks"
         }));
         assert!(!channel.to_string().contains("secret"));
-        assert_eq!(channel["form"]["title"], "Helpdesk form");
+        assert_eq!(channel["form"]["title"], "Contact form");
         assert!(channel["target"].is_null());
     }
 }

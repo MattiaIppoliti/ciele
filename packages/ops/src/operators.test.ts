@@ -5,6 +5,7 @@ import type { Role } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import {
   listWaitingConversationsOp,
+  readConversationLiveOp,
   releaseConversationOp,
   replyToConversationOp,
   takeOverConversationOp,
@@ -69,6 +70,18 @@ describe("taking a Conversation over (#1082)", () => {
     expect(line.content).toEqual([
       { type: "text", text: "Dana left the conversation. The assistant will answer from here." },
     ]);
+  });
+
+  it("reads a Conversation nobody took over as the AI's, so the Inbox can offer Take over", async () => {
+    const conversation = await visitorConversation();
+    const dana = context(DEMO_MEMBER.userId, "Dana");
+    const after = new Date(Date.now() - 60_000).toISOString();
+    const before = await readConversationLiveOp.run(dana, { id: conversation.id, after });
+    expect(before.operator).toMatchObject({ state: "ai", memberId: null });
+
+    await takeOverConversationOp.run(dana, { id: conversation.id });
+    const held = await readConversationLiveOp.run(dana, { id: conversation.id, after });
+    expect(held.operator).toMatchObject({ state: "held", memberId: DEMO_MEMBER.userId });
   });
 
   it("declares a named capability a Viewer does not have, and reply as consequential", () => {

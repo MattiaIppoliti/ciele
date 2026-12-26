@@ -6,6 +6,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { IntentLink } from "@/components/ui/intent-link";
 import { studyModeFlow, type Flow, type FlowTrust, type StudyModeSettings } from "@agent-hub/core";
 import {
+  Eye,
   GripVertical,
   Lock,
   Pencil,
@@ -59,12 +60,19 @@ export function FlowsList({
   flows,
   trust,
   studyMode,
+  canEdit,
 }: {
   assistantId: string;
   flows: Flow[];
   /** Materialized trust rows for this assistant's flows (may be empty). */
   trust: FlowTrust[];
   studyMode?: StudyModeSettings;
+  /**
+   * `flows:edit` on this Assistant. Without it the list is read-only: no New
+   * flow, no drag handle, a disabled switch, and the pencil opens the builder
+   * to look, which is how the builder itself treats the same Member.
+   */
+  canEdit: boolean;
 }) {
   const studyFlow = studyModeFlow({ id: assistantId, tools: { studyMode } });
   const [isPending, startTransition] = useTransition();
@@ -93,7 +101,7 @@ export function FlowsList({
   }
 
   function persistOrder(next: string[], previous: string[]) {
-    if (persistInFlightRef.current) return;
+    if (persistInFlightRef.current || !canEdit) return;
     persistInFlightRef.current = true;
     setOrder(next);
     startTransition(async () => {
@@ -136,7 +144,7 @@ export function FlowsList({
   }
 
   function toggle(flow: Flow, enabled: boolean) {
-    if (isPending) return;
+    if (isPending || !canEdit) return;
     startTransition(async () => {
       try {
         await updateFlowAction(flow.id, { enabled });
@@ -156,15 +164,17 @@ export function FlowsList({
       </p>
       {/* The page's one committing action, in the top bar beside the
           breadcrumb it belongs to (as Help Desks' "Add help desk" is). */}
-      <SlotPortal id={TOP_BAR_SLOT}>
-        <Button
-          render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
-          nativeButton={false}
-          className="h-8 rounded-lg px-3 font-semibold"
-        >
-          <AnimatedIcon icon={Plus} size={16} /> New flow
-        </Button>
-      </SlotPortal>
+      {canEdit && (
+        <SlotPortal id={TOP_BAR_SLOT}>
+          <Button
+            size="sm"
+            render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
+            nativeButton={false}
+          >
+            <AnimatedIcon icon={Plus} size={16} /> New flow
+          </Button>
+        </SlotPortal>
+      )}
 
       <div className="mt-8 space-y-4">
         {studyFlow && (
@@ -206,6 +216,7 @@ export function FlowsList({
                       : ""
                 }`}
               >
+                {canEdit && (
                 <Hint label="Drag to change priority">
                   <SortableHandle
                     aria-label={`Drag ${flow.name} to change its priority`}
@@ -230,6 +241,7 @@ export function FlowsList({
                     <GripVertical className="size-5" />
                   </SortableHandle>
                 </Hint>
+                )}
                 <div className="min-w-0 flex-1">
               {/* The name and its badges are a wrapping run, not a fixed row:
                   on a phone the trigger and trust badges drop to a second line
@@ -265,17 +277,17 @@ export function FlowsList({
               <ActionChips flow={flow} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-              <Hint label="Edit flow">
+              <Hint label={canEdit ? "Edit flow" : "View flow"}>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  aria-label="Edit flow"
+                  size="icon-sm"
+                  aria-label={canEdit ? "Edit flow" : "View flow"}
                   render={
                     <IntentLink href={`/assistants/${assistantId}/flows/${flow.id}`} />
                   }
                   nativeButton={false}
                 >
-                  <Pencil className="size-4" />
+                  {canEdit ? <Pencil className="size-4" /> : <Eye className="size-4" />}
                 </Button>
               </Hint>
               <Switch
@@ -283,6 +295,7 @@ export function FlowsList({
                 onCheckedChange={(checked) => toggle(flow, checked)}
                 aria-label={`Toggle ${flow.name}`}
                 aria-disabled={isPending || undefined}
+                disabled={!canEdit}
               />
                 </div>
               </Card>
@@ -290,12 +303,14 @@ export function FlowsList({
           ))}
         </SortableList>
 
-        <Button variant="secondary" size="lg" render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
+        {canEdit && (
+          <Button variant="secondary" render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
 
-          className="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3.5 text-sm font-medium transition-colors"
-        >
-          <AnimatedIcon icon={Plus} size={16} /> Create new flow
-        </Button>
+            className="flex w-full"
+          >
+            <AnimatedIcon icon={Plus} size={16} /> Create new flow
+          </Button>
+        )}
 
         {defaultFlow && (
           <Card size="sm" className="mt-8 flex-row gap-3 p-4">
@@ -320,12 +335,11 @@ export function FlowsList({
               </p>
               <ActionChips flow={defaultFlow} />
             </div>
-            <Hint label="Edit default behavior">
+            <Hint label={canEdit ? "Edit default behavior" : "View default behavior"}>
               <Button
                 variant="ghost"
-                size="icon"
-                aria-label="Edit default behavior"
-                className="shrink-0"
+                size="icon-sm"
+                aria-label={canEdit ? "Edit default behavior" : "View default behavior"}
                 render={
                   <IntentLink
                     href={`/assistants/${assistantId}/flows/${defaultFlow.id}`}
@@ -333,7 +347,7 @@ export function FlowsList({
                 }
                 nativeButton={false}
               >
-                <Pencil className="size-4" />
+                {canEdit ? <Pencil className="size-4" /> : <Eye className="size-4" />}
               </Button>
             </Hint>
           </Card>

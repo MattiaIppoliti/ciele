@@ -6,7 +6,8 @@ description: Raccogli i dati di escalation necessari e mostra quando un canale �
 ## Aggiungi campi al modulo
 
 Aggiungi solo i dati di cui il team destinatario ha bisogno. Contrassegna un
-campo come obbligatorio quando il canale non può funzionare senza di esso.
+campo come obbligatorio quando il canale non può funzionare senza di esso. Un
+modulo può avere al massimo 50 campi.
 
 Prova il modulo come Visitor. Verifica che i campi obbligatori impediscano
 l'invio di un modulo incompleto.
@@ -31,21 +32,21 @@ all'inizio e alla fine di una finestra di disponibilità.
 
 ## Consegna delle email
 
-Il canale Email richiede un trasporto Resend configurato. Quando non è presente,
+Il canale Email richiede un trasporto Resend configurato. Quando è assente,
 Ciele segnala che l'email non è stata inviata.
 
 
 ## Riutilizza gli orari di lavoro dell'organizzazione
 
-Seleziona **Business hours** nella scheda Availability di un canale, quindi
-scegli un programma con nome. Crea e modifica i programmi in
+Scegli **Business hours** nella scheda Availability di un canale, quindi
+seleziona una pianificazione denominata. Crea e modifica gli orari in
 [Settings](/organization). Gli orari settimanali, il fuso orario e i giorni
 festivi derivano da quel programma. Più canali possono utilizzare lo stesso
-orario. Un giorno festivo li chiude tutti, e la successiva apertura del Widget
+schedule. Un giorno festivo li chiude tutti, e la successiva apertura del Widget
 salta le date di chiusura.
 
 **Always available** e **Limited availability** mantengono il loro comportamento
 esistente. La disponibilità limitata mantiene i propri intervalli settimanali e
 il proprio fuso orario. Le nuove impostazioni del canale partono dal fuso orario
 predefinito dell'organizzazione. Non è possibile eliminare un programma mentre è
-utilizzato da un canale. Il rifiuto indica il nome del canale.
+in uso da un canale. Il rifiuto indica il nome del canale.

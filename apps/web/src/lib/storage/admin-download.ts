@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@agent-hub/db";
 import type { ObjectAccessObjectKind } from "@agent-hub/core";
-import { requireMember } from "@/lib/authz";
+import { requireMember, type MemberCapability, type OrgSession } from "@/lib/authz";
 import { can } from "@/lib/rbac";
 import {
   deliverObject,
@@ -20,21 +20,32 @@ import {
  * counted one. The two routes differ only in how they find the object, so
  * that is the one thing a caller supplies.
  *
- * `requireMember("member")` rather than `requireMember("edit")`: the stricter
- * form *throws* on a role failure, which a route handler turns into a 500 with
- * nothing on the ledger. The capability is checked here instead, the same way
- * the /api/v1 seam does it, so a refusal is a 403 and a recorded event.
+ * `requireMember("member")` rather than `requireMember(capability)`: the
+ * stricter form *throws* on a role failure, which a route handler turns into a
+ * 500 with nothing on the ledger. The Capability is checked here instead, the
+ * same way the /api/v1 seam does it, so a refusal is a 403 and a recorded event.
+ *
+ * Each route names the Capability its object needs. A knowledge original is
+ * `knowledge:edit`; an export is the Capability that requests it, so the Member
+ * who asked for an export can download it: `insights:view`, or `audit:view`
+ * for the audit log, which the object found says for itself.
  */
 export interface AdminDownloadTarget {
   bucket: string;
   path: string;
   filename: string;
+  /** What this object needs, when it is not the route's own Capability. */
+  capability?: Exclude<MemberCapability, "member">;
+  /** Why this Member is refused the object although their Role allows it. */
+  refusal?: string | null;
 }
 
 export async function serveAdminDownload(
   request: NextRequest,
   input: {
     objectKind: ObjectAccessObjectKind;
+    /** What the Member's Role must include to receive this object. */
+    capability: Exclude<MemberCapability, "member">;
     /** The Source the object belongs to, for the ledger; exports have none. */
     sourceId?: string;
     /** The ledger path when the object cannot be resolved (`source:<id>`). */
@@ -46,14 +57,15 @@ export async function serveAdminDownload(
      */
     resolve: (
       db: Awaited<ReturnType<typeof requireMember>>["db"],
-      organizationId: string
+      organizationId: string,
+      session: OrgSession
     ) => Promise<AdminDownloadTarget | null>;
   }
 ): Promise<Response> {
   const { db, session } = await requireMember();
   const organizationId = session.organization.id;
 
-  const target = await input.resolve(db, organizationId);
+  const target = await input.resolve(db, organizationId, session);
   const ledger = objectAccessLedger({
     db,
     serviceDb: isSupabaseServiceConfigured() ? getServiceRoleDb() : null,
@@ -64,11 +76,15 @@ export async function serveAdminDownload(
     requestHeaders: request.headers,
   });
 
-  // Checked here rather than by `requireMember("knowledge:edit")`, which throws: a
+  // Checked here rather than by `requireMember(capability)`, which throws: a
   // refused download should be a 403 with a ledger row, not a 500 with none.
-  if (!can(session, "knowledge:edit")) {
+  if (!can(session, target?.capability ?? input.capability)) {
     await recordObjectAccess({ ...ledger, result: "refused" });
     return new Response("Forbidden", { status: 403 });
+  }
+  if (target?.refusal) {
+    await recordObjectAccess({ ...ledger, result: "refused" });
+    return new Response(target.refusal, { status: 403 });
   }
   if (!target) {
     await recordObjectAccess({ ...ledger, result: "refused" });

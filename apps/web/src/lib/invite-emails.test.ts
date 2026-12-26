@@ -59,14 +59,39 @@ describe("parseInviteEmails (#1074)", () => {
 describe("planInvites (#1074)", () => {
   it("creates only the addresses with no invite and no membership", () => {
     expect(
-      planInvites(["a@x.io", "b@x.io", "c@x.io"], { invited: ["B@x.io"], members: ["c@x.io"] })
-    ).toEqual({ create: ["a@x.io"], alreadyInvited: ["b@x.io"], alreadyMembers: ["c@x.io"] });
+      planInvites(["a@x.io", "b@x.io", "c@x.io"], { invited: ["B@x.io"], members: ["c@x.io"] }, "viewer")
+    ).toEqual({ create: ["a@x.io"], renew: [], replace: [], alreadyInvited: ["b@x.io"], alreadyMembers: ["c@x.io"] });
+  });
+
+  it("sends an expired invitation again instead of calling it already invited", () => {
+    expect(
+      planInvites(
+        ["a@x.io", "b@x.io", "c@x.io"],
+        {
+          invited: ["a@x.io", "B@x.io"],
+          members: ["c@x.io"],
+          expired: [
+            { email: "B@x.io", roleId: "viewer" },
+            { email: "C@x.io", roleId: "viewer" },
+          ],
+        },
+        "viewer"
+      )
+      // c is a member already: an old expired invitation of theirs changes nothing.
+    ).toEqual({ create: [], renew: [{ email: "B@x.io", roleId: "viewer" }], replace: [], alreadyInvited: ["a@x.io"], alreadyMembers: ["c@x.io"] });
+  });
+
+  it("replaces an expired invitation whose Role is not the one just picked", () => {
+    const stale = { email: "a@x.io", roleId: "admin" };
+    const plan = planInvites(["a@x.io"], { invited: ["a@x.io"], members: [], expired: [stale] }, "viewer");
+    expect(plan.replace).toEqual([stale]);
+    expect(plan.renew).toEqual([]);
   });
 
   it("makes a retried submit create nothing twice", () => {
     const emails = ["a@x.io", "b@x.io", "c@x.io"];
     // The first attempt reached a and b before failing on c.
-    const retry = planInvites(emails, { invited: ["a@x.io", "b@x.io"], members: [] });
+    const retry = planInvites(emails, { invited: ["a@x.io", "b@x.io"], members: [] }, "viewer");
     expect(retry.create).toEqual(["c@x.io"]);
   });
 });
@@ -93,6 +118,15 @@ describe("describeInviteOutcome (#1074)", () => {
     ).toEqual({
       tone: "success",
       message: "1 invite created. Already invited: b@x.io. Already members: c@x.io",
+      keep: "",
+    });
+  });
+
+  it("says when an expired invitation was sent again", () => {
+    expect(describeInviteOutcome({ ...none, renewed: [{}] }).message).toBe("1 expired invitation sent again");
+    expect(describeInviteOutcome({ ...none, created: [{}], renewed: [{}, {}] })).toEqual({
+      tone: "success",
+      message: "1 invite created. 2 expired invitations sent again",
       keep: "",
     });
   });

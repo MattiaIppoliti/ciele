@@ -101,7 +101,6 @@ export function ProjectSection({
         <Button
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
           onClick={() => setDialog({ projectId: null })}
         >
           <Plus className="size-4" /> New project
@@ -114,9 +113,10 @@ export function ProjectSection({
             {unreadable ? (
               <p className="text-muted-foreground">
                 Could not read this project.{" "}
-                <Button variant="primary" size="sm"
+                <Button
+                  variant="primary"
+                  size="sm"
                   type="button"
-                  className="text-primary font-medium hover:underline"
                   onClick={() => {
                     setFailed(null);
                     setReads((n) => n + 1);
@@ -153,7 +153,6 @@ export function ProjectSection({
           <Button
             variant="outline"
             size="sm"
-            className="shrink-0"
             onClick={() => setDialog({ projectId: value })}
           >
             <SquareArrowOutUpRight className="size-4" /> Open

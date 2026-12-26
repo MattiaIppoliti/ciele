@@ -1,4 +1,4 @@
-import { Braces, ChartLine, CircleCheck, Clock, Download, FileText, Lock, MessageCircle, MessagesSquare, Monitor, PanelsTopLeft, Phone, ShieldCheck, Sparkles, Table2, Users, Workflow, type LucideIcon } from "lucide-react";
+import { ChartLine, CircleCheck, Clock, Download, FileText, History, Lock, MessageCircle, MessagesSquare, Monitor, PanelsTopLeft, Phone, ShieldCheck, Sparkles, Table2, Users, Workflow, type LucideIcon } from "lucide-react";
 import { BellRing, ClipboardList, Code2, Eye, Filter, Flag, Globe, Layers, Link2, Palette, Scale, SquareKanban, Zap } from "lucide-react";
 import type { FeatureEntry } from "@/components/marketing/feature-catalog";
 import { SpotlightCard } from "@/components/marketing/spotlight-card";
@@ -16,7 +16,7 @@ const POINT_ICONS: Record<string, LucideIcon[]> = {
   inbox: [MessagesSquare, Monitor, Download],
   improvements: [Flag, Sparkles, SquareKanban],
   insights: [ChartLine, Scale, Table2],
-  authentication: [Lock, ShieldCheck, Braces],
+  authentication: [Lock, ShieldCheck, History],
   alerts: [BellRing, CircleCheck, Eye],
 };
 

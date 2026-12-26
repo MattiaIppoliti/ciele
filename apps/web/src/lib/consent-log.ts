@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { createDb, getMockDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { createDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { getDemoDb } from "@/lib/demo/db";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { CONSENT_CATEGORIES } from "@/lib/cookie-consent";
 
@@ -135,7 +136,7 @@ let serviceDb: Db | null = null;
  */
 function getConsentDb(): Db {
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return getMockDb();
+    return getDemoDb();
   }
   serviceDb ??= createDb(createSupabaseServiceClient());
   return serviceDb;

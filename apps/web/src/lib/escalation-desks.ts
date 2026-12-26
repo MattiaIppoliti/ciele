@@ -159,6 +159,17 @@ export function ticketConfirmationText(
 export const TICKET_NOT_FILED =
   "We couldn't confirm your ticket. Please contact the team through another channel before sending a new request.";
 
+/**
+ * What the Visitor reads when the escalation route answers 413: the reason it
+ * named, because shorter answers do not help a form with too many fields. That
+ * one is the form's own fault, and only another channel gets the Visitor out.
+ */
+export function escalationTooLargeText(reason: string | undefined): string {
+  return reason === "too_many_fields"
+    ? "This form has too many fields to send. Select Back, then contact us another way."
+    : "Your request is too long. Shorten your answers, then select Submit again.";
+}
+
 /** The one line an escalation carries when its Chat summary could not be produced (#1081). */
 export const SUMMARY_UNAVAILABLE = "Summary unavailable";
 

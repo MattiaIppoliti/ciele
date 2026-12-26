@@ -5,6 +5,7 @@ import type { Task, TaskStatus } from "@agent-hub/core";
 import { rankBetween, statusPatch } from "@agent-hub/core";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import {
   archiveTaskAction,
   bulkUpdateTasksAction,
@@ -18,7 +19,8 @@ import type { DropPosition } from "@/lib/work/drop-position";
  * The optimistic layer every task view writes through (#1064): a change shows
  * at once, then settles from the server's answer, which also carries the
  * refreshed page (ADR-0005). A refusal is a toast and the row snaps back when
- * the transition ends.
+ * the transition ends, and so is a request that never answered (`attempt`),
+ * which would otherwise take the whole page to the error boundary.
  */
 
 type UpdateInput = Parameters<typeof updateTaskAction>[0];
@@ -57,7 +59,7 @@ export function useTaskMutations(tasks: Task[]) {
   const update = (task: Task, patch: Patch, extra: Omit<UpdateInput, "id" | "patch"> = {}) =>
     startTransition(async () => {
       apply({ id: task.id, patch: local(patch) });
-      const result = await updateTaskAction({ id: task.id, patch, ...extra });
+      const result = await attempt(() => updateTaskAction({ id: task.id, patch, ...extra }));
       if (!result.ok) toast.error(result.error);
       else offerUndoComplete(completing([task], patch));
     });
@@ -79,7 +81,7 @@ export function useTaskMutations(tasks: Task[]) {
     }
     startTransition(async () => {
       apply({ id: task.id, patch: { ...local(patch), ...(rank ? { rank } : {}) } });
-      const result = await updateTaskAction({ id: task.id, patch, position });
+      const result = await attempt(() => updateTaskAction({ id: task.id, patch, position }));
       if (!result.ok) toast.error(result.error);
       else offerUndoComplete(completing([task], patch));
     });
@@ -115,7 +117,7 @@ export function useTaskMutations(tasks: Task[]) {
     );
     startTransition(async () => {
       for (const id of ids) apply({ id, patch: local(patch) });
-      const result = await bulkUpdateTasksAction({ ids, patch });
+      const result = await attempt(() => bulkUpdateTasksAction({ ids, patch }));
       if (!result.ok) toast.error(result.error);
       else if (completed.length) offerUndoComplete(completed);
       else toast.success(`Updated ${ids.length} task${ids.length === 1 ? "" : "s"}`);
@@ -158,7 +160,7 @@ async function inTurn<T>(
   run: (item: T, index: number) => Promise<{ ok: true } | { ok: false; error: string } | { ok: boolean; error?: string }>
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   for (const [index, item] of items.entries()) {
-    const result = await run(item, index);
+    const result = await attempt(() => run(item, index));
     if (!result.ok) return { ok: false, error: ("error" in result && result.error) || "Could not finish" };
   }
   return { ok: true };

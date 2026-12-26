@@ -13,8 +13,8 @@ export function RefreshButton({ onRefresh }: { onRefresh?: () => void }) {
   const [pending, startTransition] = useTransition();
   return (
     <Button
+      size="sm"
       variant="ghost"
-      className="text-sm font-medium"
       disabled={pending}
       onClick={() => {
         // router.refresh() re-fetches server data but keeps client state, so a

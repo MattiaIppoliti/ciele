@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { animate, motion, useInView, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
+import { useDates } from "@/components/date-format-provider";
+import type { Dates } from "@/lib/date-format";
 import { motionTokens } from "../motion-tokens";
 import { brushComparison, type BrushChartBucket } from "./comparison";
 import styles from "./brush-chart.module.css";
@@ -67,11 +70,8 @@ const TOP = 28, GAP = 14, GRIP = 14;
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const utc = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options });
-const fullDate = utc({ weekday: "short", month: "short", day: "numeric", year: "numeric" });
-const dayTick = utc({ month: "short", day: "numeric" });
 const monthTick = utc({ month: "short" });
 const yearTick = utc({ year: "numeric" });
-const shortDate = utc({ month: "short", day: "numeric", year: "numeric" });
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const time = (date: Date | number) => typeof date === "number" ? date : date.getTime();
 const clean = (value: number) => Number(value.toPrecision(12));
@@ -84,14 +84,14 @@ function niceTop(high: number) {
 }
 
 /** Calendar ticks that fit the width: days, weeks, then months, quarters, and years, each landing on a real boundary. */
-function timeTicks(start: number, end: number, width: number) {
+function timeTicks(start: number, end: number, width: number, dates: Dates) {
   const room = Math.max(2, Math.floor(width / 76)), span = end - start;
   for (const days of [1, 2, 7, 14]) {
     if (span / (days * DAY) > room) continue;
     const ticks: { t: number; label: string }[] = [];
     let t = Math.ceil(start / DAY) * DAY;
     if (days >= 7) while (new Date(t).getUTCDay() !== 1) t += DAY;
-    for (; t <= end; t += days * DAY) ticks.push({ t, label: dayTick.format(t) });
+    for (; t <= end; t += days * DAY) ticks.push({ t, label: dates.shortDay(t) });
     return ticks;
   }
   for (const months of [1, 2, 3, 6, 12]) {
@@ -161,7 +161,9 @@ function useWidth<T extends HTMLElement>() {
   return [node, width] as const;
 }
 
-export function BrushChart({ data, bucket = "day", label, unit = "", formatValue = value => grouped.format(value), formatTick = value => compact.format(value), formatDate = date => fullDate.format(date), annotations = [], range, defaultRange, onRangeChange, minSpan = 7 * DAY, height = 240, overviewHeight = 52, emptyLabel = "No data yet", ref, className }: BrushChartProps) {
+export function BrushChart({ data, bucket = "day", label, unit = "", formatValue = value => grouped.format(value), formatTick = value => compact.format(value), formatDate: formatDateProp, annotations = [], range, defaultRange, onRangeChange, minSpan = 7 * DAY, height = 240, overviewHeight = 52, emptyLabel = "No data yet", ref, className }: BrushChartProps) {
+  const dates = useDates();
+  const formatDate = formatDateProp ?? dates.day;
   const reduced = useReducedMotionSafe();
   const uid = `brush${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const figure = useRef<HTMLElement>(null);
@@ -246,7 +248,7 @@ export function BrushChart({ data, bucket = "day", label, unit = "", formatValue
   const pxPerPoint = empty ? width : (width * (lastT - first)) / (points.length - 1) / span;
   const detail = clamp((pxPerPoint - 2.75) / 1.5, 0, 1);
   const ticks = scale.top > 0 ? Array.from({ length: Math.round(scale.top / scale.step) + 1 }, (_, index) => clean(index * scale.step)) : [];
-  const xTicks = width && !empty ? timeTicks(start, end, width) : [];
+  const xTicks = width && !empty ? timeTicks(start, end, width, dates) : [];
 
   // Overview: the whole series, drawn once per width.
   const ox = (t: number) => ((t - first) / (lastT - first || 1)) * stripWidth;
@@ -371,7 +373,7 @@ export function BrushChart({ data, bucket = "day", label, unit = "", formatValue
   const format = (value: number) => `${formatValue(value)}${unit ? ` ${unit}` : ""}`;
   const reading = index === null ? null : points[index];
   const { change, comparisonLabel, averageLabel } = brushComparison(points, index, bucket);
-  const windowText = `${shortDate.format(start)} to ${shortDate.format(end)}`;
+  const windowText = `${dates.day(start)} to ${dates.day(end)}`;
   const inWindow = events.filter(event => event.t >= start && event.t <= end);
   // Event labels are placed left to right and skipped when they would collide with the one before.
   const labelled = new Map<number, boolean>();
@@ -383,7 +385,7 @@ export function BrushChart({ data, bucket = "day", label, unit = "", formatValue
     edge = Math.max(edge, px + 12);
   });
   const announce = reading ? `${formatDate(new Date(reading.t))}, ${format(reading.value)}${eventAt ? `. ${eventAt.label}` : ""}` : "";
-  const summary = empty ? `${label}. ${emptyLabel}.` : `${label}, ${shortDate.format(first)} to ${shortDate.format(lastT)}. Showing ${windowText}.`;
+  const summary = empty ? `${label}. ${emptyLabel}.` : `${label}, ${dates.day(first)} to ${dates.day(lastT)}. Showing ${windowText}.`;
 
   return <figure ref={figure} className={[styles.figure, className].filter(Boolean).join(" ")} aria-label={label}>
     <div className={styles.chart} data-active={tipOn || undefined}>
@@ -443,8 +445,8 @@ export function BrushChart({ data, bucket = "day", label, unit = "", formatValue
           <div className={styles.shade} style={{ left: 0, width: Math.max(0, wx0) }} />
           <div className={styles.shade} style={{ left: wx1, right: 0 }} />
           <div className={styles.window} style={{ left: wx0, width: Math.max(0, wx1 - wx0) }} role="slider" tabIndex={0} aria-label={`${label} window`} aria-roledescription="range window" aria-valuemin={first} aria-valuemax={lastT} aria-valuenow={Math.round(start)} aria-valuetext={windowText} onKeyDown={event => onHandleKey(event, "window")} />
-          <div className={styles.handle} style={{ left: wx0 }} role="slider" tabIndex={0} aria-label="Window start" aria-valuemin={first} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(start)} aria-valuetext={shortDate.format(start)} onKeyDown={event => onHandleKey(event, "start")}><span className={styles.grip} /></div>
-          <div className={styles.handle} style={{ left: wx1 }} role="slider" tabIndex={0} aria-label="Window end" aria-valuemin={Math.round(start)} aria-valuemax={lastT} aria-valuenow={Math.round(end)} aria-valuetext={shortDate.format(end)} onKeyDown={event => onHandleKey(event, "end")}><span className={styles.grip} /></div>
+          <div className={styles.handle} style={{ left: wx0 }} role="slider" tabIndex={0} aria-label="Window start" aria-valuemin={first} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(start)} aria-valuetext={dates.day(start)} onKeyDown={event => onHandleKey(event, "start")}><span className={styles.grip} /></div>
+          <div className={styles.handle} style={{ left: wx1 }} role="slider" tabIndex={0} aria-label="Window end" aria-valuemin={Math.round(start)} aria-valuemax={lastT} aria-valuenow={Math.round(end)} aria-valuetext={dates.day(end)} onKeyDown={event => onHandleKey(event, "end")}><span className={styles.grip} /></div>
         </>}
       </div>
     </div>
@@ -453,7 +455,7 @@ export function BrushChart({ data, bucket = "day", label, unit = "", formatValue
     {!empty && <div className={styles.srOnly}><table>
       <caption>{`${label}, ${windowText}`}</caption>
       <thead><tr><th scope="col">Date</th><th scope="col">{label}</th><th scope="col">Event</th></tr></thead>
-      <tbody>{points.slice(lowerBound(points, start), lowerBound(points, end + 1)).map(point => { const event = events.find(item => Math.abs(item.t - point.t) < DAY / 2); return <tr key={point.t}><th scope="row">{shortDate.format(point.t)}</th><td>{format(point.value)}</td><td>{event ? `${event.label}${event.description ? `. ${event.description}` : ""}` : ""}</td></tr>; })}</tbody>
+      <tbody>{points.slice(lowerBound(points, start), lowerBound(points, end + 1)).map(point => { const event = events.find(item => Math.abs(item.t - point.t) < DAY / 2); return <tr key={point.t}><th scope="row">{dates.day(point.t)}</th><td>{format(point.value)}</td><td>{event ? `${event.label}${event.description ? `. ${event.description}` : ""}` : ""}</td></tr>; })}</tbody>
     </table></div>}
   </figure>;
 }

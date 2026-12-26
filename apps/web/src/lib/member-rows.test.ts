@@ -42,6 +42,7 @@ function row(overrides: Partial<MemberRow> = {}): MemberRow {
     roleId: "role-editor",
     roleName: "Editor",
     status: "active",
+    expiry: null,
     since: "2026-01-01T00:00:00.000Z",
     isSelf: false,
     avatarUrl: null,
@@ -99,6 +100,27 @@ describe("buildMemberRows", () => {
     );
     expect(rows.filter((r) => r.isSelf).map((r) => r.subjectId)).toEqual(["u2"]);
     expect(rows.map((r) => r.id)).toContain("invite:i1");
+  });
+
+  it("says when an invitation expires, and that it has", () => {
+    const now = new Date("2026-02-05T00:00:00.000Z");
+    const rows = buildMemberRows(
+      [member({ userId: "u1" })],
+      [
+        invite({ id: "open", expiresAt: "2026-02-08T00:00:00.000Z" }),
+        invite({ id: "late", email: "late@example.edu", expiresAt: "2026-02-04T23:59:59.000Z" }),
+        // Read from a schema one migration behind: nothing expires yet.
+        invite({ id: "old", email: "old@example.edu" }),
+      ],
+      "u1",
+      now
+    );
+    expect(rows.map((r) => [r.subjectId, r.status, r.expiry])).toEqual([
+      ["u1", "active", null],
+      ["open", "pending", "Expires in 3 days"],
+      ["late", "expired", "Expired"],
+      ["old", "pending", null],
+    ]);
   });
 
   it("labels a link-only invite instead of showing a blank name", () => {

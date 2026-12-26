@@ -1,28 +1,27 @@
-import { SectionHeading } from "@/components/ui/section-heading";
+import { cn } from "@/lib/utils";
 
 /**
- * One Settings tab's heading, at the dialog's scale.
+ * One Settings tab: its title, one line on what it holds, and its sections in
+ * a centred column. `wide` is for the tabs whose content is a table.
  *
- * The heading is the Assistant editor pages' own (`SectionHeading`), and a
- * tab's sections sit on `SectionTimeline` the way the editor's do, so the two
- * surfaces read as one product.
- *
- * Deliberately its own server component rather than a second export from
- * `settings-dialog.tsx`: that module is a client component, so importing the
- * wrapper from there would pull every settings page into the client boundary.
+ * A server component on purpose: it wraps every settings page, and a client
+ * module here would pull all of them across the boundary.
  */
 export function SettingsPanel({
   title,
   description,
+  wide = false,
   children,
 }: {
   title: string;
   description?: React.ReactNode;
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="@container/settings mx-auto min-w-0 max-w-5xl pr-6">
-      <SectionHeading title={title} description={description} />
+    <div className={cn("@container/settings mx-auto min-w-0 pb-16 has-[.settings-save-bar]:pb-0", wide ? "max-w-5xl" : "max-w-3xl")}>
+      <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
+      {description && <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{description}</p>}
       {children}
     </div>
   );

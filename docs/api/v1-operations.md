@@ -123,8 +123,11 @@ session, not by an API key, so they are not operations and take no key:
 
 | Route | Who | What |
 |---|---|---|
-| `GET /api/insights?from=&to=&aggregate=…` | any Member of the Organization | the cached overview for a filter set (five minutes per Organization and filter, ADR-0005 amendment) |
-| `DELETE /api/insights` | any Member of the Organization | expires the Organization's cached overview; the next read recomputes it. Same gate as GET on purpose: the cache is shared by the roster, and a Member can already force a miss by changing a filter |
+| `GET /api/insights?from=&to=&aggregate=…` | a Member whose Role includes `insights:view` | the cached overview for a filter set (five minutes per Organization and filter, ADR-0005 amendment) |
+| `DELETE /api/insights` | a Member whose Role includes `insights:view` | expires the Organization's cached overview; the next read recomputes it. Same gate as GET on purpose: the cache is shared by the roster, and a Member can already force a miss by changing a filter |
+| `GET /api/insights/dashboard` · `GET /api/insights/availability` | a Member whose Role includes `insights:view` | the Costs and Observability view, and the availability samples. A Member limited to some Assistants gets only their rows; usage that belongs to no Assistant is left out for that Member (`apps/web/src/lib/insights/assistant-view.ts`) |
+
+All of them answer `401` without a session and `403` without the Capability (`apps/web/src/lib/insights/access.ts`). The pages, the two export actions and the export download ask for the same Capability.
 
 ## Teammates (shipped, #768, #770, #772)
 

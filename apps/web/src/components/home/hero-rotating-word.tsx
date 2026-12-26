@@ -60,23 +60,26 @@ export function HeroRotatingWord(props: HeroRollingWordProps) {
 
   return (
     <span className={`relative inline-grid ${className ?? ""}`}>
-      {Array.from(new Set(words)).map((word, index) => (
-        <span
-          key={word}
-          aria-hidden={index > 0}
-          className={`col-start-1 row-start-1 whitespace-nowrap${
-            index > 0 ? " invisible" : ""
-          }`}
-          style={
-            index === 0 && foregroundColor
-              ? { color: foregroundColor }
-              : undefined
-          }
-        >
-          {word}
-          {suffix}
-        </span>
-      ))}
+      {Array.from(new Set(words)).map((word, index) =>
+        index === 0 ? (
+          <span
+            key={word}
+            className="col-start-1 row-start-1 whitespace-nowrap"
+            style={foregroundColor ? { color: foregroundColor } : undefined}
+          >
+            {word}
+            {suffix}
+          </span>
+        ) : (
+          /* Same generated-content sizers as hero-rolling-word.tsx. */
+          <span
+            key={word}
+            aria-hidden
+            data-word={`${word}${suffix}`}
+            className="invisible col-start-1 row-start-1 whitespace-nowrap before:content-[attr(data-word)]"
+          />
+        )
+      )}
     </span>
   );
 }

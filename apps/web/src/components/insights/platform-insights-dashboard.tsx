@@ -9,8 +9,9 @@ import { DateRangeDropdown } from "@/components/insights/date-range-dropdown";
 import { InsightsRangeChip } from "@/components/insights/insights-range-chip";
 import { INSIGHTS_RANGE_SLOT, SlotPortal } from "@/components/shell/slot-portal";
 import { formatEur } from "@/lib/insights/dashboard-view";
-import { formatCount, formatShortDay } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import type { StatSpec } from "@/lib/insights/dashboard-stats";
+import { useDates } from "@/components/date-format-provider";
 
 const columns: TableColumn<PlatformOrganizationInsights>[] = [
   { key: "name", header: "Organization", accessor: (row) => row.name, sortable: true },
@@ -26,13 +27,14 @@ const columns: TableColumn<PlatformOrganizationInsights>[] = [
 ];
 
 export function PlatformInsightsDashboard({ report }: { report: PlatformInsightsReport }) {
+  const dates = useDates();
   const router = useRouter();
   const total = (pick: (org: PlatformOrganizationInsights) => number) => report.organizations.reduce((sum, row) => sum + pick(row), 0);
   const base = { previous: null, goodWhen: "neutral", series: [], labels: [], caption: "Across all organizations" } satisfies Partial<StatSpec>;
   const specs: StatSpec[] = [
-    { ...base, key: "cost", label: "Estimated cost", kind: "eur", value: total((row) => row.estimatedCostEur), series: report.daily.map((day) => day.estimatedCostEur), labels: report.daily.map((day) => formatShortDay(day.day)) },
+    { ...base, key: "cost", label: "Estimated cost", kind: "eur", value: total((row) => row.estimatedCostEur), series: report.daily.map((day) => day.estimatedCostEur), labels: report.daily.map((day) => dates.shortDay(day.day)) },
     { ...base, key: "platform", label: "Platform-funded cost", kind: "eur", value: total((row) => row.platformCostEur) },
-    { ...base, key: "calls", label: "Model calls", kind: "count", value: total((row) => row.calls), series: report.daily.map((day) => day.calls), labels: report.daily.map((day) => formatShortDay(day.day)) },
+    { ...base, key: "calls", label: "Model calls", kind: "count", value: total((row) => row.calls), series: report.daily.map((day) => day.calls), labels: report.daily.map((day) => dates.shortDay(day.day)) },
     { ...base, key: "orgs", label: "Organizations", kind: "count", value: report.organizations.length },
   ];
   return <div className="space-y-4 px-4 pt-5 pb-8 sm:px-6">

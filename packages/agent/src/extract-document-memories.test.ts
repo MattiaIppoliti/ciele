@@ -224,6 +224,69 @@ describe("extractDocumentMemories", () => {
     ).toBe(true);
   });
 
+  describe("an answer over the limits the provider does not enforce", () => {
+    // The real generateObject over a mock model: the failure this pins is the
+    // SDK validating the answer, which a faked generateObject never does.
+    async function answerWith(memories: Array<{ text: string; quote: string }>) {
+      const { generateObject } = await vi.importActual<typeof import("ai")>("ai");
+      const { MockLanguageModelV4 } = await import("ai/test");
+      mocks.generateObject.mockImplementation(generateObject);
+      mocks.getClassifierModel.mockReturnValue({
+        ...classifier,
+        model: new MockLanguageModelV4({
+          doGenerate: async () => ({
+            content: [{ type: "text", text: JSON.stringify({ memories }) }],
+            finishReason: { unified: "stop", raw: undefined },
+            usage: {
+              inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 1, text: 1, reasoning: 0 },
+            },
+            warnings: [],
+          }),
+        }),
+      });
+    }
+
+    it("keeps the first twenty when the model returns more than forty", async () => {
+      const db = getMockDb();
+      const fixture = await seedDocument(db);
+      await answerWith(
+        Array.from({ length: 41 }, (_, i) => ({
+          text: `Fact ${i}.`,
+          quote: "Unused leave expires on 31 March.",
+        }))
+      );
+
+      expect(await run(fixture, db)).toBe("extracted");
+      expect(
+        await db.table("knowledgeMemories").list({ sourceId: fixture.source.id })
+      ).toHaveLength(20);
+    });
+
+    it.each([
+      ["quote", { text: "The page is long.", quote: "x".repeat(1001) }],
+      ["sentence", { text: "x".repeat(501), quote: "x" }],
+    ])("drops an entry whose %s is too long and keeps the rest", async (_, long) => {
+      const db = getMockDb();
+      const fixture = await seedDocument(db, `${BODY}\n\n${"x".repeat(1001)}`);
+      await answerWith([
+        long,
+        {
+          text: "Unused leave expires on 31 March.",
+          quote: "Unused leave expires on 31 March.",
+        },
+      ]);
+
+      expect(await run(fixture, db)).toBe("extracted");
+      const written = await db
+        .table("knowledgeMemories")
+        .list({ sourceId: fixture.source.id });
+      expect(written.map((memory) => memory.text)).toEqual([
+        "Unused leave expires on 31 March.",
+      ]);
+    });
+  });
+
   it("makes no second call for an unchanged body", async () => {
     const db = getMockDb();
     const fixture = await seedDocument(db);

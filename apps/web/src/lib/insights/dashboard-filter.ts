@@ -20,6 +20,11 @@ export interface DashboardView {
   previous: UsageDashboard["totals"] | null;
   /** True while the deployed code is ahead of its migration; see `dashboard.ts`. */
   unavailable: boolean;
+  /**
+   * True when the numbers cover only the Assistants the Member can read,
+   * because the Member is limited to some of the Organization's Assistants.
+   */
+  limited?: boolean;
 }
 
 const DASHBOARD_SURFACES: readonly DashboardSurface[] = ["assistants", "teammates", "internal"];

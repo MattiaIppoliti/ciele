@@ -24,7 +24,7 @@ import {
 } from "motion/react";
 import { Folder } from "lucide-react";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_SWAP } from "@/lib/ease";
-import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import styles from "./empty-state.module.css";
 
 export interface EmptyStateProps {
@@ -165,7 +165,7 @@ export function EmptyState({
   className,
   label,
 }: EmptyStateProps) {
-  const reduce = usePrefersReducedMotion();
+  const reduce = useReducedMotion();
   const glyph = icon ?? <Folder width={24} height={24} strokeWidth={1.5} />;
   const enter: Transition = reduce
     ? { duration: 0.12 }

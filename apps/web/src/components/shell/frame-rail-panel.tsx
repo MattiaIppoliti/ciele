@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@agent-hub/ui";
 import { RailToggleButton } from "@/components/chat/rail-panel";
 import { ResizeHandle, SHELL_GAP } from "@/components/ui/resizable-panel";
@@ -50,7 +51,8 @@ export function FrameRailPanel({ title, labels, onClose, children }: {
       animate={{ width }}
       exit={{ width: 0, transition: reduceMotion ? { duration: 0 } : SPRING_REFOLD }}
       transition={reduceMotion || resizing ? { duration: 0 } : SPRING_UNFOLD}
-      className="relative hidden h-full shrink-0 flex-col md:flex"
+      data-edge="left"
+      className="shell-edge hidden h-full shrink-0 flex-col md:flex"
       onKeyDown={event => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
@@ -67,12 +69,12 @@ export function FrameRailPanel({ title, labels, onClose, children }: {
         maxValue={MAX_WIDTH}
         onValueChange={resizeTo}
         gap={SHELL_GAP}
-        span="inset-y-2"
+        span="inset-y-(--shell-gap)"
         cornered="left"
       />
       <div className="flex min-h-0 flex-1 flex-col items-end overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col" style={{ width: Math.max(width, MIN_WIDTH), opacity: fade }}>
-          <header className="flex h-16 shrink-0 items-center gap-2.5 px-3 pt-2">
+          <header className="flex h-[calc(3.5rem+var(--shell-gap))] shrink-0 items-center gap-2.5 px-3 pt-[var(--shell-gap)]">
             <RailToggleButton label={labels.hide} onClick={onClose} />
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
           </header>

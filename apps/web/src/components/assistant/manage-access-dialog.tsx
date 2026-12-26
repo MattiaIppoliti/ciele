@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { listAssistantAccessAction, setAssistantAccessAction } from "@/app/(admin)/assistants/access-actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { choiceLabel, choiceOf } from "@/lib/members/assistant-scope";
 import { toast } from "@/lib/toast";
 
@@ -46,7 +47,7 @@ export function ManageAccessDialog({ assistantId, open, onClose, initialMembers 
           setAccess(await listAssistantAccessAction(assistantId));
           toast.success("Assistant access updated");
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not update Assistant access");
+          toast.error(actionErrorMessage(error, "Could not update Assistant access"));
         } finally {
           resolve();
         }

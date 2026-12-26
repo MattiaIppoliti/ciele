@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { RollInText } from "@/components/motion/roll-in-text";
 
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
@@ -15,7 +16,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { useTheme } from "@/components/theme-provider";
+import { useAppearance, useTheme } from "@/components/theme-provider";
 import type { FlowAction } from "@agent-hub/core";
 import {
   Handle,
@@ -40,9 +41,26 @@ import {
   ContextMenuTrigger,
 } from "@/components/motion/context-menu";
 import "@xyflow/react/dist/style.css";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, LayoutGrid, MousePointerClick, Copy, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Unplug, Workflow, X, type LucideIcon } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ExternalLink,
+  LayoutGrid,
+  MousePointerClick,
+  Copy,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  Unplug,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Brush, Ellipsis, ListFilter, Maximize, Maximize2, Minimize2 } from "lucide-react";
-import { Badge, Button, Hint, Input } from "@agent-hub/ui";
+import { Badge, Button, Hint } from "@agent-hub/ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -105,6 +123,7 @@ import { TestConnectorControl } from "@/components/assistant/flow-connector-conf
 import { HumanReviewPreview } from "@/components/assistant/flow-human-review-config";
 import { FlowCanvasField } from "@/components/assistant/flow-canvas-field";
 import { canAutoFocus } from "@/lib/auto-focus";
+import { SearchField } from "@/components/ui/search-field";
 
 /**
  * The Flow Canvas rendering (spec #836, #837): React Flow in fully controlled
@@ -446,7 +465,7 @@ function FlowCanvasInner({
   useEffect(() => {
     if (nodeCount === 0) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.3, maxZoom: 1, duration: 250 });
+      void fitView({ padding: 0.3, maxZoom: 1, duration: prefersReducedMotion() ? 0 : 250 });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [nodeCount, fitView]);
@@ -519,7 +538,7 @@ function FlowCanvasInner({
    */
   const tidyUp = useCallback(() => {
     persistOffsets({});
-    void fitView({ padding: 0.3, maxZoom: 1, duration: 250 });
+    void fitView({ padding: 0.3, maxZoom: 1, duration: prefersReducedMotion() ? 0 : 250 });
   }, [persistOffsets, fitView]);
 
   // Shift+T, the shortcut the control advertises. Not while a field has focus:
@@ -542,6 +561,7 @@ function FlowCanvasInner({
   // canvas has to follow the app's resolved theme or every node inside renders
   // in the other mode's colours.
   const { resolvedTheme } = useTheme();
+  const { appearance: { themeColor } } = useAppearance();
   const colorMode = resolvedTheme === "dark" ? "dark" : "light";
 
   const selectAndOpen = useCallback(
@@ -775,6 +795,7 @@ function FlowCanvasInner({
       <div
         ref={canvasRef}
         data-agent-launcher={!readOnly && showChain && Boolean(onAskAgent) && !agentOpen}
+        data-density-fixed
         className="flow-canvas bg-background relative min-w-0 flex-1"
         onDragOver={onDragOver}
         onDrop={onDrop}
@@ -797,7 +818,7 @@ function FlowCanvasInner({
         {/* The floor: dots and lines that pan with the camera and make room
             round every step. It replaces React Flow's own dotted
             `<Background>`, so the flow above it stays transparent. */}
-        <FlowCanvasField root={canvasRef} themeKey={colorMode} />
+        <FlowCanvasField root={canvasRef} themeKey={`${colorMode}:${themeColor}`} />
         <NodeControlsContext.Provider value={renderNodeControls}>
           <ReactFlow<CanvasNode, Edge>
             colorMode={colorMode}
@@ -841,7 +862,7 @@ function FlowCanvasInner({
             pickerOpen={pickerOpen} onPickerOpenChange={setPickerOpen}
             picker={<FlowStepPicker entries={entries} autoFocus={pickerOpen}
               onPick={(choice) => { setPickerOpen(false); addStep(choice); }} />}
-            onFit={() => void fitView({ padding: 0.3, maxZoom: 1, duration: 200 })}
+            onFit={() => void fitView({ padding: 0.3, maxZoom: 1, duration: prefersReducedMotion() ? 0 : 200 })}
             onZoomIn={() => void zoomIn()} onZoomOut={() => void zoomOut()}
             controls={[
               { label: "Tidy up (Shift+T)", icon: Brush, run: tidyUp },
@@ -879,9 +900,10 @@ function FlowCanvasInner({
                 />
                 <p className="text-muted-foreground mt-2 flex items-center gap-1 px-1 text-xs">
                   Or
-                  <Button variant="ghost" size="sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
-                    className="press-text text-foreground underline underline-offset-2"
                     onClick={() => setBuildByHand(true)}
                   >
                     build it by hand
@@ -919,7 +941,7 @@ function FlowCanvasInner({
         onRemove={removeStep}
         onResetNode={resetOffset}
         onTidyUp={tidyUp}
-        onFitView={() => void fitView({ padding: 0.3, maxZoom: 1, duration: 200 })}
+        onFitView={() => void fitView({ padding: 0.3, maxZoom: 1, duration: prefersReducedMotion() ? 0 : 200 })}
         direction={direction}
         onDirectionChange={changeDirection}
         onOpenPreview={onOpenPreview}
@@ -1256,17 +1278,13 @@ function FlowStepPicker({
   return (
     <div className="flex max-h-[min(26rem,60vh)] flex-col">
       <div className="p-2 pb-0">
-        <div className="relative">
-          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-          <Input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search steps…"
-            aria-label="Search steps"
-            className="h-9 pl-8"
-          />
-        </div>
+        <SearchField
+          ref={searchRef}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search steps…"
+          aria-label="Search steps"
+        />
       </div>
 
       {/* A clear gap under the search box: the chips narrow what the box
@@ -1415,7 +1433,7 @@ function NodePanel({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Icon className="text-muted-foreground size-4 shrink-0" />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold"><RollInText text={node.title} /></h2>
+        <h2 className="text-sm font-medium min-w-0 flex-1 truncate"><RollInText text={node.title} /></h2>
         {node.status === "needs_setup" && (
           <StatusPill status="error" primaryText="Needs setup" />
         )}
@@ -1426,21 +1444,25 @@ function NodePanel({
             rather than as a bare destructive button one pixel from Close. */}
         <NodeMenu entries={menu} side="bottom" />
         <Hint label={fullscreen ? "Exit full screen" : "Open full screen"}>
-          <Button variant="ghost" size="icon-sm"
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
             aria-label={fullscreen ? "Exit full screen" : "Open full screen"}
             onClick={() => onFullscreenChange(!fullscreen)}
-            className="press-control text-muted-foreground hover:text-foreground hover:bg-foreground/5 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="flex"
           >
             {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </Button>
         </Hint>
         <Hint label={fullscreen ? "Exit full screen" : "Close"}>
-          <Button variant="ghost" size="icon-sm"
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
             aria-label="Close node panel"
             onClick={onClose}
-            className="press-control text-muted-foreground hover:text-foreground hover:bg-foreground/5 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="flex"
           >
             <X className="size-4" />
           </Button>

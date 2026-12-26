@@ -1,11 +1,8 @@
 "use client";
 // beui.dev/components/motion/morphing-modal
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { X } from "lucide-react";
 import { type ReactNode } from "react";
 import { Button as CieleButton, Dialog, DialogContent, DialogTitle } from "@agent-hub/ui";

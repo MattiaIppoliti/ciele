@@ -1,27 +1,51 @@
 ---
-title: Configuración de la organización
+title: Ajustes de la organización
 description: Gestiona los miembros, las conexiones con proveedores, las claves API, el uso y la facturación.
 ---
 
 Una organización es el límite de inquilino para los datos y los permisos de
 Ciele.
 
-Usa **Settings** para estas áreas actuales:
+**Settings** tiene su propia lista de páginas. Escribe **Quick search** en la
+parte superior de la lista para buscar una página o un ajuste concreto.
+Selecciona **Back to app** para volver a la página desde la que llegaste.
 
-- **General** para la información de la organización.
+**My settings** contiene los ajustes que solo modifican la consola para ti:
+
+- **Profile** para tu nombre, tu foto y tu dirección de correo electrónico.
+- **Preferences** para el aspecto de la consola y el formato de fecha.
+- **Sidebar** para las páginas que se muestran en la barra lateral.
+- **Notifications** para los correos electrónicos que Ciele te envía.
+- **Memory** para lo que tus compañeros de equipo recuerdan sobre ti.
+
+**Admin** contiene la configuración de la Organización:
+
+- **General** para el nombre y la ventana de los rastreos de razonamiento.
+- **Branding** para el logotipo y el color. Consulta
+  [Branding](/organization/branding).
+- **Members** para las membresías y las invitaciones, y **Roles** para los
+  permisos.
+- **API Keys** para las credenciales programáticas.
+- **Audit log** para los cambios de configuración.
+- **Data retention** sobre cuánto tiempo conserva Ciele cada tipo de datos.
+- **Usage** para consultar el uso reciente de los recursos y sus límites.
+- **Billing** para el plan gestionado y la cuenta de facturación.
+
+**Features** contiene la configuración de funciones individuales:
+
+- **AI Provider** para las conexiones con proveedores.
+- **Crawling** para el rastreador web de la Organización, como su propia cuenta
+  de Apify.
 - **Business hours** para los calendarios compartidos, los días festivos y la
   zona horaria predeterminada.
-- **Members** para las membresías, las invitaciones y los Roles.
-- **AI Provider** para las conexiones con proveedores.
-- **Crawling** para el rastreador web de la organización, como su propia cuenta
-  de Apify.
-- **API Keys** para las credenciales programáticas.
-- **Usage** para el uso reciente de recursos y los límites.
-- **Billing** para el plan gestionado y la cuenta de facturación.
+- **Quick Texts** para las respuestas guardadas.
+- **Webhooks** y **MCP servers** para conexiones con otros sistemas.
+
+Tu rol determina qué páginas ves.
 
 La edición autoalojada no muestra un catálogo de suscripciones gestionadas.
 
-Un Role es un conjunto de capacidades. Los miembros, las invitaciones y las
+Un rol es un conjunto de capacidades. Los miembros, las invitaciones y las
 claves API utilizan los mismos Roles. Una clave API no puede tener una capacidad
 que su creador no tenga.
 
@@ -36,36 +60,56 @@ Consulta [Data retention](/organization/data-retention).
 
 ## Apariencia personal
 
-En la barra lateral, expande **Settings** y selecciona **Personal settings**,
-luego **Theme**. Si no ves **Settings**, abre el menú de la cuenta y selecciona
-**Profile** y, a continuación, **Theme**. Elige **Light**, **Dark** o **System**
-y selecciona la paleta **Midnight** o **Mist Blue**. Estas preferencias afectan
-a tu consola y se guardan en este navegador. El widget publicado conserva su
-estilo de Assistant.
+Abre **Settings → Preferences** para cambiar el aspecto de la consola para ti.
+Los cambios se aplican al instante y se guardan en este navegador. El widget
+publicado conserva su estilo de Assistant.
 
+- **Theme** es **Light**, **Dark** o **System**.
+- **Theme color** cambia los botones, los enlaces, los elementos seleccionados,
+  el foco y los gráficos.
+- **Surface** cambia el tono del fondo, de los paneles y de las tarjetas.
+- **Interface font** cambia el texto de la consola. El código y los ID conservan
+  su propia fuente.
+- **Density** es **Comfortable** o **Compact**. **Compact** muestra más filas.
+  Se aplica con un ratón o un trackpad en una ventana ancha.
+- **Layout style** es **Modern** o **Classic**. Los teléfonos siempre usan
+  **Classic**.
+- **Reduce motion** desactiva los efectos de deslizamiento y fundido. Si tu
+  dispositivo ya solicita menos movimiento, el conmutador no puede volver a
+  activarlo.
+
+Para cambiar el aspecto desde cualquier página, abre **Find** y selecciona
+**Themes**.
+
+### Formato de fecha
+
+En **Settings → Preferences**, usa **Date format** para seleccionar el orden y
+los separadores de todas las fechas de la consola. También puedes escribir una
+fecha en este formato en un selector de fechas. Las exportaciones y los
+asistentes publicados conservan su propio formato.
 
 ## Horario comercial y festivos
 
 Un Member con la capacidad **edit** puede abrir **Settings → Business hours**.
 Crea un horario con nombre, selecciona su zona horaria IANA y define los
-períodos de apertura semanales. Un día puede tener varias franjas horarias. Una
-hora de cierre anterior a la hora de apertura se prolonga hasta el día
-siguiente. Un horario es el predeterminado de la organización. Puedes cambiar el
-valor predeterminado cuando edites un horario.
+períodos de apertura semanales. Un día puede tener varias ventanas. Una hora de
+cierre anterior a la hora de apertura se prolonga hasta el día siguiente. Un
+horario es el predeterminado de la organización. Puedes cambiar el valor
+predeterminado cuando edites un horario.
 
-Añade festivos con nombre como una única fecha o como un intervalo de fechas
-inclusivo. Selecciona **Repeat yearly** para un cierre anual. Un día festivo
-cierra todo el día local, incluidas las horas que continúan desde la noche
-anterior. Los canales y las condiciones de Flow leen estos ajustes en tiempo
-real. Un cambio de festivo se aplica sin necesidad de volver a publicar un
-asistente.
+Añade días festivos con nombre como una fecha única o como un intervalo de
+fechas inclusivo. Selecciona **Repeat yearly** para un cierre anual. Un día
+festivo cierra todo el día local, incluidas las horas que continúan desde la
+noche anterior. Los canales y las condiciones de flujo leen estos ajustes en
+tiempo real. Un cambio de festivo se aplica sin necesidad de volver a publicar
+un asistente.
 
 La zona horaria predeterminada de la organización es el valor inicial para los
 nuevos horarios, las condiciones de Availability del canal y las condiciones de
 Flow Schedule. Las zonas horarias existentes y los informes de Insights no
 cambian. Se rechaza la eliminación mientras un canal, un Flow de editor o un
-Flow de la última publicación esté utilizando el horario. El rechazo indica los
-nombres de esos canales y Flujos.
+Flow de la última publicación utilice el horario. El rechazo indica los nombres
+de esos canales y Flujos.
 
 El Developer Panel de esta página muestra el **Business hours API**. Utiliza
 `/api/v1/business-hours`, `ciele business-hours` o `manage_configuration` en MCP
@@ -83,20 +127,20 @@ y **Target**. Las horas están en UTC.
 - Selecciona **Filter by action** para mostrar una o varias acciones.
 - Selecciona **Filter by actor** para mostrar los cambios de un miembro o de
   **System**.
-- Selecciona el control de fecha para mostrar un período.
+- Selecciona el control de fecha para mostrar un periodo.
 - Selecciona **When** para mostrar primero las entradas más antiguas.
 
-El actor es el miembro que realizó el cambio. Cuando una clave API o un
-compañero de equipo ha realizado el cambio, el actor es la clave o el compañero
-de equipo. El miembro en cuyo nombre actúa se muestra debajo. Los cambios que no
-ha realizado ninguna persona muestran **System**.
+El actor es el miembro que realizó el cambio. Cuando una clave API o un Teammate
+han realizado el cambio, el actor es la clave o el Teammate. El miembro en cuyo
+nombre actúa se muestra debajo. Los cambios que no ha realizado ninguna persona
+muestran **System**.
 
 Selecciona el icono del ojo en una fila para abrir **Entry details**. El panel
 muestra el actor, el objetivo, la superficie, el resultado y las entidades
 afectadas. Los enlaces abren las entidades que aún existen. Algunos cambios
 también muestran **Changes**: roles, invitaciones, claves API, acceso de
-asistentes y la configuración de la organización. Cada campo muestra su valor
-antes y después.
+asistentes y los ajustes de la organización. Cada campo muestra su valor antes y
+después.
 
 El registro anota las operaciones de escritura y las operaciones consecuentes,
 incluidas las ejecuciones fallidas. Una operación compuesta crea una única
@@ -106,12 +150,13 @@ registro no detiene la operación. Los diagnósticos informan del fallo.
 
 Selecciona **Export CSV** para poner en cola los filtros actuales en las tareas
 de exportación existentes. La exportación aparece en **Insights → Exports**
-cuando está lista. Las exportaciones de auditoría siguen estando restringidas a
-Owners y Admins. Los Members no pueden reescribir ni eliminar entradas de
-auditoría. La limpieza de retención elimina las entradas anteriores al periodo
-de **Audit records** en la pestaña **Data retention**. El valor predeterminado
-es de 180 días. Al eliminar una organización, también se eliminan sus entradas
-de auditoría.
+cuando está lista. Para verlo y descargarlo, un Member necesita la capacidad
+**View the audit log**. Los Owners y los Admins la tienen de forma
+predeterminada. Los Members no pueden reescribir ni eliminar entradas de
+auditoría. La limpieza de retención elimina las entradas con una antigüedad
+superior al periodo **Audit records** en la pestaña **Data retention**. El valor
+predeterminado es de 180 días. Al eliminar una organización, también se eliminan
+sus entradas de auditoría.
 
 El registro de auditoría también está disponible desde la API, la CLI y el
 servidor MCP. Cada uno es de solo lectura y requiere una clave que pueda

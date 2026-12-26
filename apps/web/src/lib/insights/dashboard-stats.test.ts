@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { computeUsageDashboard, type DashboardFacts } from "@agent-hub/core";
 import { activityStats, carryForward, costStats, observabilityStats } from "./dashboard-stats";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 const FILTER = { from: "2026-09-01", to: "2026-09-03", surface: "" as const, assistantId: "" };
 
@@ -48,13 +51,13 @@ describe("costStats", () => {
       }),
       FILTER
     );
-    const [spend, , calls] = costStats(dashboard, null);
+    const [spend, , calls] = costStats(dashboard, null, dates);
     expect(spend.previous).toBeNull();
     expect(spend.series).toHaveLength(3);
     expect(spend.goodWhen).toBe("down");
     expect(calls.goodWhen).toBe("neutral");
     expect(calls.value).toBe(3);
-    const withPrevious = costStats(dashboard, { ...dashboard.totals, calls: 6 });
+    const withPrevious = costStats(dashboard, { ...dashboard.totals, calls: 6 }, dates);
     expect(withPrevious[2].previous).toBe(6);
   });
 });
@@ -62,7 +65,7 @@ describe("costStats", () => {
 describe("observabilityStats", () => {
   it("drops the Assistant-only cards when the filter leaves them nothing to measure", () => {
     const dashboard = computeUsageDashboard(facts({ turns: [turn("2026-09-01", "succeeded", 3)] }), FILTER);
-    const keys = observabilityStats(dashboard, null).map((s) => s.key);
+    const keys = observabilityStats(dashboard, null, dates).map((s) => s.key);
     expect(keys).not.toContain("accuracy");
     expect(keys).not.toContain("autonomy");
     expect(keys).toContain("success");
@@ -73,7 +76,7 @@ describe("observabilityStats", () => {
       facts({ turns: [turn("2026-09-01", "succeeded", 3), turn("2026-09-01", "failed", 1), turn("2026-09-03", "succeeded", 2)] }),
       FILTER
     );
-    const success = observabilityStats(dashboard, null).find((s) => s.key === "success");
+    const success = observabilityStats(dashboard, null, dates).find((s) => s.key === "success");
     expect(success?.series).toEqual([75, 75, 100]);
     expect(success?.value).toBeCloseTo(83.33, 1);
   });
@@ -87,13 +90,13 @@ describe("activityStats", () => {
       }),
       FILTER
     );
-    const [turns, failure, p95] = activityStats(dashboard, null);
+    const [turns, failure, p95] = activityStats(dashboard, null, dates);
     expect(turns).toMatchObject({ value: 8, series: [4, 0, 4], goodWhen: "neutral", previous: null });
     expect(failure.value).toBeCloseTo(12.5);
     expect(failure.series).toEqual([25, 25, 0]);
     expect(failure.goodWhen).toBe("down");
     expect(p95.goodWhen).toBe("down");
-    const compared = activityStats(dashboard, { ...dashboard.totals, turns: 4, failedTurns: 2 });
+    const compared = activityStats(dashboard, { ...dashboard.totals, turns: 4, failedTurns: 2 }, dates);
     expect(compared[0].previous).toBe(4);
     expect(compared[1].previous).toBe(50);
   });

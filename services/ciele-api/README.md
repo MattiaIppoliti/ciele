@@ -42,8 +42,13 @@ table against it and against each operation's TypeScript `capability`.
 A second surface, separate from `/v1/ops` (#1136). The service mounts the
 public widget routes at the paths the widget already calls,
 `/api/widget/{assistantId}/…`, and answers them in full: CORS from the
-Publication's allowed domains, the sealed SSO gate cookie, and the body the
-Next.js route would send. There is no assertion, because these routes are
+Publication's allowed domains, the 403 `origin_not_allowed` for a website
+those domains do not cover (`widget/cors.rs`, the twin of `originAllowed` in
+`packages/core/src/allowed-domains.ts`, held to it by one shared table of
+cases), the sealed SSO gate cookie, the 413 `payload_too_large` for a
+feedback body over `WIDGET_BODY_LIMITS.feedback` (`widget/feedback.rs` holds
+the same number, and the parity cases at the limit keep the two equal), and
+the body the Next.js route would send. There is no assertion, because these routes are
 public in the web app too. Queries run on a second pool whose connections
 `set role service_role`, the role the web app's widget Db uses.
 

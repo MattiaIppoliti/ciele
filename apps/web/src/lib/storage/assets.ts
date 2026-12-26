@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const PUBLIC_ASSETS_BUCKET = "public-assets";
+export const PUBLIC_ASSETS_BUCKET = "public-assets";
 const ASSISTANT_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 type PublicAvatarKind = "assistant" | "organization" | "profile";

@@ -103,5 +103,4 @@ RLS under any option, so their Capability check lives in application code whatev
   Capabilities.
 - Ciele AI may run the Role operations, with the Member's own Capabilities and an approval card
   for each, like every other consequential operation.
-- The Roles pages also open inside the Settings dialog, like every other Settings tab; they are
-  real routes either way.
+- The Roles pages are Settings tabs like any other.

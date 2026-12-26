@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { animate, motion, useInView, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motionTokens } from "../motion-tokens";
 import styles from "./streamgraph.module.css";
 

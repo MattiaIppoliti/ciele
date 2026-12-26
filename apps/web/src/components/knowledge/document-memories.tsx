@@ -54,6 +54,7 @@ import {
   listDocumentMemoriesAction,
   restoreMemoryAction,
 } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import {
   forgettableIds,
   liveMemoryCount,
@@ -65,8 +66,9 @@ import { ExtractMemoriesButton } from "@/components/knowledge/extract-memories-b
 import { relativeTimeLabel } from "@/lib/source-documents";
 import { toast } from "@/lib/toast";
 import { copyToClipboard } from "@/lib/clipboard";
-import { formatDateTime, formatDay } from "@/lib/format";
+
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * A Document's Memories (#932): the facts extracted from the page, one
@@ -147,7 +149,7 @@ export function DocumentMemories({
             : `${ids.length} memories forgotten.`
         );
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not forget that");
+        toast.error(actionErrorMessage(error, "Could not forget that"));
       }
     });
   }
@@ -159,7 +161,7 @@ export function DocumentMemories({
         await refresh();
         toast.success("Restored.");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not restore that");
+        toast.error(actionErrorMessage(error, "Could not restore that"));
       }
     });
   }
@@ -322,19 +324,30 @@ export function DocumentMemories({
                   <TableCell>
                     <TableActions>
                       <Hint label="Open memory">
-                        <Button variant="ghost" size="icon-sm" aria-label={`Open memory: ${memory.text}`}
-                          onClick={() => setOpenId(memory.id)}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Open memory: ${memory.text}`}
+                          onClick={() => setOpenId(memory.id)}
+                        >
                           <Maximize2 className="size-4" />
                         </Button>
                       </Hint>
                       <Hint label="Copy text">
-                        <Button variant="ghost" size="icon-sm" aria-label={`Copy memory text: ${memory.text}`}
-                          onClick={() => copyMemoryText(memory.text)}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Copy memory text: ${memory.text}`}
+                          onClick={() => copyMemoryText(memory.text)}
+                        >
                           <Copy className="size-4" />
                         </Button>
                       </Hint>
                       {canEdit && <Hint label={memory.forgottenAt ? "Restore memory" : "Forget memory"}>
-                        <Button variant="ghost" size="icon-sm" disabled={isPending}
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={isPending}
                           data-destructive={!memory.forgottenAt || undefined}
                           aria-label={`${memory.forgottenAt ? "Restore" : "Forget"} memory: ${memory.text}`}
                           onClick={() => memory.forgottenAt ? restore(memory.id) : forget([memory.id])}>
@@ -386,6 +399,7 @@ function MemoriesEmpty({
   sourceId: string;
   canEdit: boolean;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const extracting = state.kind === "extracting";
   // A poll, not a stream, like the ingestion activity card: the jobs are
@@ -408,7 +422,7 @@ function MemoriesEmpty({
       )}
       {state.kind === "not_extracted" && (
         <EmptyState size="sm" title="No memories yet"
-          description={state.nextCrawlAt ? `Next crawl: ${formatDay(state.nextCrawlAt)}.` : canEdit ? "Use Extract memories to start." : "An Editor can extract memories from the Source page."}
+          description={state.nextCrawlAt ? `Next crawl: ${dates.day(state.nextCrawlAt)}.` : canEdit ? "Use Extract memories to start." : "An Editor can extract memories from the Source page."}
           action={canEdit ? <ExtractMemoriesButton sourceId={sourceId} /> : undefined}
         />
       )}
@@ -458,6 +472,7 @@ function MemoryDialog({
   onForget: (reason?: string) => void;
   onRestore: () => void;
 }) {
+  const dates = useDates();
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
   const { copyText, isCopied } = useCopyFeedback<string>();
@@ -495,9 +510,9 @@ function MemoryDialog({
 
               <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-y-2 font-mono text-xs">
                 <dt className="text-muted-foreground">Created</dt>
-                <dd>{formatDateTime(memory.createdAt)}</dd>
+                <dd>{dates.dateTime(memory.createdAt)}</dd>
                 <dt className="text-muted-foreground">Updated</dt>
-                <dd>{formatDateTime(memory.updatedAt)}</dd>
+                <dd>{dates.dateTime(memory.updatedAt)}</dd>
                 <dt className="text-muted-foreground">ID</dt>
                 <dd className="flex items-center gap-1 break-all">
                   {memory.id}
@@ -540,7 +555,7 @@ function MemoryDialog({
               </dl>
 
               <section className="space-y-2">
-                <h3 className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Evidence
                 </h3>
                 <blockquote className="border-l-2 pl-4 text-sm italic [overflow-wrap:anywhere]">
@@ -553,7 +568,6 @@ function MemoryDialog({
                     render={
                       <Link href={`${chunksHref}&chunk=${memory.chunkId}`} />
                     }
-                    className="hover:bg-accent press inline-flex items-center rounded-md border px-3 py-1.5 text-sm"
                   >
                     Open chunk
                   </Button>

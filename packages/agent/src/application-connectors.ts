@@ -80,9 +80,13 @@ export interface ApplicationConnector {
       string,
       { revision: string | null; contentHash: string }
     >;
+    /** Every item with a Source, including one still ingesting or failed. */
+    knownRemoteIds?: string[];
     onCredentialsRefreshed?: (credentials: ApplicationCredentials) => Promise<void>;
     onProgress?: () => Promise<void>;
   }): Promise<ApplicationConnectorResult>;
+  /** Best-effort token revocation at the provider, when it offers one. */
+  revoke?(input: { connection: ApplicationConnection }): Promise<void>;
 }
 
 export type ApplicationConnectorRegistry = Partial<

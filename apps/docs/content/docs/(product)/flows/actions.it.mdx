@@ -3,8 +3,8 @@ title: Azioni del flusso
 description: Seleziona le azioni di risposta che il runtime corrente può eseguire.
 ---
 
-Le azioni del flusso dei messaggi vengono eseguite in ordine. Le azioni non
-generative utilizzano il contenuto configurato senza che il modello lo riscriva.
+Le azioni del Message Flow vengono eseguite in ordine. Le azioni non generative
+utilizzano il contenuto configurato senza che il modello lo riscriva.
 
 ## Azioni disponibili
 
@@ -13,7 +13,7 @@ generative utilizzano il contenuto configurato senza che il modello lo riscriva.
 | Message | No | Emette il testo configurato parola per parola. |
 | Button | No | Aggiunge un pulsante di collegamento oppure un pulsante che invia testo nella chat. |
 | Search knowledge | Yes | Esegue il ciclo dell'agente Knowledge e restituisce le citazioni. |
-| Follow-ups | Optional | Utilizza le domande configurate o genera domande suggerite. |
+| Follow-ups | Optional | Utilizza le domande configurate oppure genera domande suggerite. |
 | Iframe | No | Incorpora nel chat il contenuto esterno configurato. |
 | API request | No | Chiama un endpoint HTTP, inserito come URL o denominato in una definizione Swagger/OpenAPI, e ne associa il risultato. |
 | Send email | No | Invia un'email tramite il trasporto Resend configurato. |
@@ -21,14 +21,14 @@ generative utilizzano il contenuto configurato senza che il modello lo riscriva.
 | Handover | Dipende dalla destinazione | Prosegue una sola volta in un altro Assistente pubblicato. |
 | HTTP webhook | No | Si iscrive a un sistema e attende il suo callback. Consulta [HTTP and webhooks](/flows/http). |
 | Response | No | Risponde alla richiesta HTTP in entrata che ha avviato il Flow. Consulta [HTTP and webhooks](/flows/http). |
-| Connector | No | Esegue una singola azione in ServiceNow, Salesforce, Slack, OneDrive o Google Drive tramite un'applicazione connessa. Vedi [Connector](/flows/connector). |
+| Connector | No | Esegue una singola azione in ServiceNow, Salesforce, Slack, OneDrive o Google Drive tramite un'applicazione connessa. Consulta [Connector](/flows/connector). |
 | Human review | No | Interrompe il Flow fino all'approvazione di un collega tramite email o Slack. Consulta [Human review](/flows/human-review). |
 
 Anche il Basic Interaction Flow integrato utilizza **Basic reply**. La
 raccomandazione dell'Help Desk utilizza un'azione runtime che il selettore di
 azioni dirette non mostra.
 
-## Message
+## Messaggio
 
 Inserisci il testo esatto che Ciele deve inviare. Il runtime non parafrasa
 questo testo. Le variabili del template, come `{{user.name}}` o
@@ -43,11 +43,11 @@ Thinking event.
 Inserisci il testo dell'azione fissa per saltare il modello. Lo stesso testo
 funge da fallback quando non è disponibile alcun modello di chat.
 
-## Ricerca nella knowledge base
+## Cerca nella knowledge base
 
 Search knowledge utilizza gli strumenti Knowledge disponibili fino al
 raggiungimento del limite di passaggi di runtime. Può restituire citazioni di
-fonti denominate e Thinking Steps.
+Source con nome e Thinking Steps.
 
 Utilizza le sue impostazioni unresolved-query per offrire l'escalation all'Help
 Desk o per creare un Improvement.
@@ -57,13 +57,13 @@ definisce il tono e il formato di questa risposta. Ogni campo accetta fino a
 10.000 caratteri.
 
 Per impostazione predefinita, lo stile di risposta dell'azione si aggiunge allo
-stile dell'Assistente. Seleziona **Override answering style** per sostituire lo
-stile dell'Assistente per questa azione.
+stile dell'Assistente. Seleziona **Replace the answering style** per sostituire
+lo stile dell'Assistente per questa azione.
 
 ## Pulsante
 
-Configura una label e un target. Un target può aprire un link oppure inviare il
-testo configurato nella Conversation.
+Configura un'etichetta e un target. Un target può aprire un link oppure inviare
+il testo configurato nella Conversation.
 
 ## Domande di follow-up
 
@@ -77,15 +77,15 @@ Il sito host può comunque impedire l'embedding tramite i suoi security header.
 
 ## Richiesta API
 
-La richiesta API effettua una singola chiamata HTTP. Configura l'autenticazione,
-gli header, i parametri di query, il corpo JSON e il percorso JSON della
-risposta, e scegli da dove proviene l'endpoint in **Endpoint**.
+La richiesta API esegue una chiamata HTTP. Configura l'autenticazione, gli
+header, i parametri di query, il corpo JSON e il percorso JSON della risposta, e
+scegli da dove proviene l'endpoint in **Endpoint**.
 
 **A URL** accetta un metodo e un URL dell'endpoint che inserisci.
 
 **An operation in a Swagger/OpenAPI definition** accetta un **Swagger URL** e un
 **Operation ID**. Ciele legge la definizione quando l'azione viene eseguita e ne
-estrae il metodo e l'URL. Il Flow continua a funzionare quando l'API viene
+estrae il method e l'URL. Il Flow continua a funzionare quando l'API viene
 spostata. La definizione viene letta a ogni esecuzione e non viene memorizzata
 nella cache. Un parametro di percorso come `{refundId}` diventa la variabile di
 template `{{refundId}}`, in modo che un'azione precedente possa fornirne il
@@ -97,8 +97,21 @@ credenziali dell'azione rimangono sul sito che hai configurato.
 Le variabili di template possono fornire valori dal contesto corrente. Usa
 **Test API** prima di salvare il Flow.
 
+Il builder non salva un Flow quando l'URL dell'endpoint non inizia con
+`https://` o `http://`. L'URL non deve contenere un nome utente, una password o
+una variabile di template nel nome host. Il builder non salva inoltre un Flow
+quando il body non è un JSON valido. Mostra il motivo sotto il campo. Le
+variabili di template sono consentite nel percorso dell'URL, nella query e nel
+body. In un corpo JSON, racchiudi tra virgolette una variabile che contiene
+testo, ad esempio `"{{workflow.message}}"`.
+
+Per inviare un body che non sia JSON, aggiungi un header `Content-Type` per il
+suo formato, ad esempio `application/x-www-form-urlencoded`. A quel punto il
+builder non controlla il body. Un Flow che hai salvato prima di questo controllo
+si apre come di consueto. Correggi il campo, quindi salva il Flow.
+
 L'azione può mostrare messaggi separati per l'esito positivo e per l'esito
-negativo. Le regole di uscita dalla rete si applicano all'URL finale e all'URL
+negativo. Le regole di uscita di rete si applicano all'URL finale e all'URL
 Swagger.
 
 ## Webhook HTTP
@@ -116,19 +129,18 @@ estrae i valori denominati.
 Il comportamento completo, incluso ciò che l'indirizzo di callback consente, è
 descritto in [HTTP and webhooks](/flows/http).
 
-## Response
+## Risposta
 
 Response risponde alla richiesta HTTP in entrata che ha avviato il Flow, con un
-codice di stato e, facoltativamente, header e body. È disponibile solo sul
+codice di stato e, facoltativamente, header e body. È disponibile solo con il
 trigger **On HTTP request** e termina il Flow.
 
 Consulta [HTTP and webhooks](/flows/http).
 
 ## Invia un'email
 
-Configura i destinatari, l'oggetto, il corpo del messaggio e il comportamento
-per l'indirizzo di risposta. Il runtime utilizza Resend quando il suo trasporto
-è configurato.
+Configura i destinatari, l'oggetto, il corpo e il comportamento di risposta. Il
+runtime utilizza Resend quando il relativo trasporto è configurato.
 
 Quando il trasporto non è configurato, l'azione segnala di non aver inviato
 l'email. Non dichiara l'avvenuta consegna.
@@ -138,7 +150,7 @@ l'email. Non dichiara l'avvenuta consegna.
 L'azione crea un'attività di tipo Improvement. Non aggiunge automaticamente
 alcun testo di risposta visibile.
 
-## Passaggio di consegne
+## Handover
 
 Seleziona un altro Assistant nella stessa Organization. L'Assistente di
 destinazione deve avere una Publication corrente.
@@ -165,5 +177,5 @@ diventano variabili di template `{{review.*}}`. Consulta
 
 ## Ordine delle azioni
 
-Inserisci il testo di inquadramento prima di Search knowledge. Posiziona i
+Inserisci il testo di inquadramento prima di Search knowledge. Inserisci i
 pulsanti e i follow-up dopo la risposta che supportano.

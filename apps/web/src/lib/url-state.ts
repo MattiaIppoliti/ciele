@@ -61,22 +61,70 @@ export function withFilterParams<T extends FilterRecord<T>>(
 }
 
 /**
+ * The current address with the filters written in. A view whose rows the server
+ * filters hands this to `router.replace`: the router then holds the new address
+ * and asks the server for it in one step, while `replaceFilterParams` followed
+ * by `router.refresh()` asks for the address from before the write.
+ */
+export function filterHref<T extends FilterRecord<T>>(
+  location: Pick<Location, "pathname" | "search" | "hash">,
+  values: T,
+  defaults: T,
+): string {
+  const query = withFilterParams(new URLSearchParams(location.search), values, defaults).toString();
+  return `${location.pathname}${query ? `?${query}` : ""}${location.hash}`;
+}
+
+/**
  * Write the filters into the current URL without a navigation. replaceState,
  * not the router: the page already holds the rows, and a router push would
- * refetch the server component to learn nothing new. Next.js keeps
- * useSearchParams in step with native history calls.
+ * refetch the server component to learn nothing new.
+ *
+ * The router does not see this write. The call hands `history.state` back,
+ * which carries Next's own marker, and Next re-reads the URL only for a
+ * history call that does not carry it. So `useSearchParams` and the router's
+ * own URL keep the address from before the write. Two things follow for a
+ * caller. It holds the value in its own state and never reads it back through
+ * `useSearchParams`. And a later `router.refresh()`, a server action's
+ * included, asks the server for the old address and puts it back in the
+ * address bar, which is why the Notifications view writes its open row again
+ * after every fresh list. A view whose URL is its only copy of the state
+ * writes with a `null` state instead, as `writeDateView` does. A view the
+ * server filters navigates to `filterHref` instead, as Improvements does.
+ *
+ * Left this way on purpose. A `null` state turns every write into a router
+ * transition and a second history call, and Inbox and Assistants write on
+ * each keystroke of their search, against Safari's limit of 100 history calls
+ * in 30 seconds.
  */
 export function replaceFilterParams<T extends FilterRecord<T>>(
   values: T,
   defaults: T,
 ): void {
   const current = new URLSearchParams(window.location.search);
-  const next = withFilterParams(current, values, defaults);
-  if (next.toString() === current.toString()) return;
-  const query = next.toString();
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
-  );
+  if (withFilterParams(current, values, defaults).toString() === current.toString()) return;
+  window.history.replaceState(window.history.state, "", filterHref(window.location, values, defaults));
+}
+
+/**
+ * Run `write` once the filters have been still for 300 ms, or at the next
+ * click if that comes first. A `router.replace` that fired after a click on a
+ * link would cancel the page the person just asked for; written before it, the
+ * link wins. Returns the cancel.
+ */
+export function whenFiltersSettle(
+  write: () => void,
+  target: Pick<EventTarget, "addEventListener" | "removeEventListener"> = window,
+): () => void {
+  const cancel = () => {
+    clearTimeout(timer);
+    target.removeEventListener("click", run, { capture: true });
+  };
+  const run = () => {
+    cancel();
+    write();
+  };
+  const timer = setTimeout(run, 300);
+  target.addEventListener("click", run, { capture: true });
+  return cancel;
 }

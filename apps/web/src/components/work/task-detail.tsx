@@ -44,6 +44,7 @@ import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { SpringDependency, useElementWidth } from "@/components/motion/layout-spring";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { agoText, dueLabel, formatWorkDay, overdueText } from "@/lib/work/work-format";
 import {
@@ -73,6 +74,7 @@ import { PillButton, WorkAvatar } from "./work-ui";
 import { WorkActivityList } from "./work-activity-list";
 import { TaskComments } from "./task-comments";
 import { TaskAttachments } from "./project-files";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * One Task, as the drawer and its full page show it (#1054): header, the
@@ -113,6 +115,7 @@ export function TaskDetailView({
   /** In the drawer: full page and close, on the actions row rather than a header of their own. */
   panelControls?: PanelControls;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const { task, project, subtasks } = detail;
   const [pending, startTransition] = useTransition();
@@ -121,7 +124,7 @@ export function TaskDetailView({
 
   const save: Save = (input, success) =>
     startTransition(async () => {
-      const result = await updateTaskAction({ id: task.id, ...input });
+      const result = await attempt(() => updateTaskAction({ id: task.id, ...input }));
       if (!result.ok) return toast.error(result.error);
       if (success) toast.success(success);
       onChanged();
@@ -148,7 +151,7 @@ export function TaskDetailView({
       {/* Banner */}
       {done && task.completedAt ? (
         <Banner tone="green">
-          <RollInText text={`Completed ${agoText(task.completedAt)}`} />
+          <RollInText text={`Completed ${agoText(task.completedAt, dates)}`} />
           {editable && (
             <button type="button" className="press-text ml-auto font-medium underline-offset-2 hover:underline" onClick={() => save({ patch: { status: "to_do" } })}>
               Reopen task
@@ -230,7 +233,8 @@ export function TaskDetailView({
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        {timeline === "comments" ? (
+        {/* Hidden rather than unmounted: a half-written comment survives a look at Activity. */}
+        <div hidden={timeline !== "comments"}>
           <TaskComments
             taskId={task.id}
             project={project}
@@ -238,9 +242,8 @@ export function TaskDetailView({
             comments={detail.comments}
             onChanged={onChanged}
           />
-        ) : (
-          <WorkActivityList entries={detail.activity} />
-        )}
+        </div>
+        {timeline === "activity" && <WorkActivityList entries={detail.activity} />}
       </section>
     </article>
   );
@@ -277,7 +280,7 @@ function TaskHeader({
     const previous = task.status;
     if (previous === "done") return save({ patch: { status: "to_do" } }, "Task reopened");
     startTransition(async () => {
-      const result = await updateTaskAction({ id: task.id, patch: { status: "done" } });
+      const result = await attempt(() => updateTaskAction({ id: task.id, patch: { status: "done" } }));
       if (!result.ok) return void toast.error(result.error);
       onChanged();
       // The real inverse (#1074): the status it had, and for a recurring Task
@@ -309,7 +312,8 @@ function TaskHeader({
           ← {dir.keyOf(parent)} {parent.title}
         </button>
       )}
-      <div className="ml-auto flex items-center gap-1">
+      {/* Wraps: in the drawer on a phone the row is wider than the panel, and the last button, Close, was pushed off it. */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
         {editable && (
           <Button size="sm" variant={done ? "secondary" : "primary"} onClick={complete}>
             <CircleCheck className="size-4" /> {done ? "Completed" : "Mark complete"}
@@ -322,7 +326,8 @@ function TaskHeader({
             aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
             aria-pressed={favorite}
             onClick={() => startTransition(async () => {
-              await setFavoriteAction({ taskId: task.id }, !favorite);
+              const result = await attempt(() => setFavoriteAction({ taskId: task.id }, !favorite));
+              if (!result.ok) toast.error(result.error);
             })}
           >
             <Star className={cn("size-4", favorite && "fill-current")} />
@@ -355,7 +360,7 @@ function TaskHeader({
               <DropdownMenuItem
                 onClick={() =>
                   startTransition(async () => {
-                    const result = await archiveTaskAction(task.id, true);
+                    const result = await attempt(() => archiveTaskAction(task.id, true));
                     if (!result.ok) return void toast.error(result.error);
                     toast.undo("Task archived", () => archiveTaskAction(task.id, false));
                     onClosed();
@@ -425,6 +430,7 @@ function TaskProperties({
   projectTasks: Task[];
   save: Save;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const { task, project } = detail;
   const assignee = dir.person(task.assigneeMemberId);
@@ -492,7 +498,7 @@ function TaskProperties({
           onChange={(dueDate) => save({ patch: { dueDate } })}
           trigger={
             <PillButton className={cn(pill, overdue && "text-destructive")} muted={!task.dueDate}>
-              <RollInText text={task.dueDate ? dueLabel(task.dueDate, dir.today, task.status).text : "No date"} />
+              <RollInText text={task.dueDate ? dueLabel(task.dueDate, dir.today, dates, task.status).text : "No date"} />
             </PillButton>
           }
         />
@@ -506,7 +512,7 @@ function TaskProperties({
           onChange={(startDate) => save({ patch: { startDate } })}
           trigger={
             <PillButton className={pill} muted={!task.startDate}>
-              <RollInText text={task.startDate ? formatWorkDay(task.startDate, dir.today) : "No date"} />
+              <RollInText text={task.startDate ? formatWorkDay(task.startDate, dir.today, dates) : "No date"} />
             </PillButton>
           }
         />
@@ -746,6 +752,7 @@ function DescriptionField({ value, editable, onCommit }: { value: string; editab
 }
 
 function SubtaskRow({ task, editable, onOpen, onChanged }: { task: Task; editable: boolean; onOpen: () => void; onChanged: () => void }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [, startTransition] = useTransition();
   const assignee = dir.person(task.assigneeMemberId);
@@ -760,7 +767,7 @@ function SubtaskRow({ task, editable, onOpen, onChanged }: { task: Task; editabl
         onClick={() =>
           startTransition(async () => {
             const previous = task.status;
-            const result = await updateTaskAction({ id: task.id, patch: { status: previous === "done" ? "to_do" : "done" } });
+            const result = await attempt(() => updateTaskAction({ id: task.id, patch: { status: previous === "done" ? "to_do" : "done" } }));
             if (!result.ok) toast.error(result.error);
             onChanged();
             if (result.ok && previous !== "done") {
@@ -778,7 +785,7 @@ function SubtaskRow({ task, editable, onOpen, onChanged }: { task: Task; editabl
       <button type="button" onClick={onOpen} className={cn("press-text min-w-0 flex-1 truncate text-left text-sm", done && "text-muted-foreground line-through")}>
         <RollInText text={task.title} />
       </button>
-      {task.dueDate && <span className="text-muted-foreground text-xs">{dueLabel(task.dueDate, dir.today, task.status).text}</span>}
+      {task.dueDate && <span className="text-muted-foreground text-xs">{dueLabel(task.dueDate, dir.today, dates, task.status).text}</span>}
       {assignee && <WorkAvatar person={assignee} size="sm" />}
     </div>
   );
@@ -786,7 +793,7 @@ function SubtaskRow({ task, editable, onOpen, onChanged }: { task: Task; editabl
 
 function AddSubtask({ parent, onAdded }: { parent: Task; onAdded: () => void }) {
   const [title, setTitle] = useState("");
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   return (
     <form
       className="flex items-center gap-2"
@@ -794,10 +801,15 @@ function AddSubtask({ parent, onAdded }: { parent: Task; onAdded: () => void }) 
         event.preventDefault();
         const value = title.trim();
         if (!value) return;
+        // Cleared at once and never disabled, so focus stays here and the next
+        // subtask can be typed while this one saves. A refusal puts the name back.
+        setTitle("");
         startTransition(async () => {
-          const result = await createTaskAction({ projectId: parent.projectId, parentId: parent.id, title: value });
-          if (!result.ok) return toast.error(result.error);
-          setTitle("");
+          const result = await attempt(() => createTaskAction({ projectId: parent.projectId, parentId: parent.id, title: value }));
+          if (!result.ok) {
+            setTitle((current) => current || value);
+            return toast.error(result.error);
+          }
           onAdded();
         });
       }}
@@ -805,7 +817,6 @@ function AddSubtask({ parent, onAdded }: { parent: Task; onAdded: () => void }) 
       <Plus aria-hidden className="text-muted-foreground size-4" />
       <Input
         value={title}
-        disabled={pending}
         onChange={(event) => setTitle(event.target.value)}
         placeholder="Add subtask"
         aria-label="New subtask"

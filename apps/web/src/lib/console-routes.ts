@@ -80,6 +80,7 @@ export function isMarketingPath(pathname: string): boolean {
 const APP_ROOT_SEGMENTS = [
   "/api",
   "/application-connect",
+  "/auth",
   "/join",
   "/login",
   "/onboarding",

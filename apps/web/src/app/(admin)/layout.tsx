@@ -2,16 +2,21 @@ import { can } from "@/lib/rbac";
 import { ConsoleGate } from "@/components/shell/console-gate";
 import { TablePreferenceScope } from "@/components/ui/table-preferences";
 import { sidebarWork } from "@/lib/work/sidebar-work";
-import { Suspense, cache } from "react";
+import { Suspense } from "react";
 import { devKey } from "@/lib/dev-key";
 import { AppSidebar } from "@/components/app-sidebar";
 import { NotificationDock } from "@/components/notifications/notification-dock";
 import { ShellProvider } from "@/components/shell/shell-provider";
 import { findScopeKey } from "@/lib/find-index";
 import { ThreadPreferencesProvider } from "@/components/thread-preferences";
+import { DateFormatProvider } from "@/components/date-format-provider";
+import { readDateFormat } from "@/lib/server-dates";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PendingActivationBanner } from "@/components/shell/pending-activation-banner";
 import { OfflineBanner } from "@/components/shell/offline-banner";
+import { RememberPage } from "@/components/shell/remember-page";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { DemoBanner } from "@/components/demo/demo-banner";
 import { TopBar } from "@/components/shell/top-bar";
 import { DeveloperPanelLauncher } from "@/components/developer-panel/developer-panel-launcher";
 import { PortalSlot, RIGHT_RAIL_SLOT } from "@/components/shell/slot-portal";
@@ -20,28 +25,15 @@ import { TooltipProvider } from "@agent-hub/ui";
 import { FeedbackProvider } from "@agent-hub/ui/feedback";
 import { requirePageMember } from "@/lib/authz";
 import { runOperation } from "@/lib/operations";
-import { listChannelMentionsOp, listWaitingConversationsOp, notificationTriageOp } from "@ciele/ops";
+import { getOperatorStatusOp, notificationTriageOp } from "@ciele/ops";
+import { channelMentions, readSidebarCounts, waitingConversations } from "@/lib/sidebar-counts";
 import type { AssistantSummary } from "@/components/shell/nav";
-import type { Role } from "@agent-hub/core";
 // The charts' own stylesheets, loaded with the shell. Left to the pages that
 // draw charts, they are fetched during the navigation there, and React keeps
 // the page behind its skeleton until they apply, even when it was prefetched.
 import "@/components/charts/arc/theme.css";
 import "@/components/insights/analytics-card.module.css";
-
-/**
- * Groups where somebody named this Member (#778), read once per request.
- *
- * Two loaders below want it, the sidebar for its count and the notification
- * stack for the cards, and they are separate Suspense boundaries on purpose, so
- * neither can await the other's data. `cache()` is what keeps that from being
- * two reads, the same trick `requirePageMember` uses for the bootstrap.
- *
- * Inside a boundary rather than in the layout body, because the layout is
- * deliberately not async (see below): an await here would hold the whole
- * response, skeletons included, for a badge.
- */
-const channelMentions = cache(() => runOperation(listChannelMentionsOp, {}));
+import "./interface-fonts.css";
 
 /**
  * A shell read kicked off by the layout (not awaited) and resolved lazily by
@@ -67,21 +59,18 @@ function shellRead<T>(
 }
 
 /**
- * The admin shell. Deliberately not async: awaiting session + shell reads
- * here would hold the entire response (page included) hostage to the slowest
+ * The admin shell. It awaits the date format cookie and nothing else, because
+ * that is already in the request: awaiting session + shell reads here would hold the entire response (page included) hostage to the slowest
  * bootstrap query, since a layout's own awaits sit above every Suspense
  * boundary — the per-route loading.tsx skeletons can only appear once the
  * layout has resolved. Instead the static frame renders immediately and each
  * region below awaits what it needs inside its own boundary; requirePageMember
  * is React-cache()-memoized, so the loaders and the page share one bootstrap.
  */
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
-  modal,
 }: {
   children: React.ReactNode;
-  /** Settings opened from a page, over that page (`@modal/(.)settings`). */
-  modal: React.ReactNode;
 }) {
   // The Find palette and scope switcher need the org's assistants.
   const assistants: Promise<AssistantSummary[]> = shellRead(
@@ -100,7 +89,6 @@ export default function AdminLayout({
     ""
   );
 
-  const role: Promise<Role | null> = shellRead("Role", ({ session }) => session.role ?? null, null);
   const access = shellRead(
     "Capabilities",
     ({ session }) => ({ role: session.role ?? null, capabilities: session.capabilities }),
@@ -111,13 +99,14 @@ export default function AdminLayout({
 
   return (
     <TablePreferenceScope scope={tableScope}>
+    <DateFormatProvider initial={await readDateFormat()}>
     <ThemeProvider scope="admin">
       {/* Interface sounds + haptics (#817). Here and in the marketing
           layout, never in the root layout: the widget inherits only the
           root, and that placement is what keeps it silent. */}
       <FeedbackProvider soundSet="bencho">
       <TooltipProvider delay={300}>
-        <ShellProvider assistants={assistants} findScope={findScope} role={role}>
+        <ShellProvider assistants={assistants} findScope={findScope}>
         <ThreadPreferencesProvider scope={findScope}>
           {/* The siblings below are keyed in development only, for the root
               layout's reason (lib/dev-key.ts). */}
@@ -132,16 +121,14 @@ export default function AdminLayout({
             <Suspense
               key={devKey("sidebar")}
               fallback={
-                <div className="desktop-sidebar hidden w-60 shrink-0 md:block" />
+                <div className="desktop-sidebar shell-edge hidden w-60 shrink-0 md:block" />
               }
             >
               <SidebarLoader />
             </Suspense>
-            {/* The workspace is one rounded panel lifted off the frame the
-                sidebar sits on: the top bar, the page and the right rail all
-                live inside it. On every screen: from `md` (a tablet and up)
-                the sidebar docks beside it, below that it is a drawer over it
-                and the panel keeps a slimmer inset of its own. */}
+            {/* The top bar, the page and the right rail all live inside this
+                one panel. The layout style lifts it off the frame, rounded,
+                or draws it flat beside the sidebar; phones are always flat. */}
             <div
               key={devKey("workspace")}
               className="admin-workspace"
@@ -154,6 +141,7 @@ export default function AdminLayout({
                 <Suspense key={devKey("activation-banner")} fallback={null}>
                   <ActivationBannerLoader />
                 </Suspense>
+                <DemoBanner />
                 <OfflineBanner />
                 {/* The workspace. The right rail has one occupant at a time
                     (#754): the Developer Panel, docked outside this panel on
@@ -171,24 +159,31 @@ export default function AdminLayout({
                         <ConsoleGate access={access}>{children}</ConsoleGate>
                       </Suspense>
                     </StaticIcons>
-                    {modal}
                   </main>
                 </div>
               </div>
             </div>
+            <Suspense key={devKey("remember-page")} fallback={null}>
+              <RememberPage />
+            </Suspense>
             {/* The left sidebar's mirror, on the frame beside the workspace
                 panel rather than inside it (#754). */}
             <DeveloperPanelLauncher key={devKey("developer-panel")} />
             <PortalSlot id={RIGHT_RAIL_SLOT} className="contents" />
-            <Suspense key={devKey("notification-dock")} fallback={null}>
-              <NotificationDockLoader />
-            </Suspense>
+            {/* Not in the public demo: a stack over the composer is the first
+                thing a visitor would see, and nobody there can clear it. */}
+            {!isPublicDemo() && (
+              <Suspense key={devKey("notification-dock")} fallback={null}>
+                <NotificationDockLoader />
+              </Suspense>
+            )}
           </div>
         </ThreadPreferencesProvider>
         </ShellProvider>
       </TooltipProvider>
       </FeedbackProvider>
     </ThemeProvider>
+    </DateFormatProvider>
     </TablePreferenceScope>
   );
 }
@@ -201,7 +196,7 @@ async function SidebarLoader() {
     sidebarWork(),
     // Best effort, like the work counts: a shell must render one migration
     // behind (#1083's columns not applied yet reads as nobody waiting).
-    runOperation(listWaitingConversationsOp, {}).catch(() => []),
+    waitingConversations().catch(() => []),
   ]);
   return (
     <AppSidebar
@@ -223,8 +218,30 @@ async function SidebarLoader() {
 }
 
 async function TopBarLoader() {
-  const { session } = await requirePageMember();
-  return <TopBar demo={session.demo} operatorId={can(session, "inbox:operate") ? session.userId : null} />;
+  const { session, reads } = await requirePageMember();
+  const operatorId = can(session, "inbox:operate") ? session.userId : null;
+  // The operator's Available/Away status, read here with the shell rather
+  // than by a Server Action the client fires on mount: an action's response is
+  // applied by the router, and one landing while a page was still streaming a
+  // notFound() or a redirect() crashed that page. Best effort, like the other
+  // shell reads: a failed read hides the switch, as it did before.
+  const operatorStatus = operatorId
+    ? await runOperation(getOperatorStatusOp, {}).then(
+        ({ status }) => status,
+        () => null
+      )
+    : null;
+  // The counts the sidebar beside this bar is showing, for the operator's
+  // heartbeat to compare with. Not awaited: a badge must not hold the bar.
+  const sidebarCounts = operatorId ? readSidebarCounts(reads.activeAlertCount) : null;
+  return (
+    <TopBar
+      demo={session.demo}
+      operatorId={operatorId}
+      operatorStatus={operatorStatus}
+      sidebarCounts={sidebarCounts}
+    />
+  );
 }
 
 async function ActivationBannerLoader() {

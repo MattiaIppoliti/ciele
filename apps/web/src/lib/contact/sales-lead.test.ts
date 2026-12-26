@@ -41,17 +41,24 @@ describe("validateSalesLead", () => {
     expect(result.lead.message).toBe("hello");
   });
 
-  it("rejects a missing consent, the toggle is not the only gate", () => {
-    const result = validateSalesLead(submission({ consent: false }));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.errors.consent).toBeTruthy();
+  it("accepts a submission without marketing consent and records the choice", () => {
+    const at = new Date("2026-08-05T10:00:00.000Z");
+    const result = validateSalesLead(submission({ consent: false }), at);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.lead.consent).toBe(false);
+    expect(result.lead.consentAt).toBe("2026-08-05T10:00:00.000Z");
   });
 
-  it("rejects a consent that is truthy but not boolean true", () => {
-    const result = validateSalesLead({ ...submission(), consent: "yes" });
-    expect(result.ok).toBe(false);
-  });
+  it.each([["yes"], [1], [undefined], [null]])(
+    "records consent %j as not given, only boolean true is consent",
+    (consent) => {
+      const result = validateSalesLead({ ...submission(), consent });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.lead.consent).toBe(false);
+    }
+  );
 
   it.each([["nope"], ["a@b"], ["two @signs@x.com"], [""]])(
     "rejects the email %j",
@@ -110,8 +117,8 @@ describe("validateSalesLead", () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
+    // Consent is never among them: it is a choice, not a required field.
     expect(Object.keys(result.errors).sort()).toEqual([
-      "consent",
       "country",
       "email",
       "name",
@@ -138,6 +145,20 @@ describe("salesLeadEmail", () => {
     expect(mail.body).toContain(
       "Marketing consent: granted at 2026-08-05T10:00:00.000Z"
     );
+  });
+
+  it("says in words that a lead did not consent, so the request is answered and nothing more", () => {
+    const refused = validateSalesLead(
+      submission({ consent: false }),
+      new Date("2026-08-05T10:00:00.000Z")
+    );
+    expect(refused.ok).toBe(true);
+    if (!refused.ok) return;
+    const mail = salesLeadEmail(refused.lead, { to: "sales@ciele.app" });
+    expect(mail.body).toContain(
+      "Marketing consent: not given (recorded at 2026-08-05T10:00:00.000Z)"
+    );
+    expect(mail.body).not.toContain("Marketing consent: granted");
   });
 
   it("replies to the enquirer, not the alias", () => {

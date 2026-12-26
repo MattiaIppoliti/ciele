@@ -76,16 +76,8 @@ const BUDGETS = {
   catalogDocument: 20 * 1024,
 };
 
-// An intercepting route (`(.)settings`, `(..)x`, `(..)(..)x`) is prerendered to its own
-// HTML file, but no browser ever receives it as a document: Next serves it
-// only on a client-side navigation, as flight data under the page already
-// open, and a hard load of the same URL renders the real route, which is
-// counted on its own. Charging it here would bill each intercepted page twice.
-const INTERCEPTED = /^\(\.{1,3}\)/;
-
 function htmlFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (INTERCEPTED.test(entry.name)) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) htmlFiles(path, out);
     else if (entry.name.endsWith(".html")) out.push(path);

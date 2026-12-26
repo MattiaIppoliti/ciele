@@ -1,0 +1,101 @@
+/* The faces a Member can pick for the console (Settings, Preferences). Plain
+   CSS in the admin layout rather than next/font: its classes would sit on
+   <html> in the root layout and reach the site and the widget. A file is only
+   fetched once text is drawn in it.
+
+   The family names are our own: the Style form can load Google's "Literata"
+   or "Inter" into the same page. The monospaced faces are about a fifth wider
+   than Host Grotesk, so they are drawn at 92%, which also matches its x-height;
+   `font-mono` keeps the full-size face for code. */
+@font-face {
+  font-family: "Ciele Geist Mono";
+  src: url("../../fonts/interface/geist-mono-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: fallback;
+  size-adjust: 92%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ciele Geist Mono";
+  src: url("../../fonts/interface/geist-mono-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: fallback;
+  size-adjust: 92%;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Ciele JetBrains Mono";
+  src: url("../../fonts/interface/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: fallback;
+  size-adjust: 92%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ciele JetBrains Mono";
+  src: url("../../fonts/interface/jetbrains-mono-latin-ext.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: fallback;
+  size-adjust: 92%;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Ciele Source Serif 4";
+  src: url("../../fonts/interface/source-serif-4-latin.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: fallback;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ciele Source Serif 4";
+  src: url("../../fonts/interface/source-serif-4-latin-ext.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: fallback;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Ciele Literata";
+  src: url("../../fonts/interface/literata-latin.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: fallback;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ciele Literata";
+  src: url("../../fonts/interface/literata-latin-ext.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: fallback;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+html[data-app-surface="admin"][data-interface-font="inter"] { --font-interface: var(--font-inter), ui-sans-serif, sans-serif; }
+html[data-app-surface="admin"][data-interface-font="geist-mono"] { --font-interface: "Ciele Geist Mono", ui-monospace, Menlo, Consolas, monospace; }
+html[data-app-surface="admin"][data-interface-font="jetbrains-mono"] { --font-interface: "Ciele JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+html[data-app-surface="admin"][data-interface-font="source-serif-4"] { --font-interface: "Ciele Source Serif 4", Georgia, ui-serif, serif; }
+html[data-app-surface="admin"][data-interface-font="literata"] { --font-interface: "Ciele Literata", Georgia, ui-serif, serif; }
+html[data-app-surface="admin"][data-interface-font] {
+  --font-button: var(--font-interface);
+  /* Host Grotesk's digits all have one width; keep columns of numbers lined up. */
+  font-variant-numeric: tabular-nums;
+}
+/* No code ligatures in prose. */
+html[data-app-surface="admin"][data-interface-font="jetbrains-mono"] { font-variant-ligatures: no-contextual; }
+/* The serifs do not take the display titles' tight tracking. */
+html[data-app-surface="admin"]:is([data-interface-font="source-serif-4"], [data-interface-font="literata"]) { --display-tracking: -0.025em; }
+
+/* The Assistant's widget drawn inside the console keeps the widget's face. The
+   family itself was computed on <html>, so the element also takes `font-sans`. */
+html[data-app-surface="admin"][data-interface-font] [data-widget-look] {
+  --font-interface: var(--font-host-grotesk);
+  --font-button: var(--font-inter);
+  font-variant-numeric: normal;
+  font-variant-ligatures: normal;
+}

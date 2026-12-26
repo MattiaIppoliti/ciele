@@ -1,6 +1,6 @@
 ---
 title: Help Desks
-description: Bieten Sie Besucherinnen und Besuchern einen konfigurierten Weg, um ein menschliches Team zu kontaktieren.
+description: Bieten Sie Besuchern einen konfigurierten Weg, um ein menschliches Team zu kontaktieren.
 ---
 
 Ein Help Desk fasst Kontaktkanäle, Verfügbarkeiten, Formularfelder und
@@ -15,9 +15,9 @@ mehreren Assistenten verbinden.
 | Phone | Das Widget zeigt den konfigurierten Telefonkontakt an. |
 | Live chat | Das Widget zeigt den konfigurierten Kontaktpfad für den Live-Chat an. |
 | External link | Das Widget öffnet das konfigurierte Ziel. |
-| API endpoint | Das Widget zeigt das Kanalformular an und sendet es an den konfigurierten Endpoint. |
+| API endpoint | Das Widget zeigt das Kanalformular an und sendet es an den konfigurierten Endpunkt. |
 | Create a ticket | Das Widget zeigt das Kanalformular an und legt einen Salesforce Case oder einen ServiceNow-Datensatz an. Der Besucher sieht die Ticketnummer. |
-| Live Operator | Der Visitor bleibt im Chat und wartet auf eine Person aus Ihrem Team. |
+| Live operator | Der Besucher bleibt im Chat und wartet auf eine Person aus Ihrem Team. |
 
 Konfigurieren Sie einen Kanal erst, nachdem Sie den gesamten Visitor-Pfad
 getestet haben.
@@ -30,11 +30,11 @@ den Kanal hinzufügen.
 
 ### Das Ticketing-Ziel festlegen
 
-1. Verbinden Sie Salesforce oder ServiceNow unter **Knowledge → Applications**.
-   Die Verbindung muss zur Organisation gehören. Eine persönliche Verbindung
+1. Verbinden Sie Salesforce oder ServiceNow unter **Library → Applications**.
+   Die Verbindung muss der Organisation gehören. Eine persönliche Verbindung
    wird nicht angezeigt.
 2. Öffnen Sie den Help Desk.
-3. Wählen Sie in **Ticketing Integration** die Option **Choose a connection**
+3. Wählen Sie in **Ticketing integration** die Option **Choose a connection**
    aus.
 4. Wählen Sie die Verbindung aus.
 5. Geben Sie für ServiceNow den **Table** ein. Der Standardwert ist `incident`.
@@ -49,20 +49,20 @@ Das Kanalformular beginnt mit drei Feldern: Email, Subject und Description.
 
 | Formularfeld | Salesforce Case | ServiceNow-Datensatz |
 | --- | --- | --- |
-| E-Mail | Web-E-Mail (`SuppliedEmail`) | Die Spalte „E-Mail-Adresse des Anfragenden“. Wenn Sie keine Spalte festlegen, wird die E-Mail in die Beschreibung eingefügt. |
+| E-Mail | Web-E-Mail (`SuppliedEmail`) | Die Spalte „Requester Email“. Wenn Sie keine Spalte festlegen, wird die E-Mail in die Beschreibung eingefügt. |
 | Subject | Subject | `short_description` |
 | Description | Description | `description` |
 
 Andere Felder, die der Besucher ausfüllt, werden als `Label: value` Zeilen in
-die Beschreibung übernommen. Wenn das **Conversation Data** des Kanals den
-vollständigen Chatverlauf enthält, folgt das Transkript auf die Beschreibung.
-Ein Salesforce Case erhält den Ursprung `Web`.
+die Beschreibung übernommen. Wenn das **Conversation data** des Kanals den
+vollständigen Chatverlauf enthält, folgt das Transkript auf die Description. Ein
+Salesforce Case erhält den Ursprung `Web`.
 
-Die maximale Länge für den Betreff beträgt 255 Zeichen. Die Beschreibung ist auf
-32.000 Zeichen begrenzt, einschließlich der Formularwerte, der Zusammenfassung
-und des Transkripts. Ciele bittet Sie, eine zu umfangreiche Anfrage zu kürzen,
-bevor ein Ticket erstellt wird. Es kürzt den Text nicht ab. Das externe System
-kann niedrigere Grenzwerte durchsetzen.
+Die maximale Länge für den Betreff beträgt 255 Zeichen. Die Beschreibung darf
+maximal 32.000 Zeichen umfassen, einschließlich der Formularwerte, der
+Zusammenfassung und des Transkripts. Ciele bittet Sie, eine zu umfangreiche
+Anfrage zu kürzen, bevor ein Ticket erstellt wird. Es kürzt den Text nicht ab.
+Das externe System kann niedrigere Grenzwerte durchsetzen.
 
 ### Berechtigungen
 
@@ -76,12 +76,15 @@ kann niedrigere Grenzwerte durchsetzen.
 
 - Der Besucher sieht die Bestätigungsmeldung, die Ticketnummer und einen **View
   ticket**-Link. Das externe System kann eine Anmeldung erfordern.
-- Der Inbox zeigt die Ticketnummer im **Escalation** Panel an, zusammen mit
-  einem Link zum Datensatz. Ein Ticket, das vor der ersten Chat-Nachricht
+- Der Inbox-Bereich zeigt die Ticketnummer im **Escalation**-Panel an, zusammen
+  mit einem Link zum Datensatz. Ein Ticket, das vor der ersten Chat-Nachricht
   eingereicht wird, erstellt dort ebenfalls eine Conversation.
+- Wenn der Besucher das Formular verlässt und später zurückkehrt, ist der Text
+  noch vorhanden. Das Widget behält den Text, bis die Übermittlung erfolgreich
+  ist oder die Seite geschlossen wird.
 - Wenn der Browser dieselbe Übermittlung erneut versucht, legt Ciele keinen
-  zweiten Datensatz an. Eine noch laufende Anfrage bleibt im Formular. Wählen
-  Sie **Submit** erneut aus, um den Status zu prüfen.
+  zweiten Datensatz an. Eine noch laufende Anfrage bleibt im Formular erhalten.
+  Wählen Sie **Submit** erneut aus, um den Status zu prüfen.
 - Wenn Salesforce oder ServiceNow den Datensatz ablehnt oder nicht antwortet,
   zeigt das Widget die anderen Kanäle des Help Desks an. Die Conversation ist
   nicht als eskaliert gekennzeichnet. Wenn eine Antwort verloren geht, kann der
@@ -97,12 +100,12 @@ kann niedrigere Grenzwerte durchsetzen.
 Früher konnte ein Help Desk ServiceNow mit einem Benutzernamen und einem
 Passwort verbinden. Diese Integration legt keine Tickets mehr an. Ein Help Desk,
 der diese Integration noch hat, zeigt eine Warnmeldung an. Verbinden Sie
-ServiceNow unter **Knowledge → Applications** und wählen Sie diese Verbindung
-als Ticketing-Ziel aus.
+ServiceNow unter **Library → Applications** und wählen Sie diese Verbindung als
+Ticketing-Ziel aus.
 
 ## Chat-Zusammenfassung
 
-Die Registerkarte **Conversation Data** eines E-Mail-, API-Endpoint- oder
+Die Registerkarte **Conversation data** eines E-Mail-, API-Endpoint- oder
 „Create a ticket“-Kanals verfügt über die Einstellung **Chat summary**. Wenn
 diese Option aktiviert ist, erstellt Ciele eine kurze Zusammenfassung der
 Conversation, wenn ein Visitor eskaliert. Die Zusammenfassung informiert Ihr
@@ -115,33 +118,32 @@ beantwortet hat.
 - Bei einer Eskalation über einen API-Endpunkt wird die Zusammenfassung im Feld
   `summary` der Payload gesendet.
 - Bei einer Eskalation vom Typ „Create a ticket“ wird die Zusammenfassung an die
-  Ticketbeschreibung angehängt, gefolgt vom Transkript, sofern dies gewünscht
-  ist.
+  Ticketbeschreibung angehängt, gefolgt vom Transkript, sofern gewünscht.
 - Die Inbox-Details der Conversation zeigen die Zusammenfassung an.
 
-Ciele verwendet für die Zusammenfassung die Verbindungen zu den KI-Anbietern der
+Ciele verwendet für die Zusammenfassung die Verbindungen zu KI-Anbietern der
 Organisation und niemals das persönliche Abonnement eines Members. Ciele erfasst
-den Anruf in der AI-Nutzung der Organisation. Wenn der Visitor dieselbe
+den Aufruf in der KI-Nutzung der Organisation. Wenn der Visitor dieselbe
 Eskalation erneut sendet, verwendet Ciele dieselbe Zusammenfassung und ruft das
 Modell nicht erneut auf.
 
 Wenn Ciele die Zusammenfassung nicht erstellen kann, wird die Eskalation
-trotzdem ausgelöst. Die E-Mail enthält die Zeile „Summary unavailable“. In der
-API-Payload ist `summary` auf `null` und `summaryNote` auf „Summary unavailable“
-gesetzt. Eine Eskalation, die erfolgt, bevor der Visitor eine Nachricht sendet,
-enthält keine Zusammenfassung.
+trotzdem ausgelöst. In der E-Mail wird die Zeile „Summary unavailable“
+angezeigt. In der API-Payload ist `summary` auf `null` und `summaryNote` auf
+„Summary unavailable“ gesetzt. Eine Eskalation, die erfolgt, bevor der Visitor
+eine Nachricht sendet, hat keine Zusammenfassung.
 
 ## Live-Operator-Kanal
 
 Ein **Live operator**-Kanal ermöglicht es einem Besucher, nach einer bestimmten
 Person zu fragen, ohne den Chat zu verlassen. Der Kanal hat einen Namen, ein
 optionales Formular, einen Verfügbarkeitsplan und ein Warte-Timeout. Das
-Standard-Warte-Timeout beträgt 5 Minuten.
+Standard-Timeout für das Warten beträgt 5 Minuten.
 
 Wenn ein Besucher den Kanal auswählt:
 
 1. Der Besucher füllt das Formular aus, sofern der Kanal eines hat.
-2. Die Conversation wird in die Liste **Waiting** oben im Inbox aufgenommen. Die
+2. Die Conversation wird in die **Waiting**-Liste oben im Inbox aufgenommen. Die
    längste Wartezeit steht an erster Stelle, und jede Zeile zeigt die Wartezeit
    sowie den Help Desk an.
 3. Das Navigationselement Inbox zeigt an, wie viele Besucher warten.
@@ -153,7 +155,7 @@ Wenn ein Besucher den Kanal auswählt:
    [Inbox](/operations/inbox).
 
 Wenn vor Ablauf des Timeouts niemand die Konversation übernimmt, wird der
-Besucher im Chat-Fenster darüber informiert. Der Assistant antwortet erneut, und
+Besucher im Chat-Fenster darüber informiert. Der Assistent antwortet erneut, und
 das Chat-Fenster zeigt die anderen Kanäle des Help Desks an.
 
 ### Operators und Status
@@ -167,8 +169,8 @@ Jeder Operator legt **Available** oder **Away** über die Status-Schaltfläche i
 der oberen Leiste fest. Ciele behält den Status bei, wenn Sie die Seite neu
 laden. Wenn Sie sich abmelden, ändert sich Ihr Status zu **Away**.
 
-Ciele zeigt dem Visitor den Live-Operator-Kanal nur dann an, wenn mindestens ein
-Operator des Help Desks **Available** ist. Ein Visitor wartet nicht in einer
+Ciele zeigt den Live-Operator-Kanal einem Besucher nur dann an, wenn mindestens
+ein Operator des Help Desks **Available** ist. Ein Visitor wartet nicht in einer
 Warteschlange, die niemand überwacht.
 
 ### Zuweisung
@@ -179,36 +181,36 @@ des Help Desk zu:
 - Der Operator muss **Available** sein und darf seine Kapazität nicht
   überschreiten.
 - Ciele wählt den Operator mit den wenigsten Conversations aus. Eine
-  Conversation, die der Operator führt oder die auf ihn wartet, wird gezählt.
+  Conversation, die der Operator führt oder die auf ihn wartet, zählt.
 - Wenn zwei Operators die gleiche Anzahl haben, wählt Ciele den Operator aus,
   der zuletzt am längsten keine Zuweisung erhalten hat.
 
-Der zugewiesene Operator erhält in der Konsole eine dauerhafte Member
-Notification. Sie verbleibt in **Notifications**, bis sie gelesen, archiviert
-oder gelöscht wird. Die Waiting list zeigt **Assigned to you** für diese
-Conversation an. Der zugewiesene Operator oder jedes andere Mitglied, das
-Visitors beantworten kann, kann die Conversation übernehmen.
+Der zugewiesene Operator erhält eine dauerhafte Member Notification in der
+Konsole. Sie verbleibt in **Notifications**, bis sie gelesen, archiviert oder
+gelöscht wird. Die Waiting list zeigt **Assigned to you** für diese Conversation
+an. Der zugewiesene Operator oder jedes andere Mitglied, das Besucher
+beantworten kann, kann die Konversation übernehmen.
 
 Wenn kein Operator verfügbar ist, verbleibt die Conversation ohne Zuweisung in
 der Waiting list. Ciele weist sie zu, wenn ein Operator eine Conversation
-freigibt oder zu **Available** wechselt.
+freigibt oder den Status auf **Available** ändert.
 
 Ciele protokolliert die Eskalation in der Conversation ebenso wie bei den
 anderen Kanaltypen. Die Inbox-Details zeigen den Kanalnamen und die
 Formularwerte an. Wenn der Help Desk bei einer Eskalation Improvements erstellt,
-tut dieser Kanal dasselbe.
+tut dieser Kanal dies ebenfalls.
 
 ## Auswahl der Eskalation
 
 Ein Assistant kann eine stets verfügbare **Contact support**-Aktion anzeigen.
-Ciele kann anhand der Beschreibung und des Kontexts der Konversation einen
+Ciele kann anhand der Beschreibung und des Konversationskontexts einen
 verbundenen Help Desk empfehlen.
 
 Der Besucher wählt einen verfügbaren Kanal aus. Das Widget zeigt dann das
 konfigurierte Formular oder die konfigurierte Kontaktaktion an.
 
-Ein Besucher kann auch **@** in das Nachrichtenfeld schreiben. Das Chat-Fenster
-zeigt die Help Desks an, die dieser Assistent empfehlen kann. Wenn der Besucher
+Ein Visitor kann auch **@** in das Nachrichtenfeld schreiben. Das Chat-Fenster
+zeigt die Help Desks an, die dieser Assistant empfehlen kann. Wenn der Besucher
 einen auswählt, entfernt das Chat-Fenster das **@** und zeigt diesen Help Desk
 an. Der Text wird nicht an den Assistant gesendet.
 
@@ -221,7 +223,7 @@ Ein Help Desk ohne aktiven Kanal wird in dieser Liste nicht angezeigt.
 3. Geben Sie einen Namen und eine Routing-Beschreibung ein.
 4. Fügen Sie einen unterstützten Kanal hinzu.
 5. Konfigurieren Sie die Verfügbarkeit und die Formularfelder.
-6. Verbinden Sie den Help Desk mit einem Assistant.
+6. Verbinden Sie den Help Desk mit einem Assistenten.
 7. Testen Sie die Eskalation in Preview.
 
 ### Anwesenheit in der Konsole

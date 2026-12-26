@@ -47,7 +47,7 @@ import {
 } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDateTime } from "@/lib/format";
+
 import {
   IMPROVEMENT_PRIORITIES,
   IMPROVEMENT_STATUSES,
@@ -65,6 +65,7 @@ import { ImprovementTasks } from "./improvement-tasks";
 import type { ImprovementTaskRow } from "@/lib/work/improvement-tasks";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { useDates } from "@/components/date-format-provider";
 
 interface MemberOption {
   userId: string;
@@ -170,6 +171,7 @@ export function ImprovementDetail({
    */
   onDeleted?: (improvementId: string) => void;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
@@ -517,11 +519,11 @@ export function ImprovementDetail({
               />
               </>
             ) : (
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
+              <h1 className="text-2xl font-semibold mt-1">{title}</h1>
             )}
             <p className="text-muted-foreground mt-1 text-xs">
               Created by {memberDisplayName(createdByEmail)} on{" "}
-              {formatDateTime(improvement.createdAt)}
+              {dates.dateTime(improvement.createdAt)}
             </p>
           </div>
 
@@ -563,7 +565,7 @@ export function ImprovementDetail({
             aria-label="Answer improvement workflow"
             className="space-y-3 border-b pb-5"
           >
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-sm font-medium">
               <RollInText text={`${workflow.label}: improve the customer answer`} />
             </h2>
             <p className="text-muted-foreground text-sm">{workflow.guidance}</p>
@@ -637,15 +639,16 @@ export function ImprovementDetail({
 
           <section>
             <div className="bg-muted/40 mb-3 flex items-center justify-between rounded-lg px-3 py-2">
-              <h2 className="font-semibold">Answer evidence</h2>
+              <h2 className="text-base font-semibold">Answer evidence</h2>
               {associationTotal > 1 && (
                 <div className="flex items-center gap-2 text-sm">
-                  <Button variant="ghost" size="icon-sm"
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
                     type="button"
                     aria-label="Previous message"
                     disabled={page === 0}
                     onClick={() => setPage((p) => Math.max(0, p - 1))}
-                    className="hover:bg-muted press-control rounded-md p-0.5 transition-colors disabled:opacity-40"
                   >
                     <ChevronLeft className="size-4" />
                   </Button>
@@ -656,13 +659,14 @@ export function ImprovementDetail({
                     <RollingNumber value={page + 1} /> of{" "}
                     <RollingNumber value={associationTotal} />
                   </span>
-                  <Button variant="ghost" size="icon-sm"
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
                     type="button"
                     aria-label="Next message"
                     aria-busy={loadingAssociation || undefined}
                     disabled={page >= associationTotal - 1 || loadingAssociation}
                     onClick={() => void nextAssociation()}
-                    className="hover:bg-muted press-control rounded-md p-0.5 transition-colors disabled:opacity-40"
                   >
                     {loadingAssociation ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -728,7 +732,7 @@ export function ImprovementDetail({
                 </div>
 
                 <div className="bg-card rounded-xl border p-4">
-                  <h3 className="mb-2 font-semibold">Sources</h3>
+                  <h3 className="text-sm font-medium mb-2">Sources</h3>
                   {sources.length === 0 ? (
                     <EmptyState size="sm" title="No sources"  />
                   ) : (
@@ -818,9 +822,10 @@ export function ImprovementDetail({
                         className="bg-muted inline-flex max-w-full min-w-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs"
                       >
                         <span className="truncate">{t}</span>
-                        <Button variant="ghost" size="icon-sm"
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
                           type="button"
-                          className="shrink-0"
                           aria-label={`Remove ${t}`}
                           onClick={() => removeTag(t)}
                         >
@@ -840,6 +845,7 @@ export function ImprovementDetail({
                       placeholder={tags.length >= 5 ? "Max reached" : "Search…"}
                       aria-label="Add a tag"
                       autoComplete="off"
+                      data-text-completion="off"
                       disabled={tags.length >= 5}
                       className="min-w-20 flex-1 bg-transparent text-sm outline-none"
                     />
@@ -1029,7 +1035,7 @@ export function ImprovementDetail({
 
           {current && (
             <section className="space-y-4">
-              <h2 className="font-semibold">Details</h2>
+              <h2 className="text-base font-semibold">Details</h2>
               <DetailGroup title="User">
                 <DetailRow
                   label="Name"
@@ -1051,7 +1057,7 @@ export function ImprovementDetail({
                 />
                 <DetailRow
                   label="When"
-                  value={formatDateTime(current.conversation.createdAt)}
+                  value={dates.dateTime(current.conversation.createdAt)}
                 />
                 <DetailRow
                   label="Messages"
@@ -1138,7 +1144,7 @@ function DetailGroup({
 }) {
   return (
     <Card size="sm" className="gap-0 p-4">
-      <h3 className="mb-1 font-semibold">{title}</h3>
+      <h3 className="text-sm font-medium mb-1">{title}</h3>
       {children}
     </Card>
   );
@@ -1216,7 +1222,7 @@ function SuggestedFix({
   if (!proposal) {
     return (
       <section>
-        <h2 className="mb-2 font-semibold">Suggested fix</h2>
+        <h2 className="text-base font-semibold mb-2">Suggested fix</h2>
         <p className="text-muted-foreground text-sm">
           No suggested fix yet. A draft is generated automatically when an
           answer is flagged.
@@ -1257,7 +1263,7 @@ function SuggestedFix({
   return (
     <section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="font-semibold">Suggested fix</h2>
+        <h2 className="text-base font-semibold">Suggested fix</h2>
         {status === "accepted" && (
           <StatusPill status="online" primaryText={<RollInText text="Accepted" />} />
         )}

@@ -23,10 +23,13 @@ monitored; blur, removal and unmount restore its native caret.
 
 ## Tab completion
 
-Tab accepts the visible placeholder in an empty editable text field, or a
-remaining suggestion that matches the typed prefix when the caret is at its end.
-The remaining suffix appears beside typed text. An explicit `data-text-suggestion`
-value takes precedence; otherwise datalist values precede the placeholder.
+Tab accepts a remaining suggestion that matches the typed prefix when the caret
+is at its end. The remaining suffix appears beside typed text. A placeholder is
+a suggestion only after the person types its first characters: Tab in an empty
+field moves focus and never turns the hint into a value. An explicit
+`data-text-suggestion` value takes precedence; otherwise datalist values precede
+the placeholder, and both can complete an empty field. `completionCandidates` in
+`apps/web/src/lib/text-completion.ts` holds the rule.
 The browser retains native insertion and undo. Completion updates controlled
 React fields through the real input event and never submits or saves a form.
 
@@ -41,8 +44,8 @@ announces an available suggestion.
 ## Verification
 
 `node apps/web/scripts/check-text-fields.mjs` checks actual controlled Flow and
-composer fields, native undo, raw inputs, prefix completion, normal Tab and
-Shift+Tab, selection, IME, existing handlers, password masking and opt-outs,
+composer fields, native undo, raw inputs, prefix completion, an empty field that
+keeps its placeholder as a hint, normal Tab and Shift+Tab, selection, IME, existing handlers, password masking and opt-outs,
 maximum length, datalists, email validity, multiline scrolling, native dialogs,
 live reduced motion and mobile bounds. It edits only an unsaved draft and
 adds temporary local fixtures; it never saves a form or sends a chat request.

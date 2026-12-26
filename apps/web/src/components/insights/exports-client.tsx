@@ -5,17 +5,21 @@ import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ExportSchedule, ExportJobKind, ExportJobStatus, InsightsFilter } from "@agent-hub/core";
-import { Download, FileText, RotateCw } from "lucide-react";
+import { IconFile } from "@pixilui/icons/react/file";
+import { Download, RotateCw } from "lucide-react";
 import { Loader2, TriangleAlert } from "lucide-react";
 import { retryExportJobAction } from "@/app/(admin)/insights/exports/actions";
 import { ScheduledExportsPanel } from "./scheduled-exports-panel";
 import { CreateExportDialog } from "@/components/insights/create-export-dialog";
 
 import { Button } from "@agent-hub/ui";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount } from "@/lib/format";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
+import { useDates } from "@/components/date-format-provider";
 
 export interface ExportRow {
   id: string;
@@ -50,6 +54,13 @@ const STATUS: Record<
   error: { label: "Failed", variant: "destructive" },
 };
 
+const ICON_STATE: Record<ExportJobStatus, IconState> = {
+  queued: "waiting",
+  running: "working",
+  done: "done",
+  error: "failed",
+};
+
 function StatusBadge({ status }: { status: ExportJobStatus }) {
   const { label } = STATUS[status];
   return (
@@ -65,19 +76,22 @@ const inProgress = (row: ExportRow) => row.status === "queued" || row.status ===
 
 export function ExportsClient({
   rows,
-  assistants,
-  defaultFilter,
-  schedules,
-  members,
-  canManageSchedules,
+  insights,
+  refusal,
 }: {
-  schedules: { available: boolean; items: ExportSchedule[] };
-  members: Array<{ userId: string; email: string }>;
-  canManageSchedules: boolean;
   rows: ExportRow[];
-  assistants: Array<{ id: string; title: string }>;
-  defaultFilter: InsightsFilter;
+  /** What the Create export dialog and the schedules need; null when the Member may not have Insights exports. */
+  insights: {
+    schedules: { available: boolean; items: ExportSchedule[] };
+    members: Array<{ userId: string; email: string }>;
+    canManageSchedules: boolean;
+    assistants: Array<{ id: string; title: string }>;
+    defaultFilter: InsightsFilter;
+  } | null;
+  /** Why the Insights exports are missing, for a Member limited to some Assistants. */
+  refusal: string | null;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
   const [retryingId, setRetryingId] = useState<string | null>(null);
@@ -97,17 +111,19 @@ export function ExportsClient({
       try {
         await retryExportJobAction(id);
         toast.success("Export queued again.");
-      } catch {
-        toast.error("Couldn't retry the export. Reload the page and try again.");
+      } catch (error) {
+        toast.error(actionErrorMessage(error, "Couldn't retry the export. Reload the page and try again."));
       }
     });
   }
 
   return (
     <div className="flex h-full flex-col">
-      <SlotPortal id={TOP_BAR_SLOT}>
-        <CreateExportDialog assistants={assistants} defaultFilter={defaultFilter} />
-      </SlotPortal>
+      {insights && (
+        <SlotPortal id={TOP_BAR_SLOT}>
+          <CreateExportDialog assistants={insights.assistants} defaultFilter={insights.defaultFilter} />
+        </SlotPortal>
+      )}
 
       <p role="status" aria-live="polite" className="sr-only">
         {active > 0
@@ -118,8 +134,15 @@ export function ExportsClient({
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-        <ScheduledExportsPanel items={schedules.items} available={schedules.available} members={members} assistants={assistants} defaultFilter={defaultFilter} canManage={canManageSchedules} />
-        {rows.length === 0 ? (
+        {insights && <ScheduledExportsPanel items={insights.schedules.items} available={insights.schedules.available} members={insights.members} assistants={insights.assistants} defaultFilter={insights.defaultFilter} canManage={insights.canManageSchedules} />}
+        {refusal && (
+          <EmptyState
+            className="mb-6 rounded-xl border border-dashed"
+            title="Insights exports are not available to you"
+            description={refusal}
+          />
+        )}
+        {rows.length === 0 ? !refusal && (
           <EmptyState
             className="rounded-xl border border-dashed"
             title="No exports yet"
@@ -130,7 +153,7 @@ export function ExportsClient({
             {rows.map((row, index) => (
               <RollRow key={row.id} index={index}>
               <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <FileText className="text-muted-foreground size-5 shrink-0" aria-hidden />
+                <StateIcon icon={IconFile} state={ICON_STATE[row.status]} size={20} className="text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     <RollInText text={row.name ?? KIND_LABELS[row.kind]} />
@@ -139,7 +162,7 @@ export function ExportsClient({
                     <RollInText text={`${KIND_LABELS[row.kind]} · ${row.format.toUpperCase()}`} />
                   </p>
                   <p className="text-muted-foreground truncate text-xs">
-                    <RollInText text={`Requested ${formatDateTime(row.createdAt)} UTC`} />
+                    <RollInText text={`Requested ${dates.dateTime(row.createdAt)} UTC`} />
                   </p>
                   {row.status === "error" && row.error && (
                     <p className="text-destructive mt-0.5 text-xs break-words">

@@ -207,7 +207,7 @@ marker like any other reply; nothing is persisted on the Visitor's behalf, becau
 Buttons ride the same reply part the Button action emits (link out or send-text-into-chat only, a
 help-desk or FAQ button answers a question nobody asked). Turning replies off closes the composer and
 says so, and only the newest reply decides that, so an announcement cannot lock a chat the Visitor was
-later invited back into. Delivery state lives in the Conversation's session state; nothing is recorded
+later invited back into. It never closes a Conversation the Visitor has written in. Delivery state lives in the Conversation's session state; nothing is recorded
 for a flow that produced no output, so it can still be delivered later.
 
 **How it counts.** A Notification is *not* an AI answer, and a Conversation containing nothing but

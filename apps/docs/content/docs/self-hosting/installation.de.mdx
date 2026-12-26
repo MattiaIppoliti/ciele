@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Starten Sie die aktuelle Single-Host-Bereitstellung mit Docker Compose.
+description: Starten Sie die aktuelle Single-Host-Docker-Compose-Bereitstellung.
 ---
 
 <Callout title="No terminal? Use the desktop app">
@@ -12,7 +12,7 @@ Desktop. This page is the server path.
 ## Voraussetzungen
 
 - Installieren Sie Git.
-- Installieren Sie Docker zusammen mit Docker Compose.
+- Installieren Sie Docker mit Docker Compose.
 - Reservieren Sie ausreichend Speicherplatz für Images, Postgres und
   hochgeladene Dateien.
 - Reservieren Sie mehr Arbeitsspeicher, wenn Sie die optionalen Worker
@@ -20,9 +20,9 @@ Desktop. This page is the server path.
 
 ## Ein einziger Befehl
 
-Das Installationsprogramm führt jeden Schritt im nächsten Abschnitt aus: Es
-überprüft die Voraussetzungen, holt den Quellcode in `./ciele` und führt
-`bootstrap.sh` aus.
+Das Installationsprogramm führt alle Schritte im nächsten Abschnitt aus: Es
+überprüft die Voraussetzungen, lädt den Quellcode in `./ciele` herunter und
+führt `bootstrap.sh` aus.
 
 ```bash
 curl -fsSL https://ciele.app/install.sh | sh
@@ -43,9 +43,8 @@ Auf einem Mac ohne Docker hält der Installer bei einem Fehler nicht an. Es
 öffnet [Ciele Desktop](/self-hosting/desktop) und lädt zunächst die
 Release-Version herunter, wenn die App nicht vorhanden ist. Die dortige geführte
 Einrichtung verknüpft Docker Desktop und startet denselben Stack, der auf dieser
-Seite beschrieben wird. Unter Linux verweigert das Installationsprogramm die
-Ausführung, da es keine Desktop-App gibt, an die die Aufgabe übergeben werden
-kann.
+Seite beschrieben wird. Unter Linux verweigert der Installer die Ausführung, da
+es keine Desktop-App gibt, an die die Aufgabe übergeben werden kann.
 
 ## Den Stack bootstrappen
 
@@ -61,13 +60,16 @@ Das Skript generiert die erforderlichen Secrets in `deploy/.env`. Anschließend
 werden die Standardprofile erstellt und gestartet.
 
 Öffnen Sie [http://localhost:3000](http://localhost:3000), nachdem die Services
-den Status „healthy“ erreicht haben. Das erste Konto wird zum Organization
-Owner.
+den Status „healthy“ erreicht haben. Wählen Sie **Create account** auf der
+Anmeldeseite aus. Das erste Konto erstellt die Organization und wird deren
+Owner. Verwenden Sie die E-Mail-Adresse Ihres Unternehmens oder Ihrer
+Institution. [Configuration](/self-hosting/configuration) erläutert, wie Sie
+eine persönliche Adresse akzeptieren können.
 
 Verwenden Sie `./deploy/bootstrap.sh --seed`, um bereinigte Demo-Inhalte
 hinzuzufügen.
 
-## Veröffentlichte Images ausführen, statt sie zu bauen
+## Veröffentlichte Images ausführen, anstatt zu bauen
 
 Das Builden von `app`, `migrate` und `cron` aus dem Checkout nimmt erheblich
 Zeit in Anspruch und erfordert das vollständige Repository. Jedes Release
@@ -118,9 +120,9 @@ Das Gateway aktualisiert Serviceadressen über Docker DNS. Nachdem ein Service
 neu erstellt wurde, können Anfragen kurzzeitig fehlschlagen, während seine neue
 Adresse aufgelöst wird. Das Gateway erholt sich ohne Neustart. Die
 PostgreSQL-Bereitschaft nutzt TCP, sodass Services warten, bis die
-Datenbankinitialisierung bei einer Neuinstallation abgeschlossen ist. Der
-Migration Runner wartet ebenfalls darauf, dass die Authentication und der
-Storage ihre eigenen Migrationen abschließen, bevor er das Ciele-Schema
+Datenbankinitialisierung auf einer frischen Installation abgeschlossen ist. Der
+Migration Runner wartet außerdem darauf, dass die Authentifizierung und der
+Speicher ihre eigenen Migrationen abschließen, bevor er das Ciele-Schema
 anwendet.
 
 ```bash
@@ -144,12 +146,12 @@ Die Anwendung überprüft dies beim Start. Es liest `PUBLIC_URL`,
 `CIELE_PUBLIC_ORIGIN` und `NEXT_PUBLIC_APP_URL`. Wenn eine dieser Variablen mit
 `http://` beginnt und nicht auf den lokalen Rechner verweist, startet die
 Anwendung nicht. Das Container-Log nennt die Variable. Der Standardwert
-`PUBLIC_URL=http://localhost:3000` besteht die Prüfung. Um absichtlich über
-unverschlüsseltes HTTP zu arbeiten, beispielsweise in einem privaten Netzwerk,
-setzen Sie `CIELE_ALLOW_INSECURE_HTTP=1` in `deploy/.env`.
+`PUBLIC_URL=http://localhost:3000` besteht die Prüfung. Um die Anwendung bewusst
+über unverschlüsseltes HTTP auszuführen, beispielsweise in einem privaten
+Netzwerk, setzen Sie `CIELE_ALLOW_INSECURE_HTTP=1` in `deploy/.env`.
 
 Sobald ein öffentlicher Ursprung vorhanden ist, setzen Sie `CIELE_PUBLIC_ORIGIN`
 in `deploy/.env` auf diese HTTPS-URL. Links, die in eine E-Mail eingefügt
-werden, wie etwa die Newsletter-Bestätigung, werden aus diesem Wert generiert.
+werden, wie z. B. die Newsletter-Bestätigung, werden aus diesem Wert generiert.
 Ohne diesen Wert verweigert die Anwendung das Versenden dieser E-Mails. Es wird
 kein Link aus dem `Host`-Header der Anfrage erstellt.

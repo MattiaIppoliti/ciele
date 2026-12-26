@@ -8,9 +8,13 @@ riferimento alla variabile corrente.
 
 ## Origini pubbliche
 
-Imposta `PUBLIC_URL` sull'origine pubblica dell'applicazione. Imposta
+Imposta `PUBLIC_URL` sull'origine dell'applicazione pubblica. Imposta
 `SUPABASE_PUBLIC_URL` sull'origine del gateway del database accessibile dal
 browser.
+
+Utilizza un indirizzo `https` per `SUPABASE_PUBLIC_URL` se usi
+[Branding](/organization/branding). Ciele omette il logo da un'email quando il
+suo indirizzo non è `https`.
 
 Ricompila l'applicazione dopo aver modificato `SUPABASE_PUBLIC_URL`. Il browser
 bundle contiene questo valore in fase di compilazione.
@@ -21,7 +25,7 @@ docker compose -f deploy/docker-compose.yml up -d --build app
 
 ## Segreti generati
 
-Lo stack richiede Postgres, JSON Web Token, service Role, la crittografia
+Lo stack richiede Postgres, JSON Web Token, service Role, la crittittazione
 dell'applicazione e i segreti cron. Lascia che lo script di bootstrap li generi.
 
 Non modificare `JWT_SECRET`, `ANON_KEY` o `SERVICE_ROLE_KEY` in modo
@@ -29,20 +33,70 @@ indipendente. Formano un'unica configurazione di firma.
 
 ## Account e e-mail
 
-Il primo account diventa il proprietario dell'organizzazione. Imposta
-`DISABLE_SIGNUP=true` dopo che gli account richiesti esistono.
+Un'installazione self-hosted consente a una persona di creare un account su
+`/signup`. La pagina di accesso mostra **Create account**. Il primo account crea
+l'Organization e ne diventa l'Owner.
+
+Lo stack imposta `CIELE_SELF_HOSTED=1` sull'applicazione. Questo valore abilita
+la creazione di un account. Non impostarlo su un'installazione che deve rimanere
+chiusa. Senza questo valore, `/signup` non mostra alcun modulo.
+
+Imposta `DISABLE_SIGNUP=true` dopo che gli account richiesti esistono. Il link
+**Create account** e il modulo scompaiono. Una persona che ha ricevuto un invito
+all'indirizzo indicato può comunque creare un account dalla pagina dell'invito.
 
 Senza la configurazione SMTP, `MAILER_AUTOCONFIRM=true` conferma automaticamente
-i nuovi account.
+i nuovi account. L'applicazione e il servizio di autenticazione leggono lo
+stesso valore.
+
+<Callout type="warn">
+With `MAILER_AUTOCONFIRM=true`, Ciele does not check who owns an address. A person who has an invitation link can create the account for the invited address and choose its password. Send each link only to its person.
+</Callout>
+
+Dopo aver impostato i valori `SMTP_*` e aver ricevuto un messaggio di prova,
+imposta `MAILER_AUTOCONFIRM=false`. Ciele invia quindi un messaggio
+all'indirizzo invitato, e la persona sceglie la password dopo aver aperto il
+messaggio.
+
+### Email da Flows e dagli help desk
 
 Le azioni di posta elettronica in runtime utilizzano `RESEND_API_KEY` e
 `EMAIL_FROM`. Segnalano un risultato non configurato quando uno dei due valori è
 assente.
 
+### Ripristino della password
+
+Il recupero della password invia un'email. Funziona solo dopo che hai impostato
+i valori `SMTP_*`. Senza di essi, la pagina **Forgot password?** accetta una
+richiesta e non arriva alcun messaggio.
+
+Il link nel messaggio apre `/auth/confirm` all'indirizzo indicato in
+`PUBLIC_URL`. Assicurati che `PUBLIC_URL` sia l'indirizzo che le persone
+utilizzano nel browser.
+
+### Indirizzi email personali
+
+Il database rifiuta un nuovo account il cui indirizzo appartiene a un provider
+di posta elettronica personale, ad esempio `gmail.com` o `outlook.com`. Accetta
+un indirizzo di questo tipo in due casi:
+
+- L'indirizzo ha un invito non ancora scaduto, proveniente da qualsiasi
+  Organization presente nell'installazione.
+- L'indirizzo è nell'elenco delle eccezioni.
+
+Per aggiungere un indirizzo all'elenco delle eccezioni, esegui questa istruzione
+sul database. Scrivi l'indirizzo in lettere minuscole.
+
+```sql
+insert into private.signup_email_exceptions (email) values ('person@gmail.com');
+```
+
+Per accettare tutti gli indirizzi, aggiungi `*` al posto di un indirizzo.
+
 ## Endpoint dei modelli
 
 Configura le chiavi dei provider Anthropic, OpenAI o Google. Puoi anche
-configurare un endpoint di chat e di embedding compatibile con OpenAI. Imposta
+configurare un endpoint di chat ed embedding compatibile con OpenAI. Imposta
 `OPENAI_COMPATIBLE_CONTEXT_WINDOW` sulla dimensione del contesto configurata per
 il server di chat, pari ad almeno 8192 token. Ciele verifica l'intera richiesta
 prima di chiamare il modello. Se il contenuto richiesto supera questa finestra,
@@ -53,15 +107,15 @@ disponibile alcun modello di embedding.
 
 ## Capacità della chat
 
-Ogni turno di chat che richiama un modello occupa uno slot prima della sua prima
-chiamata al modello. Gli slot si trovano nel database, quindi tutte le istanze
+Ogni turno di chat che richiama un modello occupa uno slot prima del suo primo
+richiamo al modello. Gli slot si trovano nel database, quindi tutte le istanze
 dell'applicazione condividono un unico contatore.
 
-| Variabile | Valore predefinito | Effetto |
+| Variable | Default | Effect |
 |---|---|---|
 | `CHAT_MAX_CONCURRENT_TURNS_PER_ORG` | `50` | Numero massimo di turni che possono essere eseguiti contemporaneamente per una singola Organization. |
-| `CHAT_MAX_CONCURRENT_TURNS_PER_PLATFORM_PROVIDER` | `200` | Il numero massimo di turni che possono essere eseguiti contemporaneamente su una singola chiave del provider della piattaforma. |
-| `CHAT_TURN_QUEUE_WAIT_MS` | `15000` | Per quanto tempo un turno attende uno slot libero, espresso in millisecondi. Il valore massimo è `60000`. |
+| `CHAT_MAX_CONCURRENT_TURNS_PER_PLATFORM_PROVIDER` | `200` | Numero massimo di turni che possono essere eseguiti contemporaneamente su una singola chiave del provider della piattaforma. |
+| `CHAT_TURN_QUEUE_WAIT_MS` | `15000` | Per quanto tempo un turno attende uno slot libero, in millisecondi. Il valore massimo è `60000`. |
 
 Imposta un limite a `0` o `off` per rimuoverlo. Lascia la variabile vuota per
 utilizzare il valore predefinito.
@@ -70,27 +124,54 @@ Un turno che non ottiene alcuno slot durante il tempo di attesa non viene
 eseguito. Il widget comunica al Visitor di riprovare tra pochi secondi.
 
 Quando un provider rifiuta una richiesta a causa del suo limite di frequenza,
-l'applicazione tenta nuovamente la richiesta dopo un intervallo casuale. Il
-widget mostra lo stesso messaggio se tutti i tentativi falliscono.
+l'applicazione tenta nuovamente la richiesta dopo un ritardo casuale. Il widget
+mostra lo stesso messaggio se tutti i tentativi falliscono.
 
 Il widget limita inoltre ogni Visitor a 12 messaggi al minuto. Un singolo
 indirizzo di rete può inviare 300 messaggi al minuto a un unico Assistente.
 Molti Visitatori possono condividere un unico indirizzo, ad esempio su una rete
 aziendale.
 
+Un messaggio può contenere al massimo 20.000 caratteri. Ogni Visitor può inviare
+10 richieste di assistenza in 10 minuti, e un singolo indirizzo di rete può
+inviarne 100 a un Assistant. Ogni Visitor può allegare 15 file in 10 minuti, e
+un singolo indirizzo di rete può allegarne 200 a un unico Assistant.
+
+Gli endpoint del widget limitano anche la dimensione di ogni richiesta. Questi
+limiti sono fissi. In condizioni di utilizzo normale, il widget non raggiunge
+tali limiti. Una richiesta di dimensioni superiori riceve lo stato HTTP `413` e
+l'applicazione non la elabora.
+
+| Request | Dimensione massima |
+|---|---|
+| Chat message | 512 KB |
+| Proactive trigger | 16 KB |
+| Support request | 256 KB |
+| Feedback | 32 KB |
+| Attached file | 8 MB |
+| Voice recording | 4 MB |
+
+Un modulo di richiesta di assistenza può contenere al massimo 50 campi. Un
+singolo campo può contenere al massimo 20.000 caratteri, e tutti i campi insieme
+possono contenere al massimo 50.000 caratteri.
+
+Se utilizzi un reverse proxy, puoi impostare il limite di dimensione delle
+richieste per `/api/widget/` a 9 MB. Quindi il proxy rifiuta una richiesta di
+dimensioni maggiori prima che raggiunga l'applicazione.
+
 L'applicazione legge l'indirizzo di rete dall'header `X-Forwarded-For`. Per
-impostazione predefinita, utilizza il primo indirizzo nell'header. Questo
-comportamento è corretto in assenza di proxy e con l'overlay TLS incluso, poiché
+impostazione predefinita, utilizza il primo indirizzo nell'intestazione. Questo
+comportamento è corretto in assenza di proxy e con l'overlay TLS incluso, perché
 Caddy rimuove il valore inviato dal client.
 
 Alcuni proxy aggiungono il proprio caller alla fine dell'header e mantengono il
 valore proveniente dal client. Esempi sono nginx con
 `$proxy_add_x_forwarded_for` e la maggior parte dei load balancer cloud. Quando
 ti trovi dietro proxy di questo tipo, imposta `CIELE_TRUSTED_PROXY_HOPS` sul
-numero di questi proxy. Quindi l'applicazione utilizza l'indirizzo aggiunto dal
-proxy più esterno e un client non può modificarlo.
+numero di questi proxy. A quel punto l'applicazione utilizza l'indirizzo
+aggiunto dal proxy più esterno e un client non può modificarlo.
 
-Quando attivi un abbonamento personale, questo non occupa uno slot.
+Le attivazioni di un abbonamento personale non occupano uno slot.
 
 ## Endpoint MCP ospitato
 
@@ -103,7 +184,7 @@ quando il servizio Rust vi risponde.
 
 Il servizio Rust opzionale esegue alcune operazioni al posto dell'applicazione.
 Risponde inoltre direttamente ad alcuni endpoint `/api/v1`. Per impostazione
-predefinita è disattivato. Lo stack legge il suo file Compose,
+predefinita, è disattivato. Lo stack legge il suo file Compose,
 `deploy/docker-compose.rust.yml`, solo quando `COMPOSE_FILE` lo elenca.
 
 Esegui lo script di bootstrap con l'opzione `--rust`:
@@ -114,7 +195,7 @@ Esegui lo script di bootstrap con l'opzione `--rust`:
 
 Lo script aggiunge il file a `COMPOSE_FILE` in `deploy/.env` e genera il segreto
 condiviso. Il servizio viene compilato dal codice sorgente, anche in modalità
-immagine.
+image.
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -123,7 +204,7 @@ immagine.
 | `CIELE_RUST_DATABASE_URL` | The bundled Postgres | La connessione al database per il servizio. Impostalo quando utilizzi un database esterno. |
 | `CIELE_RUST_LOG` | `info` | Il livello di log del servizio. |
 | `CIELE_RUST_MCP` | `1` | Imposta `0` per mantenere l'endpoint MCP ospitato nell'applicazione. |
-| `CIELE_RUST_WIDGET_ROUTES` | Empty | Gli endpoint dei widget a cui il servizio risponde, separati da virgole. Un valore vuoto non invia alcun endpoint widget al servizio. |
+| `CIELE_RUST_WIDGET_ROUTES` | Empty | Gli endpoint dei widget a cui il servizio risponde, separati da virgole. Un valore vuoto non invia alcun endpoint del widget al servizio. |
 
 Il servizio risponde a questi endpoint quando la loro operazione è in
 `CIELE_RUST_OPERATIONS`:
@@ -133,12 +214,12 @@ Il servizio risponde a questi endpoint quando la loro operazione è in
 - `GET /api/v1/task-labels` e `POST /api/v1/task-labels`
 - `PATCH /api/v1/task-labels/{id}` e `DELETE /api/v1/task-labels/{id}`
 
-Il servizio verifica autonomamente la chiave API. Le risposte sono identiche
-alle risposte dell'applicazione. Tutti gli altri endpoint vengono indirizzati
+Il servizio verifica autonomamente l'API key. Le risposte sono identiche alle
+risposte dell'applicazione. Tutti gli altri endpoint vengono indirizzati
 all'applicazione.
 
 Il servizio risponde anche all'endpoint MCP ospitato, `/api/mcp`, con gli stessi
-strumenti. Nel servizio è in esecuzione uno strumento per uno degli endpoint
+strumenti. Nel servizio viene eseguito uno strumento per uno degli endpoint
 sopra indicati. Altri strumenti chiamano l'applicazione con la chiave API del
 chiamante.
 
@@ -165,8 +246,8 @@ CIELE_RUST_WIDGET_ROUTES=config,session
 
 Il servizio può rispondere a questi endpoint dei widget: `config`, `session`,
 `feedback`, `conversation-feedback`, `conversations`, `help-desks`, `memories` e
-`sources`. L'endpoint `sources` corrisponde al download di un file Source. Tutti
-gli altri endpoint dei widget vengono indirizzati all'applicazione.
+`sources`. L'endpoint `sources` corrisponde al download di un file sorgente.
+Tutti gli altri endpoint dei widget sono indirizzati all'applicazione.
 
 Lo stack fornisce al servizio la chiave di crittografia, le chiavi del modello e
 lo spazio di archiviazione dei file dell'applicazione. Per questo motivo, un

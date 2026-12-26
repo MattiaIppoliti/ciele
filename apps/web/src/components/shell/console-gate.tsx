@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { GLOBAL_NAV, mayOpenPath, navVisibleTo, type NavAccess } from "@/components/shell/nav";
+import { firstPageItem, mayOpenPath, type NavAccess } from "@/components/shell/nav";
 
 /**
  * The permission page a Member sees on a direct URL to a page their Role does
@@ -19,7 +19,7 @@ export function ConsoleGate({ access, children }: { access: Promise<NavAccess>; 
   if (mayOpenPath(resolved, pathname)) return children;
   const supportAgent = resolved.role === "support_agent";
   // Somewhere they can go: the first entry their sidebar draws.
-  const home = GLOBAL_NAV.find((item) => !item.adminOnly && navVisibleTo(resolved, item)) ?? null;
+  const home = firstPageItem(resolved);
   return (
     <EmptyState
       className="h-full justify-center"
@@ -31,11 +31,9 @@ export function ConsoleGate({ access, children }: { access: Promise<NavAccess>; 
           : "Your Role does not include this page. Ask an Admin if you need access."
       }
       action={
-        home ? (
-          <Link href={home.href} className="press-text text-primary text-sm font-medium underline-offset-4 hover:underline">
-            Go to {home.label}
-          </Link>
-        ) : null
+        <Link href={home.href} className="press-text text-primary text-sm font-medium underline-offset-4 hover:underline">
+          Go to {home.label}
+        </Link>
       }
     />
   );

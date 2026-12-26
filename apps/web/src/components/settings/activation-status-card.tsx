@@ -74,21 +74,21 @@ export function ActivationStatusCard({
           <div className="flex flex-wrap items-center gap-3">
             {selfServe ? (
               <>
-                <Button render={<a href={`#${plansAnchor}`} />}>
+                <Button nativeButton={false} render={<a href={`#${plansAnchor}`} />}>
                   Choose a plan
                 </Button>
-                <Button variant="outline" render={<Link href="/contact/sales" />}>
+                <Button variant="outline" nativeButton={false} render={<Link href="/contact/sales" />}>
                   Or talk to us
                 </Button>
               </>
             ) : (
               <>
-                <Button render={<Link href="/contact/sales" />}>
+                <Button nativeButton={false} render={<Link href="/contact/sales" />}>
                   Talk to us
                 </Button>
                 <Button
                   variant="outline"
-                  render={<a href="https://ciele.app/docs/self-hosting" />}
+                  nativeButton={false} render={<a href="https://ciele.app/docs/self-hosting" />}
                 >
                   Or self-host it free
                 </Button>
@@ -172,13 +172,13 @@ export function ActivationStatusCard({
               and the customer have agreed a plan. Paying retires the comped
               grant through the billing webhook, nothing to do here. */}
           {subscription.checkoutUrl && (
-            <Button render={<a href={subscription.checkoutUrl} />}>
+            <Button nativeButton={false} render={<a href={subscription.checkoutUrl} />}>
               Complete your subscription
             </Button>
           )}
           <Button
             variant={subscription.checkoutUrl ? "outline" : comped ? "default" : "outline"}
-            render={<Link href="/contact/sales" />}
+            nativeButton={false} render={<Link href="/contact/sales" />}
           >
             {comped ? "Talk about a plan" : "Contact us"}
           </Button>

@@ -93,6 +93,14 @@ services:
       # Local-first default: no SMTP, so a self-hoster can sign up without
       # wiring mail. Set SMTP_* and flip this to require confirmation.
       GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
+      # Where a link in an account email points. API_EXTERNAL_URL above is the
+      # app's origin, and the app answers these links itself at /auth/confirm
+      # (confirmation after sign-up, password recovery). GoTrue's default
+      # path, /verify, is a page the app does not serve.
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/confirm
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/confirm
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/confirm
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/confirm
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_SMTP_HOST: ${SMTP_HOST:-}
       # GoTrue parses this into an int before checking whether SMTP is even
@@ -278,6 +286,37 @@ services:
       MICROSOFT_APPLICATION_CLIENT_SECRET: ${MICROSOFT_APPLICATION_CLIENT_SECRET:-}
       GOOGLE_APPLICATION_CLIENT_ID: ${GOOGLE_APPLICATION_CLIENT_ID:-}
       GOOGLE_APPLICATION_CLIENT_SECRET: ${GOOGLE_APPLICATION_CLIENT_SECRET:-}
+      # Says this is a self-hosted install. Account creation at /signup is
+      # open where this is 1 and nowhere else, so the hosted product, which
+      # never sets it, stays closed (apps/web/src/lib/auth/registration.ts).
+      CIELE_SELF_HOSTED: "1"
+      # The switch the auth service reads above. The app reads it too, so the
+      # sign-up form goes away when the operator closes sign-up.
+      DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
+      # Also the auth service's switch. Where it is false the invitation page
+      # waits for a mailed link before anyone chooses a password; the app must
+      # know, or it would confirm an invited address nobody has proven.
+      MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
+      CONFLUENCE_APPLICATION_CLIENT_ID: ${CONFLUENCE_APPLICATION_CLIENT_ID:-}
+      CONFLUENCE_APPLICATION_CLIENT_SECRET: ${CONFLUENCE_APPLICATION_CLIENT_SECRET:-}
+      JIRA_APPLICATION_CLIENT_ID: ${JIRA_APPLICATION_CLIENT_ID:-}
+      JIRA_APPLICATION_CLIENT_SECRET: ${JIRA_APPLICATION_CLIENT_SECRET:-}
+      NOTION_APPLICATION_CLIENT_ID: ${NOTION_APPLICATION_CLIENT_ID:-}
+      NOTION_APPLICATION_CLIENT_SECRET: ${NOTION_APPLICATION_CLIENT_SECRET:-}
+      BOX_APPLICATION_CLIENT_ID: ${BOX_APPLICATION_CLIENT_ID:-}
+      BOX_APPLICATION_CLIENT_SECRET: ${BOX_APPLICATION_CLIENT_SECRET:-}
+      DROPBOX_APPLICATION_CLIENT_ID: ${DROPBOX_APPLICATION_CLIENT_ID:-}
+      DROPBOX_APPLICATION_CLIENT_SECRET: ${DROPBOX_APPLICATION_CLIENT_SECRET:-}
+      HUBSPOT_APPLICATION_CLIENT_ID: ${HUBSPOT_APPLICATION_CLIENT_ID:-}
+      HUBSPOT_APPLICATION_CLIENT_SECRET: ${HUBSPOT_APPLICATION_CLIENT_SECRET:-}
+      INTERCOM_APPLICATION_CLIENT_ID: ${INTERCOM_APPLICATION_CLIENT_ID:-}
+      INTERCOM_APPLICATION_CLIENT_SECRET: ${INTERCOM_APPLICATION_CLIENT_SECRET:-}
+      ZOHO_APPLICATION_CLIENT_ID: ${ZOHO_APPLICATION_CLIENT_ID:-}
+      ZOHO_APPLICATION_CLIENT_SECRET: ${ZOHO_APPLICATION_CLIENT_SECRET:-}
+      GITHUB_APPLICATION_CLIENT_ID: ${GITHUB_APPLICATION_CLIENT_ID:-}
+      GITHUB_APPLICATION_CLIENT_SECRET: ${GITHUB_APPLICATION_CLIENT_SECRET:-}
+      GITLAB_APPLICATION_CLIENT_ID: ${GITLAB_APPLICATION_CLIENT_ID:-}
+      GITLAB_APPLICATION_CLIENT_SECRET: ${GITLAB_APPLICATION_CLIENT_SECRET:-}
       # The origin GoTrue redirects to, and the one the startup origin check
       # reads first: a LAN install that sets only this must still be refused
       # (#801, CYB-16). Loopback is the default, so an unedited .env boots.

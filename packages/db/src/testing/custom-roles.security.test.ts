@@ -197,8 +197,10 @@ describe("custom roles (supabase)", () => {
     await asUser(OWNER);
     const triage = (await createRole("Triage", ["inbox:view", "inbox:triage"])).rows[0]!;
     await pg.query(
-      `insert into public.organization_invites (organization_id, email, role_id, token) values ($1, 'new@roles-test.example', $2, 'tok-2')`,
-      [ORG, triage.id]
+      // The invited address is the accepting account's own: an invitation
+      // that names an address is that address's alone (20261226140050).
+      `insert into public.organization_invites (organization_id, email, role_id, token) values ($1, $3, $2, 'tok-2')`,
+      [ORG, triage.id, `${OUTSIDER}@roles-test.example`]
     );
     await asUser(OUTSIDER);
     await pg.query(`select public.accept_invite('tok-2')`);

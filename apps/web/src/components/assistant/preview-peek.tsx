@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export function PreviewPeek({ assistant }: { assistant: Assistant }) {
   const welcome = (assistant.welcomeMessage ?? "").replace(/[*_#`>[\]]/g, "").trim();
   return (
-    <span className="flex min-h-0 flex-1 flex-col">
+    <span data-widget-look className="flex min-h-0 flex-1 flex-col font-sans">
       <ChatHeaderMock nickname={assistant.nickname || assistant.title}>
         <span className="size-9 shrink-0" />
       </ChatHeaderMock>

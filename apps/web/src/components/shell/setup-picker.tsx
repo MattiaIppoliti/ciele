@@ -3,15 +3,17 @@
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ChevronUp, MessageCircle, Plus, Search, X } from "lucide-react";
 import { Button as CieleButton, cn } from "@agent-hub/ui";
 import Link from "next/link";
-import { formatDay } from "@/lib/format";
+
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { canAutoFocus } from "@/lib/auto-focus";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
+import { useDates } from "@/components/date-format-provider";
 
 /** One row of the picker: an assistant plus the two facts the list shows. */
 export interface SetupPickerAssistant {
@@ -76,6 +78,7 @@ function AssistantItem({
   href: string;
   reduce: boolean;
 }) {
+  const dates = useDates();
   return (
     <motion.div
       variants={
@@ -107,8 +110,8 @@ function AssistantItem({
             <RollInText
               text={
                 assistant.nickname
-                  ? `${assistant.nickname} · Updated ${formatDay(assistant.updatedAt)}`
-                  : `Updated ${formatDay(assistant.updatedAt)}`
+                  ? `${assistant.nickname} · Updated ${dates.day(assistant.updatedAt)}`
+                  : `Updated ${dates.day(assistant.updatedAt)}`
               }
             />
           </p>
@@ -190,7 +193,7 @@ export function SetupPicker({
     <div className="bg-background relative flex h-[560px] max-h-[75vh] w-full flex-col overflow-hidden rounded-[32px] border pb-6">
       <div className="px-6 pt-6 pb-3">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-foreground flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
             Active Assistants
             <span className="bg-muted text-muted-foreground mt-0.5 rounded-full px-2 py-1 text-xs leading-none font-normal">
               <RollingNumber value={active.length} />
@@ -286,7 +289,7 @@ export function SetupPicker({
               <MessageCircle className="size-5" />
             </span>
             <motion.div layout={reduce ? false : "position"}>
-              <h3 className="text-foreground text-base leading-none font-medium">
+              <h3 className="text-base font-semibold text-foreground">
                 Assistants Directory
               </h3>
             </motion.div>

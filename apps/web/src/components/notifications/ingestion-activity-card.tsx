@@ -5,9 +5,11 @@ import { StatusBadge as StatusPill, type StatusBadgeStatus } from "@/components/
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, OctagonX, X } from "lucide-react";
-import { ChevronDown, LoaderCircle } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { IconFile } from "@pixilui/icons/react/file";
+import { ChevronDown, X } from "lucide-react";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useFeedback } from "@agent-hub/ui/feedback";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import { startPolling } from "@/lib/poll-loop";
@@ -281,32 +283,18 @@ const STATUS: Record<IngestionItemStatus, StatusBadgeStatus> = {
   failed: "error",
 };
 
-function StatusGlyph({ status }: { status: IngestionItemStatus }) {
-  const label = ingestionStatusLabel(status);
-  const glyph =
-    status === "failed" ? (
-      <OctagonX className="text-destructive size-4" aria-hidden="true" />
-    ) : status === "indexed" ? (
-      <CircleCheck
-        className="size-4 text-emerald-600 dark:text-emerald-400"
-        aria-hidden="true"
-      />
-    ) : status === "running" ? (
-      <LoaderCircle
-        className="text-muted-foreground size-4 animate-spin motion-reduce:animate-none"
-        aria-hidden="true"
-      />
-    ) : (
-      <span
-        className="bg-muted-foreground/40 size-2 rounded-[3px]"
-        aria-hidden="true"
-      />
-    );
+const ICON_STATE: Record<IngestionItemStatus, IconState> = {
+  queued: "waiting",
+  running: "working",
+  indexed: "done",
+  failed: "failed",
+};
 
+function StatusGlyph({ status }: { status: IngestionItemStatus }) {
   return (
-    <span className="flex size-4 shrink-0 items-center justify-center">
-      {glyph}
-      <span className="sr-only">{label}: </span>
+    <span className="text-muted-foreground flex size-4 shrink-0 items-center justify-center">
+      <StateIcon icon={IconFile} state={ICON_STATE[status]} />
+      <span className="sr-only">{ingestionStatusLabel(status)}: </span>
     </span>
   );
 }

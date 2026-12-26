@@ -281,7 +281,7 @@ describe("mention fan-out", () => {
     await addChannelMembersOp.run(owner, { id: channel.id, userIds: [COLLEAGUE] });
     const posted = await postChannelMessageOp.run(owner, {
       id: channel.id,
-      message: "@martina.binacci any thoughts?",
+      message: "@martina.bergman any thoughts?",
     });
     expect(posted.message.mentions).toEqual([COLLEAGUE]);
     // A person is not a target: nothing runs, and the mention is what makes
@@ -371,7 +371,7 @@ describe("unread state", () => {
 
     await postChannelMessageOp.run(owner, {
       id: channel.id,
-      message: "@martina.binacci over to you",
+      message: "@martina.bergman over to you",
     });
     expect((await seen(guest)).unread).toEqual({ count: 2, mentionsYou: true });
 
@@ -422,7 +422,7 @@ describe("mention notifications", () => {
 
     await postChannelMessageOp.run(owner, {
       id: channel.id,
-      message: "@martina.binacci over to you",
+      message: "@martina.bergman over to you",
     });
     const first = await mine(guest, channel.id);
     expect(first).toHaveLength(1);
@@ -432,11 +432,11 @@ describe("mention notifications", () => {
     // the notification is about the room and not about who shouted.
     await postChannelMessageOp.run(owner, {
       id: channel.id,
-      message: "@martina.binacci and again",
+      message: "@martina.bergman and again",
     });
     await postChannelMessageOp.run(ctx({ db, userId: OUTSIDER }), {
       id: channel.id,
-      message: "@martina.binacci me too",
+      message: "@martina.bergman me too",
     });
     expect(await mine(guest, channel.id)).toHaveLength(1);
   });
@@ -448,7 +448,7 @@ describe("mention notifications", () => {
     const guest = ctx({ db, userId: COLLEAGUE });
     await postChannelMessageOp.run(owner, {
       id: channel.id,
-      message: "@martina.binacci over to you",
+      message: "@martina.bergman over to you",
     });
     expect(await mine(guest, channel.id)).toHaveLength(1);
 

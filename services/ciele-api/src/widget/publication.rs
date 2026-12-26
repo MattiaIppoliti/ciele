@@ -24,7 +24,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 
-use super::cors::{Cors, allowed_domains, origin, widget_cors};
+use super::cors::{Cors, allowed_domains, origin, origin_permitted, widget_cors};
 use super::response;
 
 /// Enough Assistants for any one deployment's widget traffic; past it the
@@ -148,8 +148,9 @@ pub struct WidgetContext {
     pub cors: Cors,
 }
 
-/// `resolveWidgetContext`: the uniform `not_published` 404 (open CORS), or the
-/// Publication and the CORS headers its allowed domains give this Origin.
+/// `resolveWidgetContext`: the uniform `not_published` 404 (open CORS), the 403
+/// for a website outside the allowed domains, or the Publication and the CORS
+/// headers its allowed domains give this Origin.
 pub async fn resolve(
     cache: &PublicationCache,
     pool: &PgPool,
@@ -169,7 +170,18 @@ pub async fn resolve(
         }
         Err(error) => return Err(Box::new(response::internal(&error))),
     };
-    let cors = widget_cors(origin, allowed_domains(publication.assistant()));
+    let allowed = allowed_domains(publication.assistant());
+    if !origin_permitted(headers, allowed) {
+        // Readable from the refused website (the origin is echoed): it carries
+        // only the reason, which the launcher needs to take itself off the page.
+        return Err(Box::new(response::json(
+            StatusCode::FORBIDDEN,
+            &widget_cors(origin, &[]),
+            &[],
+            &json!({ "error": "origin_not_allowed" }),
+        )));
+    }
+    let cors = widget_cors(origin, allowed);
     Ok(WidgetContext {
         assistant_id,
         publication,

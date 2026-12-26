@@ -349,7 +349,7 @@ export function TableColumnHeader({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="mt-1 w-full justify-start"
+                  className="mt-1 w-full"
                   onClick={() => changeFilter("")}
                 >
                   <X className="mr-1.5 size-3.5" /> Clear filter

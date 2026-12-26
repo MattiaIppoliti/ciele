@@ -1,19 +1,16 @@
-﻿"use client";
+"use client";
 
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
 import type { Profile } from "@agent-hub/core";
 import { toast } from "@/lib/toast";
 import { updateProfileAction, uploadProfileAvatarAction } from "@/app/actions";
 import { AvatarUpload } from "@/components/settings/avatar-upload";
-import { FieldHeader } from "@/components/settings/field-header";
 import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
-import { RollInText } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@agent-hub/ui";
-import { Button } from "@agent-hub/ui";
 import { Input } from "@agent-hub/ui";
 
 export function ProfileClient({
@@ -135,110 +132,68 @@ export function ProfileClient({
   }
 
   return (
-    <div className="space-y-6 pt-8 pb-24">
+    <div className="space-y-6">
       {demo && (
-        <Badge variant="secondary" className="text-muted-foreground">
+        <Badge variant="secondary" className="text-muted-foreground mt-6">
           Demo mode, changes only last for this session
         </Badge>
       )}
 
-      <SectionTimeline>
-        <TimelineSection title="Photo" boxed>
-      <div className="space-y-3">
-        <FieldHeader
-          title="Photo"
-
-        />
-        <AvatarUpload
-          value={avatarPreviewUrl || avatarUrl}
-          onFile={uploadAvatar}
-          onRemove={removeAvatar}
-          busy={uploading}
-          fallback={
-            <UserAvatar
-              avatarUrl={null}
-              userId={profile?.userId}
-              email={email}
-              size="size-full"
+      <SettingsSections>
+        <SettingsSection title="Details" rows>
+          <SettingsRow setting="profile.photo" stacked>
+            <AvatarUpload
+              value={avatarPreviewUrl || avatarUrl}
+              onFile={uploadAvatar}
+              onRemove={removeAvatar}
+              busy={uploading}
+              fallback={
+                <UserAvatar avatarUrl={null} userId={profile?.userId} email={email} size="size-full" />
+              }
             />
-          }
-        />
-      </div>
+          </SettingsRow>
+          <SettingsRow setting="profile.first-name" htmlFor="profile-first-name">
+            <Input
+              id="profile-first-name"
+              value={form.firstName}
+              data-testid="profile-first-name"
+              autoComplete="given-name"
+              onChange={edit("firstName")}
+            />
+          </SettingsRow>
+          <SettingsRow setting="profile.last-name" htmlFor="profile-last-name">
+            <Input
+              id="profile-last-name"
+              value={form.lastName}
+              data-testid="profile-last-name"
+              autoComplete="family-name"
+              onChange={edit("lastName")}
+            />
+          </SettingsRow>
+          <SettingsRow setting="profile.username" htmlFor="profile-username">
+            <Input
+              id="profile-username"
+              value={form.username}
+              data-testid="profile-username"
+              autoComplete="username"
+              spellCheck={false}
+              onChange={edit("username")}
+            />
+          </SettingsRow>
+          <SettingsRow setting="profile.email">
+            <p className="text-muted-foreground text-sm break-all">{email}</p>
+          </SettingsRow>
+        </SettingsSection>
+      </SettingsSections>
 
-        </TimelineSection>
-        <TimelineSection title="Details" boxed>
-          <div className="space-y-8">
-      <div className="grid gap-6 @md/settings:grid-cols-2">
-        <div className="space-y-3">
-          <FieldHeader title="First name" hint="Optional." />
-          <Input
-            value={form.firstName}
-            data-testid="profile-first-name"
-            aria-label="First name"
-            autoComplete="given-name"
-            onChange={edit("firstName")}
-            className="h-11"
-          />
-        </div>
-        <div className="space-y-3">
-          <FieldHeader title="Last name" hint="Optional." />
-          <Input
-            value={form.lastName}
-            data-testid="profile-last-name"
-            aria-label="Last name"
-            autoComplete="family-name"
-            onChange={edit("lastName")}
-            className="h-11"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        <FieldHeader
-          title="Username"
-
-        />
-        <Input
-          value={form.username}
-          data-testid="profile-username"
-          aria-label="Username"
-          autoComplete="username"
-          spellCheck={false}
-          onChange={edit("username")}
-          className="h-11 max-w-sm"
-        />
-      </div>
-
-      <div className="space-y-3">
-        <p className="text-sm font-semibold">Email</p>
-        <p className="text-muted-foreground text-sm break-all">{email}</p>
-      </div>
-
-          </div>
-        </TimelineSection>
-      </SectionTimeline>
-
-      <SettingsSaveBar>
-        <span role="status" aria-live="polite" className="text-muted-foreground text-sm">
-          {dirty ? (
-            <RollInText text="Unsaved changes" />
-          ) : saveStatus === "saved" ? (
-            <span data-testid="profile-saved">
-              <RollInText text="Saved" />
-            </span>
-          ) : null}
-        </span>
-        {/* Only the button shows the pending save; the fields stay editable,
-            a save that locks the form is the opposite of optimistic. */}
-        <Button loading={isPending}
-          onClick={handleSave}
-          disabled={isPending || !dirty}
-          data-testid="profile-save"
-          className="px-6 font-semibold"
-        >
-          <RollInText text={isPending ? "Saving…" : "Save changes"} />
-        </Button>
-      </SettingsSaveBar>
+      <SettingsSaveBar
+        dirty={dirty}
+        saving={isPending}
+        saved={saveStatus === "saved"}
+        onSave={handleSave}
+        onDiscard={() => setForm(savedProfile)}
+        testId="profile"
+      />
       {confirmDeleteModal}
     </div>
   );

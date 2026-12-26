@@ -6,6 +6,7 @@ import { Calendar as CalendarIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
 import { cn } from "@/lib/utils";
 import { formatPickerDate, type PickerPreset } from "@/lib/date-picker";
+import { useDates } from "@/components/date-format-provider";
 
 // React Aria and date math load only when a picker opens, not with every table.
 const PickerPanel = dynamic(() => import("./date-picker-panel"), {
@@ -17,6 +18,8 @@ interface PickerChrome {
   label: string;
   disabled?: boolean;
   className?: string;
+  /** `sm` in a toolbar, beside `sm` buttons. */
+  size?: "sm" | "md";
   compact?: boolean;
   allowClear?: boolean;
 }
@@ -35,19 +38,20 @@ export function DateRangePicker({ from, to, ...props }: DateRangePickerProps) {
   return <Picker {...props} mode="range" from={from ?? ""} to={to ?? ""} />;
 }
 
-function Picker({ mode, from, to, onChange, label, disabled, className, compact, allowClear, presets }: PickerChrome & {
+function Picker({ mode, from, to, onChange, label, disabled, className, compact, size, allowClear, presets }: PickerChrome & {
   mode: "single" | "range";
   from: string;
   to: string;
   onChange: (from: string, to: string) => void;
   presets?: () => PickerPreset[];
 }) {
+  const dates = useDates();
   const [open, setOpen] = useState(false);
-  const text = mode === "single" ? formatPickerDate(from) : from || to
-    ? `${from ? formatPickerDate(from) : "…"} – ${to ? formatPickerDate(to) : "…"}` : "Select date range";
+  const text = mode === "single" ? formatPickerDate(from, dates) : from || to
+    ? `${from ? formatPickerDate(from, dates) : "…"} – ${to ? formatPickerDate(to, dates) : "…"}` : "Select date range";
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger render={<button type="button" disabled={disabled} aria-label={`${label}: ${text}`}
-      className={cn("date-picker-trigger", className)} />}>
+      data-size={size} className={cn("date-picker-trigger", className)} />}>
       <CalendarIcon className="size-4 shrink-0" aria-hidden />
       <span className={cn("truncate", compact && "hidden lg:inline")}>{text}</span>
     </PopoverTrigger>

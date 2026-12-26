@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
 } from "@agent-hub/ui";
 import { Button as CieleButton, Hint } from "@agent-hub/ui";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { NavIcon } from "@/components/ui/nav-icon";
 import { HoverHighlight } from "@/components/ui/hover-highlight";
 import { useShellAssistants } from "@/components/shell/shell-provider";
 import {
@@ -80,21 +80,19 @@ export function ScopeSwitcher() {
               <span className="bg-primary size-4 shrink-0 rounded-full" />
             )
           ) : (
-            <AnimatedIcon
+            <NavIcon
               icon={LayoutGrid}
               size={16}
-              iconClassName="text-muted-foreground"
-              className="shrink-0"
+              className="text-muted-foreground"
             />
           )}
           <span className="truncate">
             <RollInText text={scoped ? scoped.title : "All Assistants"} />
           </span>
-          <AnimatedIcon
+          <NavIcon
             icon={ChevronsUpDown}
             size={14}
-            iconClassName="text-muted-foreground"
-            className="shrink-0"
+            className="text-muted-foreground"
           />
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0" align="start">
@@ -119,11 +117,10 @@ export function ScopeSwitcher() {
             data-highlight-row
             className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm"
           >
-            <AnimatedIcon
+            <NavIcon
               icon={LayoutGrid}
               size={16}
-              iconClassName="text-muted-foreground"
-              className="shrink-0"
+              className="text-muted-foreground"
             />
             <span className="flex-1 truncate">All Assistants</span>
             {!scoped && <Check aria-hidden className="size-4 shrink-0" />}
@@ -182,7 +179,7 @@ export function ScopeSwitcher() {
               aria-label="Back to all assistants"
               className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
-              <AnimatedIcon icon={X} size={16} />
+              <NavIcon icon={X} size={16} />
             </CieleButton>
           </Hint>
         </>

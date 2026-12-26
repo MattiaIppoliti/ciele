@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { relativeShort } from "@/lib/history-groups";
+import { useDates } from "@/components/date-format-provider";
 
 /** A face the empty chat's picker can switch to. */
 export type PickableTeammate = Pick<
@@ -100,6 +101,7 @@ export function RecentConversationsMenu({
   disabled: boolean;
   onPick: (id: string) => void;
 }) {
+  const dates = useDates();
   const recent = [...entries]
     .sort((a, b) => (a.updatedAt > b.updatedAt ? -1 : 1))
     .slice(0, 8);
@@ -129,7 +131,7 @@ export function RecentConversationsMenu({
             >
               <span className="min-w-0 flex-1 truncate">{entry.label}</span>
               <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                {relativeShort(entry.updatedAt)}
+                {relativeShort(entry.updatedAt, dates)}
               </span>
             </DropdownMenuItem>
           ))

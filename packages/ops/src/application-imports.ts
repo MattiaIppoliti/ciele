@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
+  isSelectedScopeProvider,
   sourceDocumentStatus,
   type ApplicationImport,
   type ApplicationProvider,
+  type SelectedApplicationScope,
   type SourceDocumentStatus,
 } from "@agent-hub/core";
 import {
@@ -82,14 +84,16 @@ async function requireOwnedAssistantIds(ctx: OperationContext, requested: string
 async function validatedConfig(
   ctx: OperationContext,
   connection: { id: string; provider: ApplicationProvider },
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  current?: ApplicationImport
 ) {
   const scopes = await requirePort(ctx).discoverScopes(connection.id);
   try {
     return validateApplicationImportScopes(
       connection.provider,
       normalizeApplicationImportConfig(connection.provider, raw),
-      scopes
+      scopes,
+      (current?.config.selectedScopes ?? []) as SelectedApplicationScope[]
     );
   } catch (error) {
     // The normaliser speaks plain Errors; to a caller they are bad input,
@@ -112,6 +116,7 @@ export function applicationScopeSignature(
 ): string {
   const ids = (key: string) =>
     (Array.isArray(config[key]) ? config[key] : []).map(String).sort();
+  if (isSelectedScopeProvider(provider)) return JSON.stringify(ids("scopeIds"));
   if (provider === "slack") return JSON.stringify(ids("channelIds"));
   if (provider === "servicenow") return JSON.stringify(ids("knowledgeBaseIds"));
   if (provider === "salesforce") {
@@ -186,7 +191,7 @@ export const updateApplicationImportConfigurationOp = defineOperation({
     }
     const connection = await requireConnection(ctx, current.connectionId);
     const assistantIds = await requireOwnedAssistantIds(ctx, input.assistantIds);
-    const config = await validatedConfig(ctx, connection, input.config);
+    const config = await validatedConfig(ctx, connection, input.config, current);
     await ctx.db.updateApplicationImport(input.importId, {
       name: importName(input.name),
       assistantIds,

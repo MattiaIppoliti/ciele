@@ -15,6 +15,18 @@ import { invalidatePublicationFromRoute } from "@/lib/widget-db";
 import { requestDiagnosticContext, responseDiagnosticOutcome } from "@/lib/request-diagnostics";
 
 /**
+ * Postgres 22P02 (`invalid_text_representation`) on a uuid, as the Db adapter
+ * throws it. Only the uuid case is the caller's: ids are the one input an
+ * operation cannot validate first (the demo store's are not UUIDs). The same
+ * code on an enum, a number or JSON means the server wrote a bad value, and
+ * that stays a failure someone sees.
+ */
+function isMalformedUuid(error: unknown): boolean {
+  const refused = error as { code?: unknown; message?: unknown } | null;
+  return refused?.code === "22P02" && typeof refused.message === "string" && /\btype uuid\b/.test(refused.message);
+}
+
+/**
  * The /api/v1 twin of `lib/operations.ts` (#620): authenticate the key,
  * check the operation's declared capability, validate, run against the
  * org-pinned Db, then revalidate the declared entities so the admin UI
@@ -108,6 +120,11 @@ export async function runApiOperation<In, Out>(
               : error.code === "invalid_input" ? 422
                 : 400;
         return apiError(status, error.code, error.message);
+      }
+      if (isMalformedUuid(error)) {
+        // A caller's id did not fit a uuid column (an email passed as a Member
+        // id). Their mistake, so a reason they can act on and not a 500.
+        return apiError(422, "invalid_input", "An id in this request has an invalid format");
       }
       if (error instanceof OrgPinnedDbError) {
         // cross_org should have been caught by the operation's own not_found

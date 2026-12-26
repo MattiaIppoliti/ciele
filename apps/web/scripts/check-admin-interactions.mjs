@@ -173,6 +173,17 @@ try {
     );
   }
 
+  // A hard load can show the page and then fall back to its skeleton for good,
+  // so visible once is not enough: look again after the page has settled.
+  for (const route of routes) {
+    await openAuthenticated(page, route.path);
+    await expectVisible(page, route.ready, route.path);
+    await page.waitForTimeout(3000);
+    const stays = await page.locator(route.ready.selector).isVisible();
+    failed ||= !stays;
+    console.log(`${stays ? "PASS" : "FAIL"} hard load ${route.path} stays on screen`);
+  }
+
   const mutations = [];
   for (let index = 0; index < sampleCount; index += 1) {
     await openAuthenticated(page, "/settings/profile");

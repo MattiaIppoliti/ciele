@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   session: vi.fn(),
   targets: vi.fn(),
   facts: vi.fn(),
+  visible: vi.fn(),
   write: vi.fn(),
   probe: vi.fn(),
   configured: vi.fn(() => false),
@@ -19,6 +20,7 @@ vi.mock("@/lib/data", () => ({
   getDb: async () => ({
     listPublishedAvailabilityTargets: mocks.targets,
     getAssistantAvailability: mocks.facts,
+    listAssistantShellSummaries: mocks.visible,
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -49,9 +51,13 @@ import { GET as cron } from "@/app/api/cron/check-assistant-availability/route";
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.configured.mockReturnValue(false);
-  mocks.session.mockResolvedValue({ organization: { id: "own-org" } });
+  mocks.session.mockResolvedValue({
+    organization: { id: "own-org" },
+    capabilities: ["insights:view"],
+  });
   mocks.targets.mockResolvedValue([]);
   mocks.facts.mockResolvedValue([]);
+  mocks.visible.mockResolvedValue([]);
   vi.stubEnv("CRON_SECRET", "test-only-cron-secret");
 });
 afterEach(() => vi.unstubAllEnvs());

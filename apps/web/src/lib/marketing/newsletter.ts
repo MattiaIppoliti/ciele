@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import type { EmailMessage } from "@agent-hub/agent";
-import { renderBrandedEmail } from "./email-layout";
+import { renderBrandedEmail, type EmailMessage } from "@agent-hub/agent";
 
 /**
  * The newsletter double opt-in, as a pure module.
@@ -141,7 +140,7 @@ export function verifyConfirmationToken(
  *
  * The text part is not a courtesy copy: it is what a text-only client shows
  * and what keeps a single-link message out of the spam folder. The HTML part
- * wears the site's shell (see email-layout.ts).
+ * wears the site's shell (see email-layout.ts in packages/agent).
  */
 export function newsletterConfirmationEmail(input: {
   to: string;

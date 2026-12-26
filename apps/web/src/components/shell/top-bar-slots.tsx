@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useUnderlyingPathname } from "@/components/shell/use-underlying-pathname";
+import { usePathname } from "next/navigation";
 
 /**
  * What a page puts in the top bar, and the one way it gets there.
@@ -93,7 +93,7 @@ export function useTopBarContent(): {
 } {
   const content = useContext(ContentContext);
   if (!content) throw new Error("The top bar reads inside TopBarSlotsProvider");
-  const pathname = useUnderlyingPathname();
+  const pathname = usePathname();
   // Pages register from effects, so with selective hydration a node can be set
   // before the bar hydrates. Drawing it only after keeps both trees identical.
   const mounted = useSyncExternalStore(
@@ -114,7 +114,7 @@ export function useTopBarContent(): {
  * nothing.
  */
 export function PageCrumb({ label }: { label: string }) {
-  const pathname = useUnderlyingPathname();
+  const pathname = usePathname();
   const { setCrumb } = useWriters();
   useEffect(() => {
     setCrumb({ path: pathname, label });

@@ -25,14 +25,17 @@ import { TableColumnHeader, useClientPage, useClientSort } from "@/components/ui
 import { TableFilter, TableSearch } from "@/components/ui/table-filters";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { TableRowMenu } from "@/components/ui/table-menu";
-import { formatDateTime } from "@/lib/format";
+
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { replaceFilterParams } from "@/lib/url-state";
+import { toast } from "@/lib/toast";
+import { isRedirectError } from "@/components/ui/confirm-delete-modal";
 import {
   DEFAULT_ALERTS_URL_STATE,
   type AlertsUrlState,
 } from "@/components/alerts/alerts-url-state";
+import { useDates } from "@/components/date-format-provider";
 
 const TYPE_LABELS: Record<AlertType, string> = {
   integration: "Integration",
@@ -55,6 +58,7 @@ export function AlertsList({
   /** Parsed on the server, so the first render is already on the right tab. */
   initialUrlState?: AlertsUrlState;
 }) {
+  const dates = useDates();
   const columns = useColumnWidths("alerts", [
     { key: "category", width: 120, min: 105 },
     { key: "issue", width: 380, min: 220 },
@@ -89,8 +93,8 @@ export function AlertsList({
     (tab === "all" || alert.status === tab) &&
     (!category || alert.type === category) &&
     (!query || `${alert.title} ${alert.detail}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())) &&
-    (!detected || formatDateTime(alert.detectedAt).toLocaleLowerCase().includes(detected.toLocaleLowerCase())) &&
-    (!resolved || (alert.resolvedAt ? formatDateTime(alert.resolvedAt) : "N/A").toLocaleLowerCase().includes(resolved.toLocaleLowerCase()))
+    (!detected || dates.dateTime(alert.detectedAt).toLocaleLowerCase().includes(detected.toLocaleLowerCase())) &&
+    (!resolved || (alert.resolvedAt ? dates.dateTime(alert.resolvedAt) : "N/A").toLocaleLowerCase().includes(resolved.toLocaleLowerCase()))
   );
   const visible = order.sorted(filtered, {
     category: (alert) => TYPE_LABELS[alert.type], issue: (alert) => alert.title,
@@ -112,9 +116,22 @@ export function AlertsList({
     { value: "resolved", label: "Resolved" },
   ];
 
+  // A thrown action inside a transition reaches the route's error boundary,
+  // which replaces the whole list. A failed write says so and leaves the list.
+  function attempt(run: () => Promise<unknown>) {
+    startTransition(async () => {
+      try {
+        await run();
+      } catch (error) {
+        if (isRedirectError(error)) throw error;
+        toast.error("Could not save this change");
+      }
+    });
+  }
+
   function resolve(alertId: string) {
     setResolvingId(alertId);
-    startTransition(() => resolveAlertAction(alertId));
+    attempt(() => resolveAlertAction(alertId));
   }
 
   return (
@@ -126,7 +143,7 @@ export function AlertsList({
           setTab(value as Tab);
           paged.onPageChange(1);
         }}
-        className="mt-4 px-4 sm:px-6"
+        className="mt-5 px-4 sm:px-6"
       >
         <TabsList aria-label="Alert status">
           {tabs.map((t) => (
@@ -324,7 +341,7 @@ export function AlertsList({
                         label: "Category",
                         value: alert.type,
                         options: Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label })),
-                        onChange: (type) => startTransition(async () => { await updateAlertAction(alert.id, { type: type as AlertType }); }),
+                        onChange: (type) => attempt(() => updateAlertAction(alert.id, { type: type as AlertType })),
                       },
                     ]}
                   >
@@ -394,13 +411,13 @@ export function AlertsList({
                       </p>
                     </TableEditableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap text-xs">
-                      <RollInText text={formatDateTime(alert.detectedAt)} />
+                      <RollInText text={dates.dateTime(alert.detectedAt)} />
                     </TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap text-xs">
                       <RollInText
                         text={
                           alert.resolvedAt
-                            ? formatDateTime(alert.resolvedAt)
+                            ? dates.dateTime(alert.resolvedAt)
                             : "N/A"
                         }
                       />
@@ -493,7 +510,7 @@ export function AlertsList({
                 <DialogSection>
                   <div className="text-muted-foreground grid grid-cols-2 gap-2 text-xs">
                     <span>Detected</span>
-                    <span>{formatDateTime(details.detectedAt)}</span>
+                    <span>{dates.dateTime(details.detectedAt)}</span>
                     <span>Status</span>
                     <span>
                       {details.status === "active" ? "Active" : "Resolved"}
@@ -501,7 +518,7 @@ export function AlertsList({
                     {details.resolvedAt && (
                       <>
                         <span>Resolved</span>
-                        <span>{formatDateTime(details.resolvedAt)}</span>
+                        <span>{dates.dateTime(details.resolvedAt)}</span>
                       </>
                     )}
                   </div>

@@ -256,7 +256,6 @@ function EyeDropperButton({ onPick }: { onPick: (hex: string) => void }) {
       type="button"
       size="icon"
       variant="outline"
-      className="text-muted-foreground size-8 shrink-0"
       aria-label="Pick color from screen"
       onClick={async () => {
         try {

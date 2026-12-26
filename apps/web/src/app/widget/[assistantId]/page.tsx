@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { WidgetChat } from "@/components/widget/widget-chat";
 import { starterSkills } from "@/lib/composer/skills";
+import { brandedLinkMetadata, getActiveBrand } from "@/lib/branding";
 import { getLatestPublicationCached } from "@/lib/widget-db";
 
 /**
@@ -13,6 +15,17 @@ import { getLatestPublicationCached } from "@/lib/widget-db";
 // and cache it (NextFaster's long-tail pattern, 1M pages, zero build cost).
 export function generateStaticParams(): Array<{ assistantId: string }> {
   return [];
+}
+
+/** Reads the cache only: a cookie or header here would make the page dynamic. */
+export async function generateMetadata({ params }: { params: Promise<{ assistantId: string }> }): Promise<Metadata> {
+  const publication = await getLatestPublicationCached((await params).assistantId);
+  if (!publication) return {};
+  const { assistant } = publication.config;
+  const brand = await getActiveBrand(assistant.organizationId);
+  if (!brand) return {};
+  const title = assistant.nickname || assistant.title;
+  return brandedLinkMetadata(brand, { title, description: assistant.description || `Chat with ${title}` });
 }
 
 export default async function WidgetPage({

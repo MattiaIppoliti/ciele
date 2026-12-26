@@ -4,6 +4,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../components/motion/transitions.css";
+@import "./density.css";
 
 @keyframes skeleton-reveal-pulse {
   0%, 100% { opacity: 0.58; }
@@ -51,7 +52,7 @@
   --color-shell: var(--shell);
   --color-rail: var(--rail);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-host-grotesk);
+  --font-sans: var(--font-interface, var(--font-host-grotesk));
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-goudy);
   --font-brand: var(--font-solitus);
@@ -77,6 +78,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-tabs-track: var(--tabs-track);
+  --color-tabs-pill: var(--tabs-pill);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
@@ -176,7 +178,18 @@
      the rail instead of over its content. Whatever occupies the rail overwrites
      both values while it is mounted; see components/shell/right-rail.ts. */
   --right-rail-width: 0px;
+  /* The console frame, flat (Classic). Modern overrides these below. Every
+     value keeps its unit: they are used inside calc(). */
+  --shell-gap: 0px;
+  --shell-radius: 0px;
+  --shell-border: 0px;
+  --shell-shadow: 0 0 #0000;
+  --shell-line: 1px;
+  --shell-safe-bottom: env(safe-area-inset-bottom);
   --right-rail-transition: none;
+  /* How far the page's sticky save bar reaches up, so the notification stack sits
+     above it instead of over its buttons; see components/shell/bottom-bar.ts. */
+  --bottom-bar-inset: 0px;
   /* Match the neutral surface scale used by docs.ciele.app. The widget
      renders under this same root, so its chat chrome stays in sync. */
   --background: #f5f5f5;
@@ -210,16 +223,28 @@
   --muted: #f1f1f1;
   /* The track behind a tab switcher's pill: a step darker than muted, so the
      rail reads as a recess the pill sits in. Derived, so every palette's own
-     muted carries it. */
-  --tabs-track: color-mix(in oklab, var(--muted), black 7%);
+     muted carries it. The selected tab is the table's lifted sheet, not a
+     colour. */
+  --tabs-track: color-mix(in oklab, var(--muted), black 3%);
+  --tabs-pill: var(--table-sheet);
   /* 0.556 measured 4.34:1 on the #f5f5f5 ground, under the 4.5:1 floor for
      normal text, and this token carries ~1000 usages (350 of them at 12px or
-     smaller). 0.52 lands at ~5.0:1 and still reads clearly secondary against
-     the 0.145 body ink. Dark mode was already fine at 7.2:1 and is untouched. */
-  --muted-foreground: oklch(0.52 0 0);
+     smaller). 0.52 fixed the ground (~5.0:1) but still measured 4.32:1 on the
+     modal frame (#e4e4e7: the Settings rail, the Find footer, every dialog's
+     description). 0.5 is 4.7:1 there and 5.5:1 on the ground, and still reads
+     clearly secondary against the 0.145 body ink. The tabs track above is
+     the darkest surface it is drawn on, and the track was lightened to meet
+     it (4.86:1) instead of darkening this again. Dark mode was already fine at
+     7.2:1 and is untouched. */
+  --muted-foreground: oklch(0.5 0 0);
   --accent: #f1f1f1;
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Red ink is drawn at 11px on grey: an overdue date on a card, a failed
+     row. 0.577 0.245 (#e7000b) measured 4.37:1 on the ground, 4.2:1 on muted
+     and 3.8:1 on the modal frame. 0.53 0.215 (#cb0314) is 5.4:1, 5.2:1 and
+     4.65:1, and 4.95:1 on the sidebar. The dark value was already 5.1:1 or
+     better on every dark surface and is untouched. */
+  --destructive: oklch(0.53 0.215 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -321,6 +346,7 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: #191919;
   --tabs-track: color-mix(in oklab, var(--muted), black 40%);
+  --tabs-pill: color-mix(in oklab, var(--muted), white 9%);
   --muted-foreground: oklch(0.708 0 0);
   --accent: #191919;
   --accent-foreground: oklch(0.985 0 0);
@@ -395,10 +421,11 @@
   --secondary-foreground: oklch(0.205 0 0);
   --muted: #f1f1f1;
   /* Contrast rationale on the `:root` copy above. */
-  --muted-foreground: oklch(0.52 0 0);
+  --muted-foreground: oklch(0.5 0 0);
   --accent: #f1f1f1;
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Contrast rationale on the `:root` copy above. */
+  --destructive: oklch(0.53 0.215 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -517,7 +544,7 @@
 
 /* Keep primary links and labels on the same readable light ink as Midnight
    while Mist Blue changes the surrounding surfaces. */
-html.dark[data-app-surface="admin"][data-color-palette="mist-blue"] .text-primary {
+html.dark[data-app-surface="admin"][data-color-palette="mist-blue"]:not([data-theme-color]) .text-primary {
   color: var(--foreground);
 }
 
@@ -589,6 +616,151 @@ html.dark[data-app-surface="admin"][data-color-palette="mist-blue"] {
   --brand: #1c2b47;
   --brand-foreground: oklch(0.985 0 0);
   --brand-hover: color-mix(in oklab, #1c2b47, white 10%);
+}
+
+/* Theme color: the second axis of the console's appearance, beside Surface
+   (Midnight, Mist Blue). Neutral writes no attribute, so none of this applies
+   to it. Each color needs two tones: `--tc-ink` for text, small controls and
+   focus, and a saturated pair under the white label of the committing button;
+   in dark one value cannot reach 4.5:1 both ways. `theme-color.test.ts` holds
+   every pair to its floor. Forced colors keep the system's own. */
+@media (forced-colors: none) {
+  html[data-theme-color="blue"] { --tc-top: #2d6ce9; --tc-bottom: #2968e4; --tc-hover-top: #2260dc; --tc-hover-bottom: #1d5bd7; }
+  html.light[data-app-surface="admin"][data-theme-color="blue"] {
+    --tc-ink: #0243be;
+    --chart-1: #002473; --chart-2: #0138a3; --chart-3: #0e4dc8; --chart-4: #2866e3; --chart-5: #4080ff;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="blue"] {
+    --tc-ink: #9dbfff; --tc-line: #3776f4;
+    --chart-1: #c6dafe; --chart-2: #9abdfe; --chart-3: #71a2fe; --chart-4: #4d88f9; --chart-5: #3971e1;
+  }
+  html[data-theme-color="violet"] { --tc-top: #8156e8; --tc-bottom: #7d52e4; --tc-hover-top: #774adc; --tc-hover-bottom: #7345d6; }
+  html.light[data-app-surface="admin"][data-theme-color="violet"] {
+    --tc-ink: #5f2abd;
+    --chart-1: #3a0081; --chart-2: #5316ae; --chart-3: #6736c8; --chart-4: #7c50e2; --chart-5: #936afe;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="violet"] {
+    --tc-ink: #c2b5ff; --tc-line: #8a61f4;
+    --chart-1: #dbd4fe; --chart-2: #c1b3fe; --chart-3: #aa93ff; --chart-4: #9675f9; --chart-5: #825ee0;
+  }
+  html[data-theme-color="rose"] { --tc-top: #d3326b; --tc-bottom: #ce2c67; --tc-hover-top: #c62260; --tc-hover-bottom: #c0195c; }
+  html.light[data-app-surface="admin"][data-theme-color="rose"] {
+    --tc-ink: #9a0346;
+    --chart-1: #5d0028; --chart-2: #87013c; --chart-3: #ae0150; --chart-4: #cd2a65; --chart-5: #ea497e;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="rose"] {
+    --tc-ink: #fea6ba; --tc-line: #df3e75;
+    --chart-1: #ffcdd6; --chart-2: #fea3b8; --chart-3: #ff769b; --chart-4: #e85984; --chart-5: #cf416f;
+  }
+  html[data-theme-color="orange"] { --tc-top: #c05102; --tc-bottom: #ba4e02; --tc-hover-top: #b04901; --tc-hover-bottom: #a84603; }
+  html.light[data-app-surface="admin"][data-theme-color="orange"] {
+    --tc-ink: #863602;
+    --chart-1: #4e1d00; --chart-2: #722d00; --chart-3: #943d01; --chart-4: #b74e03; --chart-5: #da6217;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="orange"] {
+    --tc-ink: #feab83; --tc-line: #d05801;
+    --chart-1: #fed0bb; --chart-2: #ffa87f; --chart-3: #f4854d; --chart-4: #da6d33; --chart-5: #c15617;
+  }
+  html[data-theme-color="green"] { --tc-top: #188440; --tc-bottom: #10803c; --tc-hover-top: #037936; --tc-hover-bottom: #037434; }
+  html.light[data-app-surface="admin"][data-theme-color="green"] {
+    --tc-ink: #005b27;
+    --chart-1: #003313; --chart-2: #034d20; --chart-3: #02662c; --chart-4: #0c7f3b; --chart-5: #349852;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="green"] {
+    --tc-ink: #80d092; --tc-line: #278e49;
+    --chart-1: #96eca9; --chart-2: #7acf8d; --chart-3: #5fb474; --chart-4: #479c5d; --chart-5: #2f8649;
+  }
+  html[data-theme-color="teal"] { --tc-top: #05817a; --tc-bottom: #037d76; --tc-hover-top: #02756f; --tc-hover-bottom: #08706a; }
+  html.light[data-app-surface="admin"][data-theme-color="teal"] {
+    --tc-ink: #025954;
+    --chart-1: #00322f; --chart-2: #024b47; --chart-3: #00625d; --chart-4: #097b75; --chart-5: #1c958e;
+  }
+  html.dark[data-app-surface="admin"][data-theme-color="teal"] {
+    --tc-ink: #77cdc6; --tc-line: #048c85;
+    --chart-1: #8ce9e1; --chart-2: #6fccc4; --chart-3: #54b2aa; --chart-4: #399a93; --chart-5: #1b837d;
+  }
+  html:is(.light, .dark)[data-app-surface="admin"][data-theme-color] {
+    --primary: var(--tc-ink);
+    --primary-foreground: #fff;
+    --sidebar-primary: var(--tc-ink);
+    --sidebar-primary-foreground: #fff;
+    --brand: var(--tc-bottom);
+    --brand-foreground: #fff;
+    --brand-hover: var(--tc-hover-bottom);
+    --brand-ink: var(--tc-ink);
+    --ring: var(--tc-ink);
+    --sidebar-ring: var(--tc-ink);
+    /* Read by packages/ui's button.css, whose fallbacks are Neutral. */
+    --ui-primary-top: var(--tc-top);
+    --ui-primary-bottom: var(--tc-bottom);
+    --ui-primary-hover-top: var(--tc-hover-top);
+    --ui-primary-hover-bottom: var(--tc-hover-bottom);
+    --ui-primary-edge: var(--tc-bottom);
+    --ui-primary-line: var(--tc-line, var(--tc-ink));
+  }
+  html.dark[data-app-surface="admin"][data-theme-color] {
+    --primary-foreground: #0f1011;
+    --sidebar-primary-foreground: #0f1011;
+  }
+  @media (prefers-contrast: more) {
+    html[data-theme-color="blue"] { --tc-top: #0d4cc7; --tc-bottom: #0344bf; --tc-hover-top: #0d4cc7; --tc-hover-bottom: #0344bf; }
+    html.light[data-app-surface="admin"][data-theme-color="blue"] { --tc-ink: #003296; }
+    html.dark[data-app-surface="admin"][data-theme-color="blue"] { --tc-ink: #c3d8ff; --tc-line: #c3d8ff; }
+    html[data-theme-color="violet"] { --tc-top: #6635c7; --tc-bottom: #602bbe; --tc-hover-top: #6635c7; --tc-hover-bottom: #602bbe; }
+    html.light[data-app-surface="admin"][data-theme-color="violet"] { --tc-ink: #4d06a6; }
+    html.dark[data-app-surface="admin"][data-theme-color="violet"] { --tc-ink: #d8d2ff; --tc-line: #d8d2ff; }
+    html[data-theme-color="rose"] { --tc-top: #ad024f; --tc-bottom: #a00249; --tc-hover-top: #ad024f; --tc-hover-bottom: #a00249; }
+    html.light[data-app-surface="admin"][data-theme-color="rose"] { --tc-ink: #7b0136; }
+    html.dark[data-app-surface="admin"][data-theme-color="rose"] { --tc-ink: #ffc9d4; --tc-line: #ffc9d4; }
+    html[data-theme-color="orange"] { --tc-top: #923d03; --tc-bottom: #883701; --tc-hover-top: #923d03; --tc-hover-bottom: #883701; }
+    html.light[data-app-surface="admin"][data-theme-color="orange"] { --tc-ink: #682801; }
+    html.dark[data-app-surface="admin"][data-theme-color="orange"] { --tc-ink: #ffccb5; --tc-line: #ffccb5; }
+    html[data-theme-color="green"] { --tc-top: #01652c; --tc-bottom: #025d28; --tc-hover-top: #01652c; --tc-hover-bottom: #025d28; }
+    html.light[data-app-surface="admin"][data-theme-color="green"] { --tc-ink: #02461d; }
+    html.dark[data-app-surface="admin"][data-theme-color="green"] { --tc-ink: #ade4b7; --tc-line: #ade4b7; }
+    html[data-theme-color="teal"] { --tc-top: #06615c; --tc-bottom: #045a55; --tc-hover-top: #06615c; --tc-hover-bottom: #045a55; }
+    html.light[data-app-surface="admin"][data-theme-color="teal"] { --tc-ink: #01443f; }
+    html.dark[data-app-surface="admin"][data-theme-color="teal"] { --tc-ink: #a8e2dc; --tc-line: #a8e2dc; }
+  }
+}
+
+/* The Assistant's widget drawn inside the console (the live Preview, the Style
+   sample) must look like the published one: a Visitor never sees the Member's
+   own color, font or density. */
+html[data-app-surface="admin"][data-theme-color] [data-widget-look] {
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --brand: #5e6ad2;
+  --brand-foreground: #fff;
+  --brand-hover: color-mix(in oklab, #5e6ad2, black 12%);
+  --brand-ink: #4c57c0;
+  --ring: #5e6ad2;
+  --ui-primary-top: initial;
+  --ui-primary-bottom: initial;
+  --ui-primary-hover-top: initial;
+  --ui-primary-hover-bottom: initial;
+  --ui-primary-edge: initial;
+  --ui-primary-line: initial;
+}
+html.dark[data-app-surface="admin"][data-theme-color] [data-widget-look] {
+  --primary: #f7f8f8;
+  --primary-foreground: #0f1011;
+  --brand-ink: #828fff;
+}
+
+/* Layout style. Modern, the default, lifts the page off the frame as a rounded
+   panel. Classic, and every phone, is flat: the sidebar and the page side by
+   side with one line between them. One switch, six variables; no component
+   asks which style is on. */
+@media (min-width: 48rem) and (min-height: 30rem), (min-width: 48rem) and (pointer: fine) {
+  html:not([data-layout-style="classic"]) {
+    --shell-gap: 0.5rem;
+    --shell-radius: calc(var(--radius) * 1.5);
+    --shell-border: 1px;
+    --shell-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+    --shell-line: 0px;
+    --shell-safe-bottom: 0px;
+  }
 }
 
 /* Keep the smallest admin labels readable on touch-sized viewports. The
@@ -688,6 +860,16 @@ html[data-app-surface="admin"] [data-slot="select-item"] {
 html[data-app-surface="admin"] svg[viewBox="0 0 24 24"][fill="none"][stroke-width="2"] {
   stroke-width: 1.75;
 }
+/* The same line for the PixilUI navigation icons, which draw at 1.5. */
+html[data-app-surface="admin"] {
+  --pxi-stroke: 1.75;
+}
+/* PixilUI injects its own styles at runtime, past `postcss-reduce-motion.mjs`,
+   and they ask the device alone. This stills them for the console's switch. */
+html[data-motion="reduce"] :is(.pxi, .pxi *) {
+  animation: none !important;
+  transition: none !important;
+}
 
 /* The Find preview's open arrow: on hover it exits through the top-right corner
    and re-enters from the bottom-left, then settles. The button clips, so it
@@ -752,6 +934,11 @@ html[data-app-surface="admin"] svg[viewBox="0 0 24 24"][fill="none"][stroke-widt
   ::-moz-selection {
     background: #333333;
     color: #ffffff;
+  }
+  /* In the console a chosen theme color marks the selection too. */
+  html[data-theme-color] ::selection {
+    background: var(--brand);
+    color: var(--brand-foreground);
   }
 }
 /* Press feedback for interactive surfaces that are not <Button>: cards, list
@@ -936,13 +1123,15 @@ html[data-app-surface="admin"] svg[viewBox="0 0 24 24"][fill="none"][stroke-widt
 /* Increased contrast: darken the two tokens that carry the app's secondary
    information, and give every border a real edge rather than a suggestion. */
 @media (prefers-contrast: more) {
-  html[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
+  html[data-app-surface="admin"]:not([data-color-palette="mist-blue"], [data-theme-color]) {
     --ring: #3f49b3;
     --brand-ink: #3f49b3;
   }
-  html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
+  html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"], [data-theme-color]) {
     --ring: #aab2ff;
     --brand-ink: #aab2ff;
+  }
+  html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
     /* Linear's stronger steps, since the Midnight block above outranks `.dark`. */
     --muted-foreground: #d0d6e0;
     --border: #3e3e44;
@@ -1616,23 +1805,52 @@ scritto-text:not(:defined) {
    class string in it is serialised into the RSC payload of every prerendered
    admin document, which `measure-document.mjs` budgets. */
 @utility admin-workspace {
-  @apply flex min-w-0 flex-1 flex-col p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:p-2;
+  @apply flex min-w-0 flex-1 flex-col;
+  padding: var(--shell-gap);
 }
 
-/* A page's title at display size. The component catalog and every console
-   SectionHeading share it, so the two cannot drift apart. Sized on the nearest
-   container (cqi, the viewport when there is none), so a title in a narrow
-   list pane steps down instead of overflowing it. */
+/* A page's title: 23px in the console (its root is 92%), one step above an
+   entity's `text-2xl`. The component catalog and every console SectionHeading
+   share it, so the two cannot drift apart. */
 @utility text-display {
-  font-size: clamp(2.25rem, 7cqi, 4.5rem);
+  font-size: 1.5625rem;
   font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1;
+  letter-spacing: var(--display-tracking, -0.02em);
+  line-height: 1.25;
   text-wrap: balance;
 }
 
 @utility admin-panel {
-  @apply bg-content flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-[0_1px_3px_rgb(0_0_0/0.06)];
+  @apply bg-content flex min-h-0 flex-1 flex-col overflow-hidden;
+  border: var(--shell-border) solid var(--border);
+  border-radius: var(--shell-radius);
+  padding-bottom: var(--shell-safe-bottom);
+  box-shadow: var(--shell-shadow);
+}
+
+/* The edge of a frame column in Classic: a line on the page's side of it, one
+   pixel outside so it takes no width from a column that animates. The z-index
+   keeps it over the page's ground; the hover peek and dialogs stay above. */
+@utility shell-edge {
+  position: relative;
+  z-index: 1;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: -1px;
+    border-left: var(--shell-line) solid var(--border);
+    pointer-events: none;
+  }
+  &[data-edge="left"]::after {
+    right: auto;
+    left: -1px;
+  }
+}
+/* With no rounded corners to follow, the grip's light is one straight line. */
+html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
+  border-block-width: 0;
+  border-radius: 0;
 }
 
 /* ══ Eye tracker ═══════════════════════════════════════════
@@ -1876,6 +2094,9 @@ scritto-text:not(:defined) {
 [data-slot="table-cell"] .ui-button--icon-only {
   --h: 1.75rem;
   --icon: 0.875rem;
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  html[data-density="compact"] [data-slot="table-cell"] .ui-button--icon-only { --h: 1.625rem; }
 }
 [data-table-filter-active="true"] {
   border-color: var(--alpha-strong);
@@ -2332,12 +2553,15 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
   html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::before { inset: 0; filter: none; }
 }
 
-/* Pastel categories from the table reference, with legible dark-theme counterparts. */
-[data-slot="table-category"][data-tone="purple"] { color: #8755ff; background: #f5f0ff; border-color: #e6dcff; }
-[data-slot="table-category"][data-tone="blue"] { color: #346bff; background: #eef3ff; border-color: #dbe5ff; }
+/* Pastel categories from the table reference, with legible dark-theme counterparts.
+   The light inks are the reference hues taken down until each reads at 4.6:1 on
+   its own pastel: as drawn they measured 3.7 to 4.3:1 at 13px (pink, purple,
+   blue, green), under the 4.5:1 floor. */
+[data-slot="table-category"][data-tone="purple"] { color: #7a43ff; background: #f5f0ff; border-color: #e6dcff; }
+[data-slot="table-category"][data-tone="blue"] { color: #205cff; background: #eef3ff; border-color: #dbe5ff; }
 [data-slot="table-category"][data-tone="gray"] { color: #555; background: #f5f5f5; border-color: #e9e9e9; }
-[data-slot="table-category"][data-tone="green"] { color: #13883b; background: #eefaf3; border-color: #cef2df; }
-[data-slot="table-category"][data-tone="pink"] { color: #f01980; background: #fff0f6; border-color: #ffdaeb; }
+[data-slot="table-category"][data-tone="green"] { color: #128138; background: #eefaf3; border-color: #cef2df; }
+[data-slot="table-category"][data-tone="pink"] { color: #d40e6d; background: #fff0f6; border-color: #ffdaeb; }
 .dark [data-slot="table-category"][data-tone="purple"] { color: #ba9cff; background: #8755ff1a; border-color: #8755ff40; }
 .dark [data-slot="table-category"][data-tone="blue"] { color: #94b4ff; background: #346bff1a; border-color: #346bff40; }
 .dark [data-slot="table-category"][data-tone="gray"] { color: #ccc; background: #ffffff0a; border-color: #ffffff20; }
@@ -2429,7 +2653,7 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
     scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
   html[data-app-surface="admin"] [data-slot="notification-dock"] {
-    bottom: calc(6rem + env(safe-area-inset-bottom));
+    bottom: max(calc(6rem + env(safe-area-inset-bottom)), calc(0.75rem + var(--bottom-bar-inset)));
   }
   body:has([data-touch-rail], [data-chat-fullscreen="true"]) .mobile-dock { display: none; }
   html[data-app-surface="admin"] [data-top-bar-controls] {
@@ -2439,11 +2663,9 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
     overscroll-behavior-x: contain;
   }
   html[data-app-surface="admin"] [data-top-bar-controls] > * { flex-shrink: 0; }
-  [data-mobile-settings] .settings-save-bar {
-    bottom: 0;
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-  }
-  [data-mobile-settings] .settings-scroll:has(.settings-save-bar) { padding-bottom: 0; }
+  /* The bar holds its buttons clear of the dock that floats over it. */
+  [data-settings] .settings-save-bar { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  html[data-app-surface="admin"] [data-settings]:has(.settings-save-bar) { padding-bottom: 0; }
 }
 /* Native card surfaces avoid the expanded SVG frame on phones and tablets.
    Forced colors keeps the explicit boundary defined above. */
@@ -2487,19 +2709,8 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
   .organization-switcher-popover [aria-label="Manage members"] { width: 44px; height: 44px; }
 }
 @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
-  [data-mobile-settings] {
-    width: 100vw;
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    border-radius: 0;
-    overflow: hidden;
-    padding-top: env(safe-area-inset-top);
-  }
-  [data-mobile-settings] :is([data-slot="button"], [data-slot="select-trigger"], [role="combobox"], aside a, button[aria-label="Close settings"]) { min-height: 44px; }
-  [data-mobile-settings] button[aria-label="Close settings"] { min-width: 44px; }
-  [data-mobile-settings] :is(input:not([type="checkbox"], [type="radio"]), textarea) { font-size: 16px; min-height: 44px; }
-  [data-mobile-settings] .settings-scroll { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  [data-settings] :is([data-slot="button"], [data-slot="select-trigger"], [role="combobox"], nav a, [role="option"]) { min-height: 44px; }
+  [data-settings] :is(input:not([type="checkbox"], [type="radio"]), textarea) { font-size: 16px; min-height: 44px; }
   .provider-connections > [data-slot="card"] > div:first-child { align-items: flex-start; gap: 12px; }
   .provider-connect-actions { width: 100%; }
   .provider-connect-actions [data-slot="button"] { flex: 1 1 140px; }
@@ -2508,11 +2719,11 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
    taps without activating a control on the page underneath. */
 .mobile-home {
   /* Fallback until the page bounds are measured before paint. */
-  --mobile-home-top: calc(4rem + 1px);
+  --mobile-home-top: calc(3.5rem + var(--shell-gap) + var(--shell-border));
   top: var(--mobile-home-top);
   height: calc(100dvh - var(--mobile-home-top));
   width: 100vw;
-  border-radius: 0 0 calc(var(--radius) + 3px) calc(var(--radius) + 3px);
+  border-radius: 0 0 var(--shell-radius) var(--shell-radius);
   translate: none;
   transform: none;
   pointer-events: none;
@@ -2613,6 +2824,8 @@ html[data-app-surface="admin"] [data-foley-scroll] {
   font-weight: 500; white-space: nowrap; cursor: pointer; outline: none;
   transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
+/* Beside `sm` buttons in a toolbar. */
+.date-picker-trigger[data-size="sm"] { height: 2rem; padding-block: 0.25rem; border-radius: 0.75rem; }
 .date-picker-trigger:hover:not(:disabled) { background: var(--muted); }
 .date-picker-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .date-picker-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -2663,9 +2876,6 @@ html[data-app-surface="admin"] .date-picker-panel [role="button"] { min-width: 0
 /* Table filters and page-size controls keep the shared pill shape in every surface. */
 html[data-app-surface="admin"] [data-slot="table-card"] [data-slot="select-trigger"] {
   border-radius: 9999px;
-}
-@media (min-width: 1024px) and (pointer: fine) {
-  .members-invite-form .ui-button { --h: 2.25rem; }
 }
 
 /* A single native contour avoids alpha-filter halos on shared cards. */

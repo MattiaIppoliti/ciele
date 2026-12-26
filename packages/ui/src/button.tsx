@@ -1,5 +1,6 @@
 "use client"
 
+import { prefersReducedMotion } from "./reduced-motion";
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { Children, isValidElement, useLayoutEffect, useRef, type ReactNode, type Ref } from "react"
 
@@ -107,7 +108,7 @@ function Button({
     const width = el.getBoundingClientRect().width
     last.current = { width, content }
     if (!previous || previous.content === content ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        prefersReducedMotion()) return
     if (Math.abs(previous.width - width) >= 0.5) {
       widthAnimation.current = el.animate([
         { width: `${displayedWidth === width ? previous.width : displayedWidth}px` },

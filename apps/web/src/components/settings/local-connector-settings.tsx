@@ -5,6 +5,7 @@ import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MonitorDown, PlugZap, RotateCw } from "lucide-react";
 import { LoaderCircle } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { Button, Card, Popover, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
@@ -42,9 +43,10 @@ import type {
   LocalSubscriptionProvider,
   LocalSubscriptionStatus,
 } from "@agent-hub/agent/client";
-import { formatDateTime } from "@/lib/format";
+
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * Dev-only direct-CLI controls (the local-subscription test flag). When
@@ -231,6 +233,7 @@ function ProviderRow({
 }
 
 function UsageIndicator({ provider }: { provider: ConnectorProviderStatus }) {
+  const dates = useDates();
   const primary = provider.usage?.windows[0];
   const used = primary?.usedPercent ?? 0;
   const circumference = 2 * Math.PI * 8;
@@ -243,7 +246,6 @@ function UsageIndicator({ provider }: { provider: ConnectorProviderStatus }) {
             variant="ghost"
             size="icon"
             aria-label={`Show ${provider.label} usage`}
-            className="text-muted-foreground"
           />
         }
       >
@@ -273,7 +275,7 @@ function UsageIndicator({ provider }: { provider: ConnectorProviderStatus }) {
             </p>
             {provider.tokenUsage.updatedAt && (
               <p className="text-muted-foreground mt-0.5 text-2xs">
-                Updated <RollInText text={formatDateTime(provider.tokenUsage.updatedAt * 1_000)} />
+                Updated <RollInText text={dates.dateTime(provider.tokenUsage.updatedAt * 1_000)} />
               </p>
             )}
           </div>
@@ -296,7 +298,7 @@ function UsageIndicator({ provider }: { provider: ConnectorProviderStatus }) {
                 </div>
                 {window.resetsAt && (
                   <p className="text-muted-foreground mt-1 text-2xs">
-                    Resets <RollInText text={formatDateTime(window.resetsAt * 1_000)} />
+                    Resets <RollInText text={dates.dateTime(window.resetsAt * 1_000)} />
                   </p>
                 )}
               </div>
@@ -503,7 +505,7 @@ export function LocalConnectorSettings({
         });
         await refreshStatus();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Relay pairing failed.");
+        toast.error(actionErrorMessage(error, "Relay pairing failed."));
       } finally {
         relayPairingInFlight.current = false;
       }
@@ -593,9 +595,7 @@ export function LocalConnectorSettings({
         if (generation !== preferenceMutationGeneration.current) return;
         setStatus(previous);
         if (previous) persistPreviewPreferences(previous.preferences);
-        toast.error(
-          error instanceof Error ? error.message : "Could not save preferences"
-        );
+        toast.error(actionErrorMessage(error, "Could not save preferences"));
       } finally {
         pendingPreferenceWrites.current -= 1;
       }
@@ -633,7 +633,7 @@ export function LocalConnectorSettings({
           : `${providerStatus.label} disconnected`
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Provider action failed.");
+      toast.error(actionErrorMessage(error, "Provider action failed."));
     } finally {
       setBusyProvider(null);
     }

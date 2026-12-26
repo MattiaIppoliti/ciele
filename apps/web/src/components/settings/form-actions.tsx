@@ -4,6 +4,7 @@ import { type ReactElement, useEffect, useRef } from "react";
 import { Button } from "@agent-hub/ui";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useSetTopBarSlot } from "@/components/shell/top-bar-slots";
+import { bottomBarRef } from "@/components/shell/bottom-bar";
 import { cn } from "@/lib/utils";
 
 export interface FormActionsProps {
@@ -35,22 +36,23 @@ function FormActions({
   saveDisabled = false,
   cancelAlwaysEnabled = false,
   className,
-}: FormActionsProps) {
+  size = "md",
+}: FormActionsProps & { size?: "sm" | "md" }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <Button
         variant="ghost"
-        size="sm"
+        size={size}
         onClick={onCancel}
         disabled={saving || (!dirty && !cancelAlwaysEnabled)}
       >
         Cancel
       </Button>
-      <Button loading={saving}
-        size="sm"
+      <Button
+        loading={saving}
+        size={size}
         onClick={onSave}
         disabled={saving || !dirty || saveDisabled}
-        className="font-semibold"
       >
         <RollInText text={saving ? "Saving…" : saveLabel} />
       </Button>
@@ -59,18 +61,56 @@ function FormActions({
 }
 
 /**
- * The Settings dialog's save bar, stuck to the foot of its scroller.
+ * A Settings page's save bar, stuck to the foot of the page while it scrolls.
  *
- * Above the fields scrolling under it (`z-10`), or a select trigger paints over
- * the bar, and in the dialog's own colour rather than the workspace panel's,
- * which the dialog does not sit on. Stuck at minus the dialog scroller's bottom
- * padding (`py-6 sm:py-7`): a sticky edge stops at that padding, which left a
- * strip of scrolling text visible under the bar.
+ * Opaque and above the fields passing under it (`z-10`), or a select trigger
+ * paints over the bar. `saveDisabled` holds Save alone; Discard still works.
  */
-export function SettingsSaveBar({ children }: { children: React.ReactNode }) {
+export function SettingsSaveBar({
+  dirty,
+  saving,
+  saved = false,
+  onSave,
+  onDiscard,
+  saveDisabled = false,
+  testId,
+}: {
+  dirty: boolean;
+  saving: boolean;
+  /** The last save landed and nothing changed since. */
+  saved?: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  saveDisabled?: boolean;
+  /** `<testId>-save` and `<testId>-saved`, for the interaction checks. */
+  testId?: string;
+}) {
   return (
-    <div className="settings-save-bar sticky -bottom-6 z-10 -mx-2 flex flex-wrap items-center justify-end gap-3 bg-[var(--modal-sheet)] px-2 pt-4 pb-10 sm:-bottom-7 sm:pb-11">
-      {children}
+    <div
+      ref={bottomBarRef}
+      className="settings-save-bar bg-content border-alpha-medium sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t py-4"
+    >
+      <span role="status" aria-live="polite" className="text-muted-foreground mr-auto text-sm">
+        {dirty ? (
+          <RollInText text="You have unsaved changes" />
+        ) : saved ? (
+          <span data-testid={testId && `${testId}-saved`}>
+            <RollInText text="Saved" />
+          </span>
+        ) : null}
+      </span>
+      <Button variant="ghost" onClick={onDiscard} disabled={saving || !dirty}>
+        Discard
+      </Button>
+      {/* Only the button shows the pending save; the fields stay editable. */}
+      <Button
+        loading={saving}
+        onClick={onSave}
+        disabled={saving || !dirty || saveDisabled}
+        data-testid={testId && `${testId}-save`}
+      >
+        <RollInText text={saving ? "Saving…" : "Save changes"} />
+      </Button>
     </div>
   );
 }
@@ -95,6 +135,7 @@ export function useTopBarFormActions(props: FormActionsProps): ReactElement {
     setSlot(
       "form",
       <FormActions
+        size="sm"
         className="hidden sm:flex"
         dirty={dirty}
         saving={saving}

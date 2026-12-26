@@ -7,15 +7,20 @@ Insights calcule les métriques de l’organisation à partir des événements
 d’exécution stockés. Utilisez la plage de dates disponible et les filtres
 Assistant pour modifier l’ensemble de données.
 
-Les graphiques dans Insights, Eval, Assistant Overview et Usage utilisent une
-palette de gris qui s’adapte aux thèmes clairs et sombres. Les résultats
-positifs et négatifs restent en vert et en rouge. Les évolutions reflètent la
-direction de chaque indicateur : la baisse des coûts, de la latence et du nombre
-d’échecs est considérée comme positive. Les labels, les légendes et les valeurs
-exactes identifient chaque mesure. La chronologie de la latence utilise une
-ligne pointillée pour le p95.
+Pour ouvrir Insights, un Member doit disposer de la capacité **View Insights**.
+Tous les rôles intégrés en disposent par défaut. Sans elle, chaque page Insights
+affiche un message relatif aux autorisations et Ciele n’envoie aucune donnée
+Insights.
 
-Les graphiques et les cartes de statistiques placent leur visualisation dans un
+Les graphiques dans Insights, Eval, Assistant Overview et Usage utilisent des
+nuances de votre **Theme color** et s’adaptent aux thèmes clairs et sombres. Les
+résultats positifs et négatifs restent en vert et en rouge. Les évolutions
+suivent le sens de chaque indicateur : la baisse des coûts, de la latence et du
+nombre d’échecs est considérée comme positive. Les labels, les légendes et les
+valeurs exactes identifient chaque mesure. La chronologie de latence utilise une
+ligne en pointillés pour p95.
+
+Les cartes de graphique et de statistiques placent leur visualisation dans un
 encadré aux coins arrondis. Le titre et la description se trouvent en dessous,
 avec les changements de période et les actions disponibles sur la droite. Costs,
 Observability, Platform Admin et les exécutions d’Eval individuelles utilisent
@@ -37,9 +42,9 @@ L’aperçu peut inclure les indicateurs suivants :
 - Réponses de l’IA
 - Taux de résolution par l’IA
 - évaluations des réponses et données de satisfaction client
-- remontées (escalades)
+- remontées (escalations)
 - réponses par Conversation
-- questions per Conversation : le nombre de messages envoyés par le Visiteur
+- questions par Conversation : le nombre de messages envoyés par le Visiteur
 - durée moyenne d'une Conversation : le temps écoulé entre le début d'une
   Conversation et son dernier message
 - langues et taux d’engagement
@@ -55,7 +60,7 @@ chaque mois. Ciele place chaque Conversation dans la période au cours de
 laquelle elle a débuté. Une Conversation qui se poursuit après la fin de la
 période conserve sa durée totale.
 
-Le graphique **Usage** sépare les décomptes, les pourcentages, les ratios et les
+Le graphique **Usage** sépare les nombres, les pourcentages, les ratios et les
 secondes afin que des unités différentes ne partagent pas le même axe.
 Sélectionnez une métrique pour l’afficher ou la masquer. Les onglets
 **Assistants** et **Channels** affichent les répartitions des Conversations.
@@ -68,7 +73,7 @@ toujours l’ensemble de la plage de dates.
 
 ## Coûts et observabilité
 
-Deux tableaux de bord indiquent le coût de l’IA de votre organisation et ses
+Deux tableaux de bord indiquent les coûts de l’IA de votre organisation et ses
 performances. **Costs** présente les dépenses et l’utilisation.
 **Observability** présente la fiabilité, la vitesse et la qualité des réponses.
 
@@ -86,10 +91,10 @@ Lorsque **All** ou **Assistants** est sélectionné, vous pouvez également
 sélectionner un Assistant.
 
 Chaque tableau de bord commence par des cartes de statistiques. Une carte
-affiche une valeur pour la période, une courbe de ses valeurs quotidiennes et
+affiche une valeur pour la plage, une courbe de ses valeurs quotidiennes et
 l’évolution par rapport à la période précédente. La période précédente a la même
-durée et se termine la veille du début de la plage. Déplacez le pointeur le long
-de la courbe pour lire la valeur de chaque jour.
+durée et se termine le jour précédant le début de la plage. Déplacez le pointeur
+le long de la courbe pour lire la valeur de chaque jour.
 
 ### Coûts
 
@@ -99,14 +104,15 @@ de la courbe pour lire la valeur de chaque jour.
   la bande représente un montant, et non un pourcentage
 - un calendrier de l’utilisation des tokens par jour
 - une jauge monochrome représentant la part des tokens d’entrée par rapport au
-  total des tokens, avec les nombres exacts de tokens d’entrée et de sortie
+  total des tokens, avec les nombres exacts de tokens d’entrée et de tokens de
+  sortie
 - dépenses par modèle et par étape du pipeline
 - un treemap des dépenses par fournisseur et par modèle. Sélectionnez un
   fournisseur pour inspecter ses modèles
 
 Le filtre **Surface** s’applique aux graphiques quotidiens et à la répartition
-par modèle. Les totaux de surface situés sous le streamgraph comparent toujours
-toutes les surfaces.
+par modèle. Les totaux des surfaces situés sous le streamgraph comparent
+toujours l’ensemble des surfaces.
 
 Les dépenses sont une estimation en euros. Ciele le calcule à partir du nombre
 de tokens et des prix catalogue. Il ne s’agit pas d’une facture.
@@ -116,12 +122,12 @@ de tokens et des prix catalogue. Il ne s’agit pas d’une facture.
 - turns terminés, taux de réussite, turns échoués et appels d’outils par turn
 - latence par tour : médiane, 95e percentile, histogramme et tendance
   quotidienne
-- **Answer accuracy** : la part des réponses de l’Assistant validées par le
-  vérificateur
+- **Answer accuracy** : la part des réponses de l’Assistant que le vérificateur
+  a validées
 - **Autonomy** : la part des conversations de visiteurs qui n’ont pas été
   transférées à un service d’assistance
 - Jauges monochromes pour la fiabilité, la précision et l’autonomie, avec les
-  nombres exacts indiqués à côté des graphiques
+  décomptes exacts affichés à côté des graphiques
 - une comparaison de la fiabilité, de la précision et de l’autonomie par rapport
   à la période précédente, en points de pourcentage
 - les classes d’erreurs les plus fréquentes
@@ -129,7 +135,7 @@ de tokens et des prix catalogue. Il ne s’agit pas d’une facture.
   jour ou par semaine
 
 **Answer accuracy** et **Autonomy** s’appliquent uniquement aux Assistants. Pour
-**Teammates** et **Internal**, ces mesures ne s’affichent pas.
+**Teammates** et **Internal**, ces indicateurs ne s’affichent pas.
 
 ### Remarques
 
@@ -141,6 +147,12 @@ Utilisez **Export CSV** pour télécharger une ligne pour chaque jour de la plag
 Pour un fichier de rapport offrant davantage d’options, utilisez
 [Exports](/operations/exports).
 
+Un Member limité à certains Assistants ne voit que l’utilisation de ces
+Assistants sur les deux tableaux de bord. L’utilisation qui n’appartient à aucun
+Assistant n’est pas affichée pour ce Member. Cela inclut **Teammates**,
+**Internal** et **Unattributed**. Une remarque au-dessus des graphiques indique
+au Member que les chiffres sont limités.
+
 ## Rapports de la plateforme
 
 Dans les déploiements gérés, les Owners et Admins autorisés de l’Organisation de
@@ -150,36 +162,38 @@ Organisations, y compris l’Organisation de la plateforme. Sélectionnez une pl
 de dates pour consulter les appels de modèles, les tokens, les pages explorées
 et les coûts estimés pour chaque Organisation. Les coûts financés par la
 plateforme n’incluent pas les clés API des clients ni les abonnements
-personnels. Les autres organisations et membres n’ont pas accès à cet onglet.
+personnels. Les autres Organisations et Membres n’ont pas accès à cet onglet.
 
 ## Actualité des données
 
 Insights conserve l’aperçu calculé et les tableaux de bord pendant un maximum de
-cinq minutes pour chaque Organisation et chaque ensemble de filtres. Chaque
-membre de l’organisation lit les mêmes données stockées.
+cinq minutes pour chaque Organisation et chaque ensemble de filtres. Les membres
+qui peuvent ouvrir les mêmes Assistants lisent les mêmes données stockées. Un
+Membre limité à certains Assistants fait l’objet d’un calcul distinct. Pour ce
+Membre, l’aperçu, les nombres de Conversations et les deux tableaux de bord
+n’incluent que ces Assistants.
 
-Toute modification apportée par un Member dans la console (à un Assistant, à une
-Conversation ou à une Improvement) efface immédiatement l’aperçu stocké. Le
+Toute modification apportée par un membre dans la console (à un Assistant, à une
+Conversation ou à une Amélioration) efface immédiatement l’aperçu stocké. Le
 trafic des widgets (nouvelles Conversations, évaluations des réponses, scores de
-satisfaction, remontées) atteint les chiffres indiqués dans un délai de cinq
-minutes.
+satisfaction, remontées) atteint les chiffres en cinq minutes.
 
 Pour forcer un nouveau calcul avant la fin des cinq minutes, envoyez
 `DELETE /api/insights` depuis une session de navigateur connectée. La réponse
-est `204` et la prochaine lecture recalculera l’aperçu. Tout Member de
-l’Organization peut envoyer cette requête.
+est `204` et la prochaine lecture recalcule l’aperçu. Un Member doit disposer de
+la capacité **View Insights** pour envoyer cette requête.
 
 ## Comptage des notifications
 
-Une Notification n’est pas une réponse de l’IA. Une session « Notification-only
-» n’augmente pas les KPI Conversation ni Answer.
+Une Notification n’est pas une réponse de l’IA. Une session Notification-only
+n’augmente pas les KPI Conversation ni ceux des réponses.
 
-La mesure **Notifications Sent** et ses séries de graphiques enregistrent la
+La mesure **Notifications sent** et ses séries de graphiques enregistrent la
 livraison proactive séparément.
 
 ## Examiner un changement
 
-1. Sélectionnez la plage de dates souhaitée et l’Assistant.
+1. Sélectionnez la plage de dates requise et l'Assistant.
 2. Identifiez l'indicateur qui a changé.
 3. Ouvrez l'Inbox avec le même périmètre.
 4. Lisez des Conversations représentatives.

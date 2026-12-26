@@ -6,7 +6,8 @@ import { RollInText } from "@/components/motion/roll-in-text";
 
 import { ExternalLink } from "lucide-react";
 import { BookOpen, BookOpenText, ChevronDown, Globe2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type ReactNode,
   useCallback,

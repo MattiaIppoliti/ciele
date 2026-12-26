@@ -3,28 +3,33 @@ title: Insights
 description: Überprüfen Sie die aktuellen Metriken für Conversation, Answer, Escalation, Feedback und Notification.
 ---
 
-Insights berechnet Organisationsmetriken aus gespeicherten Laufzeitevents.
+Insights berechnet Organisationsmetriken auf Basis gespeicherter Laufzeitevents.
 Verwenden Sie den verfügbaren Datumsbereich und die Assistant-Filter, um den
 Datensatz zu ändern.
 
-Diagramme in Insights, Eval, Assistant Overview und Usage verwenden eine
-Graustufenpalette, die sich an helle und dunkle Designs anpasst. Positive und
-negative Ergebnisse bleiben grün bzw. rot. Bei Änderungen wird die Richtung der
-jeweiligen Kennzahl berücksichtigt: Niedrigere Kosten, Latenz und Fehler sind
-positiv. Labels, Legends und genaue Werte kennzeichnen jede Kennzahl. Die
-Latenz-Zeitleiste verwendet eine gestrichelte Linie für p95.
+Um Insights zu öffnen, benötigt ein Member die Berechtigung **View Insights**.
+Alle integrierten Rollen verfügen standardmäßig darüber. Ohne diese Berechtigung
+wird auf jeder Insights-Seite eine Berechtigungsmeldung angezeigt, und Ciele
+sendet keine Insights-Daten.
+
+Diagramme in Insights, Eval, Assistant Overview und Usage verwenden Farbtöne
+Ihres **Theme color** und passen sich an helle und dunkle Designs an. Positive
+und negative Ergebnisse bleiben grün bzw. rot. Bei Änderungen wird die Richtung
+der jeweiligen Kennzahl berücksichtigt: Niedrigere Kosten, Latenz und
+Fehlerzahlen sind positiv. Labels, Legends und genaue Werte kennzeichnen jede
+Metrik. Die Latenz-Zeitleiste verwendet eine gestrichelte Linie für p95.
 
 Diagramm- und Statistikkarten platzieren ihre Visualisierung in einem
 abgerundeten Einsatz. Der Titel und die Beschreibung befinden sich darunter,
 wobei Periodenwechsel und verfügbare Aktionen auf der rechten Seite angezeigt
-werden. Costs, Observability, Platform Admin und einzelne Eval-Runs verwenden
+werden. Costs, Observability, Platform Admin und einzelne Eval Runs verwenden
 dasselbe Kartenlayout.
 
 Animationen folgen den Rezepten von Transitions.dev. Aktualisierte Zahlen
 erscheinen mit einer kurzen, gestaffelten Einblendung der Ziffern, und
 Bildunterschriften wechseln mit einem leichten Blur-Effekt. Ladekarten blenden
-in ihren Inhalt ein, und Datentabellen erweitern sich fließend. Die Anzeige für
-den aktiven Tab gleitet zwischen den ausgewählten Tabs hin und her.
+in ihren Inhalt ein, und Datentabellen werden fließend erweitert. Die Anzeige
+für den aktiven Tab gleitet zwischen den ausgewählten Tabs hin und her.
 Einstellungen für reduzierte Bewegungen entfernen die Ziffernbewegung und die
 Unschärfe aus diesen Übergängen.
 
@@ -32,7 +37,7 @@ Unschärfe aus diesen Übergängen.
 
 Die Übersicht kann folgende Kennzahlen enthalten:
 
-- Konversationen und eindeutige Besucher
+- Conversations und Unique Visitors
 - KI-Antworten
 - KI-Lösungsrate
 - Bewertungen von Antworten und Daten zur Kundenzufriedenheit
@@ -40,8 +45,8 @@ Die Übersicht kann folgende Kennzahlen enthalten:
 - Antworten pro Conversation
 - questions per Conversation: die Anzahl der Nachrichten, die der Besucher
   gesendet hat
-- Durchschnittliche Gesprächsdauer: die Zeit vom Beginn einer Conversation bis
-  zu ihrer letzten Nachricht
+- Durchschnittliche Gesprächsdauer: die Zeit vom Beginn eines Gesprächs bis zu
+  seiner letzten Nachricht
 - Sprachen und Engagement-Raten
 - Feedback- und Bewertungsmetriken
 - Gesendete Benachrichtigungen
@@ -58,7 +63,7 @@ volle Dauer bei.
 Das **Usage**-Diagramm trennt Anzahlen, Prozentsätze, Verhältnisse und Sekunden,
 sodass unterschiedliche Einheiten nicht dieselbe Achse teilen. Wählen Sie eine
 Metrik aus, um sie ein- oder auszublenden. Die Registerkarten **Assistants** und
-**Channels** zeigen Aufschlüsselungen der Konversationen an.
+**Channels** zeigen Aufschlüsselungen der Conversations an.
 
 Verwenden Sie das Fenster **Explore conversations over time**, um die Diagramme
 innerhalb des ausgewählten Datumsbereichs zu zoomen. Ziehen Sie das Fenster oder
@@ -72,12 +77,12 @@ Zwei Dashboards zeigen, was die KI Ihrer Organisation kostet und wie gut sie
 funktioniert. **Costs** zeigt Ausgaben und Nutzung. **Observability** zeigt
 Zuverlässigkeit, Geschwindigkeit und Antwortqualität.
 
-Beide Dashboards verwenden dieselben Filter. Wählen Sie einen Zeitraum aus und
-wählen Sie anschließend **All**, **Assistants**, **Teammates** oder
+Beide Dashboards verwenden dieselben Filter. Wählen Sie einen Datumsbereich aus
+und wählen Sie anschließend **All**, **Assistants**, **Teammates** oder
 **Internal**.
 
 - **Assistants** zeigt den Traffic von Widgets und der Vorschau sowie eingehende
-  HTTP Flows an.
+  HTTP-Flows an.
 - **Teammates** zeigt AI Teammate-Chats, Channel Turns und Routines an.
 - **Internal** zeigt die Plattformaktivitäten: Indexierung, geplante Jobs sowie
   Aufrufe über API-Schlüssel und MCP.
@@ -85,11 +90,11 @@ wählen Sie anschließend **All**, **Assistants**, **Teammates** oder
 Wenn **All** oder **Assistants** ausgewählt ist, können Sie auch einen Assistant
 auswählen.
 
-Jedes Dashboard beginnt mit Stat-Cards. Eine Karte zeigt einen Wert für den
-Zeitraum, eine Linie mit den Tageswerten sowie die Veränderung gegenüber dem
+Jedes Dashboard beginnt mit Stat-Karten. Eine Karte zeigt einen Wert für den
+Zeitraum, eine Linie mit den Tageswerten und die Veränderung gegenüber dem
 vorherigen Zeitraum. Der vorherige Zeitraum hat die gleiche Länge und endet am
-Tag vor dem Beginn des ausgewählten Zeitraums. Bewegen Sie den Mauszeiger
-entlang der Linie, um den Wert für jeden Tag abzulesen.
+Tag vor dem Beginn des Bereichs. Bewegen Sie den Mauszeiger entlang der Linie,
+um den Wert für jeden Tag abzulesen.
 
 ### Kosten
 
@@ -100,47 +105,53 @@ entlang der Linie, um den Wert für jeden Tag abzulesen.
 - ein Kalender der täglichen Token-Nutzung
 - eine monochrome Anzeige für Input-Token als Anteil an allen Token, mit exakten
   Zählungen für Input und Output
-- Ausgaben pro Modell und pro Pipeline-Phase
+- Ausgaben pro Modell und pro Pipeline-Stufe
 - Eine Treemap der Ausgaben nach Provider und Modell. Wählen Sie einen Provider
   aus, um dessen Modelle zu prüfen
 
-Der Filter „Surface“ gilt für die Tagesdiagramme und die Modellaufschlüsselung.
-Die Surface-Summen unter dem Streamgraph vergleichen immer alle Surfaces.
+Der Surface-Filter gilt für die Tagesdiagramme und die Modellaufschlüsselung.
+Die Surface-Summen unter dem Streamgraph vergleichen stets alle Surfaces.
 
 Die Ausgaben sind eine Schätzung in Euro. Ciele berechnet dies anhand der
 Token-Anzahl und der Listenpreise. Dies ist keine Rechnung.
 
-### Observierbarkeit
+### Observability
 
-- abgeschlossene Turns, Erfolgsrate, fehlgeschlagene Turns und Tool-Aufrufe pro
+- abgeschlossene Turns, Erfolgsquote, fehlgeschlagene Turns und Tool-Aufrufe pro
   Turn
 - Turn-Latenz: Median, 95. Perzentil, ein Histogramm und ein täglicher Trend
-- **Answer accuracy**: der Anteil der Antworten des Assistenten, die der
-  Verifizierer als erfolgreich bewertet hat
+- **Answer accuracy**: der Anteil der Antworten des Assistenten, die vom
+  Verifizierer als erfolgreich bewertet wurden
 - **Autonomy**: der Anteil der Besuchergespräche, die nicht an einen Helpdesk
   weitergeleitet wurden
 - einfarbige Anzeigen für Reliability, Accuracy und Autonomy, mit exakten
-  Zählern neben den Diagrammen
-- ein Vergleich von Reliability, Accuracy und Autonomy mit dem vorherigen
-  Zeitraum, in Prozentpunkten
+  ZählWerten neben den Diagrammen
+- ein Vergleich von Zuverlässigkeit, Genauigkeit und Autonomie gegenüber dem
+  vorangegangenen Zeitraum, in Prozentpunkten
 - die häufigsten Fehlerklassen
-- die fünf am häufigsten verwendeten Flows, pro Tag oder pro Woche gegeneinander
+- die fünf am häufigsten verwendeten Flows, gegeneinander nach Tag oder Woche
   gerankt
 
 **Answer accuracy** und **Autonomy** gelten nur für Assistants. Für
-**Teammates** und **Internal** werden diese Metriken nicht angezeigt.
+**Teammates** und **Internal** werden diese Kennzahlen nicht angezeigt.
 
 ### Hinweise
 
 Tage sind UTC-Tage. Ein Modellaufruf, der vor der Surface-Zuordnung
-aufgezeichnet wurde, hat keine Surface. Es wird in **All** als **Unattributed**
+aufgezeichnet wurde, hat kein Surface. Es wird in **All** als **Unattributed**
 gezählt und in keiner anderen Oberfläche.
 
 Verwenden Sie **Export CSV**, um für jeden Tag im Zeitraum eine Zeile
 herunterzuladen. Für eine Berichtsdatei mit weiteren Optionen verwenden Sie
 [Exports](/operations/exports).
 
-## Plattform-Reporting
+Ein Mitglied, das auf bestimmte Assistants beschränkt ist, sieht auf beiden
+Dashboards nur die Nutzung dieser Assistants. Nutzung, die keinem Assistant
+zugeordnet ist, wird diesem Member nicht angezeigt. Dazu gehören **Teammates**,
+**Internal** und **Unattributed**. Ein Hinweis über den Diagrammen teilt dem
+Member mit, dass die Zahlen eingeschränkt sind.
+
+## Plattform-Berichterstattung
 
 In verwalteten Bereitstellungen sehen autorisierte Owners und Admins der
 festgelegten Plattform-Organisation **Admin** als letzte Registerkarte
@@ -148,14 +159,17 @@ festgelegten Plattform-Organisation **Admin** als letzte Registerkarte
 alle Organisationen, einschließlich der Plattformorganisation. Wählen Sie einen
 Zeitraum aus, um Modellaufrufe, Tokens, Crawl-Seiten und geschätzte Kosten für
 jede Organisation zu überprüfen. Die von der Plattform finanzierten Kosten
-beinhalten weder Kunden-API-Schlüssel noch persönliche Abonnements. Andere
+umfassen weder Kunden-API-Schlüssel noch persönliche Abonnements. Andere
 Organisationen und Mitglieder haben keinen Zugriff auf diese Registerkarte.
 
 ## Aktualität der Daten
 
 Insights speichert die berechnete Übersicht und die Dashboards für jede
-Organisation und jeden Filtersatz bis zu fünf Minuten lang. Jedes Mitglied der
-Organisation liest dieselben gespeicherten Daten.
+Organisation und jede Filterkombination bis zu fünf Minuten lang. Mitglieder,
+die dieselben Assistants öffnen können, lesen dieselben gespeicherten Daten. Für
+ein Mitglied, das auf bestimmte Assistants beschränkt ist, wird eine separate
+Berechnung durchgeführt. Für dieses Mitglied umfassen die Übersicht, die
+Conversation-Zahlen und die beiden Dashboards nur diese Assistants.
 
 Eine Änderung, die ein Mitglied in der Konsole vornimmt (an einem Assistant,
 einer Conversation oder einer Improvement), löscht die gespeicherte Übersicht
@@ -163,21 +177,21 @@ sofort. Der Widget-Traffic (neue Conversations, Antwortbewertungen, Satisfaction
 Scores, Eskalationen) erreicht die Zahlen innerhalb von fünf Minuten.
 
 Um eine neue Berechnung vor Ablauf der fünf Minuten zu erzwingen, senden Sie
-`DELETE /api/insights` von einer angemeldeten Browsersitzung aus. Die Antwort
-lautet `204`, und beim nächsten Lesen wird die Übersicht erneut berechnet. Jedes
-Mitglied der Organisation kann diese Anfrage senden.
+`DELETE /api/insights` aus einer angemeldeten Browsersitzung. Die Antwort lautet
+`204`, und beim nächsten Abruf wird die Übersicht erneut berechnet. Ein Mitglied
+benötigt die Berechtigung **View Insights**, um diese Anfrage zu senden.
 
 ## Zählung von Benachrichtigungen
 
-Eine Notification ist keine KI-Antwort. Eine reine Notification-only-Sitzung
-erhöht weder die KPIs für Conversations noch die KPIs für Answers.
+Eine Notification ist keine KI-Antwort. Eine reine Notification-Sitzung erhöht
+weder die KPIs für Conversation noch die KPIs für Antworten.
 
-Die Kennzahl **Notifications Sent** und ihre Diagrammreihen erfassen die
+Die Kennzahl **Notifications sent** und ihre Diagrammreihen erfassen die
 proaktive Bereitstellung separat.
 
 ## Eine Änderung untersuchen
 
-1. Wählen Sie den gewünschten Zeitraum und den gewünschten Assistant aus.
+1. Wählen Sie den gewünschten Datumsbereich und den gewünschten Assistant aus.
 2. Identifizieren Sie die Metrik, die sich geändert hat.
 3. Öffnen Sie die Inbox mit demselben Scope.
 4. Lesen Sie repräsentative Conversations.
@@ -190,7 +204,7 @@ Conversation-Datensätze.
 
 Verwenden Sie **Exports**, um wöchentliche oder monatliche Insights-Dateien zu
 planen. Wählen Sie die Member-Empfänger aus und behalten Sie die gleichen
-Report-Filter und Dateiformate bei.
+Berichtfilter und Dateiformate bei.
 
-Lesen Sie [Exports](/operations/exports) für fortlaufende Datumsfenster,
-Benachrichtigungen und Steuerung von Zeitplänen.
+Lesen Sie [Exports](/operations/exports) für Informationen zu gleitenden
+Datumsfenstern, Benachrichtigungen und Steuerungsmöglichkeiten für Zeitpläne.

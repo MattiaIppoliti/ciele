@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement, useRef, useState, useTransition } from "react";
+import { type ReactElement, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   Improvement,
@@ -9,8 +9,7 @@ import type {
   ImprovementStatus,
 } from "@agent-hub/core";
 import { isoDay } from "@agent-hub/core";
-import { PanelRight, Search } from "lucide-react";
-import { Input } from "@agent-hub/ui";
+import { PanelRight } from "lucide-react";
 import { AnimatedGlyph } from "@/components/ui/animated-icon";
 import { Maximize2Icon } from "@/components/ui/icons/maximize-2";
 import { toast } from "@/lib/toast";
@@ -26,7 +25,6 @@ import {
   ContextMenuTrigger,
 } from "@/components/motion/context-menu";
 import { updateImprovementAction } from "@/app/actions";
-import { fuzzyMatch } from "@/lib/fuzzy";
 import {
   IMPROVEMENT_PRIORITIES,
   IMPROVEMENT_STATUSES,
@@ -34,9 +32,6 @@ import {
 } from "@/lib/improvements";
 import { memberDisplayName } from "@/lib/members";
 import { UserAvatar } from "@/components/ui/user-avatar";
-
-/** Members listed before the "…more" row sends you to the search field. */
-const COLLAPSED_MEMBERS = 3;
 
 /** `YYYY-MM-DD` (the `dueDate` storage format) `days` from today, local time. */
 function dueDateIn(days: number): string {
@@ -95,38 +90,15 @@ export function ImprovementContextMenu({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [memberSearch, setMemberSearch] = useState("");
-  const [searchNudged, setSearchNudged] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
+  // The body mounts the first time the menu opens: one menu sits closed on
+  // every row, and each would otherwise hold a row per member.
+  const [armed, setArmed] = useState(false);
   const key = improvementKey(item.seq);
 
-  const needle = memberSearch.trim();
-  const matchingMembers = needle
-    ? members.filter(
-        (m) =>
-          fuzzyMatch(needle, memberDisplayName(m.email)) ||
-          fuzzyMatch(needle, m.email),
-      )
-    : // Unsearched, the menu shows the assignee first (so the checked row is
-      // always visible) and defers the rest of the roster to the search field.
-      [...members].sort((a, b) =>
-        a.userId === item.assigneeId
-          ? -1
-          : b.userId === item.assigneeId
-            ? 1
-            : 0,
-      );
-  const visibleMembers = needle
-    ? matchingMembers
-    : matchingMembers.slice(0, COLLAPSED_MEMBERS);
-  const hiddenMemberCount = matchingMembers.length - visibleMembers.length;
-
-  /** "…more", hand the pointer to the search field and flash its border. */
-  function nudgeSearch() {
-    searchRef.current?.focus();
-    setSearchNudged(true);
-    setTimeout(() => setSearchNudged(false), 1200);
-  }
+  // The assignee first, so the checked row is on screen without scrolling.
+  const sortedMembers = [...members].sort(
+    (a, b) => Number(b.userId === item.assigneeId) - Number(a.userId === item.assigneeId),
+  );
 
   function persist(patch: ImprovementPatch, done: string) {
     startTransition(async () => {
@@ -153,9 +125,12 @@ export function ImprovementContextMenu({
   }
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={(open) => open && setArmed(true)}>
       <ContextMenuTrigger disabled={isPending}>{children}</ContextMenuTrigger>
-      <ContextMenuContent ariaLabel={`Actions for ${key}`} className="w-60">
+      <ContextMenuContent
+        ariaLabel={`Actions for ${key}`}
+        className="no-scrollbar max-h-[calc(100dvh-1.5rem)] w-60 overflow-y-auto"
+      >
         <ContextMenuItem textValue="Open in side panel" onSelect={onOpenDrawer}>
           <PanelRight className="size-4" /> Open in side panel
         </ContextMenuItem>
@@ -165,7 +140,7 @@ export function ImprovementContextMenu({
         >
           <AnimatedGlyph icon={Maximize2Icon} size={16} /> Open full screen
         </ContextMenuItem>
-        {!canEdit ? null : (
+        {canEdit && armed && (
           <>
             <ContextMenuSeparator />
             <ContextMenuLabel>Move to</ContextMenuLabel>
@@ -206,75 +181,6 @@ export function ImprovementContextMenu({
                 </ContextMenuRadioItem>
               ))}
             </ContextMenuRadioGroup>
-
-            <ContextMenuSeparator />
-            <ContextMenuLabel>Assigned to</ContextMenuLabel>
-            <div className="relative px-1 pb-1.5">
-              <Search className="text-muted-foreground absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2" />
-              <Input
-                ref={searchRef}
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                placeholder="Search members…"
-                aria-label="Search members"
-                autoComplete="off"
-                // The menu's typeahead moves focus to the matching item on every
-                // keystroke, which would empty this field after one character.
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape") e.stopPropagation();
-                }}
-                className={`h-8 pl-8 text-[0.8125rem] transition-shadow ${
-                  searchNudged ? "border-primary ring-primary/40 ring-2" : ""
-                }`}
-              />
-            </div>
-            <ContextMenuRadioGroup
-              value={item.assigneeId ?? ""}
-              onValueChange={(value) =>
-                persist(
-                  { assigneeId: value || null },
-                  value
-                    ? `assigned to ${memberDisplayName(
-                        members.find((m) => m.userId === value)?.email,
-                      )}`
-                    : "unassigned",
-                )
-              }
-              className="no-scrollbar max-h-52 overflow-y-auto"
-            >
-              {!needle && (
-                <ContextMenuRadioItem value="" textValue="Unassigned">
-                  <span className="text-muted-foreground">Unassigned</span>
-                </ContextMenuRadioItem>
-              )}
-              {matchingMembers.length === 0 && (
-                <p className="text-muted-foreground px-2.5 py-2 text-[0.8125rem]">
-                  No member matches “{memberSearch.trim()}”.
-                </p>
-              )}
-              {visibleMembers.map((m) => (
-                <ContextMenuRadioItem
-                  key={m.userId}
-                  value={m.userId}
-                  textValue={memberDisplayName(m.email)}
-                >
-                  <UserAvatar userId={m.userId} email={m.email} size="size-5" />
-                  <span className="truncate">{memberDisplayName(m.email)}</span>
-                </ContextMenuRadioItem>
-              ))}
-            </ContextMenuRadioGroup>
-            {hiddenMemberCount > 0 && (
-              <ContextMenuItem
-                textValue={`${hiddenMemberCount} more members`}
-                closeOnSelect={false}
-                onSelect={nudgeSearch}
-                inset
-              >
-                <span className="text-muted-foreground">
-                  …{hiddenMemberCount} more, search by name
-                </span>
-              </ContextMenuItem>
-            )}
 
             {tagOptions.length > 0 && (
               <>
@@ -321,6 +227,39 @@ export function ImprovementContextMenu({
             >
               No due date
             </ContextMenuItem>
+
+            <ContextMenuSeparator />
+            <ContextMenuLabel>Assigned to</ContextMenuLabel>
+            {/* Last, because it lists every member and the menu scrolls. No
+                search field: a menu may hold only menu items, and typing a
+                name moves to it, as in any menu. */}
+            <ContextMenuRadioGroup
+              value={item.assigneeId ?? ""}
+              onValueChange={(value) =>
+                persist(
+                  { assigneeId: value || null },
+                  value
+                    ? `assigned to ${memberDisplayName(
+                        members.find((m) => m.userId === value)?.email,
+                      )}`
+                    : "unassigned",
+                )
+              }
+            >
+              <ContextMenuRadioItem value="" textValue="Unassigned">
+                <span className="text-muted-foreground">Unassigned</span>
+              </ContextMenuRadioItem>
+              {sortedMembers.map((m) => (
+                <ContextMenuRadioItem
+                  key={m.userId}
+                  value={m.userId}
+                  textValue={memberDisplayName(m.email)}
+                >
+                  <UserAvatar userId={m.userId} email={m.email} size="size-5" />
+                  <span className="truncate">{memberDisplayName(m.email)}</span>
+                </ContextMenuRadioItem>
+              ))}
+            </ContextMenuRadioGroup>
           </>
         )}
       </ContextMenuContent>

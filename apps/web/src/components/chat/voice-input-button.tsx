@@ -3,6 +3,7 @@
 import { LoaderCircle, Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/motion/button";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 
 export interface VoiceEndpoint {
@@ -28,6 +29,11 @@ function microphoneError(error: unknown, acquired: boolean) {
   if (name === "NotFoundError") return "No microphone was found. Connect a microphone and try again.";
   if (name === "NotReadableError" || name === "AbortError") return "Your microphone could not be opened. Check your device's microphone permissions and whether another app is using it, then retry.";
   return "Could not access your microphone. Check that it is connected and try again.";
+}
+
+/** Browsers offer the microphone only to a page on a secure connection. */
+export function canRecordVoice(): boolean {
+  return Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
 }
 
 /** Records only on a deliberate click; a transcript always remains an editable draft. */
@@ -81,7 +87,7 @@ export function VoiceInputButton({
 
   async function start() {
     if (disabled || state !== "idle") return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    if (!canRecordVoice()) {
       toast.error("Voice input requires a supported browser and a secure connection.");
       return;
     }
@@ -138,7 +144,7 @@ export function VoiceInputButton({
           if (typeof result.text !== "string" || !result.text.trim()) throw new Error("No speech was detected. Try again.");
           if (token === session.current) callbacks.current.onTranscript(result.text.trim());
         } catch (error) {
-          if (token === session.current && !controller.signal.aborted) toast.error(error instanceof Error ? error.message : "Could not transcribe this recording.");
+          if (token === session.current && !controller.signal.aborted) toast.error(actionErrorMessage(error, "Could not transcribe this recording."));
         } finally {
           if (token === session.current) {
             request.current = null;
@@ -170,10 +176,16 @@ export function VoiceInputButton({
       {state === "recording" ? (
         <>
           <span className="text-xs tabular-nums text-muted-foreground">{seconds}s / {MAX_SECONDS}s</span>
-          <Button type="button" variant="ghost" className="size-8 rounded-full" aria-label="Cancel recording" title="Cancel recording" onClick={cancel}><X className="size-4" /></Button>
+          <Button type="button" variant="ghost" aria-label="Cancel recording" title="Cancel recording" onClick={cancel}><X className="size-4" /></Button>
         </>
       ) : null}
-      <Button type="button" variant="ghost" className="size-8 rounded-full" disabled={disabled && state === "idle"} aria-label={label} title={label} aria-pressed={state === "recording"}
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={disabled && state === "idle"}
+        aria-label={label}
+        title={label}
+        aria-pressed={state === "recording"}
         onClick={() => state === "idle" ? void start() : state === "recording" ? recorder.current?.stop() : cancel()}>
         {state === "recording" ? <Square className="size-3.5 fill-current" /> : state === "idle" ? <Mic className="size-4" /> : <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />}
       </Button>

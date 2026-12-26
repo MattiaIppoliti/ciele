@@ -2,7 +2,7 @@
 
 import { RollInText } from "@/components/motion/roll-in-text";
 
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
 import type { MemoryDocumentEntry } from "@agent-hub/core";
 import {
@@ -12,6 +12,7 @@ import {
 import { Button, Label } from "@agent-hub/ui";
 import { Undo2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { formatCount } from "@/lib/format";
 import { RollingNumber } from "@/components/motion/rolling-number";
@@ -64,7 +65,7 @@ export function MemoryClient({
         await writeMyMemoryAction(body, "", updatedAt);
         toast.success("Saved, your teammates read it from the next message");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save");
+        toast.error(actionErrorMessage(error, "Could not save"));
       }
     });
   }
@@ -92,15 +93,15 @@ export function MemoryClient({
       try {
         await restore(entry);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not undo");
+        toast.error(actionErrorMessage(error, "Could not undo"));
       }
     });
   }
 
   return (
     <div className="mt-6">
-      <SectionTimeline>
-      <TimelineSection title="Your profile" boxed>
+      <SettingsSections>
+      <SettingsSection title="Your profile" boxed>
       <div className="space-y-2">
         <Label htmlFor="memory-body" className="sr-only">Your profile</Label>
         <Textarea
@@ -134,9 +135,9 @@ export function MemoryClient({
           </Button>
         </div>
       </div>
-      </TimelineSection>
+      </SettingsSection>
 
-      <TimelineSection title="History">
+      <SettingsSection title="History">
         <MemoryHistory
           changes={changes}
           teammateNames={teammateNames}
@@ -153,8 +154,8 @@ export function MemoryClient({
             </Button>
           )}
         />
-      </TimelineSection>
-      </SectionTimeline>
+      </SettingsSection>
+      </SettingsSections>
       {confirmDeleteModal}
     </div>
   );

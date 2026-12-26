@@ -8,7 +8,19 @@
  */
 
 export const MIN_TABLE_COLUMN_WIDTH = 64;
-const MAX_TABLE_COLUMN_WIDTH = 900;
+export const MAX_TABLE_COLUMN_WIDTH = 900;
+const COLUMN_WIDTH_STEP = 16;
+
+/**
+ * A column's width after an arrow key on its resize edge, the keyboard's way
+ * to do what dragging the edge does: Left narrows, Right widens, held inside
+ * the widths a stored value may have. Any other key is not a resize (`null`).
+ */
+export function stepColumnWidth(width: number, key: string): number | null {
+  const delta = key === "ArrowLeft" ? -COLUMN_WIDTH_STEP : key === "ArrowRight" ? COLUMN_WIDTH_STEP : 0;
+  if (!delta) return null;
+  return Math.min(MAX_TABLE_COLUMN_WIDTH, Math.max(MIN_TABLE_COLUMN_WIDTH, Math.round(width) + delta));
+}
 
 export interface ColumnLayout<K extends string> {
   order: K[];

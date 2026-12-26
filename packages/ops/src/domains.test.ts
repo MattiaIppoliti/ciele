@@ -4,6 +4,7 @@ import type { Concept, Role } from "@agent-hub/core";
 import {
   IMPROVEMENT_PRIORITY_VALUES,
   IMPROVEMENT_STATUS_VALUES,
+  MAX_CHANNEL_FORM_FIELDS,
   ticketingLegacyAlertKey,
 } from "@agent-hub/core";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb } from "@agent-hub/db";
@@ -46,6 +47,7 @@ import {
   createHelpDeskOp,
   createSupportChannelOp,
   setTicketingTargetOp,
+  updateSupportChannelOp,
   disconnectTicketingIntegrationOp,
   deleteSupportChannelOp,
   getHelpDeskOp,
@@ -72,6 +74,7 @@ import {
   listMembersOp,
   listOrgApiKeysOp,
   removeMemberOp,
+  resendInviteOp,
   revokeInviteOp,
   revokeOrgApiKeyOp,
   deleteOrgApiKeyOp,
@@ -182,6 +185,32 @@ describe("help desk operations", () => {
 
     await expect(getHelpDeskOp.run(foreignCtx(), { id: desk.id }))
       .rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("refuses a channel form with more fields than the Widget can submit, and lets a stored one come down", async () => {
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ id: `f-${i}`, type: "short_text" as const, label: `Field ${i}` }));
+    const refusal = { code: "invalid_input", message: expect.stringContaining(`at most ${MAX_CHANNEL_FORM_FIELDS} fields`) };
+    const desk = await createHelpDeskOp.run(ctx(), { name: "Long form" });
+    const input = { kind: "email" as const, name: "Email us" };
+
+    await expect(
+      createSupportChannelOp.run(ctx(), { helpDeskId: desk.id, input: { ...input, form: fields(MAX_CHANNEL_FORM_FIELDS + 1) } })
+    ).rejects.toMatchObject(refusal);
+    const channel = await createSupportChannelOp.run(ctx(), {
+      helpDeskId: desk.id,
+      input: { ...input, form: fields(MAX_CHANNEL_FORM_FIELDS) },
+    });
+    const save = (count: number) =>
+      updateSupportChannelOp.run(ctx(), { helpDeskId: desk.id, channelId: channel.id, patch: { name: "Write to us", form: fields(count) } });
+    await expect(save(MAX_CHANNEL_FORM_FIELDS + 1)).rejects.toMatchObject(refusal);
+
+    // A form stored before the limit: saved at its size or smaller, never larger.
+    await getMockDb().updateSupportChannel(channel.id, { form: fields(MAX_CHANNEL_FORM_FIELDS + 10) });
+    await expect(save(MAX_CHANNEL_FORM_FIELDS + 11)).rejects.toMatchObject(refusal);
+    expect((await save(MAX_CHANNEL_FORM_FIELDS + 10)).form).toHaveLength(MAX_CHANNEL_FORM_FIELDS + 10);
+    expect((await save(MAX_CHANNEL_FORM_FIELDS + 5)).form).toHaveLength(MAX_CHANNEL_FORM_FIELDS + 5);
+    await expect(save(MAX_CHANNEL_FORM_FIELDS + 6)).rejects.toMatchObject(refusal);
   });
 
   it("never returns ticketing or channel credentials", async () => {
@@ -464,6 +493,33 @@ describe("organization administration operations", () => {
     }
     // Audit records are always swept: there is no keep-forever value.
     expect(organizationPatchSchema.safeParse({ auditRetentionDays: null }).success).toBe(false);
+  });
+
+  it("sends an expired invitation again: a new 7-day window on the same link", async () => {
+    const adminCtx = ctx({ role: "admin" });
+    const invite = await createInviteOp.run(adminCtx, { role: "viewer", email: "late@example.edu" });
+    // The mock hands out its own rows, so this is the invitation going stale.
+    const stored = (await listInvitesOp.run(adminCtx, {})).find((item) => item.id === invite.id)!;
+    stored.expiresAt = new Date(Date.now() - 60_000).toISOString();
+
+    const renewed = await resendInviteOp.run(adminCtx, { id: invite.id });
+    expect(renewed).toMatchObject({ id: invite.id, token: invite.token, email: "late@example.edu", role: "viewer" });
+    const week = 7 * 24 * 60 * 60 * 1000;
+    expect(Date.parse(renewed.expiresAt ?? "")).toBeGreaterThan(Date.now() + week - 5_000);
+
+    expect(resendInviteOp.capability).toBe("members:manage");
+    expect(resendInviteOp.effect).toBe("consequential");
+    await expect(resendInviteOp.run(adminCtx, { id: "missing-invite" })).rejects.toThrow(/Invite not found/);
+    await revokeInviteOp.run(adminCtx, { id: invite.id });
+    await expect(resendInviteOp.run(adminCtx, { id: invite.id })).rejects.toThrow(/Invite not found/);
+  });
+
+  it("refuses to renew an Owner invitation for anyone but an Owner", async () => {
+    const ownerCtx = ctx({ role: "owner" });
+    const invite = await createInviteOp.run(ownerCtx, { role: "owner", email: "boss@example.edu" });
+    await expect(resendInviteOp.run(ctx({ role: "admin" }), { id: invite.id })).rejects.toThrow(/Only owners/);
+    expect((await resendInviteOp.run(ownerCtx, { id: invite.id })).id).toBe(invite.id);
+    await revokeInviteOp.run(ownerCtx, { id: invite.id });
   });
 
   it("requires member-management capability to enumerate invite tokens", () => {

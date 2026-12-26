@@ -3,8 +3,8 @@ title: Notifiche
 description: Invia un messaggio proattivo quando si verifica un evento di pagina o di chat.
 ---
 
-Una notifica è l'unica azione di risposta per un flusso proattivo. Non richiama
-un modello di IA.
+Una Notification è l'unica azione di risposta per un Flow proattivo. Non
+richiama un modello di IA.
 
 ## Seleziona un trigger proattivo
 
@@ -20,31 +20,33 @@ Usa uno di questi trigger:
 2. Seleziona un trigger proattivo.
 3. Inserisci il titolo della notifica.
 4. Inserisci il contenuto della notifica.
-5. Seleziona la regola di recapito.
+5. Seleziona la delivery rule.
 6. Scegli se gli utenti possono rispondere.
-7. Aggiungi pulsanti quando necessario.
-8. Salva e prova il flusso in anteprima.
+7. Aggiungi i pulsanti quando necessario.
+8. Salva e prova il Flow in Preview.
 
-Ciele emette il contenuto configurato parola per parola. Il titolo può contenere
-100 caratteri. Il contenuto può contenere 5.000 caratteri.
+Ciele emette il contenuto configurato esattamente così com'è. Il titolo può
+contenere 100 caratteri. Il contenuto può avere fino a 5.000 caratteri.
 
-## Comportamento di recapito
+## Comportamento di consegna
 
-Il server controlla nuovamente lo stato del trigger e della consegna prima di
-scrivere un messaggio. Gli eventi client riprodotti non ignorano questo
+Il server verifica nuovamente lo stato del trigger e della consegna prima di
+scrivere un messaggio. Gli eventi client riprodotti non aggirano questo
 controllo.
 
-L'anteprima ignora la regola di consegna. Questo comportamento consente a un
-amministratore di testare la Notifica più di una volta.
+La **Preview** ignora la **delivery rule**. Questo comportamento ti consente di
+testare la Notifica più di una volta.
 
-L'ultima impostazione di risposta alla Notifica controlla il composer. Una
-risposta successiva abilitata per la replica può riaprire il composer.
+Se gli utenti non possono rispondere all'ultima Notifica, il widget chiude il
+composer. Una risposta successiva che accetta le risposte riapre il composer.
+Una Notification non chiude il composer di una Conversation in cui il Visitor ha
+scritto. Il composer rimane aperto anche mentre il Visitor attende una persona.
 
-## Analisi dei dati
+## Analisi
 
-Una notifica non è una risposta dell'IA. Le sessioni di sola notifica non
+Una Notification non è una risposta dell'IA. Le sessioni di sola notifica non
 aumentano il volume delle risposte né il tasso di risoluzione dell'IA.
 
-La metrica **Notifications Sent** registra le notifiche consegnate. La Posta in
-arrivo contrassegna una sessione come **Notification only** finché un Visitatore
-non risponde.
+La metrica **Notifications sent** registra le Notifications recapitate. L'Inbox
+contrassegna una sessione come **Notification only** finché un Visitor non
+risponde.

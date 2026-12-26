@@ -6,6 +6,7 @@ import { agoText } from "@/lib/work/work-format";
 import { activityActor, activityExcerpt, activityText, groupActivityByDay, type ActivityNames } from "@/lib/work/activity-text";
 import { useWorkDirectory } from "./work-directory";
 import { WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * Work Activity, newest first and grouped by day (#1066), a comment shown by
@@ -23,19 +24,21 @@ export function WorkActivityList({
   withTask?: boolean;
   onOpenTask?: (id: string) => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const names: ActivityNames = {
     person: (id) => dir.person(id)?.name ?? null,
     label: (id) => dir.label(id)?.name ?? null,
     teammate: (id) => dir.teammate(id)?.name ?? null,
     today: dir.today,
+    dates,
   };
   if (!entries.length) return <p className="text-muted-foreground py-2 text-sm">Nothing has happened here yet.</p>;
   return (
     <div className="flex flex-col gap-5">
-      {groupActivityByDay(entries, dir.today).map((group) => (
+      {groupActivityByDay(entries, dir.today, dates).map((group) => (
         <section key={group.day} aria-label={group.title}>
-          <h3 className="text-muted-foreground mb-2 text-xs font-semibold">{group.title}</h3>
+          <h3 className="text-xs font-medium text-muted-foreground mb-2">{group.title}</h3>
           <ol className="flex flex-col gap-2.5">
             {group.entries.map((entry) => {
               const excerpt = activityExcerpt(entry);
@@ -61,7 +64,7 @@ export function WorkActivityList({
                     )}
                   </div>
                   <time dateTime={entry.createdAt} className="text-muted-foreground shrink-0 text-xs">
-                    <RollInText text={agoText(entry.createdAt)} />
+                    <RollInText text={agoText(entry.createdAt, dates)} />
                   </time>
                 </li>
               );

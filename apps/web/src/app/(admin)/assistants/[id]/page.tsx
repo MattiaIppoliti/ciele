@@ -5,7 +5,9 @@ import { legacyAssistantSectionHref } from "@/components/shell/nav";
 import { requirePageMember } from "@/lib/authz";
 import { recentSources } from "@/lib/assistant-overview";
 import { getUsageDashboardCached } from "@/lib/insights/dashboard";
+import { INSIGHTS_CAPABILITY } from "@/lib/insights/access";
 import { lastDaysRange } from "@/lib/insights/range";
+import { can } from "@/lib/rbac";
 import { getAssistantCached } from "./get-assistant";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +24,7 @@ export default async function AssistantPage({
   const legacyHref = legacyAssistantSectionHref(id, await searchParams);
   if (legacyHref) redirect(legacyHref);
 
-  const { db, organizationId } = await requirePageMember();
+  const { db, organizationId, reads, session, role, capabilities } = await requirePageMember();
   const assistant = await getAssistantCached(id);
   if (!assistant) notFound();
 
@@ -40,7 +42,16 @@ export default async function AssistantPage({
     db.listCollections(id),
     db.listPublications(id),
     db.getInboxPage(organizationId, { assistantId: id, limit: 5 }),
-    getUsageDashboardCached(organizationId, week),
+    // Insights numbers, so the Insights Capability decides whether they are read
+    // at all: a prop reaches the browser even when no card renders it.
+    // The shell already reads these summaries, so the key costs no extra read.
+    can({ role, capabilities }, INSIGHTS_CAPABILITY)
+      ? getUsageDashboardCached(
+          { organizationId, userId: session.userId, role },
+          week,
+          reads.assistantShellSummaries(),
+        )
+      : null,
   ]);
   // One read per Collection, both the list and the count derive from it.
   const perCollection = await Promise.all(collections.map((collection) => db.listSources(collection.id)));
@@ -56,8 +67,8 @@ export default async function AssistantPage({
       recentSources={sources}
       sourceCount={sourceCount}
       conversations={inbox.conversations}
-      activity={activity.dashboard}
-      previousActivity={activity.previous}
+      activity={activity?.dashboard ?? null}
+      previousActivity={activity?.previous ?? null}
       activityWindow={week}
       now={now.toISOString()}
     />

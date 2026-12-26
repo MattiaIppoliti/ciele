@@ -41,6 +41,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { groupTitle } from "@/lib/work/work-format";
 import { dropPosition, isNoOpDrop, stepPosition } from "@/lib/work/drop-position";
@@ -488,7 +489,7 @@ function TaskGroup({
   return (
     <div role="rowgroup" aria-label={title || "Tasks"}>
       {(groupField !== "none" || mine) && (
-        <div role="row" className="group/heading border-alpha-medium flex h-9 items-center gap-2 border-b pr-2 pl-5.5">
+        <div role="row" className="group/heading border-alpha-medium flex h-(--row-cell) items-center gap-2 border-b pr-2 pl-5.5">
           <span role="cell" className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
@@ -532,22 +533,32 @@ function TaskGroup({
           ))}
           {canCompose &&
             (composing ? (
-              <Composer
-                projectId={composeProject ?? dir.projects[0]!.id}
-                preset={preset}
-                onDone={() => setComposing(false)}
-              />
+              <div role="row">
+                <div role="cell">
+                  <Composer
+                    projectId={composeProject ?? dir.projects[0]!.id}
+                    preset={preset}
+                    onDone={() => setComposing(false)}
+                  />
+                </div>
+              </div>
             ) : (
-              <button
-                type="button"
-                className="press text-muted-foreground hover:bg-alpha-lighter hover:text-foreground border-alpha-medium flex h-8.5 w-full items-center gap-2 border-b pr-2 pl-6.5 text-left text-sm"
-                onClick={() => setComposing(true)}
-              >
-                <Plus aria-hidden className="size-3.5" /> Add task
-              </button>
+              <div role="row">
+                <div role="cell">
+                  <button
+                    type="button"
+                    className="press text-muted-foreground hover:bg-alpha-lighter hover:text-foreground border-alpha-medium flex h-[min(2.125rem,var(--row-cell))] w-full items-center gap-2 border-b pr-2 pl-6.5 text-left text-sm"
+                    onClick={() => setComposing(true)}
+                  >
+                    <Plus aria-hidden className="size-3.5" /> Add task
+                  </button>
+                </div>
+              </div>
             ))}
           {!tasks.length && !canCompose && (
-            <p className="text-muted-foreground border-alpha-medium border-b py-2 pl-6.5 text-sm">No tasks.</p>
+            <div role="row">
+              <p role="cell" className="text-muted-foreground border-alpha-medium border-b py-2 pl-6.5 text-sm">No tasks.</p>
+            </div>
           )}
         </>
       )}
@@ -589,20 +600,26 @@ function Composer({
   onDone: () => void;
 }) {
   const [title, setTitle] = useState("");
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const submit = () => {
     const value = title.trim();
     if (!value) return onDone();
+    // Cleared at once and never disabled: the next name can be typed while this
+    // one saves. A disabled input dropped focus to the page, where the next
+    // name ran the console's single-key shortcuts. A refusal puts the name back.
+    setTitle("");
     startTransition(async () => {
       const { projectId: groupProject, ...rest } = preset;
-      const result = await createTaskAction({ projectId: groupProject ?? projectId, title: value, ...rest });
-      if (!result.ok) return toast.error(result.error);
-      setTitle("");
+      const result = await attempt(() => createTaskAction({ projectId: groupProject ?? projectId, title: value, ...rest }));
+      if (!result.ok) {
+        setTitle((current) => current || value);
+        toast.error(result.error);
+      }
     });
   };
   return (
     <form
-      className="border-alpha-medium flex h-10 items-center gap-2 border-b pr-2.5 pl-6"
+      className="border-alpha-medium flex h-(--row-task) items-center gap-2 border-b pr-2.5 pl-6"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -612,7 +629,6 @@ function Composer({
       <Input
         autoFocus
         value={title}
-        disabled={pending}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
           if (event.key === "Escape") onDone();
@@ -684,7 +700,7 @@ function TaskRow(props: TaskRowProps) {
             type="button"
             tabIndex={-1}
             aria-hidden
-            className="text-muted-foreground/60 hover:text-foreground flex h-10 w-full cursor-grab items-center justify-center opacity-0 group-hover/row:opacity-100"
+            className="text-muted-foreground/60 hover:text-foreground flex h-(--row-task) w-full cursor-grab items-center justify-center opacity-0 group-hover/row:opacity-100"
           >
             <GripVertical className="size-3.5" />
           </button>
@@ -724,7 +740,7 @@ function TaskRow(props: TaskRowProps) {
       onKeyDown={onKeyDown}
       className={cn(
         "group/row border-alpha-medium hover:bg-alpha-lighter data-[open]:bg-alpha-light data-[selected]:bg-tone-blue relative grid items-center border-b data-[dragging]:opacity-40",
-        nested ? "bg-alpha-lighter min-h-8" : "min-h-10"
+        nested ? "bg-alpha-lighter min-h-(--row-subtask)" : "min-h-(--row-task)"
       )}
     >
       {target.edge && (

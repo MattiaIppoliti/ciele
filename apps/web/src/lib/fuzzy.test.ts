@@ -3,7 +3,7 @@ import { NO_MATCH, fuzzyFilter, fuzzyMatch, fuzzyScore, substringMatch, typoSubs
 
 describe("typoSubsequenceCost", () => {
   it("costs nothing when the needle is a subsequence of the hay", () => {
-    expect(typoSubsequenceCost("mrc", "marco iecher")).toBe(0);
+    expect(typoSubsequenceCost("mrc", "marco ashford")).toBe(0);
     expect(typoSubsequenceCost("", "anything")).toBe(0);
   });
 
@@ -17,26 +17,26 @@ describe("fuzzyMatch", () => {
   const matches = (needle: string, hay: string) => fuzzyMatch(needle, hay) !== null;
 
   it("matches out-of-order-free subsequences", () => {
-    expect(matches("mrc", "Marco Iecher")).toBe(true);
-    expect(matches("iech", "Marco Iecher")).toBe(true);
+    expect(matches("mrc", "Marco Ashford")).toBe(true);
+    expect(matches("ashf", "Marco Ashford")).toBe(true);
   });
 
   it("is case insensitive and matches everything on an empty needle", () => {
-    expect(matches("MARCO", "marco iecher")).toBe(true);
+    expect(matches("MARCO", "marco ashford")).toBe(true);
     expect(fuzzyMatch("", "whatever")).toEqual([]);
   });
 
   it("tolerates typos in proportion to the needle's length", () => {
     // <=3 chars: no error budget, so one wrong character rules it out.
-    expect(fuzzyMatch("mrx", "Marco Iecher")).toBeNull();
+    expect(fuzzyMatch("mrx", "Marco Ashford")).toBeNull();
     // 4-6 chars: one typo forgiven.
-    expect(matches("marko", "Marco Iecher")).toBe(true);
+    expect(matches("marko", "Marco Ashford")).toBe(true);
     // 7+ chars: two.
-    expect(matches("martinna binacci", "Martina Binacci")).toBe(true);
+    expect(matches("martinna bergman", "Martina Bergman")).toBe(true);
   });
 
   it("still rejects a name the needle cannot reach", () => {
-    expect(fuzzyMatch("valeria", "Marco Iecher")).toBeNull();
+    expect(fuzzyMatch("valeria", "Marco Ashford")).toBeNull();
   });
 });
 
@@ -53,17 +53,17 @@ describe("fuzzyMatch ranges (#1072)", () => {
 
   it("marks what a typo'd needle got right, not nothing", () => {
     // `k` is the typo: Mar and o are the letters the match stands on.
-    expect(fuzzyMatch("marko", "Marco Iecher")).toEqual([[0, 3], [4, 5]]);
+    expect(fuzzyMatch("marko", "Marco Ashby")).toEqual([[0, 3], [4, 5]]);
     // `o` for `u` marks nothing; Camp and s are marked.
     expect(fuzzyMatch("campos", "Campus Wayfinder")).toEqual([[0, 4], [5, 6]]);
     // A surplus key is dropped, and the rest is one run.
-    expect(fuzzyMatch("marcoo", "Marco Iecher")).toEqual([[0, 5]]);
+    expect(fuzzyMatch("marcoo", "Marco Ashby")).toEqual([[0, 5]]);
   });
 
   it("only marks letters that are in the hay, in order", () => {
     for (const [needle, hay] of [
-      ["marko", "Marco Iecher"],
-      ["martinna binacci", "Martina Binacci"],
+      ["marko", "Marco Ashford"],
+      ["martinna bergman", "Martina Bergman"],
       ["supprot", "Ciele Support Assistant"],
     ] as const) {
       const ranges = fuzzyMatch(needle, hay)!;

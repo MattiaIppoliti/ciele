@@ -9,53 +9,92 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import {
+  DEFAULT_APPEARANCE,
+  MODE_KEYS,
+  PREFS,
+  applyAppearance,
+  parseMode,
+  readAppearance,
+  type Appearance,
+  type PrefName,
+  type PrefValue,
+  type Theme,
+  type ThemeScope,
+} from "@/lib/appearance/preferences";
 
-export type Theme = "light" | "dark" | "system";
+export type { Theme } from "@/lib/appearance/preferences";
 export type ResolvedTheme = "light" | "dark";
-export type ColorPalette = "midnight" | "mist-blue";
-export type ThemeScope = "admin" | "marketing";
-
-export const THEME_STORAGE_KEY = "theme";
-export const MARKETING_THEME_STORAGE_KEY = "ciele-marketing-theme";
-export const COLOR_PALETTE_STORAGE_KEY = "ciele-color-palette";
-const THEME_CHANGE_EVENT = "ciele-theme-change";
 
 type ThemeContextValue = {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
-  colorPalette: ColorPalette;
-  setColorPalette: (palette: ColorPalette) => void;
+};
+
+type AppearanceContextValue = {
+  appearance: Appearance;
+  setAppearance: <N extends PrefName>(name: N, value: PrefValue<N>) => void;
+  /** Put these preferences back to their defaults. */
+  resetAppearance: (names: readonly PrefName[]) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+const AppearanceContext = createContext<AppearanceContextValue>({
+  appearance: DEFAULT_APPEARANCE,
+  setAppearance: () => {},
+  resetAppearance: () => {},
+});
 
-function readTheme(scope: ThemeScope): Theme {
-  if (typeof window === "undefined") return scope === "marketing" ? "light" : "system";
+/**
+ * What this tab chose, over what storage holds: with storage blocked the
+ * choice still lasts until reload. Another tab's write drops the entry.
+ */
+const chosen = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function read(key: string): string | null {
+  const value = chosen.get(key);
+  if (value !== undefined) return value;
   try {
-    const value = window.localStorage.getItem(
-      scope === "marketing" ? MARKETING_THEME_STORAGE_KEY : THEME_STORAGE_KEY,
-    );
-    return value === "light" || value === "dark" || value === "system"
-      ? value
-      : scope === "marketing"
-        ? "light"
-        : "system";
+    return window.localStorage.getItem(key);
   } catch {
-    return scope === "marketing" ? "light" : "system";
+    return null;
   }
 }
 
-function readPalette(): ColorPalette {
-  if (typeof window === "undefined") return "midnight";
+function write(key: string, value: string) {
+  chosen.set(key, value);
   try {
-    return window.localStorage.getItem(COLOR_PALETTE_STORAGE_KEY) === "mist-blue"
-      ? "mist-blue"
-      : "midnight";
+    window.localStorage.setItem(key, value);
   } catch {
-    return "midnight";
+    // Kept in `chosen` for this session.
   }
 }
+
+function notify() {
+  for (const listener of listeners) listener();
+}
+
+function onStorage(event: StorageEvent) {
+  // `key` is null when the whole store was cleared.
+  if (event.key === null) chosen.clear();
+  else chosen.delete(event.key);
+  notify();
+}
+
+function subscribe(listener: () => void) {
+  if (listeners.size === 0) window.addEventListener("storage", onStorage);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Snapshots are strings, so an unchanged choice does not re-render. */
+const readAppearanceSnapshot = () => JSON.stringify(readAppearance(read));
+const DEFAULT_SNAPSHOT = JSON.stringify(DEFAULT_APPEARANCE);
 
 function subscribeSystemTheme(listener: () => void) {
   const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -67,31 +106,6 @@ function getSystemThemeSnapshot() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-function resolveTheme(theme: Theme, systemDark: boolean): ResolvedTheme {
-  if (theme !== "system") return theme;
-  return systemDark ? "dark" : "light";
-}
-
-function applyTheme(
-  theme: Theme,
-  palette: ColorPalette,
-  scope: ThemeScope,
-  systemDark: boolean,
-) {
-  const root = document.documentElement;
-  const resolved = resolveTheme(theme, systemDark);
-  root.classList.remove("light", "dark");
-  root.classList.add(resolved);
-  root.style.colorScheme = resolved;
-  if (scope === "admin") {
-    root.dataset.appSurface = "admin";
-    root.dataset.colorPalette = palette;
-  } else {
-    delete root.dataset.appSurface;
-    delete root.dataset.colorPalette;
-  }
-}
-
 export function ThemeProvider({
   children,
   scope = "admin",
@@ -99,84 +113,69 @@ export function ThemeProvider({
   children: React.ReactNode;
   scope?: ThemeScope;
 }) {
-  const subscribe = useCallback((listener: () => void) => {
-    window.addEventListener("storage", listener);
-    window.addEventListener(THEME_CHANGE_EVENT, listener);
-    return () => {
-      window.removeEventListener("storage", listener);
-      window.removeEventListener(THEME_CHANGE_EVENT, listener);
-    };
-  }, []);
-  const getSnapshot = useCallback(
-    () => `${readTheme(scope)}:${scope === "admin" ? readPalette() : "midnight"}`,
-    [scope],
-  );
-  const getServerSnapshot = useCallback(
-    () => `${scope === "marketing" ? "light" : "system"}:midnight`,
-    [scope],
-  );
-  const [theme, colorPalette] = useSyncExternalStore(
+  const theme = useSyncExternalStore(
     subscribe,
-    getSnapshot,
-    getServerSnapshot,
-  ).split(":") as [Theme, ColorPalette];
-  const systemDark = useSyncExternalStore(
-    subscribeSystemTheme,
-    getSystemThemeSnapshot,
-    () => false,
+    () => parseMode(read(MODE_KEYS[scope]), scope),
+    () => parseMode(null, scope)
   );
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    scope === "admin" ? readAppearanceSnapshot : () => DEFAULT_SNAPSHOT,
+    () => DEFAULT_SNAPSHOT
+  );
+  const appearance = useMemo(() => JSON.parse(snapshot) as Appearance, [snapshot]);
+  const systemDark = useSyncExternalStore(subscribeSystemTheme, getSystemThemeSnapshot, () => false);
+  const resolvedTheme: ResolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
 
   useLayoutEffect(() => {
-    applyTheme(theme, colorPalette, scope, systemDark);
-  }, [theme, colorPalette, scope, systemDark]);
+    const root = document.documentElement;
+    root.classList.remove("light", "dark");
+    root.classList.add(resolvedTheme);
+    root.style.colorScheme = resolvedTheme;
+    applyAppearance(root, scope === "admin" ? appearance : null);
+  }, [resolvedTheme, appearance, scope]);
 
   useEffect(() => {
     if (scope !== "admin") return;
-    return () => {
-      delete document.documentElement.dataset.appSurface;
-      delete document.documentElement.dataset.colorPalette;
-    };
+    return () => applyAppearance(document.documentElement, null);
   }, [scope]);
 
-  const setTheme = useCallback((value: Theme) => {
-    const key = scope === "marketing" ? MARKETING_THEME_STORAGE_KEY : THEME_STORAGE_KEY;
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // Keep the selected appearance for this session when storage is blocked.
-    }
-    applyTheme(value, scope === "admin" ? readPalette() : "midnight", scope, systemDark);
-    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
-  }, [scope, systemDark]);
+  const setTheme = useCallback(
+    (value: Theme) => {
+      write(MODE_KEYS[scope], value);
+      notify();
+    },
+    [scope]
+  );
+  const setAppearance = useCallback<AppearanceContextValue["setAppearance"]>((name, value) => {
+    write(PREFS[name].key, value);
+    notify();
+  }, []);
+  const resetAppearance = useCallback<AppearanceContextValue["resetAppearance"]>((names) => {
+    for (const name of names) write(PREFS[name].key, PREFS[name].values[0]);
+    notify();
+  }, []);
 
-  const setColorPalette = useCallback((value: ColorPalette) => {
-    if (scope !== "admin") return;
-    try {
-      window.localStorage.setItem(COLOR_PALETTE_STORAGE_KEY, value);
-    } catch {
-      // Keep the selected palette for this session when storage is blocked.
-    }
-    applyTheme(readTheme(scope), value, scope, systemDark);
-    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
-  }, [scope, systemDark]);
+  const themeValue = useMemo(() => ({ theme, resolvedTheme, setTheme }), [theme, resolvedTheme, setTheme]);
+  const appearanceValue = useMemo(
+    () => ({ appearance, setAppearance, resetAppearance }),
+    [appearance, setAppearance, resetAppearance]
+  );
 
-  const resolvedTheme = useMemo<ResolvedTheme>(() => {
-    return resolveTheme(theme, systemDark);
-  }, [theme, systemDark]);
-
-  const value = useMemo<ThemeContextValue>(() => ({
-    theme,
-    resolvedTheme,
-    setTheme,
-    colorPalette: scope === "admin" ? colorPalette : "midnight",
-    setColorPalette,
-  }), [theme, resolvedTheme, setTheme, colorPalette, setColorPalette, scope]);
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={themeValue}>
+      <AppearanceContext.Provider value={appearanceValue}>{children}</AppearanceContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {
   const context = useContext(ThemeContext);
   if (!context) throw new Error("useTheme must be used within a ThemeProvider");
   return context;
+}
+
+/** The console's appearance choices. Outside a provider: the defaults, read only. */
+export function useAppearance(): AppearanceContextValue {
+  return useContext(AppearanceContext);
 }

@@ -22,6 +22,7 @@ import type {
   ProviderConnectionProvider,
 } from "@agent-hub/core";
 import { CloudCog, Key, Plus, Server, Trash2, User } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
@@ -189,7 +190,7 @@ function ConnectFooter({
   return (
     <DialogFooter>
       {children}
-      <Button type="button" variant="outline" onClick={onCancel}>
+      <Button type="button" variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
       <Button loading={pending} type="submit" disabled={pending}>
@@ -308,11 +309,7 @@ export function AiSettingsClient({
           toast.success(`${label} disconnected`);
           router.refresh();
         } catch (error) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : `Couldn't disconnect ${label}`
-          );
+          toast.error(actionErrorMessage(error, `Couldn't disconnect ${label}`));
         }
       },
     });

@@ -15,9 +15,11 @@ import {
   useTransition,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { feedbackReactionScore, type ConversationMetadata, type FeedbackReactionId, type Teammate } from "@agent-hub/core";
 import { isCieleAi } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import { threadEntryLabel } from "@/lib/teammates/thread-label";
 import { EMPTY_TURN_TRACE } from "@agent-hub/agent/client";
 import type { ChatModelOption } from "@agent-hub/agent/client";
@@ -79,6 +81,10 @@ import {
 import { liveTurnStatus } from "@/components/chat/stored-trace";
 import { patchLastBot, runTurn } from "@/components/chat/turn-session";
 import { chatSession } from "@/lib/chat-session";
+import { DemoPresets } from "@/components/demo/demo-presets";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { teammatePersona } from "@/lib/demo/presets";
+import { isDemoConversation, readDemoTranscript, saveDemoTranscript } from "@/lib/demo/transcripts";
 
 export interface ThreadEntry {
   id: string;
@@ -301,9 +307,7 @@ export function TeammateWorkspace({
       });
       router.push(`/teammates/channels/${channel.id}`);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not open a group"
-      );
+      toast.error(actionErrorMessage(error, "Could not open a group"));
       setOpeningChannel(false);
     }
   }
@@ -370,6 +374,11 @@ export function TeammateWorkspace({
   // it needs to know when one is running; and nothing is open once this chat
   // unmounts, or the next Teammate's chat would continue this thread.
   useEffect(() => chatSession.setBusy(pending), [pending]);
+
+  // The public demo's server keeps no conversation, so this tab does.
+  useEffect(() => {
+    if (isPublicDemo() && !pending) saveDemoTranscript(conversationId, messages);
+  }, [conversationId, messages, pending]);
   useEffect(() => () => chatSession.close(), []);
 
   // A reset from anywhere (New chat here, in the sidebar, ⌘O, or the thread
@@ -487,6 +496,8 @@ export function TeammateWorkspace({
         prev.map((m) => (m.role === "bot" && m.id === bot.id ? { ...m, ...next } : m))
       );
     patch({ feedback, feedbackReaction: nextReaction });
+    // The public demo keeps the rating in this tab, with the transcript.
+    if (isPublicDemo()) return;
     try {
       await setTeammateMessageFeedbackAction(teammate.id, bot.id, nextReaction);
     } catch {
@@ -505,6 +516,22 @@ export function TeammateWorkspace({
 
   async function openConversation(id: string) {
     if (pending) return;
+    if (isPublicDemo()) {
+      const kept = readDemoTranscript(id);
+      if (kept) {
+        chatSession.opened(id);
+        setConversationMeta(null);
+        setMessages(kept);
+        setHistoryOpen(false);
+        return;
+      }
+      // Made up in another tab: there is nothing to open, so start a new chat.
+      if (isDemoConversation(id)) {
+        chatSession.opened(id);
+        chatSession.requestNewChat();
+        return;
+      }
+    }
     try {
       const { messages: stored, conversation } =
         await readTeammateConversationAction(teammate.id, id);
@@ -543,9 +570,7 @@ export function TeammateWorkspace({
       startTransition(() => router.refresh());
       return true;
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not decide that action"
-      );
+      toast.error(actionErrorMessage(error, "Could not decide that action"));
       return false;
     }
   }
@@ -563,9 +588,7 @@ export function TeammateWorkspace({
         playFeedback("success");
         router.push(`/teammates/${part.teammateId}?c=${opened}`);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not open that chat"
-        );
+        toast.error(actionErrorMessage(error, "Could not open that chat"));
       }
     });
   }
@@ -669,7 +692,7 @@ export function TeammateWorkspace({
                 ) : (
                   <TeammateAvatar teammate={teammate} className="size-16" />
                 )}
-                <h1 className="text-3xl font-bold tracking-tight">What can I do for you?</h1>
+                <h1 className="text-2xl font-semibold">What can I do for you?</h1>
               </motion.div>
             )}
             {heroEmpty ? null : (
@@ -909,7 +932,15 @@ export function TeammateWorkspace({
                 {/* Opening lines from the Organization's Skills, under the
                     empty chat's composer. A pick fills the box rather than
                     sending, and the row fades once there is a draft. */}
-                {heroEmpty && skills.length > 0 && (
+                {isPublicDemo() && heroEmpty && (
+                  <DemoPresets
+                    persona={teammatePersona(teammate.id)}
+                    onSend={(preset) => void send(preset)}
+                    disabled={pending}
+                    className="pt-3"
+                  />
+                )}
+                {!isPublicDemo() && heroEmpty && skills.length > 0 && (
                   <div
                     role="group"
                     aria-label="Suggestions"

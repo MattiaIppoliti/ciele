@@ -1,6 +1,6 @@
 ---
 title: Instalación
-description: Inicia la implementación actual de Docker Compose en un solo host.
+description: Inicia la implementación actual de Docker Compose en un único host.
 ---
 
 <Callout title="No terminal? Use the desktop app">
@@ -13,7 +13,7 @@ Desktop. This page is the server path.
 
 - Instala Git.
 - Instala Docker con Docker Compose.
-- Reserva suficiente espacio en disco para imágenes, Postgres y archivos
+- Reserva suficiente espacio en disco para las imágenes, Postgres y los archivos
   subidos.
 - Reserva más memoria cuando habilites los workers opcionales.
 
@@ -58,14 +58,17 @@ cd ciele
 El script genera los secretos necesarios en `deploy/.env`. A continuación,
 compila e inicia los perfiles predeterminados.
 
-Abre [http://localhost:3000](http://localhost:3000) cuando los servicios estén
-en estado «healthy». La primera cuenta se convierte en el propietario de la
-organización.
+Abre [http://localhost:3000](http://localhost:3000) una vez que los servicios
+estén en estado «healthy». Selecciona **Create account** en la página de inicio
+de sesión. La primera cuenta crea la Organization y se convierte en su Owner.
+Utiliza la dirección de correo electrónico de tu empresa o institución. En
+[Configuration](/self-hosting/configuration) se explica cómo aceptar una
+dirección personal.
 
-Utiliza `./deploy/bootstrap.sh --seed` para añadir contenido de demostración
+Usa `./deploy/bootstrap.sh --seed` para añadir contenido de demostración
 depurado.
 
-## Ejecuta imágenes publicadas en lugar de compilarlas
+## Ejecuta imágenes publicadas en lugar de compilar
 
 Compilar `app`, `migrate` y `cron` desde el checkout lleva mucho tiempo y
 requiere el repositorio completo. Cada versión también publica esos tres
@@ -106,7 +109,7 @@ restart alone keeps the previous value.
 | `migrate` | Sí | Migraciones pendientes y buckets de almacenamiento necesarios. |
 | `app` | Sí | Administrator console, widget runtime y API v1. |
 | `cron` | Sí | Tareas programadas de la aplicación. |
-| `workers` | No | Servicio de rastreo con renderizado de JavaScript. |
+| `workers` | No | Servicio de rastreo con renderizado JavaScript. |
 | `studio` | No | Interfaz de administración de la base de datos. |
 
 ## Inspecciona la pila
@@ -137,13 +140,13 @@ loopback. Accede a ella a través de un túnel SSH.
 The Compose stack serves plain HTTP. Put a trusted reverse proxy in front of every public origin.
 </Callout>
 
-La aplicación comprueba esto al iniciarse. Lee `PUBLIC_URL`,
-`CIELE_PUBLIC_ORIGIN` y `NEXT_PUBLIC_APP_URL`. Cuando cualquiera de ellas
-empieza por `http://` y no apunta al equipo local, la aplicación no se inicia.
-El registro del contenedor indica el nombre de la variable. El valor
-predeterminado `PUBLIC_URL=http://localhost:3000` supera la comprobación. Para
-ejecutar deliberadamente sobre HTTP sin cifrar, por ejemplo en una red privada,
-establece `CIELE_ALLOW_INSECURE_HTTP=1` en `deploy/.env`.
+La aplicación comprueba esto al iniciar. Lee `PUBLIC_URL`, `CIELE_PUBLIC_ORIGIN`
+y `NEXT_PUBLIC_APP_URL`. Cuando cualquiera de ellas empieza por `http://` y no
+apunta al equipo local, la aplicación no se inicia. El registro del contenedor
+indica el nombre de la variable. El valor predeterminado
+`PUBLIC_URL=http://localhost:3000` supera la comprobación. Para ejecutar
+deliberadamente sobre HTTP sin cifrar, por ejemplo en una red privada, establece
+`CIELE_ALLOW_INSECURE_HTTP=1` en `deploy/.env`.
 
 Una vez que exista un origen público, establece `CIELE_PUBLIC_ORIGIN` en
 `deploy/.env` con esa URL HTTPS. Los enlaces que se incluyen en un correo

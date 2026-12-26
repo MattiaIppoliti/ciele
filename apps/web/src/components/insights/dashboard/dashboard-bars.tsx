@@ -14,12 +14,14 @@ import {
   formatEur,
   latencyBucketLabel,
 } from "@/lib/insights/dashboard-view";
-import { formatShortDay } from "@/lib/format";
-import { OUTCOME_COLORS, SURFACE_LABELS } from "./palette";
 
-const periodOf = (daily: DashboardDay[]) =>
+import { OUTCOME_COLORS, SURFACE_LABELS } from "./palette";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
+
+const periodOf = (daily: DashboardDay[], dates: Dates) =>
   daily.length
-    ? `${formatShortDay(daily[0]!.day)} – ${formatShortDay(daily[daily.length - 1]!.day)}`
+    ? `${dates.shortDay(daily[0]!.day)} – ${dates.shortDay(daily[daily.length - 1]!.day)}`
     : "Selected range";
 
 export function SpendBars({
@@ -29,15 +31,16 @@ export function SpendBars({
   daily: DashboardDay[];
   surface: DashboardSurface | "";
 }) {
+  const dates = useDates();
   return (
     <ArcFrame>
       <BarChart
         label="Estimated spend per day"
-        period={periodOf(daily)}
+        period={periodOf(daily, dates)}
         data={daily.map((d) => ({
           key: d.day,
           label: d.day,
-          axisLabel: formatShortDay(d.day),
+          axisLabel: dates.shortDay(d.day),
           value: d.spendEur,
         }))}
         valueLabel="Estimated spend"
@@ -59,6 +62,7 @@ function Outcomes({
   daily: DashboardDay[];
   verdicts?: boolean;
 }) {
+  const dates = useDates();
   return (
     <ArcFrame>
       <Streamgraph
@@ -79,7 +83,7 @@ function Outcomes({
         data={daily.map((d) => ({
           key: d.day,
           label: d.day,
-          axisLabel: formatShortDay(d.day),
+          axisLabel: dates.shortDay(d.day),
           values: {
             good: verdicts ? d.passes : d.turns - d.failedTurns,
             bad: verdicts ? d.fails : d.failedTurns,

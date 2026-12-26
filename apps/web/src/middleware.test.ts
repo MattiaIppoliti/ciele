@@ -3,12 +3,18 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   getClaims: vi.fn(async () => ({ data: { claims: null } })),
+  setAll: undefined as undefined | ((cookies: unknown[]) => void),
 }));
 
 vi.mock("@supabase/ssr", () => ({
-  createServerClient: () => ({
-    auth: { getClaims: mocks.getClaims },
-  }),
+  createServerClient: (
+    _url: string,
+    _key: string,
+    options: { cookies: { setAll: (cookies: unknown[]) => void } },
+  ) => {
+    mocks.setAll = options.cookies.setAll;
+    return { auth: { getClaims: mocks.getClaims } };
+  },
 }));
 
 import { middleware } from "./middleware";
@@ -121,6 +127,100 @@ describe("middleware local connector relay", () => {
       );
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("lets a signed-out visitor reach account recovery, an email link and an invitation", async () => {
+    for (const path of [
+      "/login/forgot",
+      "/auth/confirm?code=abc&next=%2Fauth%2Freset",
+      "/auth/confirm?token=abc&type=recovery",
+      "/auth/reset",
+      "/join/invite-link-for-tests",
+    ]) {
+      const response = await middleware(new NextRequest(`https://ciele.test${path}`));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("hands an email code that came back to the root to the confirm route, and only the code", async () => {
+    const request = new NextRequest(
+      "https://ciele.test/?code=abc123&next=https%3A%2F%2Fevil.example"
+    );
+    request.cookies.set("sb-project-auth-token-code-verifier", "verifier");
+    const response = await middleware(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://ciele.test/auth/confirm?code=abc123");
+    // A plain visit to the root is untouched.
+    const plain = await middleware(new NextRequest("https://ciele.test/"));
+    expect(plain.headers.get("location")).toBeNull();
+  });
+
+  it("serves the home page for a ?code= this browser never asked an email for", async () => {
+    // A campaign or referral code: no verifier, so no exchange could succeed.
+    const visitor = await middleware(new NextRequest("https://ciele.test/?code=SPRING"));
+    expect(visitor.headers.get("location")).toBeNull();
+    expect(visitor.headers.get("x-middleware-rewrite")).toBe("https://ciele.test/home");
+    const member = await middleware(withSession("https://ciele.test/?code=SPRING"));
+    expect(member.headers.get("location")).toBeNull();
+  });
+
+  it("answers a closed /signup with a real redirect, and opens it on a self-hosted install", async () => {
+    const visit = (method = "GET") =>
+      middleware(new NextRequest("https://ciele.test/signup?next=%2Fjoin%2Fabc", { method }));
+
+    const hosted = await visit();
+    expect(hosted.status).toBe(308);
+    expect(hosted.headers.get("location")).toBe("https://ciele.test/contact/sales");
+
+    vi.stubEnv("CIELE_SELF_HOSTED", "1");
+    expect((await visit()).headers.get("x-middleware-next")).toBe("1");
+
+    vi.stubEnv("DISABLE_SIGNUP", "true");
+    const closed = await visit();
+    expect(closed.status).toBe(307);
+    expect(closed.headers.get("location")).toBe("https://ciele.test/login");
+    // A form left open still gets the action's own refusal.
+    expect((await visit("POST")).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("keeps the recovery session on the reset page instead of sending it away", async () => {
+    mocks.getClaims.mockResolvedValueOnce({ data: { claims: { sub: "user-1" } } } as never);
+    const response = await middleware(withSession("https://ciele.test/auth/reset"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("shows a signed-in visitor the notice of a link that did not verify", async () => {
+    const signedIn = (path: string) => {
+      mocks.getClaims.mockResolvedValueOnce({ data: { claims: { sub: "user-1" } } } as never);
+      return middleware(withSession(`https://ciele.test${path}`));
+    };
+    for (const path of [
+      "/login/forgot?error=link&next=%2Fjoin%2Fabc",
+      "/login/forgot?error=link",
+      "/login?error=link&next=%2Fjoin%2Fabc",
+    ]) {
+      const response = await signedIn(path);
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("location")).toBeNull();
+    }
+    const to = async (path: string) => (await signedIn(path)).headers.get("location");
+    expect(await to("/login")).toBe("https://ciele.test/");
+    expect(await to("/login?next=%2Fjoin%2Fabc")).toBe("https://ciele.test/join/abc");
+    expect(await to("/login?next=https%3A%2F%2Fevil.example")).toBe("https://ciele.test/");
+    expect(await to("/login/forgot?next=%2F%2Fevil.example")).toBe("https://ciele.test/");
+  });
+
+  it("gives a used link that came back to the root the same notice", async () => {
+    const path = "/?error=access_denied&error_code=otp_expired&error_description=x";
+    for (const request of [
+      new NextRequest(`https://ciele.test${path}`),
+      withSession(`https://ciele.test${path}`),
+    ]) {
+      const response = await middleware(request);
+      expect(response.headers.get("location")).toBe("https://ciele.test/login?error=link");
     }
   });
 
@@ -356,6 +456,20 @@ describe("middleware local connector relay", () => {
       );
     });
 
+    it("carries the query of the page that was asked for into next", async () => {
+      for (const request of [
+        new NextRequest("https://ciele.example.com/insights?range=30d&view=a%26b"),
+        withSession("https://ciele.example.com/insights?range=30d&view=a%26b"),
+      ]) {
+        const response = await middleware(request);
+        const location = new URL(response.headers.get("location")!);
+        expect(location.pathname).toBe("/login");
+        expect([...location.searchParams]).toEqual([
+          ["next", "/insights?range=30d&view=a%26b"],
+        ]);
+      }
+    });
+
     it("lets an unknown path reach the 404 page instead of /login", async () => {
       const response = await middleware(
         new NextRequest("https://ciele.example.com/it/old-page")
@@ -401,5 +515,52 @@ describe("middleware local connector relay", () => {
     expect(response.headers.get("location")).toBe(
       "https://ciele.example.com/login?next=%2Fapi%2Flocal-connector%2Frelay%2Fpair"
     );
+  });
+
+  // Pages that are only a redirect(): streamed, it runs during hydration and
+  // crashes the router, so a direct load has to be answered here.
+  describe("moved console pages", () => {
+    const MOVED = [
+      ["/settings", "/settings/preferences"],
+      ["/assistants", "/"],
+      // No page of its own, so a hand-typed address got the public 404.
+      ["/setup", "/"],
+    ];
+
+    it("redirects a signed-in load before rendering and keeps a refreshed session", async () => {
+      for (const [from, to] of MOVED) {
+        mocks.getClaims.mockImplementationOnce(async () => {
+          mocks.setAll?.([{ name: "sb-project-auth-token", value: "rotated", options: { path: "/" } }]);
+          return { data: { claims: { sub: "user-1" } } } as never;
+        });
+        const response = await middleware(withSession(`https://ciele.example.com${from}?old=1`));
+        expect(response.status).toBe(307);
+        expect(response.headers.get("location")).toBe(`https://ciele.example.com${to}`);
+        expect(response.cookies.get("sb-project-auth-token")?.value).toBe("rotated");
+      }
+    });
+
+    it("redirects in demo mode", async () => {
+      vi.unstubAllEnvs();
+      for (const [from, to] of MOVED) {
+        const response = await middleware(new NextRequest(`https://ciele.example.com${from}`));
+        expect(response.headers.get("location")).toBe(`https://ciele.example.com${to}`);
+      }
+    });
+
+    it("still asks a signed-out visitor to sign in first", async () => {
+      for (const [from] of MOVED) {
+        const response = await middleware(new NextRequest(`https://ciele.example.com${from}`));
+        expect(new URL(response.headers.get("location")!).searchParams.get("next")).toBe(from);
+      }
+    });
+
+    it("leaves the pages below them alone", async () => {
+      vi.unstubAllEnvs();
+      for (const path of ["/assistants/a1/general", "/setup/knowledge"]) {
+        const response = await middleware(new NextRequest(`https://ciele.example.com${path}`));
+        expect(response.headers.get("location")).toBeNull();
+      }
+    });
   });
 });

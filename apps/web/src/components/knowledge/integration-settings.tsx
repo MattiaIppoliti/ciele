@@ -25,7 +25,7 @@ export function IntegrationSettings({
           {description}
         </div>
       </header>
-      <div data-slot="integration-settings-sheet" className="divide-y divide-[var(--overview-inset-border)] rounded-3xl border border-[var(--overview-inset-border)] bg-[var(--overview-inset)]">
+      <div data-slot="integration-settings-sheet" className="divide-y divide-[var(--overview-border)] rounded-3xl border border-[var(--overview-border)] bg-[var(--overview-inset)]">
         {children}
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2 p-4">

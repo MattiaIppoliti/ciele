@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { ThreadPreference, ThreadTarget } from "@agent-hub/core";
-import { listThreadPreferencesAction, setThreadPreferenceAction } from "@/app/thread-actions";
+import { setThreadPreferenceAction } from "@/app/thread-actions";
+import { readThreadPreferences } from "@/lib/thread-preferences-read";
 import { toast } from "@/lib/toast";
 
 type ThreadView = "active" | "archived" | "flagged";
@@ -38,16 +39,19 @@ export function ThreadPreferencesProvider({ scope, children }: { scope: Promise<
     if (!relevant) return;
     generation.current++;
     let cancelled = false;
+    const controller = new AbortController();
     void (async () => {
       // Flight supplies a thenable whose .then need not return another Promise.
       await scope;
       if (cancelled) return;
       setRows([]); setDeleted(new Set());
-      const result = await listThreadPreferencesAction();
+      // A request to a route handler (THREAD_PREFERENCES_PATH), not a Server
+      // Action: this runs on mount, in the shell.
+      const result = await readThreadPreferences(controller.signal);
       if (cancelled) return;
       setRows(result); setLoadedScope(() => scope);
     })().catch(() => { if (!cancelled) toast.error("Could not load conversation preferences. Reload to try again."); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [scope, relevant]);
   const has = (target: ThreadTarget, action: "archive" | "flag") => ready && flags.has(`${keyOf(target)}:${action}`);
   return <Context.Provider value={{

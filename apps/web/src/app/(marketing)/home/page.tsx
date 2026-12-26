@@ -1,8 +1,10 @@
+import { liveDemoUrl } from "@/lib/demo/mode";
 import { marketingMetadata } from "@/lib/marketing/seo";
 import { FeaturesSection, HeroSection } from "@/components/home/hero-section";
 import { HomeSectionRail } from "@/components/home/home-section-rail";
 import { CloudCallout } from "@/components/marketing/cloud-callout";
 import { CtaSection } from "@/components/marketing/cta-section";
+import { FeatureLinks } from "@/components/marketing/feature-links";
 import { GroupCoda } from "@/components/marketing/group-coda";
 import { SiteStructuredData } from "@/components/marketing/site-structured-data";
 
@@ -13,6 +15,7 @@ export const metadata = marketingMetadata({
 });
 
 export default function HomePage() {
+  const demoUrl = liveDemoUrl();
   return (
     <>
       <SiteStructuredData />
@@ -26,6 +29,12 @@ export default function HomePage() {
             rather than letting the demo become an abrupt final screen. */}
         <section className="home-below-fold bg-background">
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-8 lg:px-12">
+            <nav aria-label="All features" className="border-t pt-10">
+              <h2 className="text-muted-foreground font-mono text-xs font-medium uppercase tracking-wider">
+                All features
+              </h2>
+              <FeatureLinks />
+            </nav>
             <div className="pt-20 sm:pt-28">
               <GroupCoda />
             </div>
@@ -42,7 +51,7 @@ export default function HomePage() {
             lead="Built on your knowledge."
             trail="Answering today."
             primary={{ label: "Request a demo", href: "/contact/sales" }}
-            secondary={{ label: "Log in", href: "/login" }}
+            secondary={demoUrl ? { label: "Try the live demo", href: demoUrl } : { label: "Log in", href: "/login" }}
           />
         </section>
       </main>

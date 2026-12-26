@@ -1,4 +1,4 @@
-import { docs } from 'collections/server';
+import { defineDocs } from 'fumadocs-mdx/macro';
 import { loader } from 'fumadocs-core/source';
 import { createElement } from 'react';
 import { icons } from 'lucide-react';
@@ -6,6 +6,13 @@ import { createOpenAPI } from 'fumadocs-openapi/server';
 import { i18n } from './i18n';
 import { loadOpenApiDocument } from './openapi';
 import { apiOperationSlug } from './api-operation-slug';
+
+/**
+ * The MDX pages. The bundler plugin reads this call statically, so its options
+ * stay literal. Page content loads on demand (`page.data.load()`), and the
+ * processed Markdown the llms.txt and `*.md` endpoints serve is on by default.
+ */
+const docs = defineDocs({ dir: 'content/docs' });
 
 const openapi = createOpenAPI({
   input: { ciele: async () => loadOpenApiDocument() },

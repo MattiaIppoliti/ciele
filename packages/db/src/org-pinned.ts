@@ -90,6 +90,7 @@ const ORG_SCOPED_METHODS = new Set<keyof Db>([
   "listInvites",
   "createInvite",
   "updateOrganization",
+  "getOrganizationBrand",
   "listApiKeys",
   "createApiKey",
   "listOrgKnowledgeSources",
@@ -357,6 +358,7 @@ const GUARDED_METHODS: Partial<Record<keyof Db, OwnerResolver>> = {
   // goals
   // rows found by membership in an org-scoped list
   revokeInvite: inviteOwner,
+  renewInvite: inviteOwner,
   revokeApiKey: apiKeyOwner,
   deleteRevokedApiKey: apiKeyOwner,
   deleteProviderConnection: providerConnectionOwner,

@@ -3,6 +3,7 @@
 import { Button as CieleButton } from "@agent-hub/ui";
 import { LoaderCircle, Pause, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import type { VoiceEndpoint } from "./voice-input-button";
 
@@ -100,7 +101,7 @@ function SpeechPlaybackSession({ endpoint, assistantId, visitorId, text, convers
     } catch (error) {
       if (!controller.signal.aborted) {
         setState("idle");
-        toast.error(error instanceof Error ? error.message : "Could not play this response.");
+        toast.error(actionErrorMessage(error, "Could not play this response."));
       }
     } finally {
       if (request.current === controller) request.current = null;

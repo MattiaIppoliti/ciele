@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { Button as CieleButton } from "@agent-hub/ui";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
@@ -144,6 +145,7 @@ export function EvaluationDashboard({
   /** Display names by model selector; a model missing here shows its ID. */
   labels: Record<string, string>;
 }) {
+  const dates = useDates();
   const dataset = { name: run.datasetName, examples: run.examples };
   const assistantName = run.assistantName;
   const [selected, setSelected] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export function EvaluationDashboard({
     (result) => result.exampleId === selected,
   );
   return (
-    <div className="mx-auto max-w-7xl space-y-7 px-6 py-8">
+    <div className="space-y-7 px-4 py-5 sm:px-6">
       <div>
         <Link
           href="/eval"
@@ -178,12 +180,12 @@ export function EvaluationDashboard({
             <div className="text-xs uppercase tracking-widest text-muted-foreground">
               <RollInText text={`Reliability dashboard · ${run.stage}`} />
             </div>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-semibold mt-1">
               <RollInText text={dataset.name} />
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {assistantName} · <RollingNumber value={dataset.examples.length} /> examples ·{" "}
-              {new Date(run.createdAt).toLocaleString("en-GB")} · <StatusPill
+              {dates.dateTime(run.createdAt)} · <StatusPill
                 status={run.status === "completed" ? "online" : run.status === "failed" ? "error" : run.status === "running" ? "info" : "away"}
                 animated={run.status === "running"}
                 primaryText={<RollInText text={run.status} />}
@@ -243,7 +245,7 @@ export function EvaluationDashboard({
         <div><div className="text-xs text-muted-foreground">Orchestration</div><div className="mt-1">Ciele Flow runtime · stage {run.stage}</div></div>
       </section>
       <section>
-        <h2 className="text-lg font-medium"><RollInText text="Model comparison" /></h2>
+        <h2 className="text-base font-semibold"><RollInText text="Model comparison" /></h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {METRICS.map((metric) => (
             <MetricChart key={metric.key} metric={metric} stats={stats} />
@@ -258,7 +260,7 @@ export function EvaluationDashboard({
         <section className="rounded-xl border bg-card p-5">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="font-medium">{selectedExample.inputs.question}</h2>
+              <h2 className="text-base font-semibold">{selectedExample.inputs.question}</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {selectedExample.id}
               </p>

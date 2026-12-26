@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { useDiscardGuard } from "@/components/knowledge/use-discard-guard";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { createSavedViewAction, deleteSavedViewAction, updateSavedViewAction } from "@/app/work-actions";
@@ -76,6 +77,13 @@ function SavedViewDialog({
   const [name, setName] = useState(view?.name ?? "");
   const [layout, setLayout] = useState<WorkLayout>(view?.layout ?? initialLayout);
   const filters = query.filters.length;
+  const { requestClose, confirmDeleteModal } = useDiscardGuard({
+    open,
+    dirty: name.trim() !== "" && name !== (view?.name ?? ""),
+    pending,
+    onClose,
+    description: view ? "The new name is not saved yet." : "This view has not been saved yet.",
+  });
   const submit = () =>
     startTransition(async () => {
       const result = view
@@ -87,7 +95,8 @@ function SavedViewDialog({
       if (!view) router.push(`/projects/${projectId}/views/${result.value.id}`);
     });
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => !o && !pending && requestClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{view ? "Rename view" : "Save view"}</DialogTitle>
@@ -122,7 +131,7 @@ function SavedViewDialog({
             </DialogSection>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            <Button type="button" variant="ghost" onClick={requestClose} disabled={pending}>
               Cancel
             </Button>
             <Button type="submit" loading={pending} disabled={!name.trim()}>
@@ -132,6 +141,8 @@ function SavedViewDialog({
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDeleteModal}
+    </>
   );
 }
 

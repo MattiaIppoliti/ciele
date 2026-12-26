@@ -156,7 +156,7 @@ export function ImprovementGroupedPanel({
         ref={panel}
         data-slot="improvement-grouped-table"
         data-resizing={resizing || undefined}
-        className="squircle-card bg-card relative flex [container-type:inline-size] max-h-full max-w-full flex-col rounded-2xl border p-2 shadow-light data-[resizing]:select-none"
+        className="bg-content relative flex [container-type:inline-size] max-h-full max-w-full flex-col overflow-hidden rounded-xl border data-[resizing]:select-none"
         style={{
           width: split || chosen.width === undefined ? "100%" : size("width"),
           height: size("height"),

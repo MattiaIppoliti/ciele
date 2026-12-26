@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button, CopyFeedbackIcon, useCopyFeedback } from "@agent-hub/ui";
 import { getDocumentBodyAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
@@ -53,7 +54,7 @@ export function DocumentContent({
       setFull(body);
       return body;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load the content");
+      toast.error(actionErrorMessage(error, "Could not load the content"));
       return null;
     }
   };

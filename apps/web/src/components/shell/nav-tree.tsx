@@ -2,9 +2,10 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { IntentLink } from "@/components/ui/intent-link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import type { LucideIcon } from "lucide-react";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { NavIcon } from "@/components/ui/nav-icon";
 import { NAV_TREE_PITCH, navTreeGeometry } from "@/lib/nav-tree";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +111,7 @@ export function NavTree({
             // Drawn at the connector's own pitch rather than at `h-8 gap-0.5`:
             // the same 34px, but one number the elbows can be placed against
             // instead of two that have to keep agreeing.
-            style={{ height: NAV_TREE_PITCH }}
+            style={{ height: "var(--row-nav-nested)" }}
             className={cn(
               "press relative flex items-center gap-2 rounded-md pr-2 pl-5 text-sm transition-colors",
               index === activeIndex
@@ -119,7 +120,7 @@ export function NavTree({
             )}
             aria-current={index === activeIndex ? "page" : undefined}
           >
-            <AnimatedIcon icon={item.icon} size={14} className="shrink-0" />
+            <NavIcon icon={item.icon} size={14} />
             <span className="truncate">{item.label}</span>
           </IntentLink>
         ))}
@@ -209,7 +210,8 @@ export function NavFoldGroup({
           `detail` 0 and still navigates, and the chevron stays the keyboard's
           fold control. */}
       <div
-        className="relative flex w-full justify-center"
+        // The shortcut hint steps clear of the fold control over the row's end.
+        className="relative flex w-full justify-center [&_kbd]:mr-5"
         onClickCapture={(event) => {
           if (collapsed || event.detail === 0) return;
           const target = event.target as HTMLElement;
@@ -226,7 +228,9 @@ export function NavFoldGroup({
             aria-expanded={open}
             aria-controls={regionId}
             aria-label={`${open ? "Hide" : "Show"} ${label}`}
-            className="press-control text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-md transition-colors"
+            // 24px in px, not `size-6`: the console's root font is under 16px,
+            // so the rem box came out at 22px, below the 24px target minimum.
+            className="press-control text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-1 flex size-[24px] -translate-y-1/2 items-center justify-center rounded-md transition-colors"
           >
             {/* The sidebar's one fold marker: a small solid triangle, down
                 when open and right when shut. */}
@@ -326,7 +330,9 @@ export function NavSection({
     <div className={cn("w-full", !first && "mt-4")}>
       <p
         data-highlight-clear
-        className="text-muted-foreground/70 mb-0.5 flex h-7 items-center px-3 text-xs font-medium select-none"
+        // The full muted ink: at 70% it measured 2.67:1 on the frame, under the
+        // 4.5:1 floor. The smaller size is what keeps it quieter than the rows.
+        className="text-muted-foreground mb-0.5 flex h-7 items-center px-3 text-xs font-medium select-none"
       >
         {label}
       </p>

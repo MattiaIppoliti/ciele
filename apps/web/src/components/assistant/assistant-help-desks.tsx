@@ -18,7 +18,7 @@ import {
   TimelineSection,
 } from "@/components/settings/section-timeline";
 import type { HelpDesk, HelpDeskSettings } from "@agent-hub/core";
-import { Search } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { updateAssistantAction } from "@/app/actions";
 import { Card } from "@agent-hub/ui";
@@ -26,6 +26,7 @@ import { Input } from "@agent-hub/ui";
 import { Switch } from "@/components/ui/motion-switch";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { SearchField } from "@/components/ui/search-field";
 
 /** Descriptions shorter than this flag a desk as "Needs attention". */
 const AI_RECOGNITION_TARGET = 200;
@@ -103,7 +104,7 @@ export function AssistantHelpDesks({
           if ("contactButtonLabel" in patch)
             setButtonLabel(previous.contactButtonLabel ?? DEFAULT_BUTTON_LABEL);
         }
-        toast.error(error instanceof Error ? error.message : "Could not save the setting");
+        toast.error(actionErrorMessage(error, "Could not save the setting"));
       }
     });
   }
@@ -301,18 +302,14 @@ export function AssistantHelpDesks({
           </span>
         </div>
 
-        <div className="relative mt-4">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search help desks"
-            aria-label="Search help desks"
-            type="search"
-            autoComplete="off"
-            className="h-11 pl-9"
-          />
-        </div>
+        <SearchField
+          size="md"
+          className="mt-4"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search help desks"
+          aria-label="Search help desks"
+        />
 
         <div className="mt-4 space-y-3">
           {visible.length === 0 && (

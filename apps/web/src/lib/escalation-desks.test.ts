@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_ORG, getMockDb } from "@agent-hub/db";
 import {
+  escalationTooLargeText,
   listEscalationDesks,
   ticketConfirmationText,
   TICKET_NOT_FILED,
@@ -183,6 +184,19 @@ describe("ticketConfirmationText (#1088)", () => {
     );
     expect(ticketConfirmationText("", null)).toMatch(/^Thanks!/);
     expect(TICKET_NOT_FILED).toMatch(/couldn't confirm your ticket/);
+  });
+});
+
+describe("escalationTooLargeText", () => {
+  it("does not ask for shorter answers when the form has too many fields", () => {
+    expect(escalationTooLargeText("too_many_fields")).toMatch(/too many fields/);
+    expect(escalationTooLargeText("too_many_fields")).not.toMatch(/shorten/i);
+  });
+
+  it("asks for shorter answers for every other refusal of size", () => {
+    for (const reason of ["field_too_long", "form_too_long", "payload_too_large", undefined]) {
+      expect(escalationTooLargeText(reason), String(reason)).toMatch(/Shorten your answers/);
+    }
   });
 });
 

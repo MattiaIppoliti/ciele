@@ -48,7 +48,7 @@ describe("describePage", () => {
     }
   });
 
-  it("keeps the Settings shortcuts equal to the Settings dialog's own tabs", () => {
+  it("keeps the Settings shortcuts equal to the Settings list's own tabs", () => {
     const shortcuts = describePage("/settings/general")!.shortcuts!;
     expect(shortcuts.links).toEqual(
       ORG_SETTINGS_TABS.map((tab) => ({ title: tab.label, href: tab.href }))

@@ -36,6 +36,23 @@ const chatPerVisitor = createRateLimiter({ limit: 12, windowMs: WINDOW_MS });
 const triggerPerVisitor = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
 const perAddress = createRateLimiter({ limit: 300, windowMs: WINDOW_MS });
 
+/**
+ * Escalation submissions: each one can send an email, file a ticket or call an
+ * API on the customer's side, so both budgets are far below the chat's. Ten in
+ * ten minutes per Visitor covers trying every channel of a desk and retrying a
+ * pending ticket; a hundred per address covers a busy day behind one NAT.
+ */
+const ESCALATION_WINDOW_MS = 10 * 60_000;
+const escalationPerVisitor = createRateLimiter({ limit: 10, windowMs: ESCALATION_WINDOW_MS });
+const escalationPerAddress = createRateLimiter({ limit: 100, windowMs: ESCALATION_WINDOW_MS });
+
+/**
+ * The longest visitor id a widget route accepts. The widget writes a UUID, so
+ * 200 characters is generous; without a bound, an id is as long as the request
+ * body allows, and it becomes a limiter key and a Conversation column.
+ */
+export const MAX_VISITOR_ID_CHARS = 200;
+
 export type WidgetTurnKind = "chat" | "trigger";
 
 export function checkWidgetTurnAllowance(input: {
@@ -55,6 +72,30 @@ export function checkWidgetTurnAllowance(input: {
   if (!visitor.allowed) return visitor;
   return perAddress.check(
     `${input.assistantId}:${clientAddress(input.headers)}`,
+    input.now
+  );
+}
+
+/**
+ * The same two keys as {@link checkWidgetTurnAllowance}, address first. The
+ * visitor id is the caller's to rename, and a full limiter refuses every new
+ * key, so a client that is already over its address budget must not be able
+ * to add a visitor key per request: over a ten minute window that would fill
+ * the map and refuse every other Visitor's escalation.
+ */
+export function checkEscalationAllowance(input: {
+  assistantId: string;
+  subjectId: string;
+  headers: Headers;
+  now?: number;
+}): RateLimitDecision {
+  const address = escalationPerAddress.check(
+    `${input.assistantId}:${clientAddress(input.headers)}`,
+    input.now
+  );
+  if (!address.allowed) return address;
+  return escalationPerVisitor.check(
+    `${input.assistantId}:${input.subjectId}`,
     input.now
   );
 }
@@ -86,4 +127,6 @@ export function resetWidgetTurnAllowance(): void {
   chatPerVisitor.reset();
   triggerPerVisitor.reset();
   perAddress.reset();
+  escalationPerVisitor.reset();
+  escalationPerAddress.reset();
 }

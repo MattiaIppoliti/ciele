@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatReplyPart } from "@agent-hub/agent/client";
 import {
   latestHelpDeskId,
+  composerClosed,
   repliesClosed,
   visibleReplyParts,
 } from "./visible-reply-parts";
@@ -116,5 +117,22 @@ describe("repliesClosed", () => {
 
   it("stays open when the same reply also carries a repliable notification", () => {
     expect(repliesClosed([[...oneWay, ...openNudge]])).toBe(false);
+  });
+
+  it("closes the composer only while the Visitor has not written", () => {
+    expect(composerClosed({ visitorWrote: false, replies: [oneWay], live: null })).toBe(true);
+    // Mid-conversation, a page_load or chat_open announcement arrives.
+    expect(composerClosed({ visitorWrote: true, replies: [answer, oneWay], live: null })).toBe(false);
+    expect(composerClosed({ visitorWrote: false, replies: [openNudge], live: null })).toBe(false);
+  });
+
+  it("opens the composer for a Visitor who asked for a person", () => {
+    const closed = (state: "ai" | "waiting" | "held", waitTimedOut = false) =>
+      composerClosed({ visitorWrote: false, replies: [oneWay], live: { state, waitTimedOut } });
+    expect(closed("waiting")).toBe(false);
+    expect(closed("held")).toBe(false);
+    // Nobody came: they are told that they can go on with the Assistant.
+    expect(closed("ai", true)).toBe(false);
+    expect(closed("ai")).toBe(true);
   });
 });

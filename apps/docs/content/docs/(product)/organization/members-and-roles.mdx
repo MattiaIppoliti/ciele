@@ -62,9 +62,52 @@ Ciele creates one join link for each address. You can invite a maximum of 20 peo
 
 If you enter one address or no address, Ciele copies the link to your clipboard.
 
+The page that the link opens can show your logo. See [Branding](/organization/branding).
+
 If an address is not correct, Ciele shows that address and creates no invitations.
 
 Ciele does not create a second invitation for an address that has an open invitation or that belongs to a member. It shows these addresses after you submit. If Ciele cannot create an invitation, the address stays in the box. Select **Create invite** again to try those addresses again.
+
+### How long an invitation works
+
+An invitation works for 7 days. The **Status** column shows the time that remains. After 7 days, the status is **Expired** and the link does not let a person join.
+
+To renew an expired invitation, select **Send invitation again** in its row. The same link then works for 7 more days. Ciele copies the link to your clipboard. Send it to the person again.
+
+You can also enter the address in **Invite people** again. If you select the same Role, Ciele renews the invitation and the link stays the same. If you select a different Role, Ciele replaces the invitation. The old link stops working, so send the new link to the person.
+
+### Who can accept an invitation
+
+An invitation with an address is only for the account that has this address. Ciele ignores uppercase and lowercase letters when it compares the addresses. A person who signs in with a different address sees an explanation and cannot join.
+
+A link without an address works for any one account. Send such a link only to the person who must use it.
+
+### Accept an invitation
+
+1. Open the invitation link.
+2. If you have an account, select **Log in to accept** and sign in.
+3. If you do not have an account and the invitation has your address, select **Send link**. Open the link in the message in the same browser and set your password. Ciele then shows the invitation again.
+4. If you do not have an account and the invitation has no address, enter your address and a password in **Create your account**.
+5. Select **Join**.
+
+For an invitation without an address, Ciele can ask you to confirm your address first. Open the link in the confirmation message.
+
+The message in step 3 can say that it is for a new password. This is correct. You choose your password only after you open the message, because the message shows that the address is yours. A self-hosted installation without a mail server does not send this message. There, you enter a password on the invitation page.
+
+## Sign in and password recovery
+
+Sign in at `/login` with your email address and your password.
+
+If you do not know your password:
+
+1. Select **Forgot password?** on the sign-in page.
+2. Enter the email address of your account and select **Send link**.
+3. Open the link in the message. Use the same browser.
+4. Enter a new password two times and select **Set new password**.
+
+Ciele shows the same message for every address. The message does not tell you if an account exists. After you set a new password, Ciele signs the account out on your other devices. A device that is in use can continue to work for a maximum of one hour.
+
+The page for the new password opens only from the link in the message. After you open the link, you have 30 minutes to set the password.
 
 ## Change a member
 
@@ -88,6 +131,8 @@ Select **Denied** or a Role, then confirm the change. The list shows each Role t
 Select **Organization Role** to clear the override. Owners always keep access.
 
 A Role on an Assistant replaces the Organization Role on that Assistant. It can give more or less than the Organization Role. It applies only to capabilities for Assistants, for example Flows, knowledge and the Inbox. Capabilities for the Organization, for example Members and API keys, do not change.
+
+With a Role on one Assistant, a Member can change or delete a Source or an FAQ that is linked only to that Assistant. If the Source has a link to another Assistant, or no link, the Member needs the capability in the Organization. The Member can still remove the Source from that Assistant.
 
 Denied hides the Assistant from lists, search, Find and the Developer Panel.
 The same restriction applies to its child settings and Knowledge links.

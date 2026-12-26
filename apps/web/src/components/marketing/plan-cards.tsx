@@ -32,7 +32,7 @@ export const ENTERPRISE = {
   features: [
     "Hosting, upgrades and backups, operated by us",
     "A monthly AI allowance on our provider accounts, sized with you",
-    "Bring your own model keys, or keyless federated access to Vertex, Anthropic and Azure OpenAI",
+    "Bring your own model keys, or keyless federated access through Google Vertex",
     "Crawl JavaScript-heavy and login-protected sites",
     "Ticketing integrations that open a real case on escalation",
     "Organization-wide usage caps and budget controls",

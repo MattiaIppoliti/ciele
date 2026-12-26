@@ -18,7 +18,11 @@ import {
   weekGrid,
   weekLabel,
   weekStart,
+  writeDateView,
 } from "./work-calendar";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 describe("calendar grids", () => {
   it("starts every week on Monday", () => {
@@ -54,8 +58,8 @@ describe("calendar grids", () => {
       "2027-01-03",
     ]);
     expect(monthLabel("2026-10-01")).toBe("October 2026");
-    expect(weekLabel("2026-10-09")).toBe("5 – 11 Oct 2026");
-    expect(weekLabel("2026-09-30")).toBe("28 Sep – 4 Oct 2026");
+    expect(weekLabel("2026-10-09", dates)).toBe("5 Oct – 11 Oct 2026");
+    expect(weekLabel("2026-09-30", dates)).toBe("28 Sep – 4 Oct 2026");
   });
 
   it("keeps a Task's length when it moves to another day", () => {
@@ -141,5 +145,24 @@ describe("the date views' address", () => {
     expect(dateViewFromSearchParams(new URLSearchParams())).toEqual(DATE_VIEW_DEFAULTS);
     expect(dateViewFromSearchParams(new URLSearchParams("period=year&date=2026-02-31&zoom=days"))).toEqual(DATE_VIEW_DEFAULTS);
     expect(dateViewFromSearchParams({ date: "2026-1-5" }).date).toBe("");
+  });
+
+  it("writes a change with a null history state, so the views re-read the URL", () => {
+    const calls: Array<[unknown, string]> = [];
+    const target = {
+      location: { pathname: "/tasks/calendar", search: "?q=brief&period=week", hash: "#top" },
+      history: { replaceState: (state: unknown, _unused: string, url: string) => void calls.push([state, url]) },
+    };
+    writeDateView({ date: "2027-01-04" }, target);
+    // Every other parameter is kept, and the state is not Next's own object.
+    expect(calls).toEqual([[null, "/tasks/calendar?q=brief&period=week&date=2027-01-04#top"]]);
+
+    // Back to a default drops the key; nothing to change writes nothing.
+    calls.length = 0;
+    writeDateView({ period: "month" }, target);
+    expect(calls).toEqual([[null, "/tasks/calendar?q=brief#top"]]);
+    calls.length = 0;
+    writeDateView({ period: "week" }, target);
+    expect(calls).toEqual([]);
   });
 });

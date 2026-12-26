@@ -24,10 +24,12 @@ import {
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { decideReviewAction } from "@/app/(admin)/reviews/actions";
-import { formatDateTime } from "@/lib/format";
+import { actionErrorMessage } from "@/lib/action-error";
 import { reviewDecisionLabel } from "@/lib/review-status";
 import { toast } from "@/lib/toast";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
 
 type Decision = "approved" | "rejected";
 
@@ -40,9 +42,9 @@ function isRequired(field: ReviewInputField): boolean {
   return field.required === true;
 }
 
-/** formatDateTime renders in UTC; say so, since the reader's clock may not be. */
-function utc(iso: string): string {
-  return `${formatDateTime(iso)} UTC`;
+/** `dateTime` renders in UTC; say so, since the reader's clock may not be. */
+function utc(iso: string, dates: Dates): string {
+  return `${dates.dateTime(iso)} UTC`;
 }
 
 /**
@@ -61,6 +63,7 @@ export function ReviewDecision({
   conversationTitle: string;
   mayDecide: boolean;
 }) {
+  const dates = useDates();
   const [review, setReview] = useState(initial);
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -96,11 +99,17 @@ export function ReviewDecision({
   const open = review.status === "pending" && !overdue;
   const busy = pending || deciding !== null;
 
-  // Typed answers vanish with the tab, and the request may expire before
-  // anyone types them again.
+  // Typed answers vanish with the tab or the page, and the request may expire
+  // before anyone types them again. A decision being recorded does not ask:
+  // the answers are on their way.
   const hasTyped = Object.values(values).some((value) => value.trim() !== "");
   const guardUnload = open && mayDecide && hasTyped;
-  useUnsavedChanges({ dirty: guardUnload });
+  useUnsavedChanges({
+    dirty: guardUnload,
+    confirmDelete,
+    description: "Your answers to this request are not sent yet.",
+    saving: busy,
+  });
 
   // The form is replaced by the outcome, which would strand focus on a
   // removed button; hand it to the card that says what happened.
@@ -151,9 +160,7 @@ export function ReviewDecision({
         decision === "approved" ? "Approved. The flow continues." : "Rejected.",
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not record the decision",
-      );
+      toast.error(actionErrorMessage(error, "Could not record the decision"));
     } finally {
       setDeciding(null);
     }
@@ -184,10 +191,10 @@ export function ReviewDecision({
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 sm:px-5">
       <div className="min-w-0">
         <p className="text-muted-foreground text-xs font-medium uppercase">Human review</p>
-        <h1 className="text-xl font-semibold [overflow-wrap:anywhere]">{review.title}</h1>
+        <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{review.title}</h1>
         <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
           {assistantTitle}
-          {conversationTitle ? ` · ${conversationTitle}` : ""} · asked {utc(review.createdAt)}
+          {conversationTitle ? ` · ${conversationTitle}` : ""} · asked {utc(review.createdAt, dates)}
         </p>
       </div>
 
@@ -222,7 +229,7 @@ export function ReviewDecision({
             ) : (
               <p className="[overflow-wrap:anywhere]">
                 {reviewDecisionLabel(review)}
-                {review.decidedAt ? ` on ${utc(review.decidedAt)}` : ""}.
+                {review.decidedAt ? ` on ${utc(review.decidedAt, dates)}` : ""}.
               </p>
             )}
             {review.decision && Object.keys(review.decision).length > 0 && (
@@ -352,7 +359,7 @@ export function ReviewDecision({
               );
             })}
             <p className="text-muted-foreground text-xs">
-              Expires {utc(review.expiresAt)}. The first decision closes the request.
+              Expires {utc(review.expiresAt, dates)}. The first decision closes the request.
             </p>
             <div className="flex gap-2">
               <Button type="button" disabled={busy} onClick={() => requestDecision("approved")}>

@@ -1,9 +1,10 @@
 {
-  "title": "Premiers pas",
+  "title": "Prise en main",
   "pages": [
     "index",
     "core-concepts",
     "create-an-assistant",
-    "navigating-the-console"
+    "navigating-the-console",
+    "console-interface"
   ]
 }

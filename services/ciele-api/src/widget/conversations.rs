@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use super::WidgetState;
 use super::publication::resolve;
 use super::response;
-use super::subject::{SubjectId, conversation_owner, widget_subject};
+use super::subject::{SubjectId, conversation_owner, sign_in_missing, widget_subject};
 use crate::rows::POSTGREST_MAX_ROWS;
 
 /// `URLSearchParams.get(name)`: the first value, `+` as a space, percent-decoded.
@@ -29,6 +29,9 @@ pub async fn get(
         Ok(ctx) => ctx,
         Err(response) => return *response,
     };
+    if sign_in_missing(&ctx.publication, &headers, &state.keys) {
+        return response::sign_in_required(&ctx.cors);
+    }
     let visitor_id = query_param(query.as_deref(), "visitorId").unwrap_or_default();
     let subject = widget_subject(
         &headers,
@@ -134,6 +137,29 @@ async fn live(pool: &sqlx::PgPool, conversation_id: &str) -> Result<Value, sqlx:
     .await
 }
 
+/// `widgetTrace`: what the Widget's Thinking panel renders, by allow-list. The
+/// pre-flight, guardrail and PII masking records stay with the Organization.
+fn widget_trace(trace: Option<&Value>) -> Value {
+    let Some(trace) = trace.filter(|trace| {
+        trace["steps"]
+            .as_array()
+            .is_some_and(|steps| !steps.is_empty())
+    }) else {
+        return Value::Null;
+    };
+    [
+        "steps",
+        "searchCount",
+        "truncated",
+        "iteration",
+        "iterationLimit",
+    ]
+    .iter()
+    .filter_map(|key| Some(((*key).to_owned(), trace.get(*key)?.clone())))
+    .collect::<Map<_, _>>()
+    .into()
+}
+
 fn stored_message(row: &Value) -> Value {
     let field = |key: &str| row.get(key).cloned();
     let or = |key: &str, fallback: Value| match row.get(key) {
@@ -164,7 +190,7 @@ fn stored_message(row: &Value) -> Value {
         "feedbackReaction",
         Some(or("feedback_reaction", Value::Null)),
     );
-    put("trace", Some(or("trace", Value::Null)));
+    put("trace", Some(widget_trace(row.get("trace"))));
     put("createdAt", field("created_at"));
     Value::Object(out)
 }
@@ -197,5 +223,25 @@ mod tests {
                     "content": [], "flowId": null, "flowName": null, "feedback": 0,
                     "feedbackReaction": null, "trace": null, "createdAt": "2026-10-20T11:00:00+00:00" })
         );
+    }
+
+    #[test]
+    fn keeps_internal_trace_records_from_the_visitor() {
+        let step = json!({ "kind": "tool", "label": "Searching" });
+        assert_eq!(
+            widget_trace(Some(
+                &json!({ "steps": [step], "searchCount": 1, "iteration": 2,
+                "terminal": "answer", "guardrails": [{ "name": "Rule" }],
+                "preflight": {}, "piiMasking": {} })
+            )),
+            json!({ "steps": [step], "searchCount": 1, "iteration": 2 })
+        );
+        assert_eq!(
+            widget_trace(Some(
+                &json!({ "steps": [], "searchCount": 0, "guardrails": [] })
+            )),
+            Value::Null
+        );
+        assert_eq!(widget_trace(Some(&Value::Null)), Value::Null);
     }
 }

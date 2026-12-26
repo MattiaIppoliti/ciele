@@ -56,9 +56,10 @@ export function AssistantFilterDropdown({
       <PopoverTrigger
         render={
           <Button
+            size="sm"
             variant="outline"
             aria-label={`Assistant: ${selected?.title ?? "All"}`}
-            className="h-8 max-w-56 rounded-lg px-3"
+            className="max-w-56"
           />
         }
       >
@@ -81,6 +82,7 @@ export function AssistantFilterDropdown({
             aria-label="Find assistant"
             type="search"
             autoComplete="off"
+            data-text-completion="off"
             className="placeholder:text-muted-foreground h-10 w-full bg-transparent text-sm outline-none"
           />
         </div>

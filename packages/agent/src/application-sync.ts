@@ -1,12 +1,21 @@
 import { createHash } from "node:crypto";
-import { sealSecret, thrownMessage, type ApplicationSyncRun } from "@agent-hub/core";
+import {
+  sealSecret,
+  thrownMessage,
+  type ApplicationConnection,
+  type ApplicationSyncRun,
+} from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import type {
   ApplicationArtifact,
   ApplicationConnectorRegistry,
   ApplicationCredentials,
 } from "./application-connectors";
-import { ApplicationAuthorizationError } from "./application-provider-http";
+import {
+  ApplicationAccessDeniedError,
+  ApplicationAuthorizationError,
+  applicationCredentials,
+} from "./application-provider-http";
 import { alertKeys, signalHealth } from "./health";
 
 /** A paused Import is a stop, never a retry. */
@@ -73,6 +82,23 @@ function discoveredItemCount(input: {
   return identified.size + unidentified;
 }
 
+/** The Connection as if its access token had run out, or null when it cannot be renewed. */
+function withExpiredToken(connection: ApplicationConnection): ApplicationConnection | null {
+  let credentials: ApplicationCredentials;
+  try {
+    credentials = applicationCredentials(connection);
+  } catch {
+    return null;
+  }
+  if (!credentials.refreshToken) return null;
+  return {
+    ...connection,
+    sealedCredentials: sealSecret(
+      JSON.stringify({ ...credentials, expiresAt: new Date(0).toISOString() })
+    ),
+  };
+}
+
 export interface ApplicationSyncInput {
   db: Db;
   organizationId: string;
@@ -80,7 +106,11 @@ export interface ApplicationSyncInput {
   connectors: ApplicationConnectorRegistry;
   now?: Date;
   onProgress?: () => Promise<void>;
+  /** Wait before re-reading credentials another run may be renewing. */
+  credentialRaceDelayMs?: number;
 }
+
+const CREDENTIAL_RACE_DELAY_MS = 2_000;
 
 /**
  * Synchronizes one Application Import through the provider-neutral seam.
@@ -116,9 +146,11 @@ export async function syncApplicationImport(
       "Application Connection requires authorization"
     );
   }
+  let sealedInUse = connection.sealedCredentials;
   const saveCredentials = async (refreshed: ApplicationCredentials) => {
+    sealedInUse = sealSecret(JSON.stringify(refreshed));
     await db.updateApplicationConnection(connection.id, {
-      sealedCredentials: sealSecret(JSON.stringify(refreshed)),
+      sealedCredentials: sealedInUse,
       status: "connected",
       error: "",
       lastConnectedAt: timestamp,
@@ -151,8 +183,8 @@ export async function syncApplicationImport(
         )
       )
     );
-    const result = await connector.synchronize({
-      connection,
+    const synchronize = (current: ApplicationConnection) => connector.synchronize({
+      connection: current,
       applicationImport,
       syncStartedAt: timestamp,
       knownArtifacts: Object.fromEntries(
@@ -170,8 +202,35 @@ export async function syncApplicationImport(
             : []
         )
       ),
+      knownRemoteIds: currentMappings.flatMap((mapping) =>
+        mapping.sourceId ? [mapping.remoteId] : []
+      ),
       onCredentialsRefreshed: saveCredentials,
       onProgress: input.onProgress,
+    });
+    const result = await synchronize(connection).catch(async (error: unknown) => {
+      if (
+        !(error instanceof ApplicationAuthorizationError) ||
+        error instanceof ApplicationAccessDeniedError
+      ) {
+        throw error;
+      }
+      // Two Imports of one Connection can renew a single-use refresh token at
+      // once. The loser is refused, but the winner's credentials are valid:
+      // give them a moment to land and use them before asking a person to
+      // reconnect an account that is fine.
+      await new Promise((resolve) =>
+        setTimeout(resolve, input.credentialRaceDelayMs ?? CREDENTIAL_RACE_DELAY_MS)
+      );
+      const latest = await db.getApplicationConnection(connection.id);
+      if (latest?.status !== "connected") throw error;
+      if (latest.sealedCredentials !== sealedInUse) return synchronize(latest);
+      // Nobody renewed them. Unless this run just did, the token may simply
+      // have expired during a long claim: renew it once and start again.
+      const renewable =
+        sealedInUse === connection.sealedCredentials && withExpiredToken(latest);
+      if (!renewable) throw error;
+      return synchronize(renewable);
     });
     // The fence, before the first write this run makes. A connector call that
     // stalled past the job lease returns here after the ledger reclaimed the
@@ -311,9 +370,16 @@ export async function syncApplicationImport(
       }
     }
     if (result.completeSnapshotStartedAt && !result.continuationRequired) {
+      // The mappings were read before this run, so what its own claim saw still
+      // carries the previous run's `lastSeenAt`.
+      const seenNow = new Set([
+        ...artifacts.map((item) => item.remoteId),
+        ...(result.unchangedRemoteIds ?? []),
+      ]);
       for (const mapping of existingMappings.values()) {
         if (
           mapping.sourceId &&
+          !seenNow.has(mapping.remoteId) &&
           mapping.lastSeenAt < result.completeSnapshotStartedAt
         ) {
           deletedRemoteIds.add(mapping.remoteId);

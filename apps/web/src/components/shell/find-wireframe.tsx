@@ -1,4 +1,5 @@
 
+import { useDates } from "@/components/date-format-provider";
 import { Button as CieleButton } from "@agent-hub/ui";
 import { memo } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -460,6 +461,7 @@ export const PagePreview = memo(function PagePreview({
   onNavigateHref: Navigate;
   onOpen: () => void;
 }) {
+  const dates = useDates();
   const { record, icon: Icon } = item;
   const kind = wireframeFor({ record, href: item.href });
   const Drawing = DRAWINGS[kind];
@@ -469,15 +471,14 @@ export const PagePreview = memo(function PagePreview({
     detail?.summary ?? record?.snippet ?? (record ? null : describePage(item.href)?.blurb ?? null);
   // A page's blurb is already on screen, so only a record shimmers.
   const loading = record !== null && detail === undefined && detailRequest(item) !== null;
-  const facts = [...(record?.facts ?? []), ...(detail?.stats ?? [])];
+  // A fact that is a calendar day arrives as one, and reads in the person's format.
+  const facts = [...(record?.facts ?? []), ...(detail?.stats ?? [])].map((fact) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(fact.value) ? { ...fact, value: dates.day(fact.value) } : fact
+  );
   if (record) {
     facts.push({
       label: "Updated",
-      value: new Date(record.updatedAt).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }),
+      value: dates.day(record.updatedAt),
     });
   }
   return (
@@ -522,7 +523,7 @@ export const PagePreview = memo(function PagePreview({
             <p className="text-muted-foreground text-2xs">
               {record ? FIND_KIND_INFO[record.kind].singular : item.group}
             </p>
-            <h3 className="text-sm leading-snug font-semibold break-words">{item.label}</h3>
+            <h3 className="text-sm font-medium break-words">{item.label}</h3>
             {record?.subtitle && (
               <p className="text-muted-foreground mt-0.5 text-xs break-words">{record.subtitle}</p>
             )}

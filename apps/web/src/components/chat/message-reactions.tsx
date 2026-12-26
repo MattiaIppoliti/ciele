@@ -6,6 +6,8 @@ import { RollingNumber } from "@/components/motion/rolling-number";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SmilePlus } from "lucide-react";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { demoReactionRequest } from "@/lib/demo/reactions";
 import { createReactionSession } from "@/lib/reaction-session";
 import { groupMessageReactions, QUICK_REACTIONS } from "@/lib/message-reactions";
 import { cn } from "@/lib/utils";
@@ -19,18 +21,24 @@ export interface ReactionTarget {
   visitorId?: string;
 }
 
-/** Shared across Preview, published widget, private Teammates and groups. */
-export function MessageReactions({ target, children, presentation = "chat" }: { target: ReactionTarget; children: ReactNode; presentation?: "chat" | "comment" }) {
+/**
+ * Shared across Preview, published widget, private Teammates and groups.
+ *
+ * `showTrigger` is off where the reply already has a rating button: both draw
+ * the same smile icon, and two of them read as a mistake. Right-click and the
+ * context menu key still open the emoji menu there.
+ */
+export function MessageReactions({ target, children, presentation = "chat", showTrigger = true }: { target: ReactionTarget; children: ReactNode; presentation?: "chat" | "comment"; showTrigger?: boolean }) {
   const query = new URLSearchParams({ messageId: target.messageId });
   if (target.channelId) query.set("channelId", target.channelId);
   if (target.assistantId) query.set("assistantId", target.assistantId);
   if (target.visitorId) query.set("visitorId", target.visitorId);
   const endpoint = `/api/chat/reactions?${query}`;
-  return <ReactionControls key={endpoint} endpoint={endpoint} presentation={presentation}>{children}</ReactionControls>;
+  return <ReactionControls key={endpoint} endpoint={endpoint} presentation={presentation} showTrigger={showTrigger}>{children}</ReactionControls>;
 }
 
-function ReactionControls({ endpoint, children, presentation }: { endpoint: string; children: ReactNode; presentation: "chat" | "comment" }) {
-  const [session] = useState(() => createReactionSession(endpoint));
+function ReactionControls({ endpoint, children, presentation, showTrigger }: { endpoint: string; children: ReactNode; presentation: "chat" | "comment"; showTrigger: boolean }) {
+  const [session] = useState(() => createReactionSession(endpoint, isPublicDemo() ? demoReactionRequest : undefined));
   const { reactions, available, actorId, saving, error } = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [more, setMore] = useState(false);
@@ -105,7 +113,7 @@ function ReactionControls({ endpoint, children, presentation }: { endpoint: stri
           </span>
         ))}
       </div>
-      {available && <CieleButton variant="ghost" size="icon-sm" ref={trigger} type="button" aria-label="Add reaction" aria-haspopup="menu" aria-expanded={Boolean(menu)} onClick={() => {
+      {available && showTrigger && <CieleButton variant="ghost" size="icon-sm" ref={trigger} type="button" aria-label="Add reaction" aria-haspopup="menu" aria-expanded={Boolean(menu)} onClick={() => {
         if (menu) { setMenu(null); return; }
         const bounds = trigger.current?.getBoundingClientRect();
         if (bounds) open(bounds.left, bounds.bottom + 4);

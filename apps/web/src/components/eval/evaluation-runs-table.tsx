@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { useRouter } from "next/navigation";
 import { IntentLink } from "@/components/ui/intent-link";
 import { ArrowRight } from "lucide-react";
@@ -17,6 +18,7 @@ export function EvaluationRunsTable({ runs, assistants, datasets, page, pageSize
   runs: EvaluationRun[]; assistants: { id: string; title: string }[]; datasets: EvaluationDataset[];
   page: number; pageSize: number; total: number; filters: RunFilters;
 }) {
+  const dates = useDates();
   const router = useRouter();
   function navigate(patch: Partial<RunFilters> & { page?: number; pageSize?: number }) {
     const next = { ...filters, page: 1, pageSize, ...patch };
@@ -27,7 +29,7 @@ export function EvaluationRunsTable({ runs, assistants, datasets, page, pageSize
     router.push(`/eval${params.size ? `?${params}` : ""}`);
   }
   const columns: TableColumn<EvaluationRun>[] = [
-    { key: "date", header: "Date", accessor: r => r.createdAt, cell: r => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.createdAt)) },
+    { key: "date", header: "Date", accessor: r => r.createdAt, cell: r => dates.dateTime(r.createdAt) },
     { key: "assistant", header: "Assistant", accessor: r => assistants.find(a => a.id === r.assistantId)?.title ?? r.assistantName },
     { key: "dataset", header: "Dataset", accessor: r => datasets.find(d => d.id === r.datasetId)?.name ?? r.datasetName },
     { key: "stage", header: "Stage", accessor: r => stageLabel(r.stage) },

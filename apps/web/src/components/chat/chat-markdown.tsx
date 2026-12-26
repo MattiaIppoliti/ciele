@@ -6,7 +6,7 @@ import { CodeBlock } from "@/components/agents/code-block";
 import type { AgentCodeLanguage } from "@/components/agents/agent-code";
 import { cn } from "@/lib/utils";
 import type { CitationItem } from "@/components/agents/citations";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { remarkInlineCitations } from "./remark-inline-citations";
 
 export type InlineCitationRenderer = (
@@ -31,11 +31,37 @@ function codeLanguage(className: string | undefined): AgentCodeLanguage {
   return CODE_LANGUAGES.find((known) => known === lang) ?? "text";
 }
 
+const LINK_CLASS = "font-medium underline underline-offset-2 hover:opacity-80";
+
+/** True inside a markdown link, where an image must not nest a second one. */
+const InsideLink = createContext(false);
+
+/**
+ * An image in an answer becomes a link to it. The address can come from text
+ * the model read, and a browser requests an `<img>` on sight, so rendering one
+ * would let that text send the conversation to any host without a click.
+ */
+function ImageLink({ src, alt }: { src?: unknown; alt?: string }) {
+  const insideLink = useContext(InsideLink);
+  const url =
+    typeof src === "string" && /^https?:\/\//i.test(src) && URL.canParse(src)
+      ? src
+      : null;
+  const label = alt?.trim() || (url ? new URL(url).hostname : "");
+  if (!url || insideLink) return <>{label}</>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+      {label}
+    </a>
+  );
+}
+
 /**
  * Renders assistant markdown (bold, italic, links, lists, headings, code,
  * tables) inside a chat bubble. Shared by the Widget, the admin Preview and
  * the Inbox transcript so every surface reads a reply the same way.
- * Links always open in a new tab: the widget lives in an iframe.
+ * Links always open in a new tab: the widget lives in an iframe. Images render
+ * as links, never as images (see `ImageLink`).
  */
 export function ChatMarkdown({
   text,
@@ -84,12 +110,13 @@ export function ChatMarkdown({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium underline underline-offset-2 hover:opacity-80"
+                className={LINK_CLASS}
               >
-                {children}
+                <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
               </a>
             );
           },
+          img: ({ src, alt }) => <ImageLink src={src} alt={alt} />,
           strong: ({ children }) => (
             <strong className="font-semibold">{children}</strong>
           ),

@@ -129,3 +129,16 @@ export function escalationBack<C>(
     return { ...nav, activeDesk: null };
   return null;
 }
+
+/**
+ * What the Widget's Back button and Escape do. While a request is being sent
+ * they do nothing: leaving the form then hid the answer to it, and the way
+ * back in read as an invitation to send it again.
+ */
+export function escalationBackStep<C>(
+  nav: EscalationNav<C>,
+  sending: boolean
+): EscalationNav<C> | "stay" | "leave" {
+  if (sending) return "stay";
+  return escalationBack(nav) ?? "leave";
+}

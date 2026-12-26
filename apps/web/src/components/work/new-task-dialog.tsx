@@ -17,13 +17,16 @@ import type { Task, TaskPriority, TaskStatus } from "@agent-hub/core";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@agent-hub/core";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { useDiscardGuard } from "@/components/knowledge/use-discard-guard";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { dueLabel } from "@/lib/work/work-format";
 import { createTaskAction } from "@/app/work-actions";
 import { PriorityIcon, ProjectGlyph, TaskStatusIcon } from "./work-icons";
 import { AssigneePicker, DatePickerPopover, PriorityPicker, ProjectPicker, StatusPicker } from "./task-pickers";
 import { useWorkDirectory } from "./work-directory";
 import { PillButton, WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * New task (#1053): the page's committing action and `N`. A title is all it
@@ -55,6 +58,7 @@ export function NewTaskDialog({
   resolves?: { id: string; seq: number };
   onCreated?: (task: Task) => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [pending, startTransition] = useTransition();
   const firstOpen = dir.projects.find((p) => p.status !== "completed" && !p.archived);
@@ -74,19 +78,31 @@ export function NewTaskDialog({
   const chosen = dir.project(project);
   const person = dir.person(assignee);
 
+  // Only what was typed: the pills start prefilled, and so may the title.
+  const typedTitle = title.trim() !== "" && title !== (defaults.title ?? "");
+  const { requestClose, confirmDeleteModal } = useDiscardGuard({
+    open,
+    dirty: typedTitle || description.trim() !== "",
+    pending,
+    onClose,
+    description: "This task has not been created yet.",
+  });
+
   const submit = () => {
     if (!title.trim() || !project) return;
     startTransition(async () => {
-      const result = await createTaskAction({
-        projectId: project,
-        title: title.trim(),
-        description,
-        status,
-        priority,
-        assigneeMemberId: assignee,
-        dueDate,
-        ...(resolves ? { improvementId: resolves.id } : {}),
-      });
+      const result = await attempt(() =>
+        createTaskAction({
+          projectId: project,
+          title: title.trim(),
+          description,
+          status,
+          priority,
+          assigneeMemberId: assignee,
+          dueDate,
+          ...(resolves ? { improvementId: resolves.id } : {}),
+        })
+      );
       if (!result.ok) return toast.error(result.error);
       toast.success(`${dir.keyOf(result.value)} created`);
       onCreated?.(result.value);
@@ -97,7 +113,8 @@ export function NewTaskDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => !o && !pending && requestClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New task</DialogTitle>
@@ -171,7 +188,7 @@ export function NewTaskDialog({
                   label="Due date"
                   value={dueDate}
                   onChange={setDueDate}
-                  trigger={<PillButton muted={!dueDate}>{dueDate ? dueLabel(dueDate, dir.today).text : "Due date"}</PillButton>}
+                  trigger={<PillButton muted={!dueDate}>{dueDate ? dueLabel(dueDate, dir.today, dates).text : "Due date"}</PillButton>}
                 />
                 {resolves && (
                   // Not a picker: the dialog was opened from this Improvement,
@@ -189,7 +206,7 @@ export function NewTaskDialog({
               <Switch checked={more} onCheckedChange={setMore} aria-label="Create more" />
               Create more
             </label>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            <Button type="button" variant="ghost" onClick={requestClose} disabled={pending}>
               Cancel
             </Button>
             <Button type="submit" loading={pending} disabled={!title.trim() || !project}>
@@ -199,5 +216,7 @@ export function NewTaskDialog({
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDeleteModal}
+    </>
   );
 }

@@ -17,8 +17,13 @@ const ITEMS = [
  * the layout and read the same optimistic tab, so the pill glides and the title
  * rolls on click rather than when the server answers, and neither remounts.
  */
-export function InsightsNav({ showAdmin = false }: { showAdmin?: boolean }) {
-  const items = showAdmin ? [...ITEMS, { label: "Admin", href: "/insights/admin" }] : ITEMS;
+export function InsightsNav({ showAdmin = false, exportsOnly = false }: {
+  showAdmin?: boolean;
+  /** A Role with the audit log and no Insights opens Exports alone. */
+  exportsOnly?: boolean;
+}) {
+  const sections = exportsOnly ? ITEMS.filter((item) => item.href === "/insights/exports") : ITEMS;
+  const items = showAdmin ? [...sections, { label: "Admin", href: "/insights/admin" }] : sections;
   const router = useRouter();
   const pathname = usePathname();
   const current = items.find((item) => item.href === pathname)?.href ?? "/insights";

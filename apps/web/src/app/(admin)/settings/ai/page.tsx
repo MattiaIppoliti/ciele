@@ -3,9 +3,8 @@ import { TeammateDefaultModelSettings } from "@/components/settings/teammate-def
 import { DefaultModelSettings } from "@/components/settings/default-model-settings";
 import { availableEvaluationModels, evaluationModelsForStage } from "@/lib/evaluation-models";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { AiSettingsClient } from "@/components/settings/ai-settings-client";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { BudgetCard } from "@/components/settings/budget-card";
 import { MemoryCard } from "@/components/settings/memory-card";
@@ -13,7 +12,8 @@ import { MemorySubjectsCard } from "@/components/settings/memory-subjects-card";
 import { EmbeddingConnectionCard } from "@/components/settings/embedding-connection-card";
 import { PlatformPromptCard } from "@/components/settings/platform-prompt-card";
 import { PlatformModelCatalogCard } from "@/components/settings/platform-model-catalog-card";
-import { settingsTabOpens } from "@/components/settings/settings-nav";
+import { SETTINGS_HOME, settingsTabOpens } from "@/components/settings/settings-nav";
+import { SettingsRedirect } from "@/components/settings/settings-redirect";
 import { requirePageMember } from "@/lib/authz";
 import {
   getStoredPlatformPrompt,
@@ -39,7 +39,8 @@ export default async function AiSettingsPage() {
   // Organization provider settings require its admin role. A platform admin
   // without it reaches this page only for the platform-wide cards: the shared
   // model catalog and the platform prompt, never this org's connections.
-  if (!settingsTabOpens("ai", access) && !owner) redirect("/settings/profile");
+  // A client-side replace, not a server redirect: this page streams (see SettingsRedirect).
+  if (!settingsTabOpens("ai", access) && !owner) return <SettingsRedirect to={SETTINGS_HOME} />;
 
   // Independent reads go out together: this page used to chain four to six
   // round trips where two were needed, and each one is a full database hop.
@@ -61,12 +62,13 @@ export default async function AiSettingsPage() {
   if (!canManage) {
     return (
       <SettingsPanel
+      wide
         title="AI Provider"
         description="Applies to every organization."
       >
-        <SectionTimeline>
-          <TimelineSection title="Platform">{platformCards}</TimelineSection>
-        </SectionTimeline>
+        <SettingsSections>
+          <SettingsSection title="Platform">{platformCards}</SettingsSection>
+        </SettingsSections>
       </SettingsPanel>
     );
   }
@@ -114,16 +116,16 @@ export default async function AiSettingsPage() {
       : [];
 
   return (
-    <SettingsPanel
+    <SettingsPanel wide
       title="AI Provider"
 
     >
-      <SectionTimeline>
-      <TimelineSection title="Default models">
+      <SettingsSections>
+      <SettingsSection title="Default models">
         <DefaultModelSettings assistants={assistantOptions} canEdit={canManage} />
         <TeammateDefaultModelSettings teammates={teammates.filter(teammate => role !== null && canEditTeammate(teammate, { userId: session.userId, role })).map(teammate => ({ id: teammate.id, name: teammate.name, modelProvider: teammate.modelProvider, modelId: teammate.modelId }))} models={evaluationModelsForStage(availableModels, "answer", "anthropic")} />
-      </TimelineSection>
-      <TimelineSection title="Provider connections">
+      </SettingsSection>
+      <SettingsSection title="Provider connections">
       <AiSettingsClient
           connections={connections.map((c) => ({ ...c, encryptedKey: null }))}
           canManage={canManage}
@@ -140,8 +142,8 @@ export default async function AiSettingsPage() {
           connections={connections.map((c) => ({ ...c, encryptedKey: null }))}
           canManage={canManage}
         />
-      </TimelineSection>
-      <TimelineSection title="Budget">
+      </SettingsSection>
+      <SettingsSection title="Budget">
         <BudgetCard
           dailyTokenLimit={budget?.dailyTokenLimit ?? null}
           dailyEuroLimit={budget?.dailyEuroLimit ?? null}
@@ -151,13 +153,13 @@ export default async function AiSettingsPage() {
           compostOptOut={compostOptOut}
           canManage={canManage}
         />
-      </TimelineSection>
-      <TimelineSection title="Memory">
+      </SettingsSection>
+      <SettingsSection title="Memory">
         <MemoryCard memoryEnabled={memoryEnabled} canManage={canManage} />
         <MemorySubjectsCard subjects={memorySubjects} canEdit={canManage} />
-      </TimelineSection>
-        {owner ? <TimelineSection title="Platform">{platformCards}</TimelineSection> : null}
-      </SectionTimeline>
+      </SettingsSection>
+        {owner ? <SettingsSection title="Platform">{platformCards}</SettingsSection> : null}
+      </SettingsSections>
     </SettingsPanel>
   );
 }

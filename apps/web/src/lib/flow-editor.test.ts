@@ -4,7 +4,9 @@ import { DEFAULT_DWELL_SECONDS } from "@agent-hub/core";
 
 import {
   actionConfigured,
+  apiRequestIssue,
   applyTriggerChange,
+  draftFromFlow,
   flowDraftStatus,
   flowSavePayload,
   initialDwell,
@@ -290,5 +292,151 @@ describe("flowSavePayload", () => {
     const payload = flowSavePayload(draft(), { description: "hand-written" });
     expect(payload.description).toBe("hand-written");
     expect(payload.trigger).toBe("message");
+  });
+});
+
+describe("apiRequestIssue", () => {
+  const url = (value: string) => apiRequestIssue({ url: value })?.field ?? null;
+  const body = (value: string, extra = {}) =>
+    apiRequestIssue({ url: "https://api.example.com/orders", bodyTemplate: value, ...extra })?.field ?? null;
+
+  it("accepts an http(s) endpoint, template variables set aside", () => {
+    expect(url("https://api.example.com/orders")).toBeNull();
+    expect(url("http://api.example.com/orders?id=1")).toBeNull();
+    expect(url("  https://api.example.com/users/{{user.id}}/orders?q={{workflow.message}}  ")).toBeNull();
+  });
+
+  it("refuses an endpoint that is not an http(s) URL", () => {
+    for (const value of ["not a url", "api.example.com/orders", "ftp://api.example.com/x", "javascript:alert(1)", "{{base}}/orders", "/orders"]) {
+      expect(url(value)).toBe("url");
+    }
+  });
+
+  it("refuses an endpoint the runtime refuses on every run", () => {
+    // The origin lock: a variable in the host, or run on from it.
+    for (const value of ["https://{{workflow.message}}/x", "https://api.example.com{{workflow.message}}", "https://{{tenant}}.example.com/x"]) {
+      expect(apiRequestIssue({ url: value })?.message).toContain("host name");
+    }
+    // The egress guard refuses credentials in a URL.
+    for (const value of ["https://admin:secret@api.example.com/x", "https://{{user.name}}@api.example.com/x"]) {
+      expect(apiRequestIssue({ url: value })?.message).toContain("username or a password");
+    }
+  });
+
+  it("leaves an empty endpoint to the presence rule", () => {
+    expect(apiRequestIssue(undefined)).toBeNull();
+    expect(apiRequestIssue({})).toBeNull();
+    expect(url("   ")).toBeNull();
+    expect(actionConfigured("api_request", { api_request: { url: " " } }, "")).toBe(false);
+  });
+
+  it("accepts a JSON body with variables inside a string or as a bare value", () => {
+    expect(body("")).toBeNull();
+    expect(body('{"message": "{{workflow.message}}"}')).toBeNull();
+    expect(body('{\n  "total": {{order.total}},\n  "who": "{{user.name}} <{{user.email}}>"\n}')).toBeNull();
+    expect(body('{"a": {{x}}{{y}}, "{{key}}": [1, "two", null]}')).toBeNull();
+    expect(body('"just a string"')).toBeNull();
+  });
+
+  it("refuses a body that is not JSON", () => {
+    for (const value of ["message={{workflow.message}}", '{"message": "unterminated}', "{'single': 'quotes'}", '{"a": 1,}']) {
+      expect(body(value)).toBe("body");
+    }
+  });
+
+  it("refuses a variable that always holds text as a bare JSON value", () => {
+    expect(body('{"message": {{workflow.message}}}')).toBe("body");
+    expect(body('{"who": "{{user.name}}", "city": {{conversation.metadata.city}}}')).toBe("body");
+    // A user id can be a number, and so can a value an earlier step extracted.
+    expect(body('{"id": {{user.id}}, "total": {{orderTotal}}}')).toBeNull();
+    // Not a name the runtime resolves, so it is sent as written.
+    expect(body('{"total": {{order total}}}')).toBe("body");
+  });
+
+  it("leaves a body alone when the step sets a Content-Type that is not JSON", () => {
+    const form = "grant_type=client_credentials&who={{user.email}}";
+    const header = (name: string, value: string) => ({ headers: [{ name, value }] });
+    expect(body(form)).toBe("body");
+    expect(body(form, header("Content-Type", "application/x-www-form-urlencoded"))).toBeNull();
+    expect(body("<order/>", header("content-type", "text/xml; charset=utf-8"))).toBeNull();
+    expect(body(form, header("Content-Type", "application/json"))).toBe("body");
+    expect(body(form, header("Content-Type", "application/vnd.api+JSON"))).toBe("body");
+    expect(body(form, header("Content-Type", " "))).toBe("body");
+    expect(body(form, header("Accept", "text/plain"))).toBe("body");
+  });
+
+  it("ignores the body a typed GET never sends, and judges it for a Swagger operation", () => {
+    expect(body("not json", { method: "GET" })).toBeNull();
+    expect(body("not json", { method: "POST" })).toBe("body");
+    expect(
+      apiRequestIssue({
+        endpoint: "swagger",
+        swaggerUrl: "https://api.example.com/openapi.json",
+        operationId: "createRefund",
+        method: "GET",
+        url: "left over, not a url",
+        bodyTemplate: "not json",
+      })?.field
+    ).toBe("body");
+  });
+
+  it("names the endpoint before the body when both are wrong", () => {
+    expect(apiRequestIssue({ url: "nope", bodyTemplate: "nope" })?.field).toBe("url");
+  });
+});
+
+describe("a draft with an API request step that cannot run", () => {
+  const withApi = (api_request: NonNullable<FlowDraft["settings"]["api_request"]>) =>
+    draft({ actions: ["api_request"], settings: { api_request } });
+
+  it("saves when the endpoint and the body are well formed", () => {
+    const status = flowDraftStatus(
+      withApi({ url: "https://api.example.com/{{user.id}}", bodyTemplate: '{"m": "{{workflow.message}}"}' }),
+      { isDefaultFlow: false, isEdit: false }
+    );
+    expect(status).toMatchObject({ canSave: true, actionIssue: null, disabledHint: null });
+  });
+
+  it("refuses save and shows the reason", () => {
+    const badUrl = flowDraftStatus(withApi({ url: "not a url" }), { isDefaultFlow: false, isEdit: true });
+    expect(badUrl.canSave).toBe(false);
+    expect(badUrl.configuredActions).toBe(false);
+    expect(badUrl.disabledHint).toBe(
+      "The API request endpoint must be a URL that starts with https:// or http://"
+    );
+
+    const badBody = flowDraftStatus(
+      withApi({ url: "https://api.example.com/x", bodyTemplate: "{oops" }),
+      { isDefaultFlow: false, isEdit: true }
+    );
+    expect(badBody.canSave).toBe(false);
+    expect(badBody.disabledHint).toBe("The API request body must be valid JSON");
+  });
+
+  it("keeps the general hint for a step that is only incomplete", () => {
+    const status = flowDraftStatus(withApi({}), { isDefaultFlow: false, isEdit: false });
+    expect(status.actionIssue).toBeNull();
+    expect(status.disabledHint).toBe("Complete the required settings for every response action");
+  });
+
+  it("opens a Flow stored with such a step, and saves it once the field is corrected", () => {
+    const stored = draftFromFlow({
+      name: "Order status",
+      trigger: "message",
+      conditionLogic: "any",
+      conditions: [],
+      actions: ["api_request"],
+      actionSettings: { api_request: { url: "not a url", bodyTemplate: "{oops" } },
+      customMessage: "",
+    } as never);
+    // Reading the Flow judges nothing: the step arrives as it was stored.
+    expect(stored.settings.api_request).toEqual({ url: "not a url", bodyTemplate: "{oops" });
+    expect(flowDraftStatus(stored, { isDefaultFlow: false, isEdit: true }).canSave).toBe(false);
+
+    const corrected = {
+      ...stored,
+      settings: { api_request: { url: "https://api.example.com/orders", bodyTemplate: "{}" } },
+    };
+    expect(flowDraftStatus(corrected, { isDefaultFlow: false, isEdit: true }).canSave).toBe(true);
   });
 });

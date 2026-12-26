@@ -1,3 +1,4 @@
+import { serverDates } from "@/lib/server-dates";
 import {
   Card,
   CardContent,
@@ -5,14 +6,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@agent-hub/ui";
-import { requireSettingsTab } from "@/lib/settings/require-tab";
+import { settingsTabPage } from "@/lib/settings/require-tab";
 import { selfServeTiers } from "@/lib/plan-pricing";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
 import { usageLimitsView } from "@/lib/usage-meters";
 import { ActivationStatusCard } from "@/components/settings/activation-status-card";
 import { BillingAccountCard } from "@/components/settings/billing-account-card";
 import { CreditPacksCard } from "@/components/settings/credit-packs-card";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import {
   CheckoutNotice,
@@ -45,13 +46,10 @@ const checkoutOutcome = (value: string | string[] | undefined) =>
  * talk-to-us CTA while pending, the plan with its meters at a glance, and the
  * self-serve way up.
  */
-export default async function BillingPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { session, organizationId } = await requireSettingsTab("billing");
-
+export default settingsTabPage("billing", async function BillingPage(
+  { session, organizationId },
+  { searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }
+) {
   const capabilities = getEnterpriseCapabilities();
   const params = await searchParams;
   // Straight back from Checkout: write the subscription from the session before
@@ -95,7 +93,7 @@ export default async function BillingPage({
   // Whether the pending card offers a card field or a conversation: only a tier
   // Stripe can actually charge for counts (see `selfServeTiers`).
   const selfServe = selfServeTiers(catalog?.tiers ?? null).length > 0;
-  const view = limits ? usageLimitsView(limits, new Date().toISOString()) : null;
+  const view = limits ? usageLimitsView(limits, new Date().toISOString(), await serverDates()) : null;
   // An all-uncapped plan is not a capped state; the summary says so in words
   // rather than drawing three empty rings (same rule as the Usage page).
   const meters = view && !view.allUncapped ? view : null;
@@ -107,8 +105,8 @@ export default async function BillingPage({
 
     >
         {outcome ? <CheckoutNotice outcome={outcome} /> : null}
-      <SectionTimeline>
-      <TimelineSection title="Plan">
+      <SettingsSections>
+      <SettingsSection title="Plan">
 
         <ActivationStatusCard
           activation={activation}
@@ -144,8 +142,8 @@ export default async function BillingPage({
           </>
         ) : null}
 
-      </TimelineSection>
-      <TimelineSection title="Credits and payment">
+      </SettingsSection>
+      <SettingsSection title="Credits and payment">
         {/* A buffer is only worth offering where there is an allowance to
             buffer: a pending or unsubscribed organization is sent to the
             ladder above instead. */}
@@ -161,8 +159,8 @@ export default async function BillingPage({
         {/* What Stripe knows, for an organization that actually pays. */}
         {account ? <BillingAccountCard account={account} /> : null}
 
-      </TimelineSection>
-      <TimelineSection title="Your data">
+      </SettingsSection>
+      <SettingsSection title="Your data">
         <Card>
           <CardHeader>
             <CardTitle>Your data is yours</CardTitle>
@@ -188,8 +186,8 @@ export default async function BillingPage({
             </p>
           </CardContent>
         </Card>
-      </TimelineSection>
-      </SectionTimeline>
+      </SettingsSection>
+      </SettingsSections>
     </SettingsPanel>
   );
-}
+});

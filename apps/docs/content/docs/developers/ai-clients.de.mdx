@@ -52,6 +52,21 @@ dass jede Mutation für jeden Schlüssel abgelehnt wird. Für einen Agenten, der
 nichts ändern darf, verwenden Sie einen lokalen stdio-Server mit
 `CIELE_MCP_READ_ONLY=1`.
 
+## Mit dieser Dokumentation verbinden
+
+Diese Website verfügt über einen eigenen MCP-Server. Ein KI-Client kann ihn
+verwenden, um die Dokumentation zu durchsuchen und eine Seite zu lesen. Der
+Server liest nur öffentliche Seiten und benötigt keinen Schlüssel. Es kann Ihre
+Organization weder lesen noch ändern.
+
+```bash
+claude mcp add --transport http ciele-docs https://docs.ciele.app/api/mcp
+```
+
+Ein Client ohne MCP kann `.md` an die Adresse einer Seite anhängen, um deren
+Markdown-Text zu erhalten. Eine Anfrage mit dem Header `Accept: text/markdown`
+erhält denselben Text.
+
 ## Eine lokale Verbindung vorbereiten
 
 1. Installieren Sie Node.js 22.6 oder eine höhere Version.
@@ -168,8 +183,8 @@ Fügen Sie diesen Server zu `opencode.json` hinzu:
 
 Führen Sie `opencode2 mcp list` aus, um die Verbindung zu prüfen.
 
-Siehe den [OpenCode MCP guide](https://opencode.ai/v2/docs/mcp-servers) für das
-aktuelle Schema der Version 2.
+Informationen zum aktuellen Schema der Version 2 finden Sie im
+[OpenCode MCP guide](https://opencode.ai/v2/docs/mcp-servers).
 
 ## GitHub Copilot in VS Code
 
@@ -240,7 +255,7 @@ List all Ciele Assistants. For each Assistant, list its enabled Flows.
 Identify duplicate or unclear Flow names. Do not change data.
 ```
 
-Verwenden Sie diesen Prompt, um die Knowledge-Erfassung zu überprüfen:
+Verwenden Sie diesen Prompt, um die Knowledge Ingestion zu überprüfen:
 
 ```text
 List the Sources linked to Assistant <assistant-id>.
@@ -270,7 +285,7 @@ Read the proposed tool input before you approve it. API Roles and MCP read-only 
 
 ## Clients ohne lokalen Prozess
 
-ChatGPT Web kann keinen lokalen `stdio` Server starten. Richten Sie es
+ChatGPT Web kann keinen lokalen `stdio`-Server starten. Richten Sie es
 stattdessen auf den gehosteten Endpoint. Die Bereitstellung muss über das
 öffentliche Internet erreichbar sein, was bei einem lokalen Ciele Desktop-Stack
 nicht der Fall ist.

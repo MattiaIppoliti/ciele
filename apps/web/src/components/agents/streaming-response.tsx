@@ -1,13 +1,11 @@
 "use client";
 // beui.dev/components/agents/streaming-response
 
-import { Button as CieleButton } from "@agent-hub/ui";
+import { Button as CieleButton, CopyFeedbackIcon } from "@agent-hub/ui";
+import { writeClipboard } from "@agent-hub/ui/clipboard";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@agent-hub/ui";
-// Icon data for the copy mark, which reshapes into the check on click.
-import { Check as CheckData, Copy as CopyData } from "lucide";
-import { MorphIcon } from "morphicons/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { type ReactNode, useId, useState } from "react";
 import {
   type CitationItem,
@@ -114,8 +112,7 @@ export function StreamingResponse({
   const sourcePrefix = `response-source-${baseId.replace(/:/g, "")}`;
 
   const handleCopy = async () => {
-    if (copyText) await navigator.clipboard?.writeText(copyText);
-    markCopied();
+    if (copyText) await writeClipboard(copyText).then(markCopied, () => {});
   };
 
   const setFeedback = (value: StreamingResponseFeedback) => {
@@ -151,7 +148,7 @@ export function StreamingResponse({
                   label={copied ? "Copied" : "Copy response"}
                   onClick={handleCopy}
                 >
-                  <MorphIcon icon={copied ? CheckData : CopyData} size={14} />
+                  <CopyFeedbackIcon copied={copied} size={14} />
                 </ResponseAction>
               ) : null}
               {extraActions}
@@ -204,5 +201,5 @@ export function StreamingResponse({
       </AnimatePresence>
     </div>
   );
-  return reactionTarget && complete && showActions ? <MessageReactions key={reactionTarget.messageId} target={reactionTarget}>{response}</MessageReactions> : response;
+  return reactionTarget && complete && showActions ? <MessageReactions key={reactionTarget.messageId} target={reactionTarget} showTrigger={!showFeedback}>{response}</MessageReactions> : response;
 }

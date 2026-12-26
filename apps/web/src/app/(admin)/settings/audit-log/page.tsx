@@ -3,21 +3,18 @@ import { DEFAULT_AUDIT_RETENTION_DAYS } from "@agent-hub/core";
 import { listAuditLogOp } from "@ciele/ops";
 import { auditEntityLinks } from "@/lib/audit-entity-links";
 import { SettingsPanel } from "@/components/settings/settings-panel";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
 import { AuditLogClient } from "@/components/settings/audit-log-client";
-import { requireSettingsTab } from "@/lib/settings/require-tab";
+import { settingsTabPage } from "@/lib/settings/require-tab";
 import { runOperation } from "@/lib/operations";
 import { auditLogFilter, parseAuditLogView } from "@/lib/settings/audit-log";
 import { describeDays } from "@/lib/settings/data-retention";
 
 export const dynamic = "force-dynamic";
 
-export default async function AuditLogPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { db, organizationId, session } = await requireSettingsTab("audit-log");
+export default settingsTabPage("audit-log", async function AuditLogPage(
+  { db, organizationId, session },
+  { searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }
+) {
   const view = parseAuditLogView(await searchParams);
   const [entries, members, apiKeys, teammates] = await Promise.all([
     runOperation(listAuditLogOp, auditLogFilter(view)),
@@ -29,6 +26,7 @@ export default async function AuditLogPage({
   const retention = session.organization.auditRetentionDays ?? DEFAULT_AUDIT_RETENTION_DAYS;
   return (
     <SettingsPanel
+      wide
       title="Audit log"
       description={
         <>
@@ -52,4 +50,4 @@ export default async function AuditLogPage({
       />
     </SettingsPanel>
   );
-}
+});

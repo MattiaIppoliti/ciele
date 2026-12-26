@@ -19,7 +19,9 @@ import { PROJECT_ICONS, PROJECT_STATUSES, WORK_COLORS, deriveProjectKey } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDiscardGuard } from "@/components/knowledge/use-discard-guard";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { PROJECT_STATUS_LABELS } from "@/lib/work/work-format";
 import { createWorkProjectAction, updateWorkProjectAction } from "@/app/work-actions";
 import { ColorDot, projectIcon } from "./work-icons";
@@ -60,6 +62,29 @@ export function ProjectFormDialog({
   const suggestedKey = deriveProjectKey(name, dir.projects.filter((p) => p.id !== project?.id).map((p) => p.key));
   const shownKey = keyTouched ? key : suggestedKey;
 
+  // A new Project asks about what was typed; settings ask about any edit.
+  const dirty = project
+    ? name !== project.name ||
+      key !== project.key ||
+      description !== project.description ||
+      status !== project.status ||
+      leadId !== (project.leadId ?? "") ||
+      startDate !== (project.startDate ?? "") ||
+      dueDate !== (project.dueDate ?? "") ||
+      color !== project.color ||
+      icon !== project.icon ||
+      visibility !== project.visibility
+    : [name, key, description].some((value) => value.trim() !== "");
+  const { requestClose, confirmDeleteModal } = useDiscardGuard({
+    open,
+    dirty,
+    pending,
+    onClose,
+    description: project
+      ? "The edits to this project are not saved yet."
+      : "This project has not been created yet.",
+  });
+
   const submit = () =>
     startTransition(async () => {
       const fields = {
@@ -74,9 +99,9 @@ export function ProjectFormDialog({
         icon: icon as (typeof PROJECT_ICONS)[number],
         visibility,
       };
-      const result = project
-        ? await updateWorkProjectAction({ id: project.id, patch: fields })
-        : await createWorkProjectAction(fields);
+      const result = await attempt(() =>
+        project ? updateWorkProjectAction({ id: project.id, patch: fields }) : createWorkProjectAction(fields)
+      );
       if (!result.ok) return toast.error(result.error);
       toast.success(project ? "Project saved" : "Project created");
       onClose();
@@ -84,7 +109,8 @@ export function ProjectFormDialog({
     });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => !o && !pending && requestClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{project ? "Project settings" : "New project"}</DialogTitle>
@@ -193,7 +219,7 @@ export function ProjectFormDialog({
             </DialogSection>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            <Button type="button" variant="ghost" onClick={requestClose} disabled={pending}>
               Cancel
             </Button>
             <Button type="submit" loading={pending} disabled={!name.trim()}>
@@ -203,5 +229,7 @@ export function ProjectFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDeleteModal}
+    </>
   );
 }

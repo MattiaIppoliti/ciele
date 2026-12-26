@@ -1,16 +1,11 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import {
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from "motion/react";
-import { useContext, useEffect } from "react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
+import { useEffect } from "react";
 import { Visual2 } from "@/components/core/visual-2";
-import { AmbientActiveContext } from "@/components/home/use-in-viewport";
+import { useAmbientActive } from "@/components/home/use-in-viewport";
 import { EASE_OUT } from "@/lib/ease";
 
 /** Swipe-to-publish control: the handle auto-demos across the track and loops.
@@ -20,7 +15,7 @@ function SwipeTrack() {
   const reduce = useReducedMotion();
   // Pause the auto-demo loop when the Features section is off screen (null =
   // no provider, e.g. inside the opened dialog → treat as active).
-  const active = useContext(AmbientActiveContext) ?? true;
+  const active = useAmbientActive();
   const progress = useMotionValue(0);
   const left = useTransform(
     progress,

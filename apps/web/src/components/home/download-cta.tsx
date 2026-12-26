@@ -18,7 +18,7 @@ export function DownloadCta() {
   return (
     <div className="mb-20 flex justify-center">
       <Button size="lg" icon={<GhostMark className="size-5" />} iconRight={<ArrowUpRight />}
-        render={<a href={resolveDesktopPackageUrl()} target="_blank" rel="noreferrer" />}>
+        nativeButton={false} render={<a href={resolveDesktopPackageUrl()} target="_blank" rel="noreferrer" />}>
         Download Ciele Desktop
       </Button>
     </div>

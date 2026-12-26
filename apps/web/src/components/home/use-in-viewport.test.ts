@@ -14,6 +14,24 @@ describe("shouldAnimate", () => {
     expect(shouldAnimate({ visible: true, reducedMotion: true })).toBe(false);
   });
 
+  it("pauses when the Visitor pressed the pause control, even if visible", () => {
+    expect(
+      shouldAnimate({ visible: true, reducedMotion: false, paused: true }),
+    ).toBe(false);
+  });
+
+  it("runs again once the Visitor presses play", () => {
+    expect(
+      shouldAnimate({ visible: true, reducedMotion: false, paused: false }),
+    ).toBe(true);
+  });
+
+  it("stays still under reduced motion whatever the pause control says", () => {
+    expect(
+      shouldAnimate({ visible: true, reducedMotion: true, paused: false }),
+    ).toBe(false);
+  });
+
   it("pauses when both off screen and reduced-motion", () => {
     expect(shouldAnimate({ visible: false, reducedMotion: true })).toBe(false);
   });

@@ -1,4 +1,5 @@
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import * as React from "react";
 import type { SurfaceFieldController } from "./controller";
 import { attachSurfaceFieldHost, createColorReader, mainThreadEnv, type SurfaceFieldSink } from "./dom";
@@ -329,7 +330,7 @@ export function SurfaceField({
       gap, focusRadius, lineRadius, maxOpacity, baseOpacity, tint, tintHueVar,
       rippleSpeed, rippleWidth, surfacePadding, rippleBoost, rippleGrow, ripplePush,
       cursorPush, cursorPushRadius, connected, breathe, breatheRate, still, wander,
-      prefersReduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      prefersReduced: prefersReducedMotion(),
       focused: typeof document !== "undefined" ? document.hasFocus() : true,
       workArea: Boolean(interactionRoot),
       viewport: viewportProp.current,

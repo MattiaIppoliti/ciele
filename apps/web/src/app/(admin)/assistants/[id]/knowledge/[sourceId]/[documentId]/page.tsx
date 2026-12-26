@@ -37,7 +37,7 @@ export default async function AssistantDocumentPage({
   // every tab link keep it, so "back" is the same page and sort (#928).
   const list = parseSourceDocumentsParams(search);
   const { session } = await requirePageMember();
-  const { access } = await requireAssistantPageAccess(id);
+  const { access, role, capabilities } = await requireAssistantPageAccess(id);
 
   // The two tabs' data, read here so each paints with the route rather than
   // after a client round trip. Memories include the forgotten ones: the
@@ -87,7 +87,9 @@ export default async function AssistantDocumentPage({
       rootHref={assistantKnowledgeHref(id, view.source.kind)}
       rootLabel="Knowledge"
       listQuery={sourceDocumentsQuery(list)}
-      canEdit={can(access, "knowledge:edit")}
+      // Memories, review and exclusion change the Organization's knowledge, so
+      // they need the Capability there too, not only on this Assistant.
+      canEdit={can(access, "knowledge:edit") && can({ role, capabilities }, "knowledge:edit")}
     />
   );
 }

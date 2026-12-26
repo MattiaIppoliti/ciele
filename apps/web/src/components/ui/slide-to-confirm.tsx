@@ -5,13 +5,8 @@ import { useEffect, useRef, useState } from "react";
    which is framer-motion under its current package name. Installing the old
    one beside it would put two copies of the same animation runtime in the
    admin bundle, and `check-admin-bundle.mjs` is there to catch exactly that. */
-import {
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from "motion/react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ArrowRight, Check } from "lucide-react";
 
 /* ══ Slide to confirm ═════════════════════════════════════

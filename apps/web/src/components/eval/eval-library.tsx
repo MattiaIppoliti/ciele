@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { EvaluationRunsTable, type RunFilters } from "./evaluation-runs-table";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { EVALUATION_STAGES, modelSelector } from "@agent-hub/core";
 import type {
@@ -90,12 +92,6 @@ function downloadExample() {
   link.click();
   URL.revokeObjectURL(url);
 }
-function fmtDate(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
 export function EvalLibrary({
   runs,
   datasets,
@@ -123,6 +119,7 @@ export function EvalLibrary({
   total: number;
   filters: RunFilters;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [tab, setTab] = useState<"runs" | "datasets" | "models">("runs");
   const [name, setName] = useState("");
@@ -156,7 +153,7 @@ export function EvalLibrary({
       setDatasetId(saved.id);
       setTab("datasets");
     } catch (cause) {
-      toast.show({ id: toastId, message: cause instanceof Error ? cause.message : "Invalid JSON.", state: "error" });
+      toast.show({ id: toastId, message: actionErrorMessage(cause, "Invalid JSON."), state: "error" });
     } finally {
       setBusy(false);
     }
@@ -175,13 +172,13 @@ export function EvalLibrary({
       });
       router.push(`/eval/${data.id}`);
     } catch (cause) {
-      toast.show({ id: toastId, message: cause instanceof Error ? cause.message : "Unexpected error.", state: "error" });
+      toast.show({ id: toastId, message: actionErrorMessage(cause, "Could not run the evaluation."), state: "error" });
     } finally {
       setBusy(false);
     }
   }
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="space-y-6 px-4 py-5 sm:px-6">
       <h1 className="sr-only">Eval</h1>
       <Tabs value={tab} onValueChange={(value) => setTab(value as "runs" | "datasets" | "models")}>
         <TabsList aria-label="Eval tabs">
@@ -189,10 +186,10 @@ export function EvalLibrary({
           <TabsTrigger value="datasets">Datasets</TabsTrigger>
           <TabsTrigger value="models">Models</TabsTrigger>
         </TabsList>
-        <TabsContent value="runs" className="space-y-6">
+        <TabsContent value="runs" className="*:space-y-6">
           {canEdit && (
-            <section className="rounded-xl border bg-card p-5 shadow-light">
-              <h2 className="text-lg font-medium">New experiment</h2>
+            <section className="bg-content rounded-xl border p-5">
+              <h2 className="text-base font-semibold">New experiment</h2>
               <p className="mb-5 mt-1 text-sm text-muted-foreground">Up to 24 evaluations per run.</p>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -318,9 +315,9 @@ export function EvalLibrary({
                     : selectedModels.length < 2
                       ? "Choose at least two models to start the comparison."
                       : <><RollingNumber value={selectedModels.length} /> models ready to compare.</>}
-                  {" "}<Button variant="secondary" size="sm" type="button" onClick={() => setTab("models")} className="text-brand-ink press-text underline-offset-4 hover:underline">View all models</Button>
+                  {" "}<Button variant="secondary" size="sm" type="button" onClick={() => setTab("models")}>View all models</Button>
                   {(canManageProviders || canManageCatalog) && (
-                    <> · <Link href="/settings/ai" className="text-brand-ink press-text underline-offset-4 hover:underline">AI Provider settings</Link></>
+                    <> · <Link href="/settings/ai" className="text-brand-ink press-text underline underline-offset-4">AI Provider settings</Link></>
                   )}
                 </p>
               </div>
@@ -338,9 +335,9 @@ export function EvalLibrary({
         </TabsContent>
         <TabsContent value="datasets">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <section className="overflow-hidden rounded-xl border bg-card">
+          <section className="bg-content overflow-hidden rounded-xl border">
             <div className="border-b px-5 py-4">
-              <h2 className="font-medium">Datasets</h2>
+              <h2 className="text-base font-semibold">Datasets</h2>
             </div>
             {datasets.map((dataset) => (
               <div
@@ -350,7 +347,7 @@ export function EvalLibrary({
                 <div>
                   <div className="font-medium">{dataset.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {fmtDate(dataset.createdAt)}
+                    {dates.dateTime(dataset.createdAt)}
                   </div>
                 </div>
                 <span className="text-muted-foreground">
@@ -364,8 +361,8 @@ export function EvalLibrary({
               </p>
             )}
           </section>
-          <section className="h-fit rounded-xl border bg-card p-5">
-            <h2 className="font-medium">Upload dataset</h2>
+          <section className="h-fit bg-content rounded-xl border p-5">
+            <h2 className="text-base font-semibold">Upload dataset</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               A JSON file containing an array of examples. Each example needs a unique ID
               and <code>inputs.question</code>. In <code>reference_outputs</code>{" "}
@@ -374,9 +371,11 @@ export function EvalLibrary({
               <code>inputs.history</code> and <code>inputs.memory</code> simulate
               chat context.
             </p>
-            <Button variant="secondary" size="sm"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={downloadExample}
-              className="mt-4 inline-flex items-center gap-2 text-sm text-primary hover:underline"
+              className="mt-4"
             >
               <Download className="size-4" /> Download example format
             </Button>
@@ -413,9 +412,9 @@ export function EvalLibrary({
           </section>
         </div>
         </TabsContent>
-        <TabsContent value="models" className="space-y-5">
-          <section className="rounded-xl border bg-card p-5">
-            <h2 className="text-lg font-medium">Model catalog</h2>
+        <TabsContent value="models" className="*:space-y-6">
+          <section className="bg-content rounded-xl border p-5">
+            <h2 className="text-base font-semibold">Model catalog</h2>
 
             {(canManageProviders || canManageCatalog) ? (
               <Link href="/settings/ai" className="mt-3 inline-flex items-center gap-1 text-sm text-primary hover:underline">
@@ -430,8 +429,8 @@ export function EvalLibrary({
           </section>
           <div className="grid gap-4 md:grid-cols-2">
             {[...new Set(allModels.map((model) => model.providerName))].map((providerName) => (
-              <section key={providerName} className="rounded-xl border bg-card p-5">
-                <h3 className="font-medium">{providerName}</h3>
+              <section key={providerName} className="bg-content rounded-xl border p-5">
+                <h3 className="text-sm font-medium">{providerName}</h3>
                 <div className="mt-3 divide-y">
                   {allModels.filter((model) => model.providerName === providerName).map((model) => {
                     const available = availableModelKeys.includes(modelKey(model));

@@ -27,9 +27,9 @@ function TableCard({
       <div data-slot="table-card" role="region" aria-label={typeof title === "string" ? title : "Results"}
         className={cn("@container/table-card bg-table-frame relative flex w-full flex-col rounded-3xl border",
           // The sheet has its own border. Flush against the frame's, the two
-          // read as a doubled edge with two radii; 4px in, at the concentric
+          // read as a doubled edge with two radii; 8px in, at the concentric
           // radius (frame minus inset minus border), it reads as one sheet in a tray.
-          "[&>[data-slot=table-container]]:mx-1 [&>[data-slot=table-container]]:mb-1 [&>[data-slot=table-container]]:w-auto [&>[data-slot=table-container]]:rounded-[calc(var(--radius-3xl)-5px)]",
+          "[&>[data-slot=table-container]]:mx-2 [&>[data-slot=table-container]]:mb-2 [&>[data-slot=table-container]]:w-auto [&>[data-slot=table-container]]:rounded-[calc(var(--radius-3xl)-9px)]",
           "[&>[data-slot=table-container]]:order-1 [&>[data-slot=table-bulk-bar]]:order-2 [&>[data-slot=table-view-footer]]:order-3 [&>[data-slot=table-card-footer]]:order-4", className)}
         onKeyDown={(event) => {
           onKeyDown?.(event);
@@ -41,7 +41,7 @@ function TableCard({
             else history.undo();
           }
         }} {...props}>
-        <div data-slot="table-toolbar" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-2.5 @3xl/table-card:grid-cols-[minmax(8rem,1fr)_auto_auto]">
+        <div data-slot="table-toolbar" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 @3xl/table-card:grid-cols-[minmax(8rem,1fr)_auto_auto]">
           <div className="min-w-0" data-slot="table-results">
             <p className="text-muted-foreground text-xs font-medium">Total</p>
             <p className="text-sm font-medium">
@@ -133,7 +133,7 @@ function TableHead({ className, children, ...props }: React.ComponentProps<"th">
     "data-column-dragging": position && view?.draggingColumn === position.original || undefined,
     // The work Table's measures (DESIGN.md §4): 34px headers in `text-xs`,
     // 36px rows, 10px gutters, so a Library sheet and a Tasks sheet read alike.
-    className: cn("text-muted-foreground relative h-[34px] px-2.5 text-left align-middle text-xs font-medium whitespace-nowrap last:pr-1.5 [&:has([role=checkbox])]:pr-0", className), ...props };
+    className: cn("text-muted-foreground relative h-(--row-head) px-2.5 text-left align-middle text-xs font-medium whitespace-nowrap last:pr-1.5 [&:has([role=checkbox])]:pr-0", className), ...props };
   const value = <div data-table-value className={cn("flex items-center gap-2", className?.includes("text-right") && "justify-end")}>
     <ColumnDragHandle />{children}
   </div>;
@@ -157,7 +157,7 @@ function TableCell({ className, children, onPointerDown, onPointerEnter, onKeyDo
       if (!event.defaultPrevented && event.target === event.currentTarget && onEdit && ["Enter", "F2"].includes(event.key)) { event.preventDefault(); onEdit(); }
       if (!event.defaultPrevented) selection.onKeyDown(event); }}
     className={cn(
-      "relative h-9 overflow-hidden text-ellipsis px-2.5 py-1.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 outline-none",
+      "relative h-(--row-cell) overflow-hidden text-ellipsis px-2.5 py-1.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 outline-none",
       "data-[cell-selected=true]:bg-[image:linear-gradient(color-mix(in_oklab,var(--ring)_5%,transparent),color-mix(in_oklab,var(--ring)_5%,transparent))] data-[cell-focus=true]:shadow-[inset_0_0_0_2px_var(--ring)] focus-visible:shadow-[inset_0_0_0_2px_var(--ring)]",
       className,
     )} {...props}>

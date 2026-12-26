@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/authz";
+import { refuseInPublicDemo } from "@/lib/demo/refusal";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
 
 /**
@@ -33,6 +34,7 @@ async function redirectTo(
  * itself fails.
  */
 export async function openBillingPortalAction(): Promise<void> {
+  refuseInPublicDemo();
   const { organizationId } = await requireMember("billing:manage");
   await redirectTo("portal session", () =>
     getEnterpriseCapabilities().billing.startBillingPortal(organizationId),
@@ -51,6 +53,7 @@ export async function openBillingPortalAction(): Promise<void> {
  * `manageMembers` is the same capability that gates the billing page itself.
  */
 export async function startPlanCheckoutAction(formData: FormData): Promise<void> {
+  refuseInPublicDemo();
   const { session, organizationId } = await requireMember("billing:manage");
   const plan = String(formData.get("plan") ?? "");
   await redirectTo("checkout session", () =>
@@ -69,6 +72,7 @@ export async function startPlanCheckoutAction(formData: FormData): Promise<void>
  * a real Stripe or network failure lands on the error notice.
  */
 export async function startTopupCheckoutAction(formData: FormData): Promise<void> {
+  refuseInPublicDemo();
   const { session, organizationId } = await requireMember("billing:manage");
   const pack = String(formData.get("pack") ?? "");
   await redirectTo("topup checkout session", async () =>

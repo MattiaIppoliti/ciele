@@ -19,6 +19,7 @@ import {
   respondSettingsIssue,
   isProactiveTrigger,
 } from "@agent-hub/core";
+import { TEMPLATE_VARIABLES } from "@agent-hub/agent/client";
 
 import {
   FLOW_ACTIONS,
@@ -108,6 +109,107 @@ export function initialDwell(
   return { minutes: Math.floor(total / 60), seconds: total % 60 };
 }
 
+/** A problem with what an API request step holds, and the field it is in. */
+export interface ApiRequestIssue {
+  field: "url" | "body";
+  message: string;
+}
+
+/** Template variables set aside, the way the runtime blanks them to read a URL. */
+const URL_TOKEN = /\{\{[^}]+\}\}/g;
+
+/** The tokens the runtime resolves in a body; it sends any other as written. */
+const BODY_TOKEN = /\{\{([A-Za-z0-9_.]+)\}\}/g;
+
+/**
+ * The catalogue's variables, which hold text: bare in a JSON body, one of them
+ * is never a JSON value. The user id is left out, because an identity provider
+ * may give a number. A name outside this set is a value an earlier step
+ * extracted, which may be a number, a list or an object.
+ */
+const TEXT_VARIABLES = new Set(
+  TEMPLATE_VARIABLES.map(({ token }) => token.slice(2, -2)).filter((name) => name !== "user.id")
+);
+
+/** Reads the URL with every variable replaced by `value`, or null. */
+function urlWith(template: string, value: string): URL | null {
+  try {
+    return new URL(template.replace(URL_TOKEN, value));
+  } catch {
+    return null;
+  }
+}
+
+/** Why the runtime refuses this endpoint on every run, or null when it does not. */
+function endpointProblem(template: string): string | null {
+  const url = urlWith(template, "x");
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    return "The API request endpoint must be a URL that starts with https:// or http://";
+  }
+  if (url.username || url.password) {
+    return "The API request endpoint cannot contain a username or a password. Use the Authentication setting";
+  }
+  // The origin lock (`resolveLockedUrl`): a variable never reaches the host, so
+  // two values for it must name the same origin.
+  if (urlWith(template, "y")?.origin !== url.origin) {
+    return "The API request endpoint cannot have a variable in its host name";
+  }
+  return null;
+}
+
+/** Whether the step's own headers say that its body is something else than JSON. */
+function sendsOtherContentType(
+  headers: NonNullable<FlowActionSettings["api_request"]>["headers"]
+): boolean {
+  return (headers ?? []).some(
+    ({ name, value }) =>
+      name.trim().toLowerCase() === "content-type" &&
+      value.trim() !== "" &&
+      !value.toLowerCase().includes("json")
+  );
+}
+
+/**
+ * Whether an API request step can run at all, asked before it is saved. The
+ * runtime refuses an endpoint that is not a URL and sends a body that is not
+ * JSON as it is, and both fail only when a Visitor reaches the step.
+ *
+ * Template variables are set aside first, because their values exist only at
+ * run time: in the URL they stand for one path or query character, in the body
+ * for a value, which reads the same inside a string (`"{{user.name}}"`) and
+ * bare (`{{order.total}}`). A variable that always holds text is a value only
+ * inside a string.
+ *
+ * A body is judged as JSON unless the step sets another `Content-Type`: the
+ * runtime sends a form-encoded or an XML body as it is written.
+ *
+ * A filled field is all this judges: an empty endpoint is `actionConfigured`'s
+ * question. Nothing here runs when a Flow is read, so a Flow stored with such
+ * a step still opens, shows the reason, and saves once the field is corrected.
+ */
+export function apiRequestIssue(
+  settings: FlowActionSettings["api_request"]
+): ApiRequestIssue | null {
+  if (!settings) return null;
+  // A Swagger-sourced step takes its method and URL from the definition.
+  const typed = settings.endpoint !== "swagger";
+  const url = settings.url?.trim() ?? "";
+  if (typed && url) {
+    const message = endpointProblem(url);
+    if (message) return { field: "url", message };
+  }
+  // A typed GET sends no body, and the builder hides the field for it.
+  const body = settings.bodyTemplate?.trim() ?? "";
+  if (body && !(typed && settings.method === "GET") && !sendsOtherContentType(settings.headers)) {
+    try {
+      JSON.parse(body.replace(BODY_TOKEN, (_token, name: string) => (TEXT_VARIABLES.has(name) ? "x" : "1")));
+    } catch {
+      return { field: "body", message: "The API request body must be valid JSON" };
+    }
+  }
+  return null;
+}
+
 /**
  * Per-action "is it configured enough to save?", the required settings each
  * Flow Action must carry before the editor may offer to persist it.
@@ -131,9 +233,10 @@ export function actionConfigured(
   if (action === "api_request") {
     const api = settings.api_request;
     // A Swagger-sourced step names an operation instead of a URL (#837).
-    return api?.endpoint === "swagger"
+    const present = api?.endpoint === "swagger"
       ? Boolean(api.swaggerUrl?.trim() && api.operationId?.trim())
       : Boolean(api?.url?.trim());
+    return present && apiRequestIssue(api) === null;
   }
   // Same rules the runtime applies (#842, #843), so a step that reads
   // "configured" here is one the dispatcher will actually run.
@@ -169,6 +272,8 @@ export interface FlowDraftStatus {
    */
   inbound: boolean;
   configuredActions: boolean;
+  /** Why a filled-in action still cannot run, the first one, null when none. */
+  actionIssue: string | null;
   actionsMatchTrigger: boolean;
   responseOk: boolean;
   nameOk: boolean;
@@ -198,9 +303,16 @@ export function flowDraftStatus(
   const triggerOk = options.isDefaultFlow || (trigger !== null && dwellOk);
   const proactive = trigger !== null && isProactiveTrigger(trigger);
   const inbound = trigger !== null && isHttpTrigger(trigger);
-  const configuredActions = draftActionSteps(draft).every((step) =>
+  const steps = draftActionSteps(draft);
+  const configuredActions = steps.every((step) =>
     actionConfigured(step.action, step.settings, step.customMessage ?? "")
   );
+  const actionIssue =
+    steps
+      .map((step) =>
+        step.action === "api_request" ? apiRequestIssue(step.settings.api_request) : null
+      )
+      .find((issue) => issue !== null)?.message ?? null;
   // Belt to the braces in triggerChangePlan: the runtime refuses an action its
   // trigger may not run, so the editor must never offer to save that pair, a
   // refused save has to be a disabled button with a reason, never a 500.
@@ -228,7 +340,7 @@ export function flowDraftStatus(
               .discarded.map((action) => FLOW_ACTIONS[action].label)
               .join(", ")}`
           : !configuredActions
-            ? "Complete the required settings for every response action"
+            ? actionIssue ?? "Complete the required settings for every response action"
             : !conditionsOk
               ? "Complete every condition you added"
               : !nameOk
@@ -241,6 +353,7 @@ export function flowDraftStatus(
     proactive,
     inbound,
     configuredActions,
+    actionIssue,
     actionsMatchTrigger,
     responseOk,
     nameOk,

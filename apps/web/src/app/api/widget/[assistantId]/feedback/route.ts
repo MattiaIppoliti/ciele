@@ -3,12 +3,15 @@ import {
   feedbackReactionScore,
   isFeedbackReactionId,
 } from "@agent-hub/core";
+import { readWidgetBody } from "@/lib/widget-body";
 import {
+  requireWidgetGate,
   resolveWidgetContext,
   subjectOwnsConversation,
   widgetOptions,
   widgetSubject,
 } from "@/lib/widget-db";
+import { WIDGET_BODY_LIMITS } from "@/lib/widget-limits";
 
 /**
  * A Visitor's rating of one answer. Ownership is the widget surface's standard
@@ -22,9 +25,15 @@ export async function POST(
 ) {
   const ctx = await resolveWidgetContext(request, params);
   if (ctx instanceof Response) return ctx;
+  // An Assistant that requires sign in answers nobody without it, on this
+  // route as on chat: the body is not read and no row is looked up first.
+  const gated = requireWidgetGate(ctx, request);
+  if (gated) return gated;
   const { db, assistantId, publication, cors } = ctx;
 
-  const body = (await request.json()) as {
+  const raw = await readWidgetBody(request, WIDGET_BODY_LIMITS.feedback, cors);
+  if (raw instanceof Response) return raw;
+  const body = JSON.parse(raw) as {
     messageId: string;
     visitorId?: string;
     feedback?: -1 | 0 | 1;

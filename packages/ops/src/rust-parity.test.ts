@@ -132,7 +132,7 @@ function context(scope: DbScope, org = organizationId): OperationContext {
   return { organizationId: org, userId: editor.id, role: "editor", db, dbScope: scope, ports };
 }
 
-const TIMESTAMPS = ["detectedAt", "resolvedAt", "createdAt", "updatedAt"] as const;
+const TIMESTAMPS = ["detectedAt", "resolvedAt", "createdAt", "updatedAt", "expiresAt"] as const;
 
 /**
  * The shim hands back `Date`s where PostgREST hands back strings, and the

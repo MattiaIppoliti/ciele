@@ -1,40 +1,48 @@
-import { extractSourceText } from "./extract";
 import type {
   ApplicationArtifact,
   ApplicationConnector,
   ApplicationConnectorRegistry,
-  ApplicationCredentials,
   ApplicationScopeOption,
 } from "./application-connectors";
 import {
   ApplicationArtifactSkipError,
-  ApplicationAuthorizationError,
-  ApplicationRateLimitError,
   applicationContentStrings as contentStrings,
   applicationCredentials as credentials,
   applicationJsonRequest as jsonRequest,
-  applicationRetryAfterMs as retryAfterMs,
   applicationValueArray as valueArray,
   defaultApplicationHttpClient as defaultHttpClient,
   normalizedApplicationText as normalizedHtmlText,
   observeHttpClient,
+  openApplicationToken as openToken,
   optionalTrustedUrl,
-  refreshApplicationCredentials as refreshCredentials,
   trustedUrl,
+  PROVIDER_PAGE_BUDGET,
   type ApplicationHttpClient,
 } from "./application-provider-http";
-
-/** The connection's credentials, refreshed when due; a refresh is persisted first. */
-async function openToken(
-  provider: ApplicationConnector["provider"],
-  connection: { sealedCredentials: string },
-  client: ApplicationHttpClient,
-  onRefreshed?: (credentials: ApplicationCredentials) => Promise<void>
-): Promise<{ active: ApplicationCredentials; refreshed?: ApplicationCredentials }> {
-  const token = await refreshCredentials(provider, credentials(connection), client);
-  if (token.refreshed) await onRefreshed?.(token.refreshed);
-  return token;
-}
+import {
+  extractApplicationFile,
+  supportedApplicationFile,
+} from "./application-files";
+import { boxConnector } from "./application-providers/box";
+import { confluenceConnector } from "./application-providers/confluence";
+import { dropboxConnector } from "./application-providers/dropbox";
+import { dynamics365Connector } from "./application-providers/dynamics365";
+import { freshdeskConnector } from "./application-providers/freshdesk";
+import { freshserviceConnector } from "./application-providers/freshservice";
+import { gitHubConnector } from "./application-providers/github";
+import { gitLabConnector } from "./application-providers/gitlab";
+import { guruConnector } from "./application-providers/guru";
+import { hubSpotConnector } from "./application-providers/hubspot";
+import { intercomConnector } from "./application-providers/intercom";
+import { jiraConnector } from "./application-providers/jira";
+import { microsoftTeamsConnector } from "./application-providers/microsoft-teams";
+import { notionConnector } from "./application-providers/notion";
+import { sapS4HanaConnector } from "./application-providers/sap-s4hana";
+import { sapSuccessFactorsConnector } from "./application-providers/sap-successfactors";
+import { sharePointConnector } from "./application-providers/sharepoint";
+import { topdeskConnector } from "./application-providers/topdesk";
+import { zendeskConnector } from "./application-providers/zendesk";
+import { zohoDeskConnector } from "./application-providers/zoho-desk";
 
 /** Slack's pagination cursor off a page; empty on the last one. */
 function slackNextCursor(page: Record<string, unknown>): string {
@@ -43,9 +51,6 @@ function slackNextCursor(page: Record<string, unknown>): string {
   );
 }
 
-const FILE_MAX_BYTES = 20 * 1024 * 1024;
-/** Provider list pages consumed by one leased durable claim. */
-const PROVIDER_PAGE_BUDGET = 5;
 
 interface SlackPendingThread {
   mode: "history" | "revisit";
@@ -876,57 +881,6 @@ export function slackConnector(baseClient: ApplicationHttpClient): ApplicationCo
   };
 }
 
-function supportedDriveFile(name: string): boolean {
-  return /\.(pdf|docx|txt|md|csv|html?)$/i.test(name);
-}
-
-async function extractDownloadedFile(
-  client: ApplicationHttpClient,
-  url: string,
-  name: string,
-  allowedHosts: string[],
-  accessToken?: string
-): Promise<string> {
-  const response = await client(trustedUrl(url, allowedHosts), {
-    headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
-    maxResponseBytes: FILE_MAX_BYTES,
-    // Keep bearer credentials and provider-signed download URLs on the host
-    // that passed the Connector allowlist. The shared egress guard validates
-    // public redirect targets for SSRF, but it cannot know provider ownership.
-    maxRedirects: 0,
-  });
-  if (response.status === 429) {
-    throw new ApplicationRateLimitError(retryAfterMs(response.headers));
-  }
-  if (response.status === 401 || response.status === 403) {
-    if (accessToken) throw new ApplicationAuthorizationError();
-    throw new Error(`Signed file download returned HTTP ${response.status}`);
-  }
-  if (response.status === 408 || response.status === 425 || response.status >= 500) {
-    throw new Error(`Transient file download returned HTTP ${response.status}`);
-  }
-  if (!response.ok) {
-    throw new ApplicationArtifactSkipError(
-      `File download returned HTTP ${response.status}`
-    );
-  }
-  const bytes = response.bytes ?? new TextEncoder().encode(response.text);
-  const copy = Uint8Array.from(bytes);
-  try {
-    return (
-      await extractSourceText({
-        kind: "file",
-        name,
-        bytes: copy.buffer,
-      })
-    ).text;
-  } catch (error) {
-    throw new ApplicationArtifactSkipError(
-      error instanceof Error ? error.message : "File extraction failed"
-    );
-  }
-}
-
 export function oneDriveConnector(baseClient: ApplicationHttpClient): ApplicationConnector {
   return {
     provider: "onedrive",
@@ -1021,7 +975,7 @@ export function oneDriveConnector(baseClient: ApplicationHttpClient): Applicatio
           }
           const name = String(item.name ?? "");
           if (!item.file) continue;
-          if (!supportedDriveFile(name)) {
+          if (!supportedApplicationFile(name)) {
             skipped.push({ remoteId, reason: "unsupported_file_type" });
             continue;
           }
@@ -1032,12 +986,9 @@ export function oneDriveConnector(baseClient: ApplicationHttpClient): Applicatio
           }
           let text: string;
           try {
-            text = await extractDownloadedFile(
-              client,
-              downloadUrl,
-              name,
-              ["1drv.com", "sharepoint.com", "onedrive.com"]
-            );
+            text = await extractApplicationFile(client, downloadUrl, name, {
+              allowedHosts: ["1drv.com", "sharepoint.com", "onedrive.com"],
+            });
           } catch (error) {
             if (!(error instanceof ApplicationArtifactSkipError)) throw error;
             skipped.push({ remoteId, reason: "download_or_extraction_failed" });
@@ -1105,7 +1056,7 @@ async function googleFileArtifact(
     url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(exportMime)}`;
     extractName += exportMime === "text/csv" ? ".csv" : ".txt";
   } else {
-    if (!supportedDriveFile(name)) {
+    if (!supportedApplicationFile(name)) {
       return {
         artifact: null,
         skipped: { remoteId: id, reason: "unsupported_file_type" },
@@ -1114,13 +1065,10 @@ async function googleFileArtifact(
     url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
   }
   try {
-    const text = await extractDownloadedFile(
-      client,
-      url,
-      extractName,
-      ["googleapis.com"],
-      accessToken
-    );
+    const text = await extractApplicationFile(client, url, extractName, {
+      allowedHosts: ["googleapis.com"],
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
     return {
       artifact: {
         remoteId: id,
@@ -1444,6 +1392,26 @@ export function createApplicationConnectorRegistry(
     slack: slackConnector(client),
     onedrive: oneDriveConnector(client),
     google_drive: googleDriveConnector(client),
+    sharepoint: sharePointConnector(client),
+    confluence: confluenceConnector(client),
+    notion: notionConnector(client),
+    zendesk: zendeskConnector(client),
+    microsoft_teams: microsoftTeamsConnector(client),
+    box: boxConnector(client),
+    dropbox: dropboxConnector(client),
+    jira: jiraConnector(client),
+    dynamics365: dynamics365Connector(client),
+    freshservice: freshserviceConnector(client),
+    sap_successfactors: sapSuccessFactorsConnector(client),
+    sap_s4hana: sapS4HanaConnector(client),
+    hubspot: hubSpotConnector(client),
+    freshdesk: freshdeskConnector(client),
+    intercom: intercomConnector(client),
+    topdesk: topdeskConnector(client),
+    zoho_desk: zohoDeskConnector(client),
+    github: gitHubConnector(client),
+    gitlab: gitLabConnector(client),
+    guru: guruConnector(client),
   };
 }
 
@@ -1466,6 +1434,8 @@ export async function revokeApplicationConnectionCredentials(
   connection: Parameters<ApplicationConnector["discoverScopes"]>[0]["connection"],
   client: ApplicationHttpClient = defaultHttpClient
 ): Promise<void> {
+  const connector = createApplicationConnectorRegistry(client)[connection.provider];
+  if (connector?.revoke) return connector.revoke({ connection });
   const secret = credentials(connection);
   let url: string | null = null;
   let body = "";

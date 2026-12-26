@@ -57,8 +57,8 @@
   --space-12: 3rem; --space-16: 4rem; --space-20: 5rem; --space-24: 6rem;
   --radius-control: 8px; --radius-panel: 1.625rem; --radius-surface: 12px; --radius-pill: 9999px;
   --control-height-sm: 2.25rem; --control-height-md: 2.75rem; --control-height-lg: 3.125rem;
-  --font-display: var(--font-host-grotesk), sans-serif;
-  --font-body: var(--font-host-grotesk), sans-serif;
+  --font-display: var(--font-interface, var(--font-host-grotesk)), sans-serif;
+  --font-body: var(--font-interface, var(--font-host-grotesk)), sans-serif;
   --text-xs: .75rem; --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.125rem;
   --text-xl: 1.375rem; --text-2xl: 1.75rem; --text-3xl: 2.25rem;
   --text-4xl: 3.25rem; --text-5xl: 4.5rem;

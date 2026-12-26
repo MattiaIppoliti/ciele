@@ -34,7 +34,7 @@ export default async function SetupSectionPage({
         <span className="bg-muted flex size-14 items-center justify-center rounded-xl border">
           <Icon className="text-muted-foreground size-6" />
         </span>
-        <h1 className="mt-5 text-xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold mt-5">
           <RollInText text={`Continue to ${config.label}`} />
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

@@ -329,7 +329,7 @@ export default function Example() {
     group: "Surfaces",
     preview: "primitive",
     variants: ["Default", "Header / footer", "Controlled", "Dismissible"],
-    sources: ["packages/ui/src/dialog.tsx", "packages/ui/src/dialog.css", "apps/web/src/components/settings/settings-dialog.tsx"],
+    sources: ["packages/ui/src/dialog.tsx", "packages/ui/src/dialog.css"],
     notes: "Table controls retain their shared shapes and heights inside dialogs. Settings navigation and outer frame share --modal-frame: #202023 in dark mode and #e4e4e7 in light mode.",
     usage: `"use client";
 
@@ -646,8 +646,8 @@ export default function Example() {
     group: "Foundations",
     preview: "primitive",
     companion: "icon-marks",
-    variants: ["Animated glyphs", "Local glyphs", "Feather", "Flow button icons", "Sidebar toggle", "Bot", "Ciele AI mark", "Application brands", "Provider brands", "Model provider logos", "GitHub mark", "Ghost mark"],
-    sources: ["apps/web/src/components/ui/animated-icon.tsx", "apps/web/src/components/ui/icons/folders.tsx", "apps/web/src/components/ui/icons/mailbox.tsx", "apps/web/src/components/ui/icons/maximize-2.tsx", "apps/web/src/components/ui/icons/message-circle.tsx", "apps/web/src/components/ui/icons/scan-text.tsx", "apps/web/src/components/ui/icons/telescope.tsx", "apps/web/src/components/ui/icons/user-round-cog.tsx", "apps/web/src/components/ui/icons/users-round.tsx", "apps/web/src/components/ui/icons/volume-2.tsx", "apps/web/src/components/ui/feather-icon.tsx", "apps/web/src/components/chat/flow-button-icon.tsx", "apps/web/src/components/ui/sidebar-toggle-icon.tsx", "apps/web/src/components/ui/icons/bot.tsx", "apps/web/src/components/teammates/ciele-ai-logo.tsx", "apps/web/src/components/ui/app-brand.tsx", "apps/web/src/components/settings/provider-brand-icon.tsx", "apps/web/src/components/chat/model-provider-logo.tsx", "apps/web/src/components/home/github-mark.tsx", "apps/web/src/components/auth/ghost-mark.tsx"],
+    variants: ["Animated glyphs", "Navigation icons", "State icons", "Local glyphs", "Feather", "Flow button icons", "Sidebar toggle", "Bot", "Ciele AI mark", "Application brands", "Provider brands", "Model provider logos", "GitHub mark", "Ghost mark"],
+    sources: ["apps/web/src/components/ui/animated-icon.tsx", "apps/web/src/components/ui/nav-icon.tsx", "apps/web/src/components/ui/state-icon.tsx", "apps/web/src/components/ui/icons/nav-icons.ts", "apps/web/src/components/ui/icons/folders.tsx", "apps/web/src/components/ui/icons/maximize-2.tsx", "apps/web/src/components/ui/icons/scan-text.tsx", "apps/web/src/components/ui/feather-icon.tsx", "apps/web/src/components/chat/flow-button-icon.tsx", "apps/web/src/components/ui/sidebar-toggle-icon.tsx", "apps/web/src/components/ui/icons/bot.tsx", "apps/web/src/components/teammates/ciele-ai-logo.tsx", "apps/web/src/components/ui/app-brand.tsx", "apps/web/src/components/settings/provider-brand-icon.tsx", "apps/web/src/components/chat/model-provider-logo.tsx", "apps/web/src/components/home/github-mark.tsx", "apps/web/src/components/auth/ghost-mark.tsx"],
     usage: `"use client";
 
 import { Search } from "lucide-react";
@@ -932,19 +932,19 @@ export default function Example() {
   {
     slug: "theme-controls",
     kind: "component",
-    title: "Theme switcher",
-    description: "A compact choice between light, dark and system appearance.",
+    title: "Appearance pickers",
+    description: "One appearance choice drawn as pictures or swatches, applied as it is picked.",
     group: "Foundations",
     preview: "primitive",
-    variants: ["Light", "Dark", "System"],
-    sources: ["apps/web/src/components/theme-switcher.tsx", "apps/web/src/components/ui/expand.tsx"],
+    variants: ["Theme", "Theme color", "Surface", "Interface font", "Density", "Layout style"],
+    sources: ["apps/web/src/components/appearance/appearance-pickers.tsx", "apps/web/src/components/appearance/choice-group.tsx", "apps/web/src/components/appearance/shell-thumbnail.tsx"],
     usage: `"use client";
 
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { ModePicker } from "@/components/appearance/appearance-pickers";
 
 export default function Example() {
   return (
-    <ThemeSwitcher />
+    <ModePicker />
   );
 }`,
     notes: "Requires the app ThemeProvider. The catalog shell provides it.",
@@ -1547,7 +1547,7 @@ export default function Example() {
     group: "Surfaces",
     preview: "primitive",
     variants: ["Ready", "Pending", "Error"],
-    sources: ["apps/web/src/components/ui/confirm-delete-modal.tsx", "apps/web/src/components/motion/morphing-modal.tsx"],
+    sources: ["apps/web/src/components/ui/confirm-delete-modal.tsx", "apps/web/src/components/ui/modal-header.tsx", "apps/web/src/components/motion/morphing-modal.tsx"],
     usage: `"use client";
 
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
@@ -1801,6 +1801,25 @@ export default function Example() {
 
   return (
     <AvailabilityScheduler value={hours} onChange={setHours} />
+  );
+}`,
+  },
+  {
+    slug: "organization-avatar",
+    kind: "component",
+    title: "Organization avatar",
+    description: "An Organization's round mark: its logo, its initial in the brand color, or a generated avatar.",
+    group: "Foundations",
+    preview: "primitive",
+    variants: ["Logo", "Initial", "Avatar", "Sizes"],
+    sources: ["apps/web/src/components/ui/organization-avatar.tsx"],
+    usage: `"use client";
+
+import { OrganizationAvatar } from "@/components/ui/organization-avatar";
+
+export default function Example() {
+  return (
+    <OrganizationAvatar id="acme" name="Acme" branding={{ color: "#1D4ED8", fallback: "initial" }} />
   );
 }`,
   },
@@ -2101,18 +2120,18 @@ export default function Example() {
     slug: "appearance-settings",
     kind: "block",
     title: "Appearance settings",
-    description: "Theme, avatar and interface-feedback settings presented as one coherent form.",
+    description: "Every appearance choice of the console as rows of one settings card.",
     group: "Forms",
     preview: "primitive",
-    variants: ["Theme", "Avatar", "Sound", "Haptics"],
-    sources: ["apps/web/src/components/settings/theme-settings-client.tsx"],
+    variants: ["Theme", "Theme color", "Surface", "Font", "Density", "Layout", "Motion"],
+    sources: ["apps/web/src/components/settings/preferences-client.tsx", "apps/web/src/components/settings/settings-rows.tsx"],
     usage: `"use client";
 
-import { ThemeSettingsClient } from "@/components/settings/theme-settings-client";
+import { PreferencesClient } from "@/components/settings/preferences-client";
 
 export default function Example() {
   return (
-    <ThemeSettingsClient />
+    <PreferencesClient />
   );
 }`,
   },
@@ -2133,6 +2152,46 @@ export default function Example() {
   return (
     <Magnetic><button type="button">Explore</button></Magnetic>
   );
+}`,
+  },
+  {
+    slug: "search-field",
+    kind: "component",
+    title: "Search field",
+    description: "The search box of a page, a toolbar or a dialog, at two heights.",
+    group: "Forms",
+    preview: "primitive",
+    variants: ["Toolbar", "Page"],
+    sources: ["apps/web/src/components/ui/search-field.tsx"],
+    usage: `"use client";
+
+import { useState } from "react";
+import { SearchField } from "@/components/ui/search-field";
+
+export default function Example() {
+  const [query, setQuery] = useState("");
+  return <SearchField aria-label="Search assistants" placeholder="Search assistants…" value={query} onChange={(event) => setQuery(event.target.value)} className="w-64" />;
+}`,
+    notes: "Use sm beside sm buttons in a toolbar and md above a list. className sets the width only.",
+  },
+  {
+    slug: "view-toggle",
+    kind: "component",
+    title: "View toggle",
+    description: "Switches one list between its layouts.",
+    group: "Navigation",
+    preview: "primitive",
+    variants: ["Two layouts"],
+    sources: ["apps/web/src/components/ui/view-toggle.tsx"],
+    usage: `"use client";
+
+import { useState } from "react";
+import { LayoutGrid, List } from "lucide-react";
+import { ViewToggle } from "@/components/ui/view-toggle";
+
+export default function Example() {
+  const [view, setView] = useState<"grid" | "list">("grid");
+  return <ViewToggle value={view} onChange={setView} options={[{ value: "grid", label: "Grid view", icon: LayoutGrid }, { value: "list", label: "List view", icon: List }]} />;
 }`,
   },
   {

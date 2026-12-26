@@ -10,7 +10,7 @@ import {
   Compass,
   FlaskConical,
   LayoutGrid,
-  MousePointerClick,
+  Bot,
   Lock,
   MessageCircle,
   PenTool,
@@ -32,8 +32,7 @@ import {
  * Deliberately its own list rather than an import of `components/shell/nav`.
  * The mock needs a *picture* of the console (labels, icons, order) and none of
  * what makes that module the console's routing config: hrefs, active-state match
- * prefixes, `adminOnly`, the Settings dialog's entry point, or the path helpers.
- * Reading it from here dragged the admin shell's configuration into the
+ * prefixes or the path helpers. Reading it from here dragged the admin shell's configuration into the
  * marketing pages' module graph, so a renamed route prefix invalidated the
  * marketing build and the mock carried config it never looked at.
  *
@@ -55,7 +54,7 @@ export const PREVIEW_GLOBAL_NAV: PreviewNavItem[] = [
   { label: "Assistants", icon: LayoutGrid },
   { label: "Help Desks", icon: UsersRound },
   { label: "Inbox", icon: Archive },
-  { label: "Teammates", icon: MousePointerClick },
+  { label: "Teammates", icon: Bot },
   { label: "Improvements", icon: FlaskConical },
   { label: "Insights", icon: ChartLine },
   { label: "Eval", icon: Telescope },

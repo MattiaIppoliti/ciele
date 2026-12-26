@@ -16,7 +16,9 @@ import {
   enqueueStaleDocumentMemoryExtractions,
   persistConcept,
   restartWebsiteCrawl,
+  brandMemberEmail,
   sendEmail,
+  type EmailMessage,
   summariseDocument,
   validateProviderApiKey,
   verifyApifyToken,
@@ -35,11 +37,13 @@ import {
   availableEvaluationModels,
   evaluationModelsForStage,
 } from "@/lib/evaluation-models";
+import { actionRefusal } from "@/lib/action-error";
 import { listPlatformEvalModels } from "@/lib/platform";
 import { improvementAssignedEmail, improvementClosedEmail } from "@/lib/notify";
 import { raiseWorkNotifications, recordWorkActivity } from "@/lib/work-notify";
 import { getWidgetDb, invalidatePublication } from "@/lib/widget-db";
 import { orgOwnedRows } from "@/lib/org-owned-rows";
+import { sourceAssistantIds } from "@/lib/source-links";
 import { getSsoProvider } from "@/lib/sso";
 import { discoverScopesKeepingCredentials } from "@/lib/application-discovery";
 import { removeKnowledgeOriginals } from "@/lib/storage/assets";
@@ -98,6 +102,7 @@ export function webOperationPorts(
     return current ? getWidgetDb() : null;
   };
   return {
+    sourceAssistantIds,
     remoteMcp: {
       discover: async ({ url, encryptedToken }) => {
         const { discoverRemoteMcpTools } = await import("@agent-hub/agent");
@@ -106,7 +111,7 @@ export function webOperationPorts(
       refresh: async serverId => {
         const { discoverRemoteMcpTools } = await import("@agent-hub/agent");
         const server = await own.row((system) => system.table("mcpServerConnections").get(serverId));
-        if (!server) throw new Error("MCP server not found");
+        if (!server) throw actionRefusal("MCP server not found");
         const sealed = await getWidgetDb().getMcpServerToken(serverId);
         return discoverRemoteMcpTools({ url: server.url, token: sealed ? openSecret(sealed) : null });
       },
@@ -124,7 +129,7 @@ export function webOperationPorts(
     applicationImports: {
       discoverScopes: async (connectionId) => {
         const connection = await own.row((system) => system.getApplicationConnection(connectionId));
-        if (!connection) throw new Error("Application Connection not found");
+        if (!connection) throw actionRefusal("Application Connection not found");
         return discoverScopesKeepingCredentials(connection);
       },
       enqueueSync: async (input) => {
@@ -154,7 +159,7 @@ export function webOperationPorts(
     runApprovedTeammateAction: async ({ teammateId, operation, input, requestedBy }) => {
       const { resolveTeammateActions } = await import("@/lib/teammates/actions");
       const teammate = await own.row((system) => system.table("teammates").get(teammateId));
-      if (!teammate) throw new Error("That colleague no longer exists");
+      if (!teammate) throw actionRefusal("That colleague no longer exists");
       const tools = await resolveTeammateActions({
         teammate,
         organizationId: teammate.organizationId,
@@ -165,7 +170,7 @@ export function webOperationPorts(
       });
       const tool = tools.find((candidate) => candidate.operation === operation);
       if (!tool) {
-        throw new Error("That action is no longer granted to this colleague");
+        throw actionRefusal("That action is no longer granted to this colleague");
       }
       // The Member's yes on the card is the confirmation a tool that promises
       // to wait (Ciele AI's consequential platform calls) requires.
@@ -463,6 +468,10 @@ export function webOperationPorts(
       },
     },
     notifyImprovementUpdate: async ({ before, updated, patch }) => {
+      const sendBranded = async (message: EmailMessage) => {
+        const brand = await getWidgetDb().getOrganizationBrand(opts.organizationId).catch(() => null);
+        await sendEmail(brandMemberEmail(message, brand, { text: message.body }));
+      };
       const key = `IMP-${updated.seq}`;
       const members = await db.listMembers(opts.organizationId);
       const emailOf = (userId: string | null) =>
@@ -477,7 +486,7 @@ export function webOperationPorts(
       ) {
         const to = emailOf(updated.assigneeId);
         if (to)
-          await sendEmail(
+          await sendBranded(
             improvementAssignedEmail({
               to,
               key,
@@ -490,7 +499,7 @@ export function webOperationPorts(
       if (patch.status === "done" && before.status !== "done") {
         const to = emailOf(updated.createdBy);
         if (to)
-          await sendEmail(
+          await sendBranded(
             improvementClosedEmail({
               to,
               key,

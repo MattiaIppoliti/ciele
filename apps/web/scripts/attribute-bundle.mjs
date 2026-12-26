@@ -88,6 +88,7 @@ const BUCKETS = [
     "animated icon modules",
     (p) => seg("components/ui/").test(p) && !/animated-icon/.test(p),
   ],
+  ["pixilui icons", (p) => /@pixilui/.test(p)],
   ["lucide-react icons", (p) => /lucide-react/.test(p)],
   ["motion / framer", (p) => /motion-dom|framer-motion|motion[\\/]+dist/.test(p)],
   ["morphicons", (p) => /morphicons/.test(p)],

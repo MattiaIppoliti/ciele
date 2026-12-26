@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/components/marketing/feature-catalog", () => ({ FEATURES: [{ slug: "flows" }] }));
 vi.mock("@/components/component-catalog/catalog", () => ({ COMPONENT_FAMILIES: [], catalogPath: vi.fn() }));
 
+import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
 afterEach(() => {
@@ -38,5 +39,24 @@ describe("marketing search URLs", () => {
   it("does not advertise Ciele's public pages on an application fork", async () => {
     mocks.headers.mockResolvedValue(new Headers({ host: "institution.example.com" }));
     expect(await sitemap()).toEqual([]);
+  });
+
+  it("gives every feature page its own descriptive title", async () => {
+    const { FEATURES } = await vi.importActual<
+      typeof import("@/components/marketing/feature-catalog")
+    >("@/components/marketing/feature-catalog");
+    const titles = FEATURES.map((feature) => feature.metaTitle);
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const title of titles) {
+      expect(title.length, title).toBeGreaterThanOrEqual(30);
+      expect(title.length, title).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it("lets crawlers fetch /login, where the noindex is", async () => {
+    const { rules } = await robots();
+    const disallow = [rules].flat().flatMap((rule) => rule.disallow ?? []);
+    expect(disallow).toContain("/assistants");
+    expect(disallow).not.toContain("/login");
   });
 });

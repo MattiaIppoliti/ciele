@@ -6,14 +6,14 @@ description: Crea un compañero de IA interno que responda a tu equipo a partir 
 Un **AI Teammate** es un compañero de IA con el que tus miembros chatean dentro
 de Ciele. De forma predeterminada, utiliza el mismo motor de respuestas que tu
 Assistant. Un administrador puede conectar un «agent harness» externo. Responde
-a tu equipo, no a tus visitantes.
+a tu equipo, no a tus Visitors.
 
 Un Teammate no tiene Publication, ni widget, ni Help Desk. Nada de ello llega a
 tu sitio web. Con una conexión de canal configurada, los miembros también pueden
 chatear con él en Slack, Telegram o Microsoft Teams.
 
 <Mermaid
-  title="El mismo motor, dos audiencias"
+  title="El mismo motor, dos públicos"
   chart={`
 flowchart TB
   KNOW["Knowledge Collections in the Library"]
@@ -34,8 +34,8 @@ Selecciona **Chat** en la parte superior de la barra lateral o abre
 **Teammates**. A continuación, la barra lateral te muestra tus Teammates, tus
 grupos y tus conversaciones. El chat se abre en el centro de la página.
 
-- **AI Teammates.** El avatar de cada compañero de equipo. Selecciona una cara
-  para abrir su chat. Haz clic con el botón derecho en una cara para
+- **AI Teammates.** La foto de perfil de cada compañero de equipo. Selecciona
+  una cara para abrir su chat. Haz clic con el botón derecho en una cara para
   configurarla, copiar su ID, ocultarla o eliminarla.
 - **Groups.** Tus canales. Selecciona **+** para abrir un nuevo grupo.
 - **Conversations.** Tus conversaciones con cada compañero de equipo, las más
@@ -43,7 +43,7 @@ grupos y tus conversaciones. El chat se abre en el centro de la página.
 
 Selecciona **New chat** en la parte inferior de la barra lateral para iniciar
 una nueva conversación con Ciele AI. El botón está presente en todas las
-páginas. También puedes pulsar `⌘O` en Mac o `Ctrl+O` en Windows y Linux.
+páginas. También puedes pulsar `⌘O` en un Mac o `Ctrl+O` en Windows y Linux.
 
 En un chat nuevo, el cuadro de mensajes aparece en el centro de la página.
 Debajo del cuadro, el nombre del Teammate abre una lista de tus Teammates.
@@ -53,16 +53,16 @@ equipo. Las Skills de tu organización se muestran debajo del cuadro. Selecciona
 una Skill para escribir su primera línea en el cuadro. Cuando envías el primer
 mensaje, el cuadro se desplaza a la parte inferior del chat.
 
-El cuadro de mensajes conserva, en este navegador, el texto que no has enviado
+El cuadro de mensajes guarda, en este navegador, el texto que no has enviado
 para cada conversación. Si envías un mensaje mientras un compañero de equipo
-está respondiendo, el mensaje queda en espera encima del cuadro. Se envía cuando
-la respuesta está completa. Selecciona **X** en un mensaje en espera para
+está respondiendo, el mensaje espera encima del cuadro. Se envía cuando la
+respuesta está completa. Selecciona **X** en un mensaje en espera para
 eliminarlo.
 
 ## Ciele AI
 
 Cada organización tiene un **Ciele AI**. Es la capa de IA de toda la consola, y
-Chat se abre en ella. Ciele lo crea la primera vez que un miembro abre Chat.
+Chat se abre sobre ella. Ciele lo crea la primera vez que un miembro abre Chat.
 
 Ciele AI actúa en nombre del miembro que chatea con ella, con los permisos de
 ese miembro. No puede hacer más de lo que ese miembro puede hacer en la consola.
@@ -75,12 +75,12 @@ Por ejemplo, un Viewer no puede crear un Assistant con él.
   una contraseña, un token o una clave, Ciele AI detiene la solicitud. Introduce
   la credencial en la consola.
 - **Suggested Fixes.** Cuando Ciele AI acepta una Suggested Fix, las FAQ
-  obtienen el nivel de confianza confirmado por la máquina, no el de revisado
-  por humanos.
-- **Confirmation.** Algunas acciones están a la espera de que intervengas. Ciele
-  AI muestra una tarjeta, y la acción solo se ejecuta cuando la apruebas. Estas
-  acciones están pendientes:
-  - Una acción que elimina, borra, revoca o publica.
+  obtienen el nivel de confianza confirmado por la máquina, no el de revisión
+  humana.
+- **Confirmation.** Algunas acciones están pendientes de tu intervención. Ciele
+  AI muestra una tarjeta, y la acción se ejecuta solo cuando la apruebas. Estas
+  acciones quedan en espera:
+  - Una acción que elimina, suprime, revoca o publica.
   - Una acción que modifica el acceso: un cambio de rol, una invitación, la
     reclamación de identidad SSO o los permisos de un Teammate.
   - Una ejecución de Eval.
@@ -118,7 +118,7 @@ Publication, por lo que nunca publicas un cambio.
 ### El avatar
 
 Ciele dibuja el avatar. Cada Teammate recibe una figura generada a partir de su
-identidad. Se ve igual en la lista, en la cabecera del chat y en una
+identidad. Se ve igual en el roster, en el encabezado del chat y en una
 transcripción, y no tienes que subir nada.
 
 El dibujo es determinista, no aleatorio: el mismo Teammate siempre tiene la
@@ -140,19 +140,19 @@ herramientas.
 Un Teammate busca únicamente lo que tú seleccionas. Puedes seleccionar de dos
 formas, y puedes usar ambas a la vez.
 
-- **Collections.** Una Knowledge Collection completa. Úsalo para un tema que
-  vaya creciendo con el tiempo.
+- **Collections.** Una Knowledge Collection completa. Utiliza esto para un tema
+  que crece con el tiempo.
 - **Single items.** Un sitio web, un archivo o una sección de preguntas
-  frecuentes de tu Biblioteca. Utiliza esta opción para proporcionar a un
-  Teammate dos documentos, y no toda la colección relacionada con ellos.
+  frecuentes de tu Biblioteca. Utiliza esto para darle a un Teammate dos
+  documentos, y no toda la colección que los rodea.
 
 El selector tiene una pestaña para **Collections** y una pestaña para cada tipo
 de biblioteca: **Websites**, **Files**, **Applications** y **FAQs**. El número
 que aparece en una pestaña te indica cuántos elementos has seleccionado en ella.
 
-Ciele busca en tus colecciones y en tus elementos individuales a la vez, y te
-muestra las mejores respuestas de ambos. Las respuestas citan un Document y su
-Source, exactamente igual que el widget.
+Ciele busca conjuntamente en tus colecciones y en tus elementos individuales, y
+te muestra las mejores respuestas de ambos. Las respuestas citan un Document y
+su Source, exactamente igual que el widget.
 
 Una selección vacía es una configuración válida. A continuación, el Teammate
 responde únicamente desde su rol Standing. No dispone de ninguna herramienta de
@@ -179,15 +179,15 @@ Un administrador de la organización controla la ejecución en **Configure →
 Execution**. Los nuevos Teammates utilizan el harness de Ciele, con las
 capacidades de internet y de ordenador desactivadas.
 
-- **Agent harness.** Elige Ciele o un harness AG-UI externo registrado por tu
-  operador de despliegue.
+- **Agent harness.** Elige Ciele o un entorno de pruebas AG-UI externo
+  registrado por tu operador de despliegue.
 - **Public internet.** Lee páginas públicas para buscar información actualizada.
 - **Browser.** Navega con el perfil de navegador persistente del Teammate. Esto
   requiere acceso a internet y un servicio informático configurado.
 - **Workspace files.** Conserva los archivos en el espacio de trabajo propio del
   Teammate incluso después de reiniciar el ordenador.
 - **Terminal.** Ejecuta comandos dentro de su ordenador. Esto requiere conexión
-  a internet, archivos del espacio de trabajo y un límite para las acciones de
+  a internet, archivos del espacio de trabajo y un límite de acciones de
   edición.
 
 Las acciones del ordenador se ejecutan de forma autónoma con estos permisos. Las
@@ -196,16 +196,16 @@ los miembros que pueden usar un Teammate comparten su espacio de trabajo y su
 perfil de navegador.
 
 Selecciona **Check computer**, **Start** o **Stop** para controlar su ordenador
-después de guardar los permisos. Si cancelas una operación activa del ordenador,
-este se detiene. Sus archivos siguen estando disponibles después de un reinicio.
-Tu operador de implementación debe configurar el servicio del equipo antes de
-que estos controles estén disponibles.
+después de guardar los permisos. Cancelar una operación activa del ordenador
+detiene el ordenador. Sus archivos siguen estando disponibles después de un
+reinicio. Tu operador de implementación debe configurar el servicio del equipo
+antes de que estos controles estén disponibles.
 
 Un «harness» externo de AG-UI recibe el rol Standing, la memoria permitida y la
 conversación de texto reciente. Controla sus propias herramientas, permisos y
 facturación. Ciele registra su respuesta y los recibos de las herramientas en la
 transcripción. El ámbito de Knowledge de Ciele, la selección de modelos, los
-permisos del equipo y las concesiones de acciones no configuran ese harness
+permisos informáticos y las concesiones de acciones no configuran ese harness
 externo. Actualmente, los harnesses externos admiten conversaciones de texto.
 Utiliza el harness de Ciele para los archivos adjuntos y las aprobaciones de
 acciones nativas.
@@ -235,18 +235,18 @@ botones de aprobación nativos no se conectan mediante puente.
 La visibilidad tiene dos valores.
 
 - **The whole organization.** Todos los miembros ven al Teammate en el roster.
-- **Only me and admins.** El propietario, los miembros que el propietario
+- **Only me and admins.** El propietario, los miembros a los que el propietario
   designa como editores y los administradores de la organización lo ven.
 
-El propietario, los editores designados y los administradores pueden modificar
-la configuración. Un miembro con el rol Viewer puede chatear con un Teammate,
-pero no puede crear ni modificar uno.
+El propietario, los editores designados y los administradores pueden cambiar la
+configuración. Un miembro con el rol Viewer puede chatear con un Teammate, pero
+no puede crearlo ni modificarlo.
 
 ### Oculta uno de tu propia lista
 
-Una lista demasiado larga es un problema que debe resolver otra persona, por lo
-que cada miembro puede acortar la suya propia. Haz clic con el botón derecho en
-un Teammate en la barra lateral y selecciona **Hide from my roster**.
+Una lista demasiado larga es un problema que debe resolver otra persona, así que
+cada miembro puede acortar la suya propia. Haz clic con el botón derecho en un
+Teammate en la barra lateral y selecciona **Hide from my roster**.
 
 Esto no cambia nada para nadie más. El Teammate sigue respondiendo a tus
 compañeros, se te puede seguir sugiriendo como derivación y puedes seguir
@@ -266,7 +266,7 @@ es una fila. Si no hay ninguna fila, no hay permiso, y el Teammate ni siquiera
 ve la herramienta.
 
 Un miembro solo puede conceder un dominio que su propio Role pueda usar en el
-ceiling del Teammate. Por ejemplo, una concesión de Knowledge con el límite de
+ceiling del Teammate. Por ejemplo, una concesión de Knowledge con límite en
 `edit` requiere **Add and edit knowledge**. Un Owner puede conceder todos los
 dominios.
 
@@ -288,15 +288,15 @@ Cada Teammate tiene un límite que se aplica a todos sus permisos.
 
 - **Read only.** Puede ver todo lo que le has concedido. No cambia nada de eso.
 - **Read and change.** El valor predeterminado. Puede modificar elementos dentro
-  de los dominios que le has concedido.
+  de los dominios que has concedido.
 
 Un Teammate nunca publica ni gestiona miembros, claves API ni roles. Esos
 permisos no existen para un Teammate.
 
 ### Aceptar una Suggested Fix
 
-Un Teammate con el permiso **Improvements** puede redactar una Suggested Fix.
-Una persona debe aceptarla. La corrección solo pasa a ser conocimiento después
+Un Teammate con la concesión **Improvements** puede redactar una Suggested Fix.
+Una persona debe aceptarlo. La corrección solo pasa a ser conocimiento después
 de eso.
 
 Un administrador puede cambiar esto para un Teammate con el control **Let it
@@ -316,17 +316,17 @@ A Teammate that accepts its own fixes writes to your Knowledge with no human rev
 ### La transcripción es el registro
 
 Cada acción se muestra en la conversación como una tarjeta. La tarjeta indica la
-operación y el elemento que se ha modificado. Ciele registra al miembro que hizo
-la solicitud, no al Teammate, en el propio cambio.
+operación y el elemento que ha cambiado. Ciele registra al miembro que hizo la
+solicitud, no al Teammate, en el propio cambio.
 
 ## Lo que recuerda un Teammate
 
-Un Teammate lee tres documentos al principio de cada mensaje. Cada uno es breve,
-y puedes leer y modificar los tres.
+Un Teammate lee tres documentos al inicio de cada mensaje. Cada uno es breve, y
+puedes leer y modificar los tres.
 
 | Documento | De quién trata | Quién puede cambiarlo |
 | --- | --- | --- |
-| **Your profile** | Tú. Un único documento, compartido con todos los Teammates con los que hables. | Tú y los Teammates con los que hablas. |
+| **Your profile** | Tú. Un documento, compartido con todos los Teammates con los que hables. | Tú y los Teammates con los que hablas. |
 | **What it has learned** | Las propias notas del Teammate sobre cómo desempeña su trabajo. | El propietario y los editores del Teammate. |
 | **Decisions** | Lo que tu equipo ha acordado. | Miembros con el rol Editor o superior. |
 
@@ -341,7 +341,7 @@ que quieres completo.
 
 Un Teammate lo completa cuando aprende algo sobre ti. Cada cambio aparece en la
 lista **History** con el nombre del Teammate que lo realizó y la fecha.
-Selecciona **Undo this change** para devolver el documento a su estado anterior.
+Selecciona **Undo this change** para devolver el documento a su estado original.
 Nadie más puede leer este documento, ni siquiera un administrador.
 
 Cuando abandonas la organización, o un administrador te elimina, Ciele borra tu
@@ -349,14 +349,14 @@ perfil y su historial. Si te unes de nuevo, empiezas con un perfil vacío.
 
 ### Lo que ha aprendido
 
-Al final de una conversación, un Teammate decide si ha aprendido algo duradero
+Al finalizar una conversación, un Teammate decide si ha aprendido algo duradero
 sobre su trabajo. La mayoría de las conversaciones no aportan nada, y en esos
-casos el Teammate no escribe nada. Cuando escribe, añade una línea, con una
+casos el Teammate no escribe nada. Cuando escribe, añade una línea con una
 fecha.
 
 Un hecho duradero es una convención que utiliza tu organización, un nombre que
 le das a algo o una corrección que ha hecho un compañero. No es lo que habéis
-comentado hoy.
+tratado hoy.
 
 Abre **Configure** en el Teammate para leer estas notas. Elimina una línea que
 sea incorrecta. El Teammate lee este documento en cada mensaje, por lo que una
@@ -383,7 +383,7 @@ Un Teammate responde desde su propio rol y con sus propios conocimientos. Cuando
 tu pregunta corresponde a un compañero, así lo indica y muestra una tarjeta con:
 
 - el nombre del otro Teammate,
-- una frase que explique por qué ese en concreto,
+- una frase explicando por qué ese,
 - un resumen de tu conversación, para que no tengas que repetirte.
 
 Selecciona **Continue with …** en la tarjeta. Ciele abre un chat con ese
@@ -398,9 +398,9 @@ The other Teammate does not speak in the first conversation, and nothing
 happens until you select the card. You stay in control of the handoff.
 </Callout>
 
-Un Teammate solo deriva a otros Teammates que toda la organización puede ver.
-Nunca menciona a un Teammate privado y no muestra ninguna tarjeta cuando no hay
-ningún otro Teammate que sugerir.
+Un Teammate solo deriva a Teammates que toda la organización puede ver. Nunca
+menciona a un Teammate privado y no muestra ninguna tarjeta cuando no hay ningún
+otro Teammate que sugerir.
 
 ## Canales
 
@@ -416,13 +416,13 @@ cuadro de mensaje y selecciona un compañero de equipo. Ciele abre un nuevo cana
 con ambos compañeros de equipo y contigo. La conversación 1:1 no se desplaza. Se
 queda donde está y puedes volver a leerla. Ciele AI no se une a los canales.
 
-Un canal funciona por invitación. Solo las personas que están en el canal pueden
-verlo. Un compañero que no esté en el canal no puede abrirlo y no lo ve en el
-roster.
+Un canal funciona por invitación. Solo las personas que forman parte del canal
+pueden verlo. Un compañero que no esté en el canal no puede abrirlo y no lo ve
+en el listado.
 
-El encabezado de un canal muestra la cara de cada miembro. Selecciona las caras
-o selecciona **Add** para abrir la lista de los Teammates y de las personas que
-puedes añadir. Selecciona un nombre para añadir a ese compañero de equipo o para
+La cabecera de un canal muestra la cara de cada miembro. Selecciona las caras o
+selecciona **Add** para abrir la lista de Teammates y de las personas que puedes
+añadir. Selecciona un nombre para añadir a ese compañero de equipo o para
 invitar a esa persona.
 
 ### Pregúntale a un compañero de equipo en un canal
@@ -431,8 +431,7 @@ Escribe `@` y el nombre de un compañero de equipo. Ese Teammate responde en el
 hilo.
 
 Un Teammate responde solo cuando alguien lo menciona. Un Teammate al que nadie
-menciona permanece en silencio. No hay ningún Teammate predeterminado para
-responder.
+menciona permanece en silencio. No hay ningún respondedor predeterminado.
 
 Un Teammate puede mencionar a otro Teammate en su respuesta. Ese Teammate
 responde entonces por sí mismo, en el mismo hilo. Una sola pregunta puede llegar
@@ -441,9 +440,9 @@ a todo el equipo, y tú lees un único hilo.
 Un Teammate solo puede nombrar a los Teammates que estén en el canal. No puede
 dirigirse a un Teammate que esté fuera del canal, ni tampoco a un Assistant.
 
-### Dónde termina una cadena
+### Dónde se detiene una cadena
 
-Una **cadena** es todo lo que inicia un mensaje. Una cadena tiene dos límites:
+Una **chain** es todo lo que inicia un mensaje. Una cadena tiene dos límites:
 
 | Límite | Valor |
 | --- | --- |
@@ -474,8 +473,8 @@ demás personas del canal.
 
 Un canal puede usar un **Project**. Selecciona el icono de ajustes en el canal
 y, a continuación, elige el Project. A continuación, cada Teammate del canal lee
-el documento de decisiones de ese proyecto y vuelve a escribir en él las
-decisiones del canal.
+el documento de decisiones de ese Project y vuelve a anotar en él las decisiones
+del canal.
 
 ### Mensajes nuevos
 
@@ -504,8 +503,8 @@ A Teammate that you name answers in the channel. The answer is the signal. Cards
 
 ### Leer un canal como Owner o Admin
 
-Un Owner o un Admin puede leer todos los canales de la organización, incluso un
-canal en el que no esté. Abre **Inbox** y, a continuación, **Channels**.
+Un Owner o un Admin puede leer todos los canales de la organización, incluso los
+canales en los que no esté. Abre **Inbox** y, a continuación, **Channels**.
 
 Los canales son internos. No aparecen en la lista de conversaciones de Visitor
 ni en Insights.
@@ -517,15 +516,15 @@ cuenta. Abre **Configure** y selecciona **Add** en **Routines**. Un Teammate
 puede tener 5.
 
 Cada rutina tiene una instrucción y un programa. La programación es un ajuste
-preestablecido:
+predefinido:
 
-| Cadencia | Cuándo se ejecuta |
+| Frecuencia | Cuándo se ejecuta |
 | --- | --- |
 | **Every day** | Todos los días, a la hora que elijas. |
 | **Every Monday** | Todos los lunes, a la hora que elijas. |
 | **The 1st of each month** | El primer día del mes, a la hora que elijas. |
 
-La hora es UTC. Ciele ejecuta cada rutina una sola vez por periodo. Si la
+La hora es UTC. Ciele ejecuta cada rutina una sola vez por período. Si la
 programación se retrasa, la rutina se ejecuta igualmente una sola vez y no se
 ejecuta dos veces para ponerse al día.
 
@@ -546,15 +545,15 @@ can read and answer, and change nothing.
 
 Cada ejecución añade una conversación al hilo de la persona que creó la rutina.
 La tarjeta situada en la parte superior de la lista indica **Routine**, para que
-puedas ver qué trabajo ha quedado sin atender. Cada acción se muestra como una
+puedas ver qué trabajo ha quedado desatendido. Cada acción se muestra como una
 tarjeta, igual que en un chat.
 
 ### Cuando una ejecución falla
 
 Una ejecución fallida crea un **Alert**. La alerta indica qué rutina ha fallado
-y por qué. La siguiente ejecución correcta lo elimina. El riesgo del trabajo
+y por qué. La siguiente ejecución correcta la elimina. El riesgo del trabajo
 desatendido es que los errores pasen desapercibidos, por lo que Ciele hace que
-los errores sean bien visibles.
+los errores sean evidentes.
 
 Si eliminas el Teammate, sus rutinas se detienen. Esto no es un fallo y no
 genera ninguna alerta.
@@ -583,9 +582,9 @@ ya tienes conocimiento siempre recibe las nuevas evidencias.
 
 ## Organiza las filas del chat
 
-Desliza hacia la izquierda una fila de historial o de grupo, o bien selecciona
-su botón **Actions**. Un deslizamiento completo hacia la izquierda archiva la
-fila. El panel de acciones también ofrece **Flag** y **Delete**. Usa
+Desliza una fila de historial o de grupo hacia la izquierda, o selecciona su
+botón **Actions**. Si deslizas completamente hacia la izquierda, la fila se
+archiva. El panel de acciones también ofrece **Flag** y **Delete**. Usa
 **Archived** para restaurar una fila o **Flagged** para buscar filas marcadas.
 Estas preferencias son tuyas y se mantienen guardadas después de una recarga. Al
 archivar un grupo, su transcripción compartida y las listas de los demás
@@ -597,7 +596,7 @@ acciones de fila esperan mientras ese chat transmite una respuesta.
 ## Conversaciones
 
 Cada miembro tiene un hilo privado con cada Teammate. Selecciona una
-conversación en **Conversations** en la barra lateral para volver a abrirla.
+conversación en **Conversations** en la barra lateral para abrirla de nuevo.
 También puedes seleccionar **View history** en la cabecera del chat. En un chat
 nuevo, selecciona **History** debajo del cuadro de mensajes.
 
@@ -606,8 +605,8 @@ del chat y selecciona **Open full screen**. A continuación, el chat ocupa toda
 la ventana. Selecciona **Exit full screen** o pulsa `Escape` para volver.
 
 Las conversaciones con compañeros de equipo no aparecen en la Bandeja de
-entrada, porque la Bandeja de entrada es la cola para las conversaciones con
-visitantes. Tampoco aparecen en Insights, porque el uso interno no debe alterar
+entrada, ya que la Bandeja de entrada es la cola para las conversaciones con
+visitantes. Tampoco aparecen en Insights, ya que el uso interno no debe alterar
 las métricas de tu widget. Los canales se encuentran en la Inbox, en su propia
 lista, para un Owner o un Admin.
 
@@ -615,7 +614,7 @@ lista, para un Owner o un Admin.
 
 El dominio `teammates` está disponible para la CLI, el servidor MCP y la API.
 Una clave API actúa como el Member que la creó, por lo que ve a los mismos
-Teammates que ve ese Member.
+Teammates que ve ese miembro.
 
 ```bash
 ciele teammates list
@@ -641,9 +640,9 @@ Un Teammate utiliza las conexiones con proveedores de la organización, al igual
 que tu Assistant.
 
 Si tu organización permite suscripciones personales a IA y has emparejado tu
-propio dispositivo, tus chats con un Teammate pueden usar tu suscripción. Esto
-se aplica únicamente a tus chats. Un compañero que chatea con el mismo Teammate
-utiliza las conexiones de la Organización.
+propio dispositivo, tus propios chats con un Teammate pueden usar tu
+suscripción. Esto se aplica únicamente a tus chats. Un compañero que chatea con
+el mismo Teammate utiliza las conexiones de la Organización.
 
 Un canal siempre utiliza las conexiones de la organización. Un canal tiene
 varias personas, por lo que no es de uso personal.
@@ -674,7 +673,7 @@ organización.
 ### Selecciona un modelo para un mensaje
 
 Selecciona **Configure** y, a continuación, selecciona los modelos en **Models
-it can answer with**. El modelo Teammate está siempre disponible. Cada modelo
+it can answer with**. El modelo Teammate siempre está disponible. Cada modelo
 adicional que selecciones se convierte en una opción en la ventana de chat.
 
 Si no seleccionas ningún modelo adicional, la ventana de chat no muestra ningún
@@ -703,10 +702,10 @@ las fichas de estado de las tareas para filtrar las filas mostradas.
 
 Para una nueva propiedad de CRM, abre **New property**, revisa la indicación y
 selecciona **Go calculate**. La solicitud entra en tu conversación de Teammate y
-se rige por sus permisos existentes. La interfaz de usuario nunca inventa
-resultados de propiedades. La tabla sigue formando parte de la conversación
-guardada. Los controles de visualización no modifican los registros en los
-sistemas conectados.
+se rige por los permisos que ya tiene establecidos. La interfaz de usuario nunca
+inventa resultados de propiedades. La tabla sigue formando parte de la
+conversación guardada. Los controles de visualización no modifican los registros
+en los sistemas conectados.
 
 ## Consulta el espacio de trabajo
 
@@ -716,7 +715,7 @@ capturas actuales del navegador y el estado de la operación. Selecciona **Open*
 para expandir la pantalla. Las acciones de Terminal muestran su comando y el
 resultado registrado debajo de la tarjeta. Al cerrar la pantalla, el Teammate
 sigue trabajando. Las respuestas anteriores conservan sus recibos de acción y
-enlazan con la pantalla actual. No contienen una grabación de pantalla de la
+enlazan a la pantalla actual. No contienen una grabación de pantalla de la
 ejecución anterior.
 
 Selecciona **Workspace** en un chat de Teammate para abrir Browser, Terminal y
@@ -726,58 +725,58 @@ abrir uno de los paneles, se cierra el otro. En teléfonos y tabletas táctiles,
 el visor se abre en pantalla completa. Utiliza el control de cierre para ocultar
 el visor.
 
-**Browser** muestra capturas recientes del navegador del compañero de equipo, su
-URL actual y la hora de la captura. La pantalla se actualiza mientras está
-visible. Abrir el visor no inicia un ordenador que está detenido. Si el servicio
-del ordenador no está conectado, Ciele muestra ese estado en lugar de una
-pantalla de ejemplo.
+**Browser** muestra capturas recientes del navegador del Teammate, su URL actual
+y la hora de la captura. La pantalla se actualiza mientras está visible. Abrir
+el visor no inicia un equipo que está detenido. Si el servicio del ordenador no
+está conectado, Ciele muestra ese estado en lugar de una pantalla de ejemplo.
 
 **Terminal** muestra los comandos del ordenador y sus resultados registrados de
 la conversación actual. Usa **Ask teammate** para solicitar un comando o una URL
 del navegador. La solicitud pasa por las comprobaciones habituales de chat,
-modelo, herramientas y permisos, y su resultado queda registrado en la
-transcripción. **Ask teammate** no está disponible hasta que el servicio de
-ordenador esté conectado.
+modelo, herramientas y permisos, y su resultado permanece en la transcripción.
+**Ask teammate** no está disponible hasta que el servicio de ordenador esté
+conectado.
 
 **Files** muestra una lista de los archivos del espacio de trabajo guardados en
 el ordenador en ejecución. Selecciona **Refresh files** y, a continuación, un
 archivo para leerlo. Debes tener habilitado el acceso a archivos. Los archivos y
-las listas de gran tamaño se muestran cuando el contenido visualizado está
-truncado.
+las listas de gran tamaño indican cuándo se ha truncado el contenido mostrado.
 
 Los administradores de la organización pueden **Start computer** o **Stop
 computer**. Stop interrumpe el trabajo del equipo, pero conserva sus archivos y
-su perfil del navegador. Debes iniciar un ordenador detenido antes de poder ver
-sus archivos o su pantalla. Concede acceso en **Configure → Execution** y guarda
+su perfil de navegador. Debes iniciar un equipo detenido antes de poder ver sus
+archivos o su pantalla. Concede acceso en **Configure → Execution** y guarda
 primero la configuración.
 
 ## Eliminar a un compañero de equipo
 
 Haz clic con el botón derecho en el Teammate de la barra lateral y selecciona
 **Delete**. También puedes seleccionar **Configure** y, a continuación, **Delete
-teammate**. El Teammate abandona todas las listas y nadie puede volver a chatear
+teammate**. El Teammate abandona todas las listas y nadie podrá volver a chatear
 con él. No puedes eliminar Ciele AI.
 
 Tus conversaciones anteriores con él seguirán siendo legibles. El registro del
 trabajo permanece.
 
-## Reacciona a una respuesta
+## Reaccionar a una respuesta
 
 Haz clic con el botón derecho en una respuesta de la IA para abrir el menú de
-emojis, o usa **Add reaction** en pantallas táctiles y en el teclado. Elige un
-emoji rápido o abre **More emoji** para acceder al selector completo. El menú
-compacto abre un selector completo con categorías y un campo de búsqueda. La
-búsqueda admite nombres en inglés, nombres comunes en italiano y pequeños
-errores tipográficos. Puedes añadir una reacción por respuesta. Si eliges otro
-emoji, se sustituirá tu reacción anterior. Haz clic de nuevo en tu emoji para
-eliminarlo.
+emojis. En un grupo, también puedes usar **Add reaction** debajo de la
+respuesta. En otros chats, el icono de la sonrisa situado debajo de la respuesta
+es **Rate response**, que permite dar tu opinión sobre la calidad de la
+respuesta. Elige un emoji rápido o abre **More emoji** para acceder al selector
+completo. El menú compacto abre un selector completo con categorías y un campo
+de búsqueda. La búsqueda admite nombres en inglés, nombres comunes en italiano y
+pequeños errores tipográficos. Puedes añadir una reacción por respuesta. Si
+eliges otro emoji, se sustituirá tu reacción anterior. Vuelve a hacer clic en tu
+emoji para eliminarlo.
 
-Las reacciones se muestran como insignias en la respuesta. Pasa el puntero o
-sitúa el foco sobre una insignia para ver quién la ha añadido. Aparece un
-contador cuando varios miembros eligen el mismo emoji. Los grupos comparten
-estas reacciones con sus participantes. Los mismos controles están disponibles
-en Assistant Preview y en el widget publicado. Los visitantes anónimos del
-widget aparecen como «Visitor». Las transcripciones de la bandeja de entrada
-muestran cada emoji y su autor sin asignarles una valoración de sentimiento ni
-una puntuación de calidad. Las reacciones sociales no modifican la valoración de
-la calidad de las respuestas ni los análisis.
+Las reacciones aparecen como insignias en la respuesta. Pasa el cursor o coloca
+el foco sobre una insignia para ver quién la ha añadido. Aparece un contador
+cuando varios miembros eligen el mismo emoji. Los grupos comparten estas
+reacciones con sus participantes. Los mismos controles están disponibles en
+Assistant Preview y en el widget publicado. Los visitantes anónimos del widget
+aparecen como «Visitor». Las transcripciones de la bandeja de entrada muestran
+cada emoji y su autor sin asignarles una valoración de sentimiento ni una
+puntuación de calidad. Las reacciones sociales no modifican la valoración de la
+calidad de las respuestas ni los análisis.

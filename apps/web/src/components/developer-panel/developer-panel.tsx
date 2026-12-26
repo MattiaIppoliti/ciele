@@ -197,7 +197,7 @@ function DomainSection({
   return (
     <div className="space-y-5">
       {showHeading && (
-        <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {domain.title}
         </h3>
       )}

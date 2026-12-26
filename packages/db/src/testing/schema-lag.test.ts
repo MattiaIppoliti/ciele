@@ -56,6 +56,14 @@ describe("against a schema without the #801 columns and signatures", () => {
     expect((await db.listOrganizations()).map((org) => org.id)).toContain(organizationId);
   });
 
+  it("refuses branding it cannot store", async () => {
+    await expect(
+      db.updateOrganization(organizationId, {
+        branding: { enabled: true, wideLogoPath: null, socialImagePath: null, color: null, fallback: "initial" },
+      })
+    ).rejects.toThrow(/temporarily unavailable/);
+  });
+
   it("saves a rename, and refuses a retention window it cannot record", async () => {
     const renamed = await db.updateOrganization(organizationId, { name: "Renamed" });
     expect(renamed.name).toBe("Renamed");

@@ -18,3 +18,8 @@ export const i18n = defineI18n({
   defaultLanguage: 'en',
   hideLocale: 'default-locale',
 });
+
+/** The home page of a locale: `/` for English, `/it` and so on for the others. */
+export function homeUrl(language: string) {
+  return language === i18n.defaultLanguage ? '/' : `/${language}`;
+}

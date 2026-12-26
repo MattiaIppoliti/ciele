@@ -1,14 +1,12 @@
 import { MembersClient } from "@/components/settings/members-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { capabilitiesAllow } from "@agent-hub/core";
-import { requireSettingsTab } from "@/lib/settings/require-tab";
+import { settingsTabPage } from "@/lib/settings/require-tab";
 import { roleChoices } from "@/lib/member-rows";
 
 export const dynamic = "force-dynamic";
 
-export default async function MembersPage() {
-  const { session, organizationId, role, capabilities, db } = await requireSettingsTab("members");
-
+export default settingsTabPage("members", async function MembersPage({ session, organizationId, role, capabilities, db }) {
   // Invites are for whoever manages Members (RLS enforces it too).
   const canManage = capabilitiesAllow(capabilities, "members:manage");
   const [members, invites, assistants, roles] = await Promise.all([
@@ -25,6 +23,7 @@ export default async function MembersPage() {
 
   return (
     <SettingsPanel
+      wide
       title="Members"
 
     >
@@ -32,6 +31,7 @@ export default async function MembersPage() {
         members={members}
         invites={invites}
         currentUserId={session.userId}
+        now={new Date().toISOString()}
         canManageRoles={canManage}
         canManageOwners={role === "owner"}
         roles={roleChoices(roles)}
@@ -54,4 +54,4 @@ export default async function MembersPage() {
       />
     </SettingsPanel>
   );
-}
+});

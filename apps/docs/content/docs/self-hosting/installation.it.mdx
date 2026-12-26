@@ -13,7 +13,7 @@ Desktop. This page is the server path.
 
 - Installa Git.
 - Installa Docker con Docker Compose.
-- Riserva spazio su disco sufficiente per le immagini, per Postgres e per i file
+- Riserva spazio su disco sufficiente per le immagini, Postgres e i file
   caricati.
 - Riserva più memoria quando abiliti i worker opzionali.
 
@@ -35,15 +35,14 @@ di release:
 curl -fsSL https://ciele.app/install.sh | sh -s -- --seed
 ```
 
-Il programma di installazione non elimina mai nulla: se la directory di
-destinazione esiste e non è un checkout di Ciele, si interrompe e te lo
-comunica.
+L'installer non elimina mai nulla: se la directory di destinazione esiste e non
+è un checkout di Ciele, si interrompe e te lo comunica.
 
 Su un Mac senza Docker, l'installer non si interrompe in caso di errore. Apre
 [Ciele Desktop](/self-hosting/desktop), scaricando prima la release se l'app non
 è presente. La configurazione guidata disponibile lì collega Docker Desktop e
-avvia lo stesso stack descritto in questa pagina. Su Linux l'installer rifiuta,
-perché non c'è alcuna app desktop a cui affidare il lavoro.
+avvia lo stesso stack descritto in questa pagina. Su Linux l'installer rifiuta
+l'operazione, perché non esiste un'app desktop a cui affidare il lavoro.
 
 ## Esegui il bootstrap dello stack
 
@@ -59,8 +58,10 @@ Lo script genera i segreti necessari in `deploy/.env`. Quindi compila e avvia i
 profili predefiniti.
 
 Apri [http://localhost:3000](http://localhost:3000) dopo che i servizi sono
-diventati operativi. Il primo account diventa il proprietario
-dell'organizzazione.
+diventati operativi. Seleziona **Create account** nella pagina di accesso. Il
+primo account crea l'Organization e ne diventa l'Owner. Usa l'indirizzo email
+della tua azienda o istituzione. [Configuration](/self-hosting/configuration) ti
+spiega come accettare un indirizzo personale.
 
 Usa `./deploy/bootstrap.sh --seed` per aggiungere contenuti dimostrativi
 sottoposti a sanitizzazione.
@@ -89,7 +90,7 @@ impostazioni per tornare alla compilazione dal codice sorgente. Imposta
 `CIELE_IMAGE_REGISTRY` per utilizzare un mirror o la tua ricostruzione
 personalizzata.
 
-I profili, l'ordine dei servizi e il livello del database sono identici in
+I profili, l'ordinamento dei servizi e il livello del database sono identici in
 entrambe le modalità. Cambia solo l'origine di questi tre servizi.
 
 <Callout title="Recreate the container after changing the public URL">
@@ -103,7 +104,7 @@ restart alone keeps the previous value.
 
 | Profile | Default | Services |
 | --- | :---: | --- |
-| `db` | Sì | Postgres, pgvector, autenticazione, API dati, storage e gateway. |
+| `db` | Sì | Postgres, pgvector, autenticazione, Data API, storage e gateway. |
 | `migrate` | Sì | Migrazioni in sospeso e storage bucket richiesti. |
 | `app` | Sì | Administrator console, widget runtime e API v1. |
 | `cron` | Sì | Job pianificati dell'applicazione. |
@@ -113,13 +114,13 @@ restart alone keeps the previous value.
 ## Esamina lo stack
 
 Il gateway aggiorna gli indirizzi dei servizi tramite Docker DNS. Dopo la
-ricreazione di un servizio, le richieste possono temporaneamente fallire durante
-la risoluzione del suo nuovo indirizzo. Il gateway si ripristina senza necessità
-di riavvio. La readiness di PostgreSQL utilizza TCP, pertanto i servizi
-attendono fino al completamento dell'inizializzazione del database su una nuova
-installazione. Il migration runner attende inoltre che l'autenticazione e lo
-storage completino le rispettive migrazioni prima di applicare lo schema di
-Ciele.
+ricreazione di un servizio, le richieste possono andare temporaneamente in
+errore durante la risoluzione del suo nuovo indirizzo. Il gateway si ripristina
+senza necessità di riavvio. La readiness di PostgreSQL utilizza TCP, pertanto i
+servizi attendono fino al completamento dell'inizializzazione del database su
+una nuova installazione. Il migration runner attende inoltre che
+l'autenticazione e lo storage completino le rispettive migrazioni prima di
+applicare lo schema di Ciele.
 
 ```bash
 docker compose -f deploy/docker-compose.yml ps
@@ -142,8 +143,8 @@ L'applicazione esegue questo controllo all'avvio. Legge `PUBLIC_URL`,
 `http://` e non punta alla macchina locale, l'applicazione non si avvia. Il log
 del container indica il nome della variabile. Il valore predefinito
 `PUBLIC_URL=http://localhost:3000` supera il controllo. Per eseguire
-intenzionalmente su HTTP non protetto, ad esempio su una rete privata, imposta
-`CIELE_ALLOW_INSECURE_HTTP=1` in `deploy/.env`.
+intenzionalmente su HTTP non crittografato, ad esempio su una rete privata,
+imposta `CIELE_ALLOW_INSECURE_HTTP=1` in `deploy/.env`.
 
 Una volta che esiste un'origine pubblica, imposta `CIELE_PUBLIC_ORIGIN` in
 `deploy/.env` su quell'URL HTTPS. I link che vengono inseriti in un'email, come

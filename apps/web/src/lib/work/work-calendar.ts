@@ -1,3 +1,4 @@
+import type { Dates } from "@/lib/date-format";
 import {
   CalendarDate,
   endOfMonth,
@@ -9,7 +10,7 @@ import {
 } from "@internationalized/date";
 import type { Task } from "@agent-hub/core";
 import { addDays, daysBetween } from "@agent-hub/core";
-import { filtersFromSearchParams, type SearchParamsLike } from "@/lib/url-state";
+import { filtersFromSearchParams, withFilterParams, type SearchParamsLike } from "@/lib/url-state";
 
 /**
  * The date grids behind Calendar and Timeline (#1065), pure so they are tested.
@@ -84,13 +85,10 @@ export function shortMonthLabel(month: string): string {
   return `${short(date.month)} ${date.year}`;
 }
 
-/** "5 – 11 Oct 2026", or across a month "28 Sep – 4 Oct 2026". */
-export function weekLabel(value: string): string {
+/** "5 Oct – 11 Oct 2026". */
+export function weekLabel(value: string, dates: Dates): string {
   const days = weekGrid(value);
-  const a = day(days[0]!);
-  const b = day(days[6]!);
-  const left = a.month === b.month ? `${a.day}` : `${a.day} ${short(a.month)}`;
-  return `${left} – ${b.day} ${short(b.month)} ${b.year}`;
+  return `${dates.shortDay(days[0]!)} – ${dates.day(days[6]!)}`;
 }
 
 /**
@@ -232,6 +230,27 @@ export function dateViewFromSearchParams(params: SearchParamsLike): DateViewUrlS
     zoom: ["weeks", "months"],
   });
   return { ...state, date: isDay(state.date) ? state.date : "" };
+}
+
+/**
+ * Write a date view change into the address, where the views read it back
+ * through `useSearchParams`. The state argument is `null` on purpose: Next
+ * re-reads the URL only for a history call that does not carry its own state
+ * object, so handing `history.state` back changed the address and left the
+ * calendar and the timeline where they were.
+ */
+export function writeDateView(
+  patch: Partial<DateViewUrlState>,
+  target: {
+    location: { pathname: string; search: string; hash: string };
+    history: { replaceState(state: unknown, unused: string, url: string): void };
+  },
+): void {
+  const current = new URLSearchParams(target.location.search);
+  const next = withFilterParams(current, { ...dateViewFromSearchParams(current), ...patch }, DATE_VIEW_DEFAULTS);
+  if (next.toString() === current.toString()) return;
+  const query = next.toString();
+  target.history.replaceState(null, "", `${target.location.pathname}${query ? `?${query}` : ""}${target.location.hash}`);
 }
 
 function isDay(value: string): boolean {

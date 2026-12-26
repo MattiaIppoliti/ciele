@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { SlidingPanelDirection } from "./sliding-panel";
@@ -75,9 +76,7 @@ export function RouteSlidingPanel({
     previousPath.current = pathname;
     if (!finishNavigation) {
       if (!changed) return;
-      const reduce = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
+      const reduce = prefersReducedMotion();
       const animation = panel.current?.animate(
         [
           {

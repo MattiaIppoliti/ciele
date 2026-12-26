@@ -1,6 +1,7 @@
 "use client";
 
-import { LayoutGroup, useReducedMotion } from "motion/react";
+import { LayoutGroup } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useCallback, useId, useMemo } from "react";
 import { DayRow } from "./day-row";
 import { type DayAvailability, type WeekDay } from "@agent-hub/core";

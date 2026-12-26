@@ -117,7 +117,7 @@ describe("which nav entry a route belongs to", () => {
 
 describe("Developer Panel domain claims (#754)", () => {
   // Every declaration site: the sidebar's global pages, the Assistant SETUP
-  // sections, and the Settings dialog's tab routes.
+  // sections, and Settings' tab routes.
   const claimed = [
     ...GLOBAL_NAV.flatMap((item) => item.apiDomains ?? []),
     ...SETUP_SECTIONS.flatMap((section) => section.apiDomains ?? []),
@@ -207,6 +207,14 @@ describe("a narrowed Role's console (ADR-0028)", () => {
     expect(mayOpenPath(dataViewer, "/improvements")).toBe(false);
     expect(mayOpenPath({ role: "viewer", capabilities: [] }, "/assistants/a1/flows")).toBe(false);
     expect(mayOpenPath({ role: "viewer", capabilities: [] }, "/settings/profile")).toBe(true);
+  });
+
+  it("opens Exports, and no other Insights page, to a Role with the audit log and no Insights", () => {
+    const auditor = { role: "viewer" as const, capabilities: ["audit:view"] };
+    expect(mayOpenPath(auditor, "/insights/exports")).toBe(true);
+    expect(mayOpenPath(auditor, "/insights")).toBe(false);
+    expect(mayOpenPath(auditor, "/insights/costs")).toBe(false);
+    expect(mayOpenPath({ role: "viewer", capabilities: ["assistants:view"] }, "/insights/exports")).toBe(false);
   });
 });
 

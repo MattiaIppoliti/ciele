@@ -7,17 +7,15 @@ import { FrameRailPanel } from "@/components/shell/frame-rail-panel";
 import { SlotPortal, RIGHT_RAIL_SLOT } from "@/components/shell/slot-portal";
 import { useShell } from "@/components/shell/shell-provider";
 import { useTouchNavigation } from "@/components/shell/mobile-navigation";
-import {
-  Folder,
-  FileText,
-  Globe,
-  Loader2,
-  Minimize2,
-  Monitor,
-  RefreshCw,
-  Square,
-  Terminal,
-} from "lucide-react";
+import { IconBrowse } from "@pixilui/icons/react/browse";
+import { IconComputerUse } from "@pixilui/icons/react/computer-use";
+import { IconFile } from "@pixilui/icons/react/file";
+import { IconFolderOpen } from "@pixilui/icons/react/folder-open";
+import { IconMinimize } from "@pixilui/icons/react/minimize";
+import { IconRetry } from "@pixilui/icons/react/retry";
+import { IconStop } from "@pixilui/icons/react/stop";
+import { IconTerminal } from "@pixilui/icons/react/terminal";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import Link from "next/link";
 import { Button, Dialog, DialogContent, DialogTitle } from "@agent-hub/ui";
 import {
@@ -25,6 +23,7 @@ import {
   type Teammate,
   type TurnStep,
 } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import {
   computerActivity,
   computerTurnActivity,
@@ -39,9 +38,9 @@ import {
 import { startPolling } from "@/lib/poll-loop";
 
 const tabs = [
-  { id: "browser", label: "Browser", icon: Globe },
-  { id: "terminal", label: "Terminal", icon: Terminal },
-  { id: "files", label: "Files", icon: Folder },
+  { id: "browser", label: "Browser", icon: IconBrowse },
+  { id: "terminal", label: "Terminal", icon: IconTerminal },
+  { id: "files", label: "Files", icon: IconFolderOpen },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 const labels = {
@@ -169,9 +168,7 @@ export function TeammateComputer({
       } catch (cause) {
         if (!signal.aborted && version === epoch.current) {
           setScreen(null);
-          setScreenError(
-            cause instanceof Error ? cause.message : "Screen unavailable",
-          );
+          setScreenError(actionErrorMessage(cause, "Screen unavailable"));
         }
       }
       return next.state;
@@ -181,9 +178,7 @@ export function TeammateComputer({
         setScreen(null);
         setFiles(null);
         setFile(null);
-        setError(
-          cause instanceof Error ? cause.message : "Workspace unavailable",
-        );
+        setError(actionErrorMessage(cause, "Workspace unavailable"));
       }
       return null;
     }
@@ -233,7 +228,7 @@ export function TeammateComputer({
           : null,
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Computer unavailable");
+      setError(actionErrorMessage(cause, "Computer unavailable"));
     } finally {
       epoch.current++;
       setPending(false);
@@ -260,7 +255,7 @@ export function TeammateComputer({
     } catch (cause) {
       setFiles(null);
       setFile(null);
-      setError(cause instanceof Error ? cause.message : "Files unavailable");
+      setError(actionErrorMessage(cause, "Files unavailable"));
     } finally {
       setPending(false);
     }
@@ -287,6 +282,33 @@ export function TeammateComputer({
             (!granted.browser
               ? "Browser access is disabled."
               : "Connecting to the teammate's screen…")));
+  const failed = Boolean(error ?? screenError) || status?.state === "unavailable";
+  // Off or not connected is a rest, not a failure: nothing is under way.
+  const screenIconState: IconState | undefined = failed
+    ? "failed"
+    : (!status || status.state === "running") && granted.browser
+      ? "working"
+      : undefined;
+  // The button runs while the teammate uses the computer, not while this viewer
+  // connects, and turns red when either of them fails.
+  const lastCall = activity.at(-1);
+  const workspaceIconState: IconState | undefined =
+    busy && lastCall?.status === "running"
+      ? "working"
+      : failed || lastCall?.status === "error"
+        ? "failed"
+        : lastCall?.status === "done"
+          ? "done"
+          : undefined;
+  // The view the running call is working in, so its tab moves while it does.
+  const activeTab: Tab | null =
+    busy && lastCall?.status === "running"
+      ? /[._]exec$/.test(lastCall.tool ?? "")
+        ? "terminal"
+        : /file/.test(lastCall.tool ?? "")
+          ? "files"
+          : "browser"
+      : null;
   // Real per-frame data URLs bypass image optimization and never expose a computer URL/token.
   const image = screen && granted.browser ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -302,15 +324,7 @@ export function TeammateComputer({
       role="status"
       className="flex h-full min-h-40 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-white/70"
     >
-      {!error &&
-        !screenError &&
-        (!status || status.state === "running") &&
-        granted.browser && (
-          <Loader2
-            className="size-6 animate-spin motion-reduce:animate-none"
-            aria-hidden
-          />
-        )}
+      <StateIcon icon={IconComputerUse} state={screenIconState} size={28} />
       <p>{message}</p>
     </div>
   );
@@ -323,7 +337,6 @@ export function TeammateComputer({
             type="button"
             size="sm"
             variant={status.state === "running" ? "destructive" : "outline"}
-            className="min-h-[44px]"
             disabled={pending}
             onClick={() =>
               void lifecycle(status.state === "running" ? "stop" : "start")
@@ -331,7 +344,7 @@ export function TeammateComputer({
           >
             {status.state === "running" ? (
               <>
-                <Square size={14} />
+                <StateIcon icon={IconStop} size={14} />
                 Stop computer
               </>
             ) : (
@@ -426,7 +439,7 @@ export function TeammateComputer({
               setRequest("");
             }}
           >
-            {<item.icon size={16} />}
+            <StateIcon icon={item.icon} state={activeTab === item.id ? "working" : undefined} />
             {item.label}
           </button>
         ))}
@@ -445,7 +458,7 @@ export function TeammateComputer({
         {tab === "browser" && (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Globe size={16} />
+              <StateIcon icon={IconBrowse} state={activeTab === "browser" ? "working" : undefined} />
               <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
                 {screen?.url ?? "Browser screen"}
               </span>
@@ -506,13 +519,12 @@ export function TeammateComputer({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-[44px]"
                 disabled={
                   pending || !granted.files || status?.state !== "running"
                 }
                 onClick={() => void loadFiles()}
               >
-                <RefreshCw size={14} />
+                <StateIcon icon={IconRetry} size={14} className={pending ? "motion-safe:animate-spin" : undefined} />
                 Refresh files
               </Button>
             </div>
@@ -533,9 +545,11 @@ export function TeammateComputer({
                     entry.kind === "folder" ? (
                       <p
                         key={entry.path}
+                        // Not a control, so it says itself that hovering plays the icon.
+                        data-pxi=""
                         className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"
                       >
-                        <Folder size={14} />
+                        <StateIcon icon={IconFolderOpen} size={14} />
                         {entry.path}
                       </p>
                     ) : (
@@ -546,7 +560,7 @@ export function TeammateComputer({
                         className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-muted"
                         onClick={() => void loadFiles(entry.path)}
                       >
-                        <FileText size={14} />
+                        <StateIcon icon={IconFile} size={14} />
                         <span className="min-w-0 truncate">
                           {entry.path}
                         </span>
@@ -612,7 +626,6 @@ export function TeammateComputer({
             />
             <Button
               type="submit"
-              className="min-h-[44px]"
               disabled={!mayAsk || !granted[tab] || !request.trim()}
             >
               Ask teammate
@@ -658,11 +671,10 @@ export function TeammateComputer({
             type="button"
             size="sm"
             variant="ghost"
-            className="min-h-[44px]"
             onClick={() => setOpen(true)}
             aria-expanded={open}
           >
-            <Monitor size={16} />
+            <StateIcon icon={IconComputerUse} state={workspaceIconState} settles />
             Workspace
           </Button>
         </div>
@@ -685,12 +697,11 @@ export function TeammateComputer({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="min-h-[44px] min-w-[44px]"
                     aria-label="Reconnect workspace"
                     disabled={pending}
                     onClick={() => setReconnect(value => value + 1)}
                   >
-                    <RefreshCw size={16} />
+                    <StateIcon icon={IconRetry} size={16} className={pending ? "motion-safe:animate-spin" : undefined} />
                   </Button>
                   {controls}
                 </div>
@@ -708,7 +719,7 @@ export function TeammateComputer({
         >
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 pt-[env(safe-area-inset-top)]">
             <div className="flex min-w-0 items-center gap-3">
-              <DialogTitle className="truncate text-base">
+              <DialogTitle className="truncate">
                 {teammate.name}&apos;s workspace
               </DialogTitle>
               <span role="status" className="text-xs text-muted-foreground">
@@ -720,23 +731,21 @@ export function TeammateComputer({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="min-h-[44px] min-w-[44px]"
                 aria-label="Reconnect workspace"
                 disabled={pending}
                 onClick={() => setReconnect((value) => value + 1)}
               >
-                <RefreshCw size={16} />
+                <StateIcon icon={IconRetry} size={16} className={pending ? "motion-safe:animate-spin" : undefined} />
               </Button>
               {controls}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="min-h-[44px] min-w-[44px]"
                 aria-label="Close workspace"
                 onClick={() => setOpen(false)}
               >
-                <Minimize2 size={18} />
+                <StateIcon icon={IconMinimize} size={18} />
               </Button>
             </div>
           </header>

@@ -83,6 +83,31 @@ beforeAll(async () => {
 afterAll(async () => pg?.close());
 
 describe("Application connector authenticated RLS", () => {
+  it("shows an Organization's SharePoint to members and one Member's Box only to its owner", async () => {
+    await pg.query("begin");
+    try {
+      await pg.query(
+        `insert into public.application_connections
+           (id, organization_id, owner_type, owner_member_id, provider, name, status, sealed_credentials)
+         values ('org-sharepoint', $1, 'organization', null, 'sharepoint', 'Intranet', 'connected', 'x'),
+                ('my-box', $1, 'member', $2, 'box', 'Editor Box', 'connected', 'x')`,
+        [orgId, editor]
+      );
+      const seen = async (user: string) =>
+        (
+          await actingAs(
+            user,
+            `select id from public.application_connections_safe
+             where id in ('org-sharepoint', 'my-box') order by id`
+          )
+        ).rows.map((row) => (row as { id: string }).id);
+      expect(await seen(viewer)).toEqual(["org-sharepoint"]);
+      expect(await seen(editor)).toEqual(["my-box", "org-sharepoint"]);
+    } finally {
+      await pg.query("rollback");
+    }
+  });
+
   it("keeps signed-event jobs service-only even for Organization Admins", async () => {
     await pg.query(`insert into public.background_jobs (id, organization_id, kind, payload)
       values ('slack-private-event', $1, 'answer_slack_mention', '{"text":"private channel"}')`, [orgId]);

@@ -1,11 +1,28 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
-import { RootProvider } from 'fumadocs-ui/provider/next';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useParams, usePathname, useRouter } from 'next/navigation';
+import { FrameworkProvider } from 'fumadocs-core/framework';
+import { RootProvider } from 'fumadocs-ui/provider/base';
 import type { I18nProviderProps } from 'fumadocs-ui/contexts/i18n';
 import { i18n } from '@/lib/i18n';
 import { DocsSearchDialog } from '@/components/search-dialog';
+
+const DEFAULT_LOCALE_PREFIX = new RegExp(`^/${i18n.defaultLanguage}(?=/|$)`);
+
+/**
+ * The pathname as the reader sees it, for everything fumadocs derives from it.
+ *
+ * English pages are prerendered at `/en/…` and served on the bare path through a
+ * middleware rewrite, so Next's own hook says `/en/flows` on the server and
+ * `/flows` in the browser. Passing that on leaves the current page unmarked in
+ * the prerendered sidebar and fails hydration on every English page.
+ */
+function useCanonicalPathname() {
+  return usePathname().replace(DEFAULT_LOCALE_PREFIX, '') || '/';
+}
 
 /**
  * Wraps fumadocs' RootProvider to own what happens when the reader picks a
@@ -44,6 +61,16 @@ export function DocsProviders({
   }
 
   return (
-    <RootProvider i18n={{ ...options, onLocaleChange }} search={{ SearchDialog: DocsSearchDialog }}>{children}</RootProvider>
+    <FrameworkProvider
+      usePathname={useCanonicalPathname}
+      useParams={useParams as () => Record<string, string | string[]>}
+      useRouter={useRouter}
+      Link={Link as never}
+      Image={Image as never}
+    >
+      <RootProvider i18n={{ ...options, onLocaleChange }} search={{ SearchDialog: DocsSearchDialog }}>
+        {children}
+      </RootProvider>
+    </FrameworkProvider>
   );
 }

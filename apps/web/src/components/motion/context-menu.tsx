@@ -1,8 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Delete, Ellipsis } from "lucide-react";
+import { Button } from "@agent-hub/ui";
 import { playFeedback } from "@agent-hub/ui/feedback";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   cloneElement,
   createContext,
@@ -26,6 +28,7 @@ import {
 import { createPortal } from "react-dom";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_PANEL } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+import { menuItemTabIndex, menuTabIndex, typeaheadAfter, typeaheadIndex } from "./context-menu-focus";
 
 type OpenModality = "pointer" | "keyboard" | "touch";
 type MenuPoint = { x: number; y: number };
@@ -212,6 +215,58 @@ export function useContextMenuControls() {
       setOpen: context.setOpen,
     }),
     [context.open, context.openAt, context.setOpen]
+  );
+}
+
+/** `w-56`, so the menu's right edge can line up with the button that opened it. */
+const BUTTON_MENU_WIDTH = 224;
+
+/**
+ * The "…" button of a row or card that also answers a right-click: it opens
+ * the same `w-56` menu, under itself. Must be rendered inside `<ContextMenu>`.
+ */
+export function ContextMenuButton({
+  label,
+  disabled,
+  className,
+}: {
+  label: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { open, openAt } = useContextMenuControls();
+  const wasOpen = useRef(false);
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      disabled={disabled}
+      aria-label={label}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      className={className}
+      onPointerDown={() => {
+        // The outside-pointerdown handler closes the menu before this click
+        // lands; remember the state so the button toggles instead of reopening.
+        wasOpen.current = open;
+      }}
+      onClick={(event) => {
+        const toggledShut = wasOpen.current;
+        wasOpen.current = false;
+        if (toggledShut) return;
+        const button = event.currentTarget;
+        const rect = button.getBoundingClientRect();
+        openAt(
+          { x: rect.right - BUTTON_MENU_WIDTH, y: rect.bottom + 4 },
+          // A click with no pointer behind it came from Enter or Space.
+          event.detail === 0 ? "keyboard" : "pointer",
+          { feedback: false, returnFocusElement: button }
+        );
+      }}
+    >
+      <Ellipsis className="size-4" />
+    </Button>
   );
 }
 
@@ -422,10 +477,10 @@ export function ContextMenuTrigger({
   };
 
   return cloneElement(children, {
+    // No aria-haspopup, aria-expanded or aria-controls: the child is a row, a
+    // card or a plain wrapper, not a menu button, and those attributes are not
+    // allowed on it.
     [TRIGGER_ATTR]: context.menuId,
-    "aria-controls": context.open ? context.menuId : undefined,
-    "aria-haspopup": "menu",
-    "aria-expanded": context.open,
     className: cn(childProps.className, className),
     onContextMenu: (event: ReactMouseEvent<HTMLElement>) => {
       childProps.onContextMenu?.(event);
@@ -582,24 +637,29 @@ export function ContextMenuContent({
       items[event.key === "Home" ? 0 : items.length - 1]?.focus();
       return;
     }
-    if (
-      event.key.length === 1 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    ) {
-      typeahead.current += event.key.toLocaleLowerCase();
+    if (!typeahead.current && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+      const shortcutItem = getEnabledItems(contentRef.current).find(
+        (item) => item.dataset.shortcut === event.key.toLowerCase()
+      );
+      if (shortcutItem) {
+        event.preventDefault();
+        event.stopPropagation();
+        shortcutItem.click();
+        return;
+      }
+    }
+    const typed = typeaheadAfter(event, typeahead.current);
+    if (typed !== null) {
+      // The page has single-key shortcuts of its own (F opens Find).
+      event.stopPropagation();
+      typeahead.current = typed;
       if (typeaheadTimer.current) clearTimeout(typeaheadTimer.current);
       typeaheadTimer.current = setTimeout(() => {
         typeahead.current = "";
       }, 500);
-      const match = getEnabledItems(contentRef.current).find((item) =>
-        (item.dataset.label ?? item.textContent ?? "")
-          .trim()
-          .toLocaleLowerCase()
-          .startsWith(typeahead.current)
-      );
-      match?.focus();
+      const items = getEnabledItems(contentRef.current);
+      const labels = items.map((item) => item.dataset.label ?? item.textContent ?? "");
+      items[typeaheadIndex(labels, typed)]?.focus();
     }
   };
 
@@ -626,7 +686,7 @@ export function ContextMenuContent({
         role="menu"
         aria-label={ariaLabel}
         data-morph-ready={morphReady ? "true" : "false"}
-        tabIndex={-1}
+        tabIndex={menuTabIndex(context.activeId)}
         initial={false}
         animate={{
           opacity: visualOpen ? 1 : 0,
@@ -646,6 +706,10 @@ export function ContextMenuContent({
                 }
         }
         onKeyDown={onKeyDown}
+        // Firefox presses a button on key up, whatever key down prevented.
+        onKeyUp={(event) => {
+          if (event.key === " " && typeahead.current) event.preventDefault();
+        }}
         onContextMenu={(event) => event.preventDefault()}
         className={cn(
           "border-border bg-card text-foreground min-w-56 overflow-hidden rounded-xl border p-1.5 outline-none",
@@ -670,6 +734,11 @@ export interface ContextMenuItemProps {
   inset?: boolean;
   className?: string;
   textValue?: string;
+  /**
+   * One key that runs the item while the menu is open, drawn at its right
+   * edge: a letter, or `Backspace`. It wins over typeahead.
+   */
+  shortcut?: string;
 }
 
 function ContextMenuItemBase({
@@ -681,6 +750,7 @@ function ContextMenuItemBase({
   inset = false,
   className,
   textValue,
+  shortcut,
   role = "menuitem",
   ariaChecked,
 }: ContextMenuItemProps & {
@@ -703,7 +773,10 @@ function ContextMenuItemBase({
       data-context-menu-item="true"
       data-disabled={disabled ? "true" : undefined}
       data-label={textValue}
-      tabIndex={-1}
+      data-shortcut={shortcut?.toLowerCase()}
+      aria-keyshortcuts={shortcut}
+      // The menu roves one tab stop: see `context-menu-focus.ts`.
+      tabIndex={menuItemTabIndex(id, context.activeId)}
       onFocus={() => context.setActiveId(id)}
       onPointerMove={(event) => {
         if (!disabled && event.pointerType !== "touch")
@@ -748,6 +821,11 @@ function ContextMenuItemBase({
         />
       ) : null}
       {children}
+      {shortcut ? (
+        <ContextMenuShortcut>
+          {shortcut === "Backspace" ? <Delete className="size-3.5" /> : shortcut.toUpperCase()}
+        </ContextMenuShortcut>
+      ) : null}
     </button>
   );
 }
@@ -898,7 +976,7 @@ export interface ContextMenuSeparatorProps {
 }
 
 export function ContextMenuSeparator({ className }: ContextMenuSeparatorProps) {
-  return <hr className={cn("bg-border -mx-1 my-1 h-px border-0", className)} />;
+  return <hr className={cn("bg-border mx-2.5 my-1 h-px border-0", className)} />;
 }
 
 export interface ContextMenuShortcutProps {

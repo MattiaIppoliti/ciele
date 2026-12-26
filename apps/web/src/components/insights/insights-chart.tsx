@@ -22,8 +22,10 @@ import { TableSearch } from "@/components/ui/table-filters";
 import { SlidingPanel, useSlidingDirection } from "@/components/motion/sliding-panel";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { RollingNumber } from "@/components/motion/rolling-number";
-import { formatDay, formatShortDay, formatStat } from "@/lib/format";
+import { formatStat } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, pageWindow } from "@/lib/pagination";
+import { monthYear, type Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
 
 export interface ChartSeries {
   key: string;
@@ -59,12 +61,6 @@ const COMPACT_FORMATTER = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
-const MONTH_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 type BucketUnit = "day" | "week" | "month";
 
 /**
@@ -80,15 +76,15 @@ function bucketUnit(labels: string[]): BucketUnit {
 }
 
 /** "3 Jul" on the axis, where the year goes without saying. */
-function tickLabel(label: string, unit: BucketUnit): string {
-  if (unit === "month") return MONTH_FORMATTER.format(new Date(`${label}-01`));
-  return formatShortDay(label);
+function tickLabel(label: string, unit: BucketUnit, dates: Dates): string {
+  if (unit === "month") return monthYear(`${label}-01`);
+  return dates.shortDay(label);
 }
 
-/** "03 Jul 2026", "Week of 29 Jun 2026" or "Jul 2026": a tooltip or table row. */
-function bucketLabel(label: string, unit: BucketUnit): string {
-  if (unit === "month") return MONTH_FORMATTER.format(new Date(`${label}-01`));
-  return unit === "week" ? `Week of ${formatDay(label)}` : formatDay(label);
+/** "3 Jul 2026", "Week of 29 Jun 2026" or "Jul 2026": a tooltip or table row. */
+function bucketLabel(label: string, unit: BucketUnit, dates: Dates): string {
+  if (unit === "month") return monthYear(`${label}-01`);
+  return unit === "week" ? `Week of ${dates.day(label)}` : dates.day(label);
 }
 
 function elapsedLabel(since: number, nowMs: number): string {
@@ -126,6 +122,7 @@ export function UsageCard({
   /** When this data was fetched, epoch ms: "Updated" counts from here. */
   fetchedAt: number;
 }) {
+  const dates = useDates();
   // Metrics starts with only the default series visible; breakdown tabs
   // start fully visible (every group contributes to the 100% split).
   const initialHiddenMetrics = useMemo(
@@ -166,7 +163,7 @@ export function UsageCard({
   const visible = rows.filter((r) => !hidden.has(r.key));
   const filteredTableRows = labels
     .map((label, i) => ({ label, i }))
-    .filter(({ label, i }) => `${bucketLabel(label, unit)} ${visible.map(r => formatValue(r.values[i])).join(" ")}`
+    .filter(({ label, i }) => `${bucketLabel(label, unit, dates)} ${visible.map(r => formatValue(r.values[i])).join(" ")}`
       .toLocaleLowerCase().includes(tableQuery.trim().toLocaleLowerCase()));
   const tableWindow = pageWindow(page, pageSize, filteredTableRows.length);
   const tableRows = filteredTableRows
@@ -178,8 +175,8 @@ export function UsageCard({
           visible.length ? visible.map((r) => r.label).join(", ") : "no series"
         } across ${labels.length} ${unit}${labels.length === 1 ? "" : "s"}, ${bucketLabel(
           labels[0]!,
-          unit
-        )} to ${bucketLabel(labels[labels.length - 1]!, unit)}. The data table below lists every value.`;
+          unit, dates
+        )} to ${bucketLabel(labels[labels.length - 1]!, unit, dates)}. The data table below lists every value.`;
 
   function toggle(key: string) {
     setHidden((prev) => {
@@ -194,8 +191,8 @@ export function UsageCard({
     const time = Date.parse(label.length === 7 ? `${label}-01T00:00:00Z` : `${label}T00:00:00Z`);
     return zoom?.signature === signature && (time < zoom.range[0] || time > zoom.range[1]) ? [] : [index];
   });
-  const chartData = indices.map((index) => ({ key: labels[index]!, label: bucketLabel(labels[index]!, unit),
-    axisLabel: tickLabel(labels[index]!, unit), values: Object.fromEntries(rows.map((row) => [row.key, row.values[index]])) }));
+  const chartData = indices.map((index) => ({ key: labels[index]!, label: bucketLabel(labels[index]!, unit, dates),
+    axisLabel: tickLabel(labels[index]!, unit, dates), values: Object.fromEntries(rows.map((row) => [row.key, row.values[index]])) }));
   const chartSeries = visible.map((row) => ({ key: row.key, label: row.label, color: row.color }));
   const metricGroups = ["Counts", "Percent", "Per conversation / user", "Seconds"].map((label) => ({
     label, series: chartSeries.filter((row) => metricUnit(row.key) === label),
@@ -239,7 +236,7 @@ export function UsageCard({
               <p className="mb-3 text-xs text-muted-foreground">Zoom changes charts only. Totals, table and exports use the full range.</p>
               <BrushChart key={signature} data={brushData} bucket={unit} label="Conversations timeline" height={130} overviewHeight={40}
                 minSpan={86_400_000} formatValue={formatValue} formatTick={(value) => COMPACT_FORMATTER.format(value)}
-                formatDate={(date) => bucketLabel(date.toISOString().slice(0, unit === "month" ? 7 : 10), unit)}
+                formatDate={(date) => bucketLabel(date.toISOString().slice(0, unit === "month" ? 7 : 10), unit, dates)}
                 onRangeChange={(range) => setZoom({ signature, range })} />
             </div>}
           </ArcFrame>
@@ -280,12 +277,13 @@ export function UsageCard({
 
         <div className="t-acc" data-open={showTable}>
         <Button
+          size="sm"
           type="button"
           variant="ghost"
           aria-expanded={showTable}
           aria-controls={dataTableId}
           onClick={() => setShowTable((v) => !v)}
-          className="text-foreground/80 mt-3 h-auto rounded-lg px-3 py-2 text-sm font-medium"
+          className="mt-3"
         >
           <Table2 className="size-4" />
           {showTable ? "Hide data table" : "View data as table"}
@@ -326,7 +324,7 @@ export function UsageCard({
                 {tableRows.length === 0 && <TableRow><TableCell colSpan={visible.length + 1} className="text-muted-foreground text-center">No matching results</TableCell></TableRow>}
                 {tableRows.map(({ label, i }) => (
                   <TableRow key={label}>
-                    <TableCell className="whitespace-nowrap">{bucketLabel(label, unit)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{bucketLabel(label, unit, dates)}</TableCell>
                     {visible.map((r) => (
                       <TableCell key={r.key} className="text-right tabular-nums">{formatValue(r.values[i])}</TableCell>
                     ))}

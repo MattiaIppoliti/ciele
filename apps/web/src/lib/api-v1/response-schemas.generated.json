@@ -464,6 +464,86 @@
           },
           {
             "type": "string",
+            "const": "sharepoint"
+          },
+          {
+            "type": "string",
+            "const": "confluence"
+          },
+          {
+            "type": "string",
+            "const": "notion"
+          },
+          {
+            "type": "string",
+            "const": "zendesk"
+          },
+          {
+            "type": "string",
+            "const": "microsoft_teams"
+          },
+          {
+            "type": "string",
+            "const": "box"
+          },
+          {
+            "type": "string",
+            "const": "dropbox"
+          },
+          {
+            "type": "string",
+            "const": "jira"
+          },
+          {
+            "type": "string",
+            "const": "dynamics365"
+          },
+          {
+            "type": "string",
+            "const": "freshservice"
+          },
+          {
+            "type": "string",
+            "const": "sap_successfactors"
+          },
+          {
+            "type": "string",
+            "const": "sap_s4hana"
+          },
+          {
+            "type": "string",
+            "const": "hubspot"
+          },
+          {
+            "type": "string",
+            "const": "freshdesk"
+          },
+          {
+            "type": "string",
+            "const": "intercom"
+          },
+          {
+            "type": "string",
+            "const": "topdesk"
+          },
+          {
+            "type": "string",
+            "const": "zoho_desk"
+          },
+          {
+            "type": "string",
+            "const": "github"
+          },
+          {
+            "type": "string",
+            "const": "gitlab"
+          },
+          {
+            "type": "string",
+            "const": "guru"
+          },
+          {
+            "type": "string",
             "const": "microsoft_mail"
           }
         ]
@@ -528,6 +608,86 @@
                 {
                   "type": "string",
                   "const": "google_drive"
+                },
+                {
+                  "type": "string",
+                  "const": "sharepoint"
+                },
+                {
+                  "type": "string",
+                  "const": "confluence"
+                },
+                {
+                  "type": "string",
+                  "const": "notion"
+                },
+                {
+                  "type": "string",
+                  "const": "zendesk"
+                },
+                {
+                  "type": "string",
+                  "const": "microsoft_teams"
+                },
+                {
+                  "type": "string",
+                  "const": "box"
+                },
+                {
+                  "type": "string",
+                  "const": "dropbox"
+                },
+                {
+                  "type": "string",
+                  "const": "jira"
+                },
+                {
+                  "type": "string",
+                  "const": "dynamics365"
+                },
+                {
+                  "type": "string",
+                  "const": "freshservice"
+                },
+                {
+                  "type": "string",
+                  "const": "sap_successfactors"
+                },
+                {
+                  "type": "string",
+                  "const": "sap_s4hana"
+                },
+                {
+                  "type": "string",
+                  "const": "hubspot"
+                },
+                {
+                  "type": "string",
+                  "const": "freshdesk"
+                },
+                {
+                  "type": "string",
+                  "const": "intercom"
+                },
+                {
+                  "type": "string",
+                  "const": "topdesk"
+                },
+                {
+                  "type": "string",
+                  "const": "zoho_desk"
+                },
+                {
+                  "type": "string",
+                  "const": "github"
+                },
+                {
+                  "type": "string",
+                  "const": "gitlab"
+                },
+                {
+                  "type": "string",
+                  "const": "guru"
                 },
                 {
                   "type": "string",
@@ -22723,6 +22883,9 @@
             },
             "createdAt": {
               "type": "string"
+            },
+            "expiresAt": {
+              "type": "string"
             }
           },
           "required": [
@@ -22793,6 +22956,9 @@
         "type": "string"
       },
       "createdAt": {
+        "type": "string"
+      },
+      "expiresAt": {
         "type": "string"
       }
     },
@@ -24172,6 +24338,63 @@
           }
         ]
       },
+      "branding": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "wideLogoPath": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "socialImagePath": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fallback": {
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "initial"
+              },
+              {
+                "type": "string",
+                "const": "avatar"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "wideLogoPath",
+          "socialImagePath",
+          "color",
+          "fallback"
+        ]
+      },
       "traceRetentionDays": {
         "oneOf": [
           {
@@ -24245,6 +24468,63 @@
           {
             "type": "string"
           }
+        ]
+      },
+      "branding": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "wideLogoPath": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "socialImagePath": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "color": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fallback": {
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "initial"
+              },
+              {
+                "type": "string",
+                "const": "avatar"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "wideLogoPath",
+          "socialImagePath",
+          "color",
+          "fallback"
         ]
       },
       "traceRetentionDays": {
@@ -28339,6 +28619,86 @@
                       {
                         "type": "string",
                         "const": "google_drive"
+                      },
+                      {
+                        "type": "string",
+                        "const": "sharepoint"
+                      },
+                      {
+                        "type": "string",
+                        "const": "confluence"
+                      },
+                      {
+                        "type": "string",
+                        "const": "notion"
+                      },
+                      {
+                        "type": "string",
+                        "const": "zendesk"
+                      },
+                      {
+                        "type": "string",
+                        "const": "microsoft_teams"
+                      },
+                      {
+                        "type": "string",
+                        "const": "box"
+                      },
+                      {
+                        "type": "string",
+                        "const": "dropbox"
+                      },
+                      {
+                        "type": "string",
+                        "const": "jira"
+                      },
+                      {
+                        "type": "string",
+                        "const": "dynamics365"
+                      },
+                      {
+                        "type": "string",
+                        "const": "freshservice"
+                      },
+                      {
+                        "type": "string",
+                        "const": "sap_successfactors"
+                      },
+                      {
+                        "type": "string",
+                        "const": "sap_s4hana"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hubspot"
+                      },
+                      {
+                        "type": "string",
+                        "const": "freshdesk"
+                      },
+                      {
+                        "type": "string",
+                        "const": "intercom"
+                      },
+                      {
+                        "type": "string",
+                        "const": "topdesk"
+                      },
+                      {
+                        "type": "string",
+                        "const": "zoho_desk"
+                      },
+                      {
+                        "type": "string",
+                        "const": "github"
+                      },
+                      {
+                        "type": "string",
+                        "const": "gitlab"
+                      },
+                      {
+                        "type": "string",
+                        "const": "guru"
                       },
                       {
                         "type": "string",

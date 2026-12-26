@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Activity, Download, UserRound, X } from "lucide-react";
-import { BellRing, ListFilter } from "lucide-react";
+import { Download, X } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import { DialogBody, Button } from "@agent-hub/ui";
 import { DateRangePicker } from "@/components/ui/date-picker";
 import { InsightsStatCard as StatCard } from "./insights-stat-card";
+import { StatStrip } from "./stat-strip";
 import {
   Dialog,
   DialogContent,
@@ -208,6 +209,7 @@ export function InsightsClient({
   return (
     <div className="flex min-h-full flex-col">
       <SlotPortal id={TOP_BAR_SLOT}>
+        {refreshing && <span aria-hidden className="text-muted-foreground hidden text-sm xl:inline">Updating…</span>}
         <div className="flex items-center gap-2">
           <DateRangeDropdown
             from={filters.from}
@@ -227,9 +229,9 @@ export function InsightsClient({
             <PopoverTrigger
               render={
                 <Button
+                  size="sm"
                   variant="outline"
                   aria-label="Filters"
-                  className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
                 />
               }
             >
@@ -242,15 +244,12 @@ export function InsightsClient({
               className="max-h-[min(70vh,var(--available-height))] w-[calc(100vw-2rem)] overscroll-contain p-5 sm:w-96"
             >
               <div className="mb-4 flex items-center justify-between">
-                <h2 id={filtersTitleId} className="text-lg font-semibold">
+                <h2 id={filtersTitleId} className="text-base font-semibold">
                   Filters
                 </h2>
                 <PopoverClose
                   render={
-                    <button
-                      type="button"
-                      className="press-text text-primary focus-visible:outline-ring flex items-center gap-1 rounded-sm text-sm font-semibold hover:underline focus-visible:outline-2"
-                    />
+                    <Button variant="ghost" size="sm" type="button" />
                   }
                 >
                   <X className="size-4" aria-hidden /> Close
@@ -348,9 +347,9 @@ export function InsightsClient({
                 />
                 <div className="flex justify-end pt-1">
                   <Button
+                    size="sm"
                     variant="ghost"
                     onClick={() => setFilters(defaultFilters())}
-                    className="text-sm"
                   >
                     Reset filters
                   </Button>
@@ -362,9 +361,9 @@ export function InsightsClient({
             <DropdownMenuTrigger
               render={
                 <Button
+                  size="sm"
                   variant="outline"
                   aria-label="Export"
-                  className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
                 />
               }
             >
@@ -383,49 +382,33 @@ export function InsightsClient({
         </div>
       </SlotPortal>
 
-      {/* Date range chip */}
-      <div className="flex shrink-0 flex-wrap items-center gap-3 px-4 pt-3 pb-1 sm:px-6">
-        <div className="order-last ml-auto flex min-w-0 items-center gap-2 text-sm">
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-muted-foreground whitespace-nowrap"
-          >
-            <span aria-hidden>
-              <RollInText text={status} />
-            </span>
-            <span className="sr-only">{status}</span>
-          </span>
-          {failed && !refreshing && (
-            <Button
-              variant="secondary"
-              size="sm"
-              type="button"
-              onClick={() => setAttempt((n) => n + 1)}
-              className="press-text text-primary focus-visible:outline-ring rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2"
-            >
-              Retry
-            </Button>
-          )}
+      <span role="status" aria-live="polite" className="sr-only">{status}</span>
+      <SlotPortal id={INSIGHTS_RANGE_SLOT}>
+        <InsightsRangeChip
+          from={filters.from}
+          to={filters.to}
+          hint="Metrics cover conversations started in this range."
+        />
+      </SlotPortal>
+      {failed && !refreshing && (
+        <div className="flex shrink-0 items-center gap-3 px-4 pt-3 text-sm sm:px-6">
+          <span aria-hidden className="text-muted-foreground">{status}</span>
+          <Button variant="secondary" size="sm" type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Retry
+          </Button>
         </div>
-        <SlotPortal id={INSIGHTS_RANGE_SLOT}>
-          <InsightsRangeChip
-            from={filters.from}
-            to={filters.to}
-            hint="Metrics cover conversations started in this range."
-          />
-        </SlotPortal>
-      </div>
+      )}
 
       {/* Metric cards */}
       {/* After a failed refresh the numbers are the previous filters': dim
           them until a retry or the next change replaces them. */}
       <div
         aria-busy={refreshing}
-        className={`grid grid-cols-12 gap-3 px-4 pt-5 pb-6 transition-opacity sm:gap-4 sm:px-6 ${
+        className={`space-y-4 px-4 pt-5 pb-6 transition-opacity sm:px-6 ${
           failed ? "opacity-60" : ""
         }`}
       >
+        <StatStrip className="grid-cols-12">
         <StatCard
           title="AI resolution rate"
           value={
@@ -435,7 +418,6 @@ export function InsightsClient({
           }
           numericValue={stats.resolutionRate ?? undefined}
           suffix="%"
-          valueClass={stats.resolutionRate === null ? undefined : "text-green-600"}
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
@@ -450,11 +432,9 @@ export function InsightsClient({
             stats.positive + stats.negative > 0 ? stats.answerRating : undefined
           }
           suffix="%"
-          valueClass={stats.positive + stats.negative > 0 ? "text-green-600" : undefined}
           className="col-span-6 @5xl:col-span-3"
         />
         <StatCard
-          icon={Activity}
           title="Number of conversations"
           value={formatStat(stats.total)}
           numericValue={stats.total}
@@ -552,7 +532,6 @@ export function InsightsClient({
         {/* Proactive nudges are counted on their own, never as answers (#546):
             switching proactive flows on must not move the answer KPIs. */}
         <StatCard
-          icon={BellRing}
           title="Notifications sent"
           subtitle="Proactive messages."
           value={formatStat(stats.notifications)}
@@ -560,7 +539,6 @@ export function InsightsClient({
           className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
         <StatCard
-          icon={UserRound}
           title="Unique users"
 
           value={formatStat(stats.uniqueUsers)}
@@ -569,7 +547,6 @@ export function InsightsClient({
         />
 
         <StatCard
-          icon={Activity}
           title="Conversations / user"
 
           value={formatStat(stats.conversationsPerUser)}
@@ -602,8 +579,9 @@ export function InsightsClient({
           )}
           className="col-span-12 @md:col-span-6 @5xl:col-span-4"
         />
+        </StatStrip>
 
-        <div className="col-span-12">
+        <div>
           <ConversationDepthCard
             labels={chart.labels}
             series={chart.series}
@@ -613,7 +591,7 @@ export function InsightsClient({
         </div>
 
         {/* Usage, Metrics / Assistants / Channels breakdown */}
-        <div className="col-span-12">
+        <div>
           <DeferredUsageCard
             labels={chart.labels}
             metrics={chart.series}

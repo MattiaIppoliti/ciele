@@ -25,6 +25,8 @@ import {
   Sparkles,
   Trash2,
   X,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import {
   Badge,
@@ -110,13 +112,13 @@ import { Table as MotionTable } from "@/components/motion/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TextShimmer } from "@/components/motion/text-shimmer";
 import { TiltCard } from "@/components/motion/tilt-card";
-import { ThemeSettingsClient } from "@/components/settings/theme-settings-client";
+import { PreferencesClient } from "@/components/settings/preferences-client";
 import { FieldHeader } from "@/components/settings/field-header";
 import { PendingSubmitButton } from "@/components/settings/pending-submit-button";
 import { StatusBadge } from "@/components/spaceui/status-badge";
 import { SkeletonReveal } from "@/components/spectrumui/skeleton-reveal";
 import { SoundSwitcher } from "@/components/sound-switcher";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { ColorPicker as ThemeColorPicker, ModePicker } from "@/components/appearance/appearance-pickers";
 import { GroupAvatarCluster } from "@/components/teammates/group-avatar-cluster";
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { AnimatedGlyph, AnimatedIcon, StaticIcons } from "@/components/ui/animated-icon";
@@ -142,20 +144,22 @@ import { GeneratedAvatar } from "@/components/ui/generated-avatar";
 import { HoverHighlight } from "@/components/ui/hover-highlight";
 import { BotIcon } from "@/components/ui/icons/bot";
 import { FoldersIcon } from "@/components/ui/icons/folders";
-import { MailboxIcon } from "@/components/ui/icons/mailbox";
 import { Maximize2Icon } from "@/components/ui/icons/maximize-2";
-import { MessageCircleIcon } from "@/components/ui/icons/message-circle";
 import { ScanTextIcon } from "@/components/ui/icons/scan-text";
-import { TelescopeIcon } from "@/components/ui/icons/telescope";
-import { UserRoundCogIcon } from "@/components/ui/icons/user-round-cog";
-import { UsersRoundIcon } from "@/components/ui/icons/users-round";
-import { Volume2Icon } from "@/components/ui/icons/volume-2";
+import { NavIcon } from "@/components/ui/nav-icon";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
+import { IconAgent } from "@pixilui/icons/react/agent";
+import { IconComputerUse } from "@pixilui/icons/react/computer-use";
+import { IconFile } from "@pixilui/icons/react/file";
+import { GLOBAL_NAV } from "@/components/shell/nav";
 import { ListInput } from "@/components/ui/list-input";
 import { Switch as MotionSwitch } from "@/components/ui/motion-switch";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resizable-panel";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchField } from "@/components/ui/search-field";
+import { ViewToggle } from "@/components/ui/view-toggle";
 import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon";
 import { MARKDOWN_TOOLBAR_BASIC, MARKDOWN_TOOLBAR_COMPACT, MARKDOWN_TOOLBAR_FULL, MarkdownEditor } from "@/components/ui/markdown-editor";
@@ -169,8 +173,12 @@ import { useColumnWidths } from "@/components/ui/table-columns";
 import { TableRowMenu } from "@/components/ui/table-menu";
 import { TableOpenCell } from "@/components/ui/table-open-cell";
 import { SelectAllHead, SelectRowCell, TableBulkBar, useRowSelection } from "@/components/ui/table-selection";
+import { OrganizationAvatar } from "@/components/ui/organization-avatar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Textarea } from "@/components/ui/textarea";
+
+const STATE_ICONS = [["Teammate", IconAgent], ["Workspace", IconComputerUse], ["File", IconFile]] as const;
+const ICON_STATES: IconState[] = ["waiting", "working", "done", "failed"];
 
 /** Preview-only fixtures render the same controls the production app imports. */
 function Example({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
@@ -473,7 +481,9 @@ function IconPreview() {
   const [selected, setSelected] = useState("Hover or press an icon.");
   return <Stack>
     <Example title="Animated glyphs"><div className="flex flex-wrap gap-2">{[{ icon: Search, name: "Search" }, { icon: Settings, name: "Settings" }, { icon: Plus, name: "Add" }, { icon: Folder, name: "Folder" }, { icon: Copy, name: "Copy" }].map(({ icon, name }) => <Button key={name} variant="outline" onClick={() => setSelected(`${name} selected.`)}><AnimatedIcon icon={icon} size={16} />{name}</Button>)}</div></Example>
-    <Example title="Local animated glyphs"><div className="flex flex-wrap gap-2">{[{ icon: FoldersIcon, name: "Folders" }, { icon: MailboxIcon, name: "Mailbox" }, { icon: Maximize2Icon, name: "Expand" }, { icon: MessageCircleIcon, name: "Message" }, { icon: TelescopeIcon, name: "Evaluate" }, { icon: UserRoundCogIcon, name: "Account" }, { icon: UsersRoundIcon, name: "Members" }, { icon: Volume2Icon, name: "Sound" }].map(({ icon, name }) => <Button key={name} variant="outline" onClick={() => setSelected(`${name} selected.`)}><AnimatedGlyph icon={icon} size={16} />{name}</Button>)}<Button variant="outline" onClick={() => setSelected("Scan selected.")}><ScanTextIcon className="size-4" />Scan</Button></div></Example>
+    <Example title="Navigation icons"><div className="flex flex-wrap gap-2">{GLOBAL_NAV.map(({ id, icon, label }) => <Button key={id} variant="outline" onClick={() => setSelected(`${label} selected.`)}><NavIcon icon={icon} size={16} />{label}</Button>)}</div></Example>
+    <Example title="State icons"><div className="grid gap-3">{STATE_ICONS.map(([name, icon]) => <div key={name} className="flex flex-wrap items-center gap-4"><span className="w-28 text-sm">{name}</span>{ICON_STATES.map((state) => <span key={state} className="text-muted-foreground flex w-20 items-center gap-2 text-xs"><StateIcon icon={icon} state={state} size={20} />{state}</span>)}</div>)}</div></Example>
+    <Example title="Local animated glyphs"><div className="flex flex-wrap gap-2">{[{ icon: FoldersIcon, name: "Folders" }, { icon: Maximize2Icon, name: "Expand" }].map(({ icon, name }) => <Button key={name} variant="outline" onClick={() => setSelected(`${name} selected.`)}><AnimatedGlyph icon={icon} size={16} />{name}</Button>)}<Button variant="outline" onClick={() => setSelected("Scan selected.")}><ScanTextIcon className="size-4" />Scan</Button></div></Example>
     <Example title="Static scope"><StaticIcons><div className="flex items-center gap-4"><AnimatedIcon icon={Search} size={24} /><AnimatedIcon icon={Settings} size={24} /><AnimatedIcon icon={Folder} size={24} /></div></StaticIcons></Example>
     <p role="status" className="text-xs text-muted-foreground">{selected}</p>
   </Stack>;
@@ -553,7 +563,7 @@ function BlurPreview() {
 }
 
 function ThemePreview() {
-  return <Stack><Example title="Appearance preference"><ThemeSwitcher /></Example></Stack>;
+  return <Stack><Example title="Theme" wide><ModePicker /></Example><Example title="Theme color" wide><ThemeColorPicker /></Example></Stack>;
 }
 
 function PasswordPreview() {
@@ -706,6 +716,10 @@ function AvailabilityPreview() {
 
 const CATALOG_PEOPLE: Assignee[] = [{ id: "alex", name: "Alex", seed: "catalog-alex" }, { id: "sam", name: "Sam", seed: "catalog-sam" }, { id: "nora", name: "Nora", seed: "catalog-nora", animated: true, note: "Research teammate" }, { id: "morgan", name: "Morgan", seed: "catalog-morgan" }];
 
+function OrganizationAvatarPreview() {
+  return <Stack><Example title="Logo, initial, brand color and generated avatar"><div className="flex items-center gap-4"><OrganizationAvatar id="acme" name="Acme" logoUrl="/bloub/happy.svg" size="size-12" /><OrganizationAvatar id="acme" name="Acme" size="size-12" /><OrganizationAvatar id="acme" name="Acme" branding={{ color: "#1D4ED8", fallback: "initial" }} size="size-12" /><OrganizationAvatar id="acme" name="Acme" branding={{ color: null, fallback: "avatar" }} size="size-12" /></div></Example></Stack>;
+}
+
 function UserAvatarPreview() {
   return <Stack><Example title="Known person, email and unknown identity"><div className="flex items-center gap-4"><UserAvatar avatarUrl="/bloub/happy.svg" size="size-12" /><UserAvatar userId="catalog-alex" size="size-12" /><UserAvatar email="sam@example.test" size="size-12" /><UserAvatar size="size-12" /></div></Example></Stack>;
 }
@@ -810,7 +824,18 @@ function SoundPreview() {
 }
 
 function AppearancePreview() {
-  return <Stack><Example title="Theme and palette settings" wide><ThemeSettingsClient /></Example></Stack>;
+  return <Stack><Example title="Theme and palette settings" wide><PreferencesClient today="2026-12-26" /></Example></Stack>;
+}
+
+function SearchFieldPreview() {
+  const [query, setQuery] = useState("");
+  const field = { value: query, onChange: (event: { target: { value: string } }) => setQuery(event.target.value), placeholder: "Search assistants…" };
+  return <Stack><Example title="Toolbar"><SearchField {...field} aria-label="Search, toolbar size" className="w-64 max-w-full" /></Example><Example title="Page"><SearchField {...field} size="md" aria-label="Search, page size" className="w-64 max-w-full" /></Example></Stack>;
+}
+
+function ViewTogglePreview() {
+  const [view, setView] = useState<"grid" | "list">("grid");
+  return <Stack><Example title="Two layouts"><ViewToggle value={view} onChange={setView} options={[{ value: "grid", label: "Grid view", icon: LayoutGrid }, { value: "list", label: "List view", icon: List }]} /></Example></Stack>;
 }
 
 function SlidePreview() {
@@ -914,6 +939,7 @@ export default function PrimitivePreview({ slug }: { slug: string }) {
     case "table-selection": return <TableSelectionPreview />;
     case "motion-table": return <MotionTablePreview />;
     case "availability-scheduler": return <AvailabilityPreview />;
+    case "organization-avatar": return <OrganizationAvatarPreview />;
     case "user-avatar": return <UserAvatarPreview />;
     case "teammate-avatar": return <TeammateAvatarPreview />;
     case "group-avatar-cluster": return <GroupAvatarPreview />;
@@ -930,6 +956,8 @@ export default function PrimitivePreview({ slug }: { slug: string }) {
     case "layout-spring": return <LayoutSpringPreview />;
     case "swipe-actions": return <SwipeActionsPreview />;
     case "appearance-settings": return <AppearancePreview />;
+    case "search-field": return <SearchFieldPreview />;
+    case "view-toggle": return <ViewTogglePreview />;
     case "slide-to-confirm": return <SlidePreview />;
     case "magnetic": return <MagneticPreview />;
     case "markdown-toolbar": return <MarkdownToolbarPreview />;

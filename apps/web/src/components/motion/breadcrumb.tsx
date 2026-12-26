@@ -6,9 +6,9 @@ import {
   LayoutGroup,
   motion,
   useIsPresent,
-  useReducedMotion,
   type HTMLMotionProps,
 } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { IntentLink } from "@/components/ui/intent-link";
 import {
   Children,

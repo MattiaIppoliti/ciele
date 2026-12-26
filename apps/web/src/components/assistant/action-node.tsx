@@ -3,7 +3,8 @@
 // Adapted from Bencho Action node (MIT), copyright (c) 2026 Lorenzo Cabra.
 // https://bencho.dev/licence — see action-node.LICENSE.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import type { LucideIcon } from "lucide-react";
 import { SPRING_SWAP } from "@/lib/ease";
 import { useHoverCapable } from "@/lib/hooks/use-hover-capable";

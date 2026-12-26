@@ -259,3 +259,38 @@ describe("Eval stage model settings", () => {
     ]) expect(assistantPatchSchema.safeParse({ tools: { evaluationModels } }).success).toBe(false);
   });
 });
+
+describe("allowed domains", () => {
+  it("stores the host names the origin check compares, whatever the caller's spelling", () => {
+    const parsed = assistantPatchSchema.parse({
+      allowedDomains: ["https://www.School.edu/portal?x=1", "*.campus.org", "www.school.edu", " "],
+    });
+    expect(parsed.allowedDomains).toEqual(["www.school.edu", "campus.org"]);
+    expect(assistantPatchSchema.parse({ allowedDomains: [] }).allowedDomains).toEqual([]);
+  });
+
+  it("refuses an entry that names no host, and says which", () => {
+    const refused = assistantPatchSchema.safeParse({ allowedDomains: ["school.edu", "my site"] });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.message).toContain('"my site" is not a domain');
+    expect(refused.error?.issues[0]?.path).toEqual(["allowedDomains"]);
+  });
+
+  it("refuses a list too long for the Widget page's frame policy", () => {
+    const long = Array.from({ length: 100 }, (_, i) => `a-rather-long-department-name-${i}.example.edu`);
+    const refused = assistantPatchSchema.safeParse({ allowedDomains: long });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.message).toContain("do not fit");
+  });
+
+  it("writes the normalised list through the update operation", async () => {
+    const created = await createAssistantOp.run(ctx(), { title: "Domains" });
+    const input = updateAssistantOp.input.parse({
+      id: created.id,
+      patch: { allowedDomains: ["HTTPS://Example.com/pricing"] },
+    });
+    const updated = await updateAssistantOp.run(ctx(), input);
+    expect(updated.allowedDomains).toEqual(["example.com"]);
+    await deleteAssistantOp.run(ctx(), { id: created.id });
+  });
+});

@@ -1,10 +1,12 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ChevronLeft } from "lucide-react";
-import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon";
+import { IconSidebarClose } from "@pixilui/icons/react/sidebar-close";
+import { StateIcon } from "@/components/ui/state-icon";
 import { Button as CieleButton, Hint } from "@agent-hub/ui";
 import { cn } from "@/lib/utils";
 import { SPRING_UNFOLD } from "@/lib/ease";
@@ -409,14 +411,6 @@ export function RailCollapsed({
  * with a hover wash, drawn only on an open rail.
  */
 export function RailToggleButton({ label, onClick }: { label: string; onClick: () => void }) {
-  // Mount from the collapsed panel shape, then morph into the open shape
-  // as the rail enters. The collapsed strip and open header mount separately.
-  const [shown, setShown] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShown(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   return (
     <Hint label={label} side="left">
       <CieleButton variant="ghost" size="icon-sm"
@@ -424,15 +418,11 @@ export function RailToggleButton({ label, onClick }: { label: string; onClick: (
         aria-label={label}
         aria-expanded
         onClick={onClick}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") setHovered(true);
-        }}
-        onPointerLeave={() => setHovered(false)}
         // The left sidebar's own toggle, mirrored: the icon alone, with the
         // shared hover wash, not a disc of its own.
         className="press-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2"
       >
-        <SidebarToggleIcon isOpen={shown && !hovered} side="right" className="size-4" />
+        <StateIcon icon={IconSidebarClose} className="-scale-x-100" />
       </CieleButton>
     </Hint>
   );
@@ -453,8 +443,11 @@ export function ChatSurface({
   spacerRef,
   surfaceRef,
   framed = true,
+  widgetLook = false,
   children,
 }: {
+  /** Draw it as a Visitor sees it, whatever the Member's own appearance is. */
+  widgetLook?: boolean;
   fullscreen: boolean;
   animating: boolean;
   spacerRef: RefObject<HTMLDivElement | null>;
@@ -468,7 +461,9 @@ export function ChatSurface({
       <div
         ref={surfaceRef}
         data-chat-fullscreen={fullscreen ? "true" : undefined}
+        data-widget-look={widgetLook ? "" : undefined}
         className={cn(
+          widgetLook && "font-sans",
           "flex min-h-0 flex-col overflow-hidden",
           fullscreen ? "bg-card fixed inset-0 z-50" : "flex-1",
           !fullscreen && framed && "bg-card rounded-xl border"

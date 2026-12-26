@@ -42,7 +42,7 @@ function ProjectHeader() {
         <Skeleton className="h-6 w-20 rounded-full" />
         <Skeleton className="ml-auto h-7 w-24" />
       </div>
-      <div className="border-alpha-medium flex h-9 shrink-0 items-center gap-5 overflow-hidden border-b px-6">
+      <div className="border-alpha-medium flex h-(--row-cell) shrink-0 items-center gap-5 overflow-hidden border-b px-6">
         {[64, 36, 46, 44, 64, 64, 40, 56].map((width, i) => (
           <Skeleton key={i} className="h-3.5 shrink-0" style={{ width }} />
         ))}
@@ -67,12 +67,12 @@ function RowsBody() {
     <div className="min-h-0 flex-1 overflow-hidden">
       {[4, 3].map((count, group) => (
         <div key={group}>
-          <div className="border-alpha-medium flex h-9 items-center gap-2 border-b px-6">
+          <div className="border-alpha-medium flex h-(--row-cell) items-center gap-2 border-b px-6">
             <Skeleton className="size-3.5 rounded-full" />
             <Skeleton className="h-3.5 w-24" />
           </div>
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="border-alpha-medium flex h-9 items-center gap-3 border-b px-6">
+            <div key={i} className="border-alpha-medium flex h-(--row-cell) items-center gap-3 border-b px-6">
               <Skeleton className="size-3.5 rounded-full" />
               <Skeleton className="h-3 w-12" />
               <Skeleton className="h-3.5 flex-1" />
@@ -290,12 +290,7 @@ export function NotificationsSkeleton() {
   return (
     <div className="@container grid h-full grid-cols-1 @3xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" role="status" aria-busy="true">
       <span className="sr-only">Loading notifications…</span>
-      <div className="border-alpha-medium flex flex-col gap-3 pt-5 @3xl:border-r">
-        <div className="flex items-center gap-2 px-6">
-          <Skeleton className="size-5 rounded-sm" />
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="ml-auto h-6 w-28" />
-        </div>
+      <div className="border-alpha-medium flex flex-col gap-3 pt-3 @3xl:border-r">
         <div className="flex gap-4 px-6">
           {[40, 64, 60, 72, 58].map((width) => (
             <Skeleton key={width} className="h-5" style={{ width }} />

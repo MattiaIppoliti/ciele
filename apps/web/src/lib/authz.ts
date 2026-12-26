@@ -13,6 +13,7 @@ import {
   createAdminPageReads,
   type AdminPageReads,
 } from "@/lib/admin-page-reads";
+import { carryActionMessage } from "@/lib/action-error";
 import { getSession, type Session } from "@/lib/auth";
 import { getDb } from "@/lib/data";
 
@@ -44,6 +45,8 @@ export class CapabilityRefusedError extends Error {
     const label = capabilityDefinition(capability)?.label;
     super(label ? `Your role does not allow this (${label})` : "Not allowed");
     this.name = "CapabilityRefusedError";
+    // Written for the Member, so it has to survive a production build.
+    carryActionMessage(this);
   }
 }
 

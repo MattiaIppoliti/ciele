@@ -1,6 +1,6 @@
 ---
 title: Konfiguration
-description: Konfigurieren Sie Origins, Secrets, Accounts, Models, E-Mail und optionale Dienste.
+description: Konfigurieren Sie Origins, Secrets, Accounts, Models, E-Mail und optionale Services.
 ---
 
 Das Bootstrap-Skript schreibt `deploy/.env`. Verwenden Sie `deploy/.env.example`
@@ -8,9 +8,13 @@ als aktuelle Variablenreferenz.
 
 ## Öffentliche Origins
 
-Setzen Sie `PUBLIC_URL` auf den öffentlichen Anwendungs-Origin. Setzen Sie
+Setzen Sie `PUBLIC_URL` auf den öffentlichen Anwendungsursprung. Setzen Sie
 `SUPABASE_PUBLIC_URL` auf den für den Browser zugänglichen
 Database-Gateway-Ursprung.
+
+Verwenden Sie eine `https`-Adresse für `SUPABASE_PUBLIC_URL`, wenn Sie
+[Branding](/organization/branding) verwenden. Ciele lässt ein Logo in einer
+E-Mail weg, wenn deren Adresse nicht `https` lautet.
 
 Erstellen Sie die Anwendung neu, nachdem Sie `SUPABASE_PUBLIC_URL` geändert
 haben. Das Browser-Bundle enthält diesen Wert zur Build-Zeit.
@@ -19,9 +23,9 @@ haben. Das Browser-Bundle enthält diesen Wert zur Build-Zeit.
 docker compose -f deploy/docker-compose.yml up -d --build app
 ```
 
-## Generierte Secrets
+## Generierte Geheimnisse
 
-Der Stack erfordert Postgres, JSON Web Token, eine Service Role,
+Der Stack erfordert Postgres, JSON Web Token, eine Service-Rolle,
 Anwendungsverencryption und Cron-Secrets. Lassen Sie das Bootstrap-Skript sie
 generieren.
 
@@ -30,18 +34,69 @@ voneinander. Sie bilden eine einzige Signaturkonfiguration.
 
 ## Konten und E-Mail
 
-Das erste Konto wird zum Organization Owner. Legen Sie `DISABLE_SIGNUP=true`
-fest, nachdem die erforderlichen Accounts vorhanden sind.
+Eine selbst gehostete Installation ermöglicht es einer Person, unter `/signup`
+ein Konto zu erstellen. Die Anmeldeseite zeigt **Create account** an. Das erste
+Konto erstellt die Organisation und wird deren Owner.
 
-Ohne SMTP-Konfiguration bestätigt `MAILER_AUTOCONFIRM=true` neue Accounts
-automatisch.
+Der Stack setzt `CIELE_SELF_HOSTED=1` auf der Anwendung. Dieser Wert aktiviert
+die Kontoerstellung. Setzen Sie diesen Wert nicht bei einer Installation, die
+geschlossen bleiben muss. Ohne diesen Wert zeigt `/signup` kein Formular an.
+
+Setzen Sie `DISABLE_SIGNUP=true`, nachdem die erforderlichen Accounts vorhanden
+sind. Der Link **Create account** und das Formular werden ausgeblendet. Eine
+Person, die eine Einladung an ihre Adresse erhalten hat, kann weiterhin über die
+Einladungsseite ein Konto erstellen.
+
+Ohne SMTP-Konfiguration bestätigt `MAILER_AUTOCONFIRM=true` neue Konten
+automatisch. Die Anwendung und der Authentifizierungsdienst lesen denselben Wert
+aus.
+
+<Callout type="warn">
+With `MAILER_AUTOCONFIRM=true`, Ciele does not check who owns an address. A person who has an invitation link can create the account for the invited address and choose its password. Send each link only to its person.
+</Callout>
+
+Nachdem Sie die `SMTP_*`-Werte festgelegt haben und eine Testnachricht
+eingegangen ist, legen Sie `MAILER_AUTOCONFIRM=false` fest. Ciele sendet dann
+eine Nachricht an die eingeladene Adresse, und die Person wählt das Passwort
+aus, nachdem sie die Nachricht geöffnet hat.
+
+### E-Mails von Flows und Helpdesks
 
 E-Mail-Aktionen zur Laufzeit verwenden `RESEND_API_KEY` und `EMAIL_FROM`. Sie
 melden ein unkonfiguriertes Ergebnis, wenn einer der beiden Werte fehlt.
 
+### Passwortwiederherstellung
+
+Die Passwortwiederherstellung sendet eine E-Mail. Es funktioniert erst, nachdem
+Sie die `SMTP_*`-Werte festgelegt haben. Ohne sie akzeptiert die Seite **Forgot
+password?** eine Anfrage, und es geht keine Nachricht ein.
+
+Der Link in der Nachricht öffnet `/auth/confirm` unter der Adresse in
+`PUBLIC_URL`. Stellen Sie sicher, dass `PUBLIC_URL` die Adresse ist, die
+Benutzer im Browser verwenden.
+
+### Persönliche E-Mail-Adressen
+
+Die Datenbank lehnt ein neues Konto ab, dessen Adresse bei einem Anbieter für
+private E-Mail-Dienste liegt, zum Beispiel `gmail.com` oder `outlook.com`. Eine
+solche Adresse wird in zwei Fällen akzeptiert:
+
+- Die Adresse verfügt über eine noch nicht abgelaufene Einladung von einer
+  beliebigen Organisation auf der Installation.
+- Die Adresse befindet sich in der Ausnahmeliste.
+
+Um eine Adresse zur Exception-Liste hinzuzufügen, führen Sie diese Anweisung in
+der Datenbank aus. Schreiben Sie die Adresse in Kleinbuchstaben.
+
+```sql
+insert into private.signup_email_exceptions (email) values ('person@gmail.com');
+```
+
+Um alle Adressen zu akzeptieren, fügen Sie `*` anstelle einer Adresse ein.
+
 ## Modell-Endpoints
 
-Konfigurieren Sie die Provider-Schlüssel für Anthropic, OpenAI oder Google. Sie
+Konfigurieren Sie die Schlüssel der Anbieter Anthropic, OpenAI oder Google. Sie
 können auch einen mit OpenAI kompatiblen Chat- und Embedding-Endpoint
 konfigurieren. Setzen Sie `OPENAI_COMPATIBLE_CONTEXT_WINDOW` auf die
 konfigurierte Kontextgröße des Chat-Servers, mindestens 8192 Token. Ciele
@@ -54,8 +109,8 @@ verfügbar ist.
 
 ## Chat-Kapazität
 
-Jeder Chat-Turn, der ein Modell aufruft, belegt einen Slot, bevor der erste
-Modellaufruf erfolgt. Die Slots befinden sich in der Datenbank, sodass alle
+Jeder Chat-Turnus, der ein Modell aufruft, belegt vor dem ersten Modellaufruf
+einen Slot. Die Slots befinden sich in der Datenbank, sodass alle
 Anwendungsinstanzen einen gemeinsamen Zähler verwenden.
 
 | Variable | Default | Effect |
@@ -79,19 +134,47 @@ Netzwerkadresse kann 300 Nachrichten pro Minute an einen Assistant senden. Viele
 Besucher können eine Adresse gemeinsam nutzen, beispielsweise in einem
 Büronetzwerk.
 
+Eine Nachricht darf maximal 20.000 Zeichen umfassen. Jeder Visitor kann
+innerhalb von 10 Minuten 10 Supportanfragen senden, und von einer
+Netzwerkadresse aus können 100 Anfragen an einen Assistant gesendet werden.
+Jeder Visitor kann innerhalb von 10 Minuten 15 Dateien anhängen, und von einer
+Netzwerkadresse aus können 200 Dateien an einen Assistant angehängt werden.
+
+Die Widget-Endpoints begrenzen ebenfalls die Größe jeder Anfrage. Diese Limits
+sind fest vorgegeben. Bei normaler Nutzung erreicht das Widget diese Grenzwerte
+nicht. Eine Anforderung, die größer ist, erhält den HTTP-Status `413`, und die
+Anwendung verarbeitet sie nicht.
+
+| Request | Maximale Größe |
+|---|---|
+| Chat message | 512 KB |
+| Proactive trigger | 16 KB |
+| Support request | 256 KB |
+| Feedback | 32 KB |
+| Attached file | 8 MB |
+| Voice recording | 4 MB |
+
+Ein Supportanfrageformular darf maximal 50 Felder enthalten. Ein Feld darf
+maximal 20.000 Zeichen enthalten, und alle Felder zusammen dürfen maximal 50.000
+Zeichen umfassen.
+
+Wenn Sie einen Reverse Proxy verwenden, können Sie dessen Limit für die
+Anforderungsgröße für `/api/widget/` auf 9 MB festlegen. Anschließend weist der
+Proxy eine größere Anfrage ab, bevor sie die Anwendung erreicht.
+
 Die Anwendung liest die Netzwerkadresse aus dem `X-Forwarded-For`-Header aus.
-Standardmäßig wird die erste Adresse im Header verwendet. Dies ist korrekt, wenn
+Standardmäßig verwendet es die erste Adresse im Header. Dies ist korrekt, wenn
 kein Proxy verwendet wird und das mitgelieferte TLS-Overlay aktiv ist, da Caddy
 den vom Client gesendeten Wert entfernt.
 
-Einige Proxys fügen ihren Caller am Ende des Headers hinzu und behalten den Wert
-vom Client bei. Beispiele hierfür sind nginx mit `$proxy_add_x_forwarded_for`
-und die meisten Cloud-Load-Balancer. Hinter solchen Proxies setzen Sie
-`CIELE_TRUSTED_PROXY_HOPS` auf die Anzahl dieser Proxies. Anschließend verwendet
-die Anwendung die Adresse, die der äußerste Proxy hinzugefügt hat, und ein
-Client kann sie nicht ändern.
+Einige Proxys fügen ihren Aufrufer am Ende des Headers hinzu und behalten den
+Wert vom Client bei. Beispiele hierfür sind nginx mit
+`$proxy_add_x_forwarded_for` und die meisten Cloud-Load-Balancer. Wenn solche
+Proxys verwendet werden, setzen Sie `CIELE_TRUSTED_PROXY_HOPS` auf die Anzahl
+dieser Proxys. Anschließend verwendet die Anwendung die Adresse, die der
+äußerste Proxy hinzugefügt hat, und ein Client kann sie nicht ändern.
 
-Wenn ein persönliches Abonnement aktiviert wird, wird kein Slot belegt.
+Bei Aktivierung eines persönlichen Abonnements wird kein Slot belegt.
 
 ## Gehosteter MCP-Endpoint
 
@@ -102,8 +185,8 @@ wenn der Rust-Service ihn beantwortet.
 
 ## Rust-API-Dienst
 
-Der optionale Rust-Dienst führt bestimmte Operationen anstelle der Anwendung
-aus. Es beantwortet auch einige `/api/v1`-Endpoints direkt. Es ist standardmäßig
+Der optionale Rust-Dienst führt einige Operationen anstelle der Anwendung aus.
+Es beantwortet auch einige `/api/v1`-Endpoints direkt. Es ist standardmäßig
 deaktiviert. Der Stack liest seine Compose-Datei,
 `deploy/docker-compose.rust.yml`, nur dann, wenn `COMPOSE_FILE` sie auflistet.
 
@@ -139,7 +222,7 @@ den Antworten der Anwendung. Alle anderen Endpunkte werden an die Anwendung
 weitergeleitet.
 
 Der Service antwortet auch auf den gehosteten MCP-Endpoint, `/api/mcp`, mit
-denselben Tools. Im Service wird ein Tool für einen der oben genannten Endpunkte
+denselben Tools. Ein Tool für einen der oben genannten Endpunkte wird im Service
 ausgeführt. Andere Tools rufen die Anwendung mit dem API-Schlüssel des Aufrufers
 auf.
 
@@ -148,15 +231,15 @@ Konsole. Die Seiten Alerts, Projects und Tasks können bis zum erneuten Laden
 veraltete Daten anzeigen. Die Suchpalette kann den alten Namen eines Labels bis
 zu 30 Sekunden lang anzeigen.
 
-Wenn der Service stoppt, beantwortet die Anwendung diese Endpunkte nicht für
-ihn. Die Anfragen schlagen fehl, bis der Service erneut gestartet wird. Um
-sofort wiederherzustellen, entfernen Sie `docker-compose.rust.yml` aus
+Wenn der Service angehalten wird, antwortet die Anwendung nicht mehr für ihn auf
+diese Endpunkte. Die Anfragen schlagen fehl, bis der Service erneut gestartet
+wird. Um sofort wiederherzustellen, entfernen Sie `docker-compose.rust.yml` aus
 `COMPOSE_FILE` und starten Sie den Stack neu.
 
 ### Widget-Endpunkte
 
-Der Service kann auch auf einige öffentliche Widget-Endpoints antworten. Diese
-Option ist standardmäßig deaktiviert. Um es zu aktivieren, setzen Sie
+Der Service kann auch auf einige öffentliche Widget-Endpoints reagieren. Dies
+ist standardmäßig deaktiviert. Um es zu aktivieren, setzen Sie
 `CIELE_RUST_WIDGET_ROUTES` in `deploy/.env` und starten Sie anschließend den
 Stack neu. Zum Beispiel:
 
@@ -170,15 +253,14 @@ und `sources`. Der `sources`-Endpoint dient dem Herunterladen einer
 Source-Datei. Alle anderen Widget-Endpoints werden an die Anwendung
 weitergeleitet.
 
-Der Stack stellt dem Service den Verschlüsselungsschlüssel, die Modells
-Schlüssel sowie den Dateispeicher der Anwendung bereit. Aus diesem Grund bleibt
-ein Visitor, der sich anmeldet, angemeldet, und die Modellliste im Widget bleibt
-unverändert.
+Der Stack stellt dem Service den Verschlüsselungsschlüssel, die Modellschlüssel
+und den Dateispeicher der Anwendung bereit. Aus diesem Grund bleibt ein Visitor,
+der sich anmeldet, angemeldet, und die Modellliste im Widget ist identisch.
 
-Wenn der Service angehalten wird, schlägt ein aufgeführter Widget-Endpoint fehl.
-Das Widget zeigt einen Fehler an, bis der Service erneut gestartet wird. Um
-sofort wiederherzustellen, setzen Sie `CIELE_RUST_WIDGET_ROUTES` auf einen
-leeren Wert und starten Sie den Stack neu.
+Wenn der Service stoppt, schlägt ein aufgeführter Widget-Endpoint fehl. Das
+Widget zeigt einen Fehler an, bis der Service erneut gestartet wird. Um sofort
+wiederherzustellen, setzen Sie `CIELE_RUST_WIDGET_ROUTES` auf einen leeren Wert
+und starten Sie den Stack neu.
 
 Um den Service zu stoppen, entfernen Sie `docker-compose.rust.yml` aus
 `COMPOSE_FILE`. Starten Sie anschließend den Stack neu. Anschließend werden alle

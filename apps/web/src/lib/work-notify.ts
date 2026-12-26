@@ -1,4 +1,4 @@
-import type { EmailMessage } from "@agent-hub/agent";
+import { brandMemberEmail, type EmailMessage } from "@agent-hub/agent";
 import { memberDisplayName, taskKey } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import type { WorkActivityEntry, WorkNotificationRow } from "@ciele/ops";
@@ -79,6 +79,8 @@ export async function raiseWorkNotifications(
     const organizationId = emailed[0]!.organizationId;
     const members = await system.listMembers(organizationId);
     const prefs = await system.table("notificationPreferences").list({ organizationId });
+    // The look is optional: a brand that cannot be read never holds the mail.
+    const brand = await system.getOrganizationBrand(organizationId).catch(() => null);
     const origin = appOrigin("https://ciele.app");
     for (const row of emailed) {
       const member = members.find((m) => m.userId === row.recipientId);
@@ -99,7 +101,9 @@ export async function raiseWorkNotifications(
         actor,
         url: `${origin}/tasks/${task.id}`,
       };
-      await send(row.kind === "assigned" ? taskAssignedEmail(input) : taskMentionedEmail(input));
+      const message = row.kind === "assigned" ? taskAssignedEmail(input) : taskMentionedEmail(input);
+      const text = message.body.split("\n\nOpen it: ")[0]!;
+      await send(brandMemberEmail(message, brand, { text, cta: { label: "Open the task", url: input.url } }));
     }
   } catch (error) {
     console.warn("[work-notify] email skipped", error);

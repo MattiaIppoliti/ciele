@@ -1,4 +1,6 @@
 import { playFeedback, type Interaction } from "@agent-hub/ui/feedback";
+import { actionErrorMessage, isRedactedActionMessage } from "@/lib/action-error";
+import { DEMO_NOTICE, isPublicDemo } from "@/lib/demo/mode";
 import type { NotificationStatus } from "@/lib/notifications";
 import { emitToast, type ToastAction, type ToastInput } from "@/lib/toast-events";
 
@@ -30,10 +32,27 @@ export function feedbackForStatus(status: NotificationStatus): Interaction | nul
   }
 }
 
+/**
+ * What a toast may say. A production build replaces the message of every error
+ * a Server Action throws with one fixed sentence about Server Components. The
+ * console's call sites read a caught error with `actionErrorMessage`
+ * (`lib/action-error.ts`), which keeps the refusal's own words; this door
+ * catches the sentence for any that does not.
+ */
+export function toastMessage(message: string): string {
+  return isRedactedActionMessage(message) ? "Something went wrong" : message;
+}
+
 function raise(status: NotificationStatus, message: string): void {
+  // In the public demo a failed action is a refused save, whatever words its
+  // form has for a failure, so one calm sentence says it everywhere.
+  if (status === "error" && isPublicDemo()) {
+    emitToast({ message: DEMO_NOTICE, state: "info" });
+    return;
+  }
   const interaction = feedbackForStatus(status);
   if (interaction) playFeedback(interaction);
-  emitToast({ message, state: status });
+  emitToast({ message: toastMessage(message), state: status });
 }
 
 /**
@@ -59,7 +78,7 @@ export function undoAction(revert: () => unknown, onError: (message: string) => 
               onError(error ?? "Could not undo");
             }
           },
-          (error: unknown) => onError(error instanceof Error ? error.message : "Could not undo")
+          (error: unknown) => onError(actionErrorMessage(error, "Could not undo"))
         );
     },
   };
@@ -88,6 +107,10 @@ export const toast = {
     const state = typeof input === "string" ? undefined : input.state;
     const interaction = state ? feedbackForStatus(state === "pending" ? "info" : state) : null;
     if (interaction) playFeedback(interaction);
-    return emitToast(input);
+    return emitToast(
+      typeof input === "string"
+        ? toastMessage(input)
+        : { ...input, message: toastMessage(input.message) },
+    );
   },
 };

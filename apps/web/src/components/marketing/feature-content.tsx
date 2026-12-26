@@ -1,9 +1,7 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Magnetic } from "@/components/core/magnetic";
 import { CloudCallout } from "@/components/marketing/cloud-callout";
 import { CtaSection } from "@/components/marketing/cta-section";
-import { FEATURES, type FeatureEntry } from "@/components/marketing/feature-catalog";
+import type { FeatureEntry } from "@/components/marketing/feature-catalog";
+import { FeatureLinks } from "@/components/marketing/feature-links";
 import { FeaturePoints } from "@/components/marketing/feature-points";
 import { FeatureWindow } from "@/components/marketing/feature-window";
 import { KanbanMock } from "@/components/marketing/feature-mocks";
@@ -15,8 +13,6 @@ import { SectionHeading } from "@/components/ui/section-heading";
    three supporting points, in that order, so a visitor can stop reading as
    soon as they have what they came for. */
 export function FeatureContent({ feature }: { feature: FeatureEntry }) {
-  const others = FEATURES.filter((entry) => entry.slug !== feature.slug);
-
   return (
     <main className="relative px-4 pb-8 pt-28 sm:px-8 sm:pt-36 lg:px-12">
       <div className="mx-auto w-full max-w-6xl">
@@ -85,27 +81,7 @@ export function FeatureContent({ feature }: { feature: FeatureEntry }) {
           <h2 className="text-muted-foreground font-mono text-xs font-medium uppercase tracking-wider">
             Keep looking
           </h2>
-          <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-            {others.map((entry) => (
-              <li key={entry.slug}>
-                {/* The same pull the nav's CTA has: the row leans towards the
-                    cursor before you reach it, and the name underlines so the
-                    thing being offered is unmistakably a link. */}
-                <Magnetic range={44} intensity={0.12} maxOffset={6}>
-                  <Link
-                    href={`/features/${entry.slug}`}
-                    className="press-text group text-muted-foreground hover:text-foreground flex items-baseline gap-2 py-1 duration-150"
-                  >
-                    <span className="font-medium underline-offset-4 group-hover:underline">
-                      {entry.label}
-                    </span>
-                    <span className="truncate text-sm">{entry.eyebrow}</span>
-                    <ArrowRight className="ml-auto size-3.5 shrink-0 -translate-x-1 opacity-0 duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
-                  </Link>
-                </Magnetic>
-              </li>
-            ))}
-          </ul>
+          <FeatureLinks except={feature.slug} />
         </nav>
 
         <CtaSection

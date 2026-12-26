@@ -41,6 +41,13 @@ export const BASIC_INTERACTION_FLOW_NAME = "Basic Interaction";
 export const DEFAULT_BASIC_REPLY =
   "Hi! What would you like to know? Ask me a question and I'll look it up for you.";
 
+/**
+ * The most fields a support channel's form may hold. The Widget sends every
+ * field of the form in one anonymous request, and the escalation route refuses
+ * a request with more: a longer form could be saved and never submitted.
+ */
+export const MAX_CHANNEL_FORM_FIELDS = 50;
+
 const SOCRATIC_ANSWERING_STYLE = `Apologise and explain that you cannot produce academic work for the student. Help them understand the course material instead. Ask what they have tried so far. Guide them with questions such as "What is your understanding of this concept?", "What have you learned in the course that relates to this?", and "What is your first step in approaching this assignment?" Help them break the task into manageable steps through questions, without completing it for them.`;
 
 const SOCRATIC_CONTENT_CONDITION: FlowCondition = {

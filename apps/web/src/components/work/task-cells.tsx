@@ -10,6 +10,7 @@ import { PriorityIcon, ProjectGlyph, TaskStatusIcon } from "./work-icons";
 import { AssigneePicker, DatePickerPopover, LabelsPicker, PriorityPicker, StatusPicker } from "./task-pickers";
 import { useWorkDirectory } from "./work-directory";
 import { LabelChip, PillButton, WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * One property of a Task as a row shows it (#1063, #1064): the value in a
@@ -44,6 +45,7 @@ export function TaskCell({
   onPatch: (patch: TaskPatch) => void;
   onLabels: (labelIds: string[]) => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const list = layout === "list";
   const pill = cn("-ml-1.5", list && "text-xs");
@@ -107,8 +109,8 @@ export function TaskCell({
       const label = column === "due" ? "Due date" : "Start date";
       const day = column === "due" ? task.dueDate : task.startDate;
       // A due date reads relative to today and takes the urgency's ink.
-      const due = column === "due" && day ? dueLabel(day, dir.today, task.status) : null;
-      const text = day ? (due?.text ?? formatWorkDay(day, dir.today)) : null;
+      const due = column === "due" && day ? dueLabel(day, dir.today, dates, task.status) : null;
+      const text = day ? (due?.text ?? formatWorkDay(day, dir.today, dates)) : null;
       return (
         <DatePickerPopover
           label={label}

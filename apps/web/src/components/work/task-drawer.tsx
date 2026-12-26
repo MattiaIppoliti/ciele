@@ -6,6 +6,7 @@ import type { Task } from "@agent-hub/core";
 import { Skeleton } from "@agent-hub/ui";
 import { WorkspacePanel } from "@/components/ui/workspace-panel";
 import { getTaskAction } from "@/app/work-actions";
+import { attempt } from "@/lib/work/attempt";
 import { PanelControlButtons, TaskDetailView, type LoadedTask, type PanelControls } from "./task-detail";
 
 /**
@@ -35,7 +36,7 @@ export function TaskDrawer({
   useEffect(() => {
     if (!openTaskId) return;
     let cancelled = false;
-    void getTaskAction(openTaskId).then((result) => {
+    void attempt(() => getTaskAction(openTaskId)).then((result) => {
       if (cancelled) return;
       if (result.ok) {
         setDetail(result.value);

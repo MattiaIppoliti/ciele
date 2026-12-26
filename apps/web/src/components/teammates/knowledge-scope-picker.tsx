@@ -122,7 +122,7 @@ export function KnowledgeScopePicker({
           ))}
         </TabsList>
         {SCOPE_TABS.map((slug) => (
-          <TabsContent key={slug} value={slug} className="mt-2 space-y-2">
+          <TabsContent key={slug} value={slug} className="mt-2 *:space-y-2">
             {/* Only the open tab renders its rows; the others keep an empty
                 panel for their tab to point at. */}
             {slug === tab && (

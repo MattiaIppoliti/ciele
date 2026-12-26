@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { TriangleAlert } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { deleteAssistantAction } from "@/app/actions";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 import { isRedirectError } from "@/components/ui/confirm-delete-modal";
+import { ModalHeader } from "@/components/ui/modal-header";
 import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 import { DialogBody, DialogFooter, Button, Input, Label } from "@agent-hub/ui";
 import { canAutoFocus } from "@/lib/auto-focus";
@@ -63,9 +64,7 @@ export function DeleteAssistantModal({
       setBusy(false);
       // A server action's redirect() arrives as a throw the router must see.
       if (isRedirectError(error)) throw error;
-      toast.error(
-        error instanceof Error ? error.message : "The assistant was not deleted. Try again.",
-      );
+      toast.error(actionErrorMessage(error, "The assistant was not deleted. Try again."));
       throw error;
     }
     toast.success("Assistant deleted");
@@ -84,16 +83,7 @@ export function DeleteAssistantModal({
     >
       {view === "warning" ? (
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-destructive/10 text-destructive rounded-full p-2">
-              <AnimatedIcon icon={TriangleAlert} size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold break-words">
-                Delete &ldquo;{assistantTitle}&rdquo;?
-              </h3>
-            </div>
-          </div>
+          <ModalHeader icon={TriangleAlert}>Delete &ldquo;{assistantTitle}&rdquo;?</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
               This permanently removes the assistant and cannot be undone.
@@ -104,20 +94,13 @@ export function DeleteAssistantModal({
               Cancel
             </Button>
             <Button variant="destructive" onClick={() => setView("name")}>
-              Continue to delete
+              Continue
             </Button>
           </DialogFooter>
         </div>
       ) : view === "name" ? (
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-destructive/10 text-destructive rounded-full p-2">
-              <AnimatedIcon icon={Trash2} size={20} />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base font-semibold">Confirm deletion</h3>
-            </div>
-          </div>
+          <ModalHeader icon={Trash2}>Confirm deletion</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed break-words">
               Type{" "}
@@ -161,14 +144,7 @@ export function DeleteAssistantModal({
         </div>
       ) : (
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-destructive/10 text-destructive rounded-full p-2">
-              <AnimatedIcon icon={Trash2} size={20} />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base font-semibold">Confirm deletion</h3>
-            </div>
-          </div>
+          <ModalHeader icon={Trash2}>Confirm deletion</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed break-words">
               Slide to permanently delete &ldquo;{assistantTitle}&rdquo;.

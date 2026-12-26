@@ -12,22 +12,22 @@ Modell ihn umschreibt.
 | Action | Model use | Current behavior |
 | --- | :---: | --- |
 | Message | No | Gibt den konfigurierten Text wörtlich aus. |
-| Button | No | Fügt eine Schaltfläche mit Link hinzu oder eine Schaltfläche, die Text in den Chat sendet. |
-| Search knowledge | Yes | Führt die Knowledge-Agent-Schleife aus und gibt Quellenangaben zurück. |
+| Button | No | Fügt eine Schaltfläche mit einem Link oder eine Schaltfläche hinzu, die Text in den Chat sendet. |
+| Search knowledge | Ja | Führt die Knowledge-Agent-Schleife aus und gibt Zitate zurück. |
 | Follow-ups | Optional | Verwendet konfigurierte Fragen oder generiert vorgeschlagene Fragen. |
 | Iframe | Nein | Bettet konfigurierten externen Inhalt in den Chat ein. |
 | API request | Nein | Ruft einen HTTP-Endpunkt auf, der als URL eingegeben oder in einer Swagger-/OpenAPI-Definition benannt ist, und ordnet dessen Ergebnis zu. |
 | Send email | Nein | Sendet eine E-Mail über den konfigurierten Resend-Transport. |
 | Improvement | Nein | Erstellt eine Verbesserung für die betreffende Antwort. |
-| Handover | Hängt vom Ziel ab | Wird einmal in einem anderen veröffentlichten Assistant fortgesetzt. |
+| Handover | Hängt vom Ziel ab | Setzt einmalig in einem anderen veröffentlichten Assistant fort. |
 | HTTP webhook | Nein | Aboniert ein System und wartet auf dessen Callback. Siehe [HTTP and webhooks](/flows/http). |
 | Response | Nein | Beantwortet die eingehende HTTP-Anfrage, die den Flow gestartet hat. Siehe [HTTP and webhooks](/flows/http). |
 | Connector | Nein | Führt eine Aktion in ServiceNow, Salesforce, Slack, OneDrive oder Google Drive über eine verbundene Anwendung aus. Siehe [Connector](/flows/connector). |
 | Human review | Nein | Hält den Flow an, bis ein Kollege per E-Mail oder Slack zustimmt. Siehe [Human review](/flows/human-review). |
 
 Der integrierte Basic Interaction Flow verwendet ebenfalls **Basic reply**. Die
-Help-Desk-Empfehlung verwendet eine Runtime-Aktion, die im Direct Action Picker
-nicht angezeigt wird.
+Help-Desk-Empfehlung verwendet eine Runtime-Aktion, die in der direkten
+Aktionauswahl nicht angezeigt wird.
 
 ## Nachricht
 
@@ -35,7 +35,7 @@ Geben Sie den exakten Text ein, den Ciele senden muss. Die Runtime formuliert
 diesen Text nicht um. Template-Variablen wie `{{user.name}}` oder
 `{{review.amount}}` werden durch ihre Werte ersetzt.
 
-## Einfache Antwort
+## Basic reply
 
 Basic reply verarbeitet kurze Begrüßungen, Danksagungen und Verabschiedungen. Es
 verwendet einen einzigen Modellaufruf und keine Knowledge-Tools, keine Zitate
@@ -58,8 +58,8 @@ Help Desk anzubieten oder eine Verbesserung zu erstellen.
 akzeptiert bis zu 10.000 Zeichen.
 
 Standardmäßig ergänzt der Answering-Stil der Aktion den Assistant-Stil. Wählen
-Sie **Override answering style**, um den Assistant-Stil für diese Aktion zu
-ersetzen.
+Sie **Replace the answering style** aus, um den Assistant-Stil für diese Aktion
+zu ersetzen.
 
 ## Schaltfläche
 
@@ -74,12 +74,12 @@ Folgefragen verwenden das konfigurierte Fast-Modell.
 ## Iframe
 
 Konfigurieren Sie den Titel, den HTTPS-Link, die Lightbox-Einstellung und die
-Höhe. Die Host-Website kann das Einbetten nach wie vor über ihre Security
-Headers verhindern.
+Höhe. Die Host-Website kann das Einbetten weiterhin über ihre Security Headers
+verhindern.
 
 ## API-Anfrage
 
-Eine API-Anfrage führt einen HTTP-Aufruf aus. Konfigurieren Sie die
+Eine API-Anfrage führt einen HTTP-Aufruf durch. Konfigurieren Sie die
 Authentifizierung, die Header, die Query-Parameter, den JSON-Body und den
 JSON-Pfad der Antwort, und wählen Sie unter **Endpoint** aus, woher der Endpoint
 stammt.
@@ -89,25 +89,39 @@ eingegebene Endpoint-URL.
 
 **An operation in a Swagger/OpenAPI definition** erwartet ein **Swagger URL**
 und ein **Operation ID**. Ciele liest die Definition, wenn die Aktion ausgeführt
-wird, und entnimmt ihr die Methode und die URL. Der Flow funktioniert auch dann
-weiter, wenn die API umgezogen wird. Die Definition wird bei jedem Ausführen
-gelesen und wird nicht zwischengespeichert. Ein Pfadparameter wie `{refundId}`
-wird zur Vorlagenvariable `{{refundId}}`, sodass eine frühere Aktion ihren Wert
-bereitstellen kann. Die Definition muss die API auf derselben Site platzieren
-wie die Definition selbst. Eine Definition, die von `docs.example.com`
-bereitgestellt wird, darf `api.example.com` heißen. Eine andere Domain wird
-abgelehnt. Dadurch bleiben die Anmeldeinformationen der Aktion auf der von Ihnen
-konfigurierten Site erhalten.
+wird, und entnimmt ihr die Methode sowie die URL. Der Flow funktioniert auch
+dann weiter, wenn die API umgezogen wird. Die Definition wird bei jedem
+Ausführen gelesen und wird nicht zwischengespeichert. Ein Pfadparameter wie
+`{refundId}` wird zur Vorlagenvariable `{{refundId}}`, sodass eine frühere
+Aktion ihren Wert bereitstellen kann. Die Definition muss die API auf derselben
+Website platzieren wie die Definition selbst. Eine Definition, die von
+`docs.example.com` bereitgestellt wird, darf `api.example.com` heißen. Eine
+andere Domain wird abgelehnt. Dadurch bleiben die Anmeldeinformationen der
+Aktion auf der von Ihnen konfigurierten Site erhalten.
 
 Template-Variablen können Werte aus dem aktuellen Kontext bereitstellen.
 Verwenden Sie **Test API**, bevor Sie den Flow speichern.
+
+Der Builder speichert einen Flow nicht, wenn die Endpoint-URL nicht mit
+`https://` oder `http://` beginnt. Die URL darf im Hostnamen keinen
+Benutzernamen, kein Passwort und keine Vorlagenvariable enthalten. Der Builder
+speichert einen Flow ebenfalls nicht, wenn der Body kein gültiges JSON ist. Der
+Grund wird unter dem Feld angezeigt. Template-Variablen sind im URL-Pfad, in der
+Query und im Body zulässig. Setzen Sie in einem JSON-Body eine Variable, die
+Text enthält, in Anführungszeichen, zum Beispiel `"{{workflow.message}}"`.
+
+Um einen Body zu senden, der kein JSON ist, fügen Sie einen
+`Content-Type`-Header für sein Format hinzu, zum Beispiel
+`application/x-www-form-urlencoded`. Der Builder überprüft dann den Body nicht.
+Ein Flow, den Sie vor dieser Prüfung gespeichert haben, wird wie gewohnt
+geöffnet. Korrigieren Sie das Feld und speichern Sie anschließend den Flow.
 
 Die Aktion kann separate Meldungen für Erfolg und Fehler anzeigen.
 Netzwerk-Egress-Regeln gelten für die endgültige URL und für die Swagger-URL.
 
 ## HTTP-Webhook
 
-Der HTTP-Webhook abonniert ein externes System, hält den Flow an und setzt ihn
+Ein HTTP-Webhook abonniert ein externes System, hält den Flow an und setzt ihn
 fort, wenn dieses System einen Rückruf durchführt. Konfigurieren Sie den
 Subscribe-Aufruf, den Unsubscribe-Aufruf, die Wartezeit und den Text, den der
 Visitor in der Zwischenzeit liest.
@@ -118,13 +132,13 @@ Callback-Body erreicht nachfolgende Aktionen als `{{webhook.body}}`. **Response
 mapping** extrahiert daraus benannte Werte.
 
 Das vollständige Verhalten, einschließlich dessen, was die Callback-Adresse
-zulässt, ist unter [HTTP und Webhooks](/flows/http) beschrieben.
+zulässt, ist unter [HTTP and webhooks](/flows/http) beschrieben.
 
 ## Response
 
 Response beantwortet die eingehende HTTP-Anfrage, die den Flow gestartet hat,
 mit einem Statuscode sowie optionalen Headern und einem optionalen Body. Es ist
-nur beim Trigger **On HTTP request** verfügbar und beendet den Flow.
+nur beim **On HTTP request**-Trigger verfügbar und beendet den Flow.
 
 Siehe [HTTP and webhooks](/flows/http).
 
@@ -134,14 +148,14 @@ Konfigurieren Sie Empfänger, Betreff, Textkörper und das Verhalten bei
 Antworten. Die Runtime verwendet Resend, wenn ihr Transport konfiguriert ist.
 
 Wenn der Transport nicht konfiguriert ist, meldet die Aktion, dass sie die
-E-Mail nicht gesendet hat. Es erhebt keinen Anspruch auf Zustellung.
+E-Mail nicht gesendet hat. Sie erhebt keinen Anspruch auf Zustellung.
 
 ## Verbesserung
 
 Die Aktion erstellt eine Aufgabe vom Typ „Improvement“. Sie fügt keinen
 sichtbaren Antworttext von sich aus hinzu.
 
-## Übergabe
+## Handover
 
 Wählen Sie einen anderen Assistant in derselben Organization aus. Das Ziel muss
 über eine aktuelle Publication verfügen.
@@ -163,10 +177,10 @@ das, was der Visitor sieht.
 
 Geben Sie die Prüfer, den Kanal und die von ihnen auszufüllenden Eingabefelder
 an. Der Flow hält bei dieser Aktion an und wird erst nach Genehmigung
-fortgesetzt. Die Eingaben des Reviewers werden zu
-`{{review.*}}`-Template-Variablen. Siehe [Human review](/flows/human-review).
+fortgesetzt. Die Eingaben des Reviewers werden zu `{{review.*}}`
+Template-Variablen. Siehe [Human review](/flows/human-review).
 
 ## Reihenfolge der Aktionen
 
-Platzieren Sie den Rahmenstext vor Search knowledge. Platzieren Sie Buttons und
+Platzieren Sie den Framing-Text vor Search knowledge. Platzieren Sie Buttons und
 Follow-ups nach der Antwort, die sie unterstützen.

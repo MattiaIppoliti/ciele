@@ -1,52 +1,117 @@
 ---
 title: Publier un Assistant
-description: Créez un instantané de widget immuable et contrôlez où il peut s'exécuter.
+description: Créez un instantané immuable du widget et contrôlez où il peut s’exécuter.
 ---
 
-Une publication fige la configuration actuelle de l'assistant. Le widget en
-production lit la publication active au lieu du brouillon.
+Une Publication fige la configuration actuelle de l’Assistant. Le widget en
+production lit la Publication active au lieu du brouillon.
 
-## Préparez la publication
+## Préparer la publication
 
-1. Testez le brouillon en mode Prévisualisation.
-2. Vérifiez que les sources de connaissances requises sont prêtes.
-3. Testez les messages de flux correspondants et non correspondants.
-4. Testez le service d'assistance et les chemins d'authentification lorsqu'ils
-   sont activés.
+1. Testez le brouillon dans Preview.
+2. Vérifiez que les Knowledge Sources requises sont prêtes.
+3. Testez les messages Flow correspondants et non correspondants.
+4. Testez Help Desk et les parcours d’authentification lorsqu’ils sont activés.
 5. Ouvrez **Publish**.
 
-## Configurez les domaines autorisés
+## Configurer les domaines autorisés
 
-Ajoutez chaque origine de site Web pouvant intégrer l'Assistant. Utilisez
-exactement le schéma et l'hôte envoyés par le navigateur.
+Ajoutez le nom d’hôte de chaque site web pouvant intégrer l’Assistant, par
+exemple `www.example.com`. Séparez les noms d'hôte par des virgules. Un nom
+d’hôte autorise également ses sous-domaines. Si vous collez une adresse
+complète, la console ne conserve que le nom d'hôte. L’API, la CLI et le serveur
+MCP appliquent la même règle. Ils refusent une entrée qui n’est pas un nom
+d’hôte.
 
-N'ajoutez pas de domaine générique lorsqu'une seule application a besoin du
+N’ajoutez pas de domaine général lorsque seule une application a besoin du
 widget.
 
-## Créez la publication
+Lorsque la liste est vide, tous les sites web peuvent intégrer l’Assistant.
+
+Lorsque la liste contient des entrées, seuls ces sites web peuvent afficher le
+widget :
+
+- Sur un site web qui ne figure pas dans la liste, le navigateur ne charge pas
+  le widget.
+- Le bouton de lancement se retire de ce site web. Il écrit un message dans la
+  console du navigateur indiquant le nom d’hôte à ajouter.
+- Le serveur refuse un message provenant d’un site web qui ne figure pas dans la
+  liste.
+
+La règle s’applique à HTTP et à HTTPS, ainsi qu’à chaque port d’un nom d’hôte
+figurant dans la liste. Vous pouvez toujours ouvrir le widget directement sur
+votre adresse Ciele. L’aperçu dans la console n’est pas affecté.
+
+Si un site Web figurant dans la liste s’affiche à l’intérieur d’un autre site
+Web, par exemple un portail, ajoutez également le nom d’hôte de ce site Web. Le
+navigateur vérifie chaque site web situé autour du widget.
+
+Toute modification apportée à la liste prend effet lors de la prochaine
+Publication. Enregistrez la liste, puis republiez. Après la publication, le
+navigateur peut appliquer l’ancienne liste pendant une durée pouvant aller
+jusqu’à une minute.
+
+Avant d'enregistrer une liste, la console examine les 100 Conversations les plus
+récentes des 30 derniers jours. Elle affiche un avertissement si l’une d’entre
+elles a débuté sur un site web qui ne figure pas dans la liste. Sélectionnez
+**Save anyway** uniquement si ce site web doit perdre le widget. L’absence
+d’avertissement ne signifie pas qu’aucun site web n’est concerné. Comparez la
+liste avec vos sites web avant de publier.
+
+## Créer la publication
 
 1. Sélectionnez **Publish**.
-2. Confirmez l'action de publication.
-3. Copiez le code d'intégration.
-4. Ajoutez le code à un site Web autorisé.
-5. Ouvrez le site Web dans une session de navigation privée.
-6. Envoyez un message de test.
+2. Confirmez l’action de publication.
+3. Copiez le code d’intégration.
+4. Ajoutez le code à un site web autorisé.
+5. Ouvrez le site web dans une session de navigation privée.
+6. Envoyez un message test.
 
-Les modifications ultérieures apportées au brouillon ne modifient pas cette
+Les modifications ultérieures apportées aux brouillons ne modifient pas cette
 Publication. Publiez à nouveau pour créer et activer un nouvel instantané
 immuable.
 
+## Conversations sur plusieurs pages
+
+Le widget se recharge sur chaque page de votre site web. Il ouvre la
+Conversation dans laquelle le Visiteur se trouvait sur la page précédente. Le
+dernier message de cette Conversation doit dater de 30 minutes ou moins. Après
+30 minutes, le widget s’ouvre sans Conversation. Le Visiteur peut sélectionner
+**View history** pour ouvrir une Conversation antérieure.
+
+Ces conditions modifient le comportement :
+
+- Un Member répond à la Conversation, ou le Visitor attend une personne. Le
+  widget ouvre alors cette Conversation en permanence.
+- Le Visiteur sélectionne **New chat**. La page suivante s’ouvre alors également
+  sans Conversation.
+- La Conversation ne contient qu’une Notification, et le Visiteur n’a pas
+  répondu. Le widget ne l’ouvre plus.
+- L’Assistant nécessite une connexion. La Conversation s’ouvre une fois que le
+  Visiteur s’est connecté.
+
+Si le Visiteur change de page avant qu’une réponse ne soit terminée, le widget
+ouvre la Conversation et indique que la réponse n’est pas terminée. Le Visiteur
+peut sélectionner **Try again** pour obtenir la réponse. La Conversation
+n’affiche pas la question deux fois.
+
+Le navigateur conserve l’identifiant de la Conversation. Un autre navigateur ou
+appareil s’ouvre sans Conversation.
+
+Une Notification avec la règle de remise **Once per conversation** ne se répète
+pas sur la page suivante tant que la même Conversation est ouverte.
+Reportez-vous à [Notifications](/flows/notifications).
+
 ## Restaurer une publication
 
-Sélectionnez une publication antérieure lorsque vous devez restaurer sa
-configuration. L'action de restauration rend cette version immuable à nouveau
-active.
+Sélectionnez une Publication antérieure lorsque vous devez restaurer sa
+configuration. L’action de restauration réactive cette version immuable.
 
 ## Annuler la publication
 
 Utilisez **Unpublish** pour mettre la configuration du widget hors ligne. Le
-code d'intégration existant ne peut pas charger un Assistant actif après
-l'opération.
+code d’intégration existant ne peut pas charger un Assistant actif après cette
+opération.
 
 <Callout type="warn" title="Test before publication">
 A Publication can change Visitor routing, external API calls, email actions, and Help Desk paths. Test these actions in Preview first.

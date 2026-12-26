@@ -63,6 +63,8 @@ describe("runtime public interface", () => {
       // The models a chat window may offer: the admin's allow-list intersected
       // with what the Organization's Provider Connections can actually run.
       // Server-side because capability is read from the environment.
+      // The email shell: a Member's mail in their Organization's look.
+      "brandMemberEmail",
       "chatModelCandidates",
       "chatModelOptions",
       // The save-time egress check for a tenant-typed OpenAI-compatible base URL.
@@ -115,6 +117,7 @@ describe("runtime public interface", () => {
       // facts only its host knows (see host.ts).
       "registerRuntimeHost",
       "remoteMcpActions",
+      "renderBrandedEmail",
       // Quick Texts (#1085): a saved reply filled from the Conversation answered.
       "resolveQuickText",
       "restartWebsiteCrawl",

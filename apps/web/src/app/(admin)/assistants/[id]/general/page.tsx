@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { GeneralForm } from "@/components/assistant/general-form";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { requirePageMember } from "@/lib/authz";
+import { requireAssistantPageAccess } from "@/lib/authz";
+import { can } from "@/lib/rbac";
 import { modelSourcesByModel, providersWithoutCredential } from "@/lib/model-credentials";
 import { modelCatalogWith } from "@/lib/platform-model-catalog";
 import { getAssistantCached } from "../get-assistant";
@@ -13,7 +14,7 @@ export default async function GeneralPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { db, organizationId } = await requirePageMember();
+  const { db, organizationId, access } = await requireAssistantPageAccess(id);
   const [assistant, connections, platformModels] = await Promise.all([
     getAssistantCached(id),
     db.listProviderConnections(organizationId),
@@ -29,6 +30,7 @@ export default async function GeneralPage({
       />
       <GeneralForm
         assistant={assistant}
+        canEdit={can(access, "assistants:edit")}
         unavailableProviders={providersWithoutCredential(connections)}
         platformModels={platformModels}
         modelSources={modelSourcesByModel(connections, modelCatalogWith(platformModels))}

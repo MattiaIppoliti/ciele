@@ -388,6 +388,48 @@ check("a worker cannot start without its credential", () => {
   }
 });
 
+check("only the self-host stack opens account creation, and one switch closes it", () => {
+  // `registrationOpen` (apps/web/src/lib/auth/registration.ts) opens /signup
+  // for CIELE_SELF_HOSTED=1 and nothing else. The marker is a literal here,
+  // never an interpolation: an .env cannot unset it by accident, and no other
+  // deployment gets it by copying one.
+  assert.match(
+    compose,
+    /^ {6}CIELE_SELF_HOSTED: "1"$/m,
+    "the app service must mark itself self-hosted, or nobody can create the first account"
+  );
+  assert.equal(
+    [...compose.matchAll(/CIELE_SELF_HOSTED:/g)].length,
+    1,
+    "only the app service carries the marker"
+  );
+  // The auth service and the app read the same variable with the same default.
+  assert.match(compose, /^ {6}GOTRUE_DISABLE_SIGNUP: \$\{DISABLE_SIGNUP:-false\}$/m);
+  assert.match(compose, /^ {6}DISABLE_SIGNUP: \$\{DISABLE_SIGNUP:-false\}$/m);
+  assert.match(envExample, /^DISABLE_SIGNUP=false$/m);
+});
+
+check("the app and the auth service agree on whether an address must be proven", () => {
+  // `accountsConfirmWithoutMail` (apps/web/src/lib/auth/registration.ts): an
+  // operator who asks for confirmation must not get invited accounts that the
+  // app confirms through the service role.
+  assert.match(compose, /^ {6}GOTRUE_MAILER_AUTOCONFIRM: \$\{MAILER_AUTOCONFIRM:-true\}$/m);
+  assert.match(compose, /^ {6}MAILER_AUTOCONFIRM: \$\{MAILER_AUTOCONFIRM:-true\}$/m);
+  assert.match(envExample, /^MAILER_AUTOCONFIRM=true$/m);
+});
+
+check("account emails link to the app's own confirm route", () => {
+  // API_EXTERNAL_URL is the app origin, so every mailed link has to name a
+  // path the app serves (apps/web/src/app/auth/confirm/route.ts).
+  for (const kind of ["CONFIRMATION", "RECOVERY", "INVITE", "EMAIL_CHANGE"]) {
+    assert.match(
+      compose,
+      new RegExp(`^ {6}GOTRUE_MAILER_URLPATHS_${kind}: /auth/confirm$`, "m"),
+      `GOTRUE_MAILER_URLPATHS_${kind} must point at /auth/confirm`
+    );
+  }
+});
+
 check("PUBLIC_URL has one default, and the app service receives it (#801, CYB-16)", () => {
   // GoTrue's site URL and the app's origin check read the same variable. When
   // the auth service interpolated `${PUBLIC_URL}` with no default while the

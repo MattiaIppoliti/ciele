@@ -73,12 +73,12 @@ Per-page CLI/cURL/MCP snippets (#754/#755). Three conventions decide whether it 
 - **One list.** `EndpointSpec` in `src/lib/api-v1/openapi.ts` carries `domain`, `capability`, `cli`
   and `mcp` beside the fields the OpenAPI document already read (the document builder ignores the new
   four). The MCP *tool name* lives on the domain in `src/lib/developer-panel/domains.ts`, because the
-  17 coarse tools map onto the 24 domains (`API_V1_DOMAINS` in `src/lib/api-v1/meta.ts`)
+  17 coarse tools map onto the domains (`API_V1_DOMAINS` in `src/lib/api-v1/meta.ts`)
   many-to-one; only the `action` is per-endpoint. Per-domain
   copy (titles, agent prompts, docs links) lives there too, so `buildOpenApiDocument` never carries
   UI strings.
 - **Pages declare, they never derive.** `apiDomains` on the `shell/nav.ts` entries, and
-  `SETTINGS_API_DOMAINS` in `settings/settings-nav.ts` for the Settings dialog's tab routes. No claim
+  `SETTINGS_API_DOMAINS` in `settings/settings-nav.ts` for Settings' tab routes. No claim
   → no button, which is why `/insights` and SETUP Style show none. Ask
   `panelDomainsForPath(pathname)`, never `apiDomains` directly: claiming a domain and being able to
   present it are two facts, and asking them separately let them disagree.
@@ -159,16 +159,38 @@ Reduced motion substitutes, it does not delete: the sheet cross-fades instead of
 swaps its scale for an opacity change. The **animated icon set** (`ciele-animated-icons`, via
 `components/ui/animated-icon`) is deliberately left running under `prefers-reduced-motion`: those
 are small pointer-triggered glyph state changes, not vestibular motion, and several controls use
-them to signal what they do. Do not add a blanket `* { animation: none }`.
+them to signal what they do. Do not add a blanket `* { animation: none }`. The navigation is the
+exception: the sidebar, top bar, Settings rail and marketing header draw their icons with
+`components/ui/nav-icon` (PixilUI, CSS only), which stops under reduced motion by itself. A new nav
+entry needs a line in `components/ui/icons/nav-icons.ts`, which `nav-icons.test.ts` checks.
+`components/ui/state-icon` draws PixilUI's waiting, working, done and failed states. PixilUI reads
+`data-state` from **any ancestor**, so never put one of those values on a wrapper around other icons.
+
+**Motion that starts by itself on a public page answers the pause control** (WCAG 2.2.2).
+`components/home/motion-toggle.tsx` sits in the marketing shell, so every page in the
+`(marketing)` group has it (the 404 page does not), and
+`components/home/motion-pause.ts` holds its state for the visit (session storage, declared in the
+cookie notice). A JavaScript loop reads it through `useShouldAnimate` or `useAmbientActive` in
+`components/home/use-in-viewport.ts`; a CSS loop is listed in the `[data-motion-paused]` rule in
+`(marketing)/home.css`, which holds it with `animation-play-state` and does not remove it. A scripted
+demo settles on its finished frame when paused, because a turn frozen mid-thought keeps pulsing.
+Pointer-driven motion (the gaze, the parallax) and entrances under five seconds are not on the list.
 
 ## The bottom-right corner has one owner
 
 `components/notifications/notification-dock.tsx` is the only thing that positions anything in that
 corner: it holds the fixed inset, the right-rail offset (`--right-rail-width`, so a docked Preview
-is never covered) and the order of its occupants. Two today, and the order is forced: the
+is never covered), the save-bar offset (`--bottom-bar-inset`: a sticky bottom action bar takes
+`ref={bottomBarRef}` from `components/shell/bottom-bar.ts`, or the banner covers its buttons) and the order of its occupants. Two today, and the order is forced: the
 notification banner fans out *upward* out of its own footprint, so it has to sit above the
 ingestion activity card or it expands over it. A third occupant joins the dock rather than
 declaring its own `fixed bottom-*`.
+
+Below `sm` the banner rests as its count and label alone (`compactBelowSm` on `NotificationStack`,
+the classes in `components/motion/notification-stack-compact.ts`): the resting card covered the
+bottom third of a phone. A tap or focus fans the whole stack out, and a press outside it puts it
+back. The compact form is CSS, `max-sm:` variants applied while the stack is at rest, so it changes
+none of the dock's insets and needs no viewport read in JavaScript.
 
 The **ingestion activity card** (a crawl or an Application Import in flight) is a poll, not a
 stream: crawl progress is written by whichever worker or cron tick advances it, so there is nothing
@@ -190,6 +212,26 @@ denominator exists that progress can actually reach, so a windowed provider show
 until its final pass. `crawlStagedPages` is display-only and deliberately separate from
 `crawlIngestedPages`: that one is the resume arithmetic, and moving it mid-window would make a
 crash resume double-count.
+
+## Settings, preferences and dates
+
+- **Settings is a page area** (`/settings/*`), not a dialog. `settings-nav.ts` is the one list of tabs
+  and who opens each; `settings-index.ts` holds every row's label and helper text by id, read by both
+  `SettingsRow` and Quick search. A new setting is an entry there plus a `SettingsRow`. A
+  `SettingsCard` must not clip, or a Select inside it sizes its menu to the clip.
+- **Looks live in the browser** (`lib/appearance/preferences.ts`, applied before paint). The date
+  format is a cookie, because server components print dates too. The sidebar is
+  `profiles.sidebar_preferences`, so it follows the person across devices.
+- **Print a date through `useDates()` or `await serverDates()`**, never `toLocaleDateString`; a guard
+  scan in `date-format.test.ts` fails on the latter. Exports and the widget keep fixed formats.
+- **A new nav entry needs a group** in `sidebar-preferences.ts` (`SIDEBAR_GROUPS`); its test fails
+  otherwise. A stored sidebar shows an unknown page beside its default neighbour.
+- **Outside the console, branding goes through `lib/branding.ts`** and `brandMemberEmail`. Both do
+  nothing until the Organization turns it on, and images are storage paths, never URLs.
+
+A tab's page is `export default settingsTabPage("<slug>", async function Page(member, props) { … })`
+(`lib/settings/require-tab.ts`), so its body cannot run for a refused Member. Never call `redirect()`
+or `notFound()` in a settings page: these pages stream, and the test beside the wrapper walks them.
 
 ## Navigation links are IntentLinks
 
@@ -264,6 +306,53 @@ or component. **Domain types come from `@agent-hub/core`, operations from `@agen
 (ADR-0019): the db barrel does not re-export the vocabulary. Every read is org-scoped by Postgres
 RLS; with no Supabase env the app falls back to the in-memory mock db, which is how `web-demo` runs.
 
+- The shell fires no Server Action on its own. What the layout, the top bar or a provider needs is
+  read on the server and passed down, or fetched from a route handler (`/api/operator-presence`,
+  `/api/thread-preferences`): an action's response is applied by the router, and one in flight while a
+  page streams `notFound()` crashes the console. A cookie-authenticated handler that changes state
+  checks `isSameOriginRequest`.
+- `serveAdminDownload` takes its Capability from the route, and every path that requests, lists or
+  delivers an Insights export asks `insightsExportRefusal`.
+- A local-storage key scoped by an id ends its prefix in `.` (`withdrawableKeys` in `lib/cookie-consent.ts`).
+
+## The widget
+
+- What can open a Conversation goes through `components/widget/widget-lane.ts` (`lane.request`,
+  `lane.trigger`), never through the `conversationId` state: the server opens one for any request that
+  names none, so the lane holds requests until the resume is decided. Use `enterConversation` where the
+  Visitor engaged; `setConversationId` alone does not remember it for the next page.
+- The Widget runs on http websites, where a frame has no secure context even when it is https. No
+  `crypto.randomUUID`, `navigator.clipboard` or `navigator.mediaDevices` in anything it loads: use
+  `lib/random-id.ts` and `writeClipboard` from `@agent-hub/ui/clipboard`, and leave the control out
+  otherwise. `widget-secure-context.test.ts` walks its imports.
+- `public/widget.js` posts into the frame only after the chat says `ciele:ready`; what happens before
+  waits. The frame's `load` event is not that signal, it also fires for the empty page before the chat.
+- A route that finds or opens a Conversation resolves who speaks with `widgetSubject`, never the body's
+  `visitorId`; one that can create it also calls `addIdentityClaim`.
+- `lib/widget-frame-policy.ts` keeps a policy for 60 seconds per Assistant. The middleware sets it for
+  every method, because Next answers a form POST with the page.
+
+## Accounts and invitations
+
+An invitation that names an address never takes a password from whoever holds the link:
+`join/actions.ts` mails a recovery link. The one direct path is `accountsConfirmWithoutMail()`.
+`/auth/reset` needs the marker from `lib/auth/reset-marker.ts` as well as a session; build links to it
+with `resetPath(next)`, and send a failed link through `failedLinkPath()`:
+the middleware lets a signed-in visitor onto `/login*` for that notice only (`signedInLoginDestination`).
+
+## The public demo
+
+`NEXT_PUBLIC_CIELE_DEMO=1` with no Supabase env turns the console into the public demo: no sign in,
+the sample company Acme (`packages/db/src/public-demo-seed.ts`), no model and no outgoing call.
+Everything it adds is in `src/lib/demo/`. Three rules:
+
+- **It never writes.** All visitors share one process, so `readOnlyDb` and `demoDecision` (called by
+  the middleware) refuse every mutation with "Demo: changes are not saved". A new Server Action that
+  bypasses `orgMutation` and the `Db` seam calls `refuseInPublicDemo()` first.
+- **Chats are scripted.** `scripts.ts` holds one answer per preset message and the generic answers
+  for typed text. Numbers in a script must match the seed.
+- `NEXT_PUBLIC_DEMO_URL` belongs on the main deployment: it shows "Try the live demo" on the home page.
+
 ## Mutations
 
 Server Actions live in `src/app/actions.ts`, `src/app/auth/actions.ts`, and route-local
@@ -274,6 +363,14 @@ purges after the client stopped listening and leaves the shell stale. Declare wh
 through `orgMutation`'s `entities` rather than hand-listing paths; the entity table in
 `src/lib/org-mutation.ts` also decides which kinds expire the Insights cache, the one shared
 admin cache (ADR-0005 amendment).
+
+- A sentence thrown for a person is `throw actionRefusal("…")`, never `new Error`, which a production
+  build redacts. The client reads it with `actionErrorMessage(error, "Could not save the goal")`, and
+  the fallback names the action (`action-error-reads.test.ts`).
+- A direct Db write in a `"use server"` file sits inside `orgMutation` or `defineOperation`
+  (`lib/testing/configuration-writes.test.ts`).
+- Leaving a page from code goes through `guardNavigation(href, go)`, or `guardLeave(go)` when the way out
+  has no URL; a bare `router.push` drops a dirty form. Back and Forward are not intercepted, on purpose.
 
 ## Gotchas
 

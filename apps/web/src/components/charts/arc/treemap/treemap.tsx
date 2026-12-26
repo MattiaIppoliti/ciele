@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { AnimatePresence, animate, motion, useInView, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motionTokens } from "../motion-tokens";
 import styles from "./treemap.module.css";
 

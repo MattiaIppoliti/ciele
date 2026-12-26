@@ -11,7 +11,7 @@ import type {
   ImprovementStatus,
 } from "@agent-hub/core";
 import { IMPROVEMENT_WORKFLOW } from "@agent-hub/core";
-import { Columns3, Download, GalleryVerticalEnd, Search } from "lucide-react";
+import { Columns3, Download, GalleryVerticalEnd } from "lucide-react";
 import { ChevronDown, ListFilter } from "lucide-react";
 import { Button } from "@agent-hub/ui";
 import { ImprovementDetailSkeleton } from "./improvement-detail-skeleton";
@@ -23,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@agent-hub/ui";
 import {
   Select,
   SelectContent,
@@ -33,7 +32,7 @@ import {
 } from "@/components/ui/select";
 import { memberDisplayName } from "@/lib/members";
 import { EmptyState } from "@/components/ui/empty-state";
-import { replaceFilterParams } from "@/lib/url-state";
+import { replaceFilterParams, whenFiltersSettle } from "@/lib/url-state";
 import {
   DEFAULT_IMPROVEMENTS_URL_STATE,
   IMPROVEMENT_PRIORITIES,
@@ -41,6 +40,7 @@ import {
   type ImprovementsUrlState,
   emptyLaneRecord,
   improvementQueryFromUrl,
+  improvementsScopeHref,
   keepsLinkNavigation,
   laneCountsWithOverrides,
   matchesImprovementFilters,
@@ -55,11 +55,14 @@ import { useImprovementLanes } from "./use-improvement-lanes";
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ImprovementWorkspace } from "./improvement-workspace";
 import { ImprovementGroupedPanel } from "./improvement-grouped-panel";
 import { ImprovementGroupedRow } from "./improvement-grouped-row";
 import { SPRING_REFLOW } from "@/lib/ease";
+import { SearchField } from "@/components/ui/search-field";
+import { ViewToggle } from "@/components/ui/view-toggle";
 
 // Keep task content out of the first bundle; the workspace owns its frame.
 const ImprovementDrawer = dynamic(
@@ -116,7 +119,6 @@ export function LaneFooter({ paging }: { paging: LanePaging }) {
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-xs"
           disabled={paging.loading}
           onClick={paging.loadMore}
         >
@@ -262,19 +264,19 @@ export function ImprovementsBoard({
   const reduceMotion = useReducedMotion();
   const [collapsed, setCollapsed] = useState<Set<ImprovementStatus>>(new Set());
   const [view, setView] = useState<ViewMode>(initialUrlState.view);
-  // A reload or a copied link keeps the same search, filters and layout.
-  // Debounced: typing a search would otherwise call replaceState on every
-  // keystroke, and Safari throws once a page passes ~100 calls in 30s.
-  // A changed filter also asks the server for the new scope, so counts,
-  // lanes and paging all come from the same storage query.
+  // A changed filter navigates to its own address, so a reload or a copied
+  // link keeps it, and counts, lanes and paging all come from the same storage
+  // query. Debounced: a search would otherwise navigate on every keystroke.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const requested = { q: search, priority, assignee, view, project, assistant };
-      replaceFilterParams(requested, DEFAULT_IMPROVEMENTS_URL_STATE);
-      if (JSON.stringify(improvementQueryFromUrl(requested)) !== scope) router.refresh();
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [search, priority, assignee, view, project, assistant, scope, router]);
+    return whenFiltersSettle(() => {
+      const href = improvementsScopeHref(
+        window.location,
+        { q: search, priority, assignee, view, project, assistant },
+        initialUrlState,
+      );
+      if (href) router.replace(href, { scroll: false });
+    });
+  }, [search, priority, assignee, view, project, assistant, initialUrlState, router]);
   // The open drawer rides in `?open=` so a reload or a shared link lands on
   // the same item. Read through useSearchParams rather than the page's typed
   // URL state: the route is dynamic, so the server sees it too and the first
@@ -283,9 +285,12 @@ export function ImprovementsBoard({
   const [openId, setOpenId] = useState<string | null>(
     () => searchParams.get("open") || null,
   );
+  // The layout and the drawer change nothing the server reads, so they are
+  // written without a navigation, and written back after every fresh list:
+  // the router answers an edit with the address it knows.
   useEffect(() => {
-    replaceFilterParams({ open: openId ?? "" }, { open: "" });
-  }, [openId]);
+    replaceFilterParams({ open: openId ?? "", view }, { open: "", view: "list" });
+  }, [openId, view, initialLanes]);
   const recordUpdate = (updated: Improvement) =>
     setUpdates((current) =>
       recordImprovementUpdate(
@@ -467,25 +472,20 @@ export function ImprovementsBoard({
       </h1>
       <SlotPortal id={TOP_BAR_SLOT}>
         <div className="flex items-center gap-2">
-          <div className="relative min-w-0">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search improvements…"
-              aria-label="Search improvements"
-              type="search"
-              autoComplete="off"
-              className="h-8 w-28 rounded-lg pl-8 sm:w-56"
-            />
-          </div>
+          <SearchField
+            className="w-28 sm:w-56"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search improvements…"
+            aria-label="Search improvements"
+          />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
+                  size="sm"
                   variant="outline"
                   aria-label="Filters"
-                  className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
                 />
               }
             >
@@ -610,10 +610,10 @@ export function ImprovementsBoard({
             <DropdownMenuTrigger
               render={
                 <Button
+                  size="sm"
                   variant="outline"
                   aria-label={exporting ? "Exporting…" : "Export"}
                   disabled={exporting}
-                  className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
                 />
               }
             >
@@ -631,30 +631,14 @@ export function ImprovementsBoard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="border-input flex h-8 shrink-0 items-center rounded-lg border p-0.5">
-            {(
-              [
-                { mode: "list", icon: GalleryVerticalEnd, label: "List view" },
-                { mode: "kanban", icon: Columns3, label: "Kanban view" },
-              ] as const
-            ).map(({ mode, icon: Icon, label }) => (
-              <Button variant="ghost" size="icon-sm"
-                key={mode}
-                type="button"
-                aria-label={label}
-                title={label}
-                aria-pressed={view === mode}
-                onClick={() => setView(mode)}
-                className={`flex h-full w-8 items-center justify-center rounded-md transition-colors ${
-                  view === mode
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="size-4" />
-              </Button>
-            ))}
-          </div>
+          <ViewToggle
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "list", icon: GalleryVerticalEnd, label: "List view" },
+              { value: "kanban", icon: Columns3, label: "Kanban view" },
+            ]}
+          />
         </div>
       </SlotPortal>
 
@@ -679,11 +663,9 @@ export function ImprovementsBoard({
         >
           <div
             className={
-              // Docked beside a detail, the list fills its pane so the two
-              // share one divider; the reading-width cap applies alone.
               view === "kanban"
                 ? ""
-                : `mx-auto h-full min-h-0 ${openId ? "" : "max-w-6xl"}`
+                : "h-full min-h-0"
             }
           >
             {view === "kanban" && totalCount > 0 && (
@@ -718,13 +700,13 @@ export function ImprovementsBoard({
                         aria-label={lane.label}
                         data-improvement-lane={lane.value}
                         {...lanes.laneProps(lane.value)}
-                        className={`mb-2 rounded-xl transition-colors ${
+                        className={`border-b transition-colors last:border-b-0 ${
                           lanes.dropLane === lane.value
                             ? "bg-primary/5 ring-1 ring-inset ring-primary"
                             : ""
                         }`}
                       >
-                        <div className="bg-muted/60 flex items-center gap-2 rounded-xl px-4 py-2.5">
+                        <div className="bg-alpha-lighter flex items-center gap-2 px-4 py-2">
                           <button
                             type="button"
                             onClick={() => toggle(lane.value)}
@@ -737,7 +719,7 @@ export function ImprovementsBoard({
                             </span>
                             <RollingNumber
                               value={paging.total}
-                              className="bg-foreground/5 text-muted-foreground flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs"
+                              className="text-muted-foreground text-xs"
                             />
                             <motion.span
                               animate={{ rotate: isCollapsed ? 180 : 0 }}
@@ -754,7 +736,9 @@ export function ImprovementsBoard({
                               />
                             </motion.span>
                           </button>
-                          <Button variant="ghost" size="icon-sm"
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
                             type="button"
                             disabled={exporting || paging.total === 0}
                             onClick={() =>
@@ -762,7 +746,7 @@ export function ImprovementsBoard({
                             }
                             aria-label={`Export ${lane.label} as CSV`}
                             title={`Export ${lane.label} as CSV`}
-                            className="text-muted-foreground hover:text-foreground press-text flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-foreground/5 disabled:opacity-40"
+                            className="flex"
                           >
                             <Download className="size-3.5" aria-hidden="true" />
                           </Button>
@@ -820,7 +804,7 @@ export function ImprovementsBoard({
                                         e.preventDefault();
                                         setOpenId(i.id);
                                       }}
-                                      className={`hover:bg-muted/40 block rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                      className={`hover:bg-alpha-lighter border-alpha-medium block border-t outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                                         lanes.draggingId === i.id
                                           ? "opacity-40"
                                           : ""

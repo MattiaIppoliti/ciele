@@ -1,20 +1,10 @@
 "use client";
 
-import { MorphIcon } from "morphicons/react";
+import { IconCopyCheck } from "@pixilui/icons/react/copy-check";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { writeClipboard } from "./clipboard";
 import { cn } from "./cn";
 import { playFeedback } from "./feedback/runtime";
-
-// Icon data, not components: morphicons samples these paths and springs
-// between them, so the copy mark reshapes into the check. Inlined from
-// lucide's Check/Copy IconNodes (lucide-react only ships components, which
-// MorphIcon cannot sample) so we don't carry the whole data package for
-// two glyphs.
-const CheckData = [["path", { d: "M20 6 9 17l-5-5" }]] as const;
-const CopyData = [
-  ["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2" }],
-  ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }],
-] as const;
 
 const DEFAULT_RESET_DELAY = 1_500;
 
@@ -57,7 +47,7 @@ export function useCopyFeedback<Key>(resetDelay = DEFAULT_RESET_DELAY) {
 
   const copyText = useCallback(
     (key: Key, text: string) =>
-      runCopy(key, () => navigator.clipboard.writeText(text)),
+      runCopy(key, () => writeClipboard(text)),
     [runCopy]
   );
 
@@ -69,32 +59,30 @@ export function useCopyFeedback<Key>(resetDelay = DEFAULT_RESET_DELAY) {
 }
 
 /**
- * Copy → success Check, as one mark that reshapes.
- *
- * It used to be two stacked glyphs cross-fading, which meant the success read
- * as a different icon arriving. Morphing the paths (morphicons.com) keeps it a
- * single object changing state, and drops the stacking grid: the footprint is
- * 16px in both states.
+ * Copy → success check, drawn by PixilUI: the two sheets give way to a check in
+ * place, so the mark reads as one object changing state.
  */
 export function CopyFeedbackIcon({
   copied,
+  size = 16,
   className,
 }: {
   copied: boolean;
+  size?: number;
   className?: string;
 }) {
   return (
     <span
       aria-hidden="true"
       data-copied={copied || undefined}
-      className={cn("inline-grid shrink-0 place-items-center", className)}
+      data-state={copied ? "copied" : undefined}
+      className={cn(
+        "inline-grid shrink-0 place-items-center",
+        copied && "text-emerald-500",
+        className,
+      )}
     >
-      <MorphIcon
-        icon={copied ? CheckData : CopyData}
-        size={16}
-        strokeWidth={copied ? 2.75 : 2}
-        className={copied ? "text-emerald-500" : undefined}
-      />
+      <IconCopyCheck size={size} style={{ width: size, height: size }} />
     </span>
   );
 }

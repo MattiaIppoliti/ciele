@@ -140,6 +140,8 @@ export function ReplyBox({
         maxLength={4000}
         aria-label="Reply to the Visitor"
         placeholder="Reply to the Visitor… Type / for a Quick Text"
+        // Tab must never turn the prompt into a draft a Member can send.
+        data-text-completion="off"
         className="border-input bg-background focus-visible:ring-ring min-h-16 flex-1 resize-y rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
       />
       <Button variant="primary" size="sm" type="submit" disabled={busy || !draft.trim()}>

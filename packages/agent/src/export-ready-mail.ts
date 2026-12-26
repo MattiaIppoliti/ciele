@@ -1,4 +1,5 @@
 import { sendEmail } from "./email";
+import { brandMemberEmail } from "./email-layout";
 import { platformAppOrigin } from "./template";
 import { nonRetryable } from "./job-errors";
 import type { JobHandler } from "./jobs";
@@ -13,9 +14,16 @@ export const exportReadyMailHandler: JobHandler = {
     const schedule = await deps.db.table("exportSchedules").get(scheduleId);
     if (!schedule || schedule.organizationId !== record.organizationId) return;
     const members = await deps.db.listMembers(record.organizationId);
+    // The look is optional: a brand that cannot be read never holds the mail.
+    const brand = await deps.db.getOrganizationBrand(record.organizationId).catch(() => null);
+    const url = `${platformAppOrigin()}/insights/exports?job=${encodeURIComponent(job.id)}`;
     for (const member of members) {
       if (!schedule.recipientMemberIds.includes(member.userId)) continue;
-      const delivery = await (deps.emailTransport ?? sendEmail)({ to: member.email, subject: "Your Insights export is ready", body: `Your scheduled Insights export is ready. Sign in to download it:\n${platformAppOrigin()}/insights/exports?job=${encodeURIComponent(job.id)}` }, { idempotencyKey: `export-ready:${job.id}:${member.userId}` });
+      const delivery = await (deps.emailTransport ?? sendEmail)(brandMemberEmail(
+        { to: member.email, subject: "Your Insights export is ready", body: `Your scheduled Insights export is ready. Sign in to download it:\n${url}` },
+        brand,
+        { text: "Your scheduled Insights export is ready. Sign in to download it.", cta: { label: "Open the export", url } }
+      ), { idempotencyKey: `export-ready:${job.id}:${member.userId}` });
       if (!delivery.delivered) throw new Error(`Export notification ${delivery.reason}`);
     }
     await deps.db.resolveAlertsByKey(record.organizationId, `scheduled-export-mail:${scheduleId}`);

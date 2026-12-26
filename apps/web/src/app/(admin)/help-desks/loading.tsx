@@ -5,7 +5,7 @@ export default function HelpDesksLoading() {
     <div className="flex h-full flex-col overflow-y-auto" role="status" aria-busy="true">
       {/* A skeleton is silent to a screen reader; this is what it hears. */}
       <span className="sr-only">Loading help desks…</span>
-      <div className="overview-panels grid grid-cols-1 gap-6 border-t px-6 py-6 lg:grid-cols-2">
+      <div className="overview-panels grid grid-cols-1 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="overview-card flex min-w-0 flex-col">
             <div className="overview-card-content min-h-32 flex-1 space-y-1.5 p-5">

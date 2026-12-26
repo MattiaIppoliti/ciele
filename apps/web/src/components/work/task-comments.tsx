@@ -9,6 +9,7 @@ import type { CommentView } from "@ciele/ops";
 import { Textarea } from "@/components/ui/textarea";
 import { QUICK_REACTIONS } from "@/lib/message-reactions";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { agoText } from "@/lib/work/work-format";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@/app/work-actions";
 import { useWorkDirectory } from "./work-directory";
 import { WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * A Task's comments (#1066): the thread, oldest first, and the composer under
@@ -66,7 +68,7 @@ export function TaskComments({
         memberIds={memberIds}
         submitLabel="Comment"
         onSubmit={async (body) => {
-          const result = await createTaskCommentAction(taskId, body);
+          const result = await attempt(() => createTaskCommentAction(taskId, body));
           if (!result.ok) {
             toast.error(result.error);
             return false;
@@ -90,6 +92,7 @@ function CommentItem({
   memberIds: string[];
   onChanged: () => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [editing, setEditing] = useState(false);
   const [, startTransition] = useTransition();
@@ -98,7 +101,7 @@ function CommentItem({
 
   const remove = () =>
     startTransition(async () => {
-      const result = await deleteTaskCommentAction(comment.id);
+      const result = await attempt(() => deleteTaskCommentAction(comment.id));
       if (!result.ok) return toast.error(result.error);
       onChanged();
       toast.undo("Comment deleted", async () => {
@@ -115,7 +118,7 @@ function CommentItem({
         <div className="flex items-center gap-2 text-sm">
           <span className="font-medium">{author?.name ?? (comment.authorTeammateId ? "A Teammate" : "Someone")}</span>
           <time dateTime={comment.createdAt} className="text-muted-foreground text-xs">
-            {agoText(comment.createdAt)}
+            {agoText(comment.createdAt, dates)}
           </time>
           {comment.editedAt && <span className="text-muted-foreground text-xs">Edited</span>}
           {mine && !editing && (
@@ -137,7 +140,7 @@ function CommentItem({
             submitLabel="Save"
             onCancel={() => setEditing(false)}
             onSubmit={async (body) => {
-              const result = await updateTaskCommentAction(comment.id, body);
+              const result = await attempt(() => updateTaskCommentAction(comment.id, body));
               if (!result.ok) {
                 toast.error(result.error);
                 return false;
@@ -196,7 +199,7 @@ function Reactions({ commentId, reactions: initial }: { commentId: string; react
         : reactions.filter((r) => !(r.emoji === emoji && r.userId === dir.viewerId))
     );
     startTransition(async () => {
-      const result = await reactToTaskCommentAction(commentId, emoji, on);
+      const result = await attempt(() => reactToTaskCommentAction(commentId, emoji, on));
       if (!result.ok) {
         setReactions(before);
         return toast.error(result.error);
@@ -373,11 +376,11 @@ export function CommentComposer({
             <kbd className="font-sans">⌘</kbd>/<kbd className="font-sans">Ctrl</kbd> + Enter to send
           </span>
           {onCancel && (
-            <Button size="sm" variant="ghost" className="h-7" onClick={onCancel}>
+            <Button size="sm" variant="ghost" onClick={onCancel}>
               Cancel
             </Button>
           )}
-          <Button size="sm" className="h-7" disabled={!text.trim()} loading={pending} onClick={send}>
+          <Button size="sm" disabled={!text.trim()} loading={pending} onClick={send}>
             {submitLabel}
           </Button>
         </div>

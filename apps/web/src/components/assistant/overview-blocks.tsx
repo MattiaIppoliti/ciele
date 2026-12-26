@@ -15,6 +15,7 @@ import { activityStats } from "@/lib/insights/dashboard-stats";
 import { formatEur } from "@/lib/insights/dashboard-view";
 import { pointsDelta, qualityRows, type QualityRow } from "@/lib/assistant-overview";
 import { formatCount } from "@/lib/format";
+import { useDates } from "@/components/date-format-provider";
 
 function ChecklistRow({
   done,
@@ -194,10 +195,11 @@ export function OverviewActivity({ activity, previousActivity, href, periodLabel
   loading?: boolean;
   deltaLabel?: string;
 }) {
+  const dates = useDates();
   return <OverviewCard title="Activity" icon={<Activity className="size-4" />} meta={periodLabel} href={href} hrefLabel="Observability">
     {activity.totals.turns === 0 && !loading
       ? <EmptyState size="sm" title="No recent activity" description="No turns in the selected range. Try the Assistant in the Preview." />
-      : <DashboardStatCards specs={activityStats(activity, previousActivity)} columns={1} bare loading={loading} deltaLabel={deltaLabel} />}
+      : <DashboardStatCards specs={activityStats(activity, previousActivity, dates)} columns={1} bare loading={loading} deltaLabel={deltaLabel} />}
   </OverviewCard>;
 }
 

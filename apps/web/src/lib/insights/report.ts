@@ -10,7 +10,7 @@ import {
   createSupabaseRlsClient,
   getSupabaseSessionRlsContext,
 } from "@/lib/supabase/server";
-import { insightsOrganizationTag } from "@/lib/insights/cache";
+import { insightsOrganizationTag, readInsightsViewerKey } from "@/lib/insights/cache";
 import { DEFAULT_RANGE_DAYS, lastDaysRange } from "@/lib/insights/range";
 
 export type {
@@ -43,19 +43,20 @@ export async function getInsightsOverview(
  * miss runs as the Member, through a client carrying the Member's access
  * token, so Postgres RLS still guards the aggregate.
  *
- * The key is (Organization, filters) and deliberately not the Member. The
- * read policies are Organization-wide: `assistants` and the tables under it
- * use `is_org_member(organization_id)` (0003_multi_tenant.sql, "members read"
- * policies), and `conversations` is readable by any member of the owning
- * Assistant's Organization (0004_runtime.sql, "members read own
- * conversations"). Every Member therefore computes identical numbers, and a
- * per-Member key would only multiply the cold 30-day scan by the roster size.
- * The token stays an execution credential: it never enters the key or a tag.
+ * The key is (Organization, filters, the Assistants the Member can see) and
+ * deliberately not the Member. Most read policies are Organization-wide, but
+ * `assistants` is not: a Member limited to some Assistants, or denied one,
+ * reads only the Conversations of the rest (`private.has_assistant_role`).
+ * Members who see the same Assistants compute identical numbers and share an
+ * entry; a per-Member key would multiply the cold 30-day scan by the roster
+ * size. The token stays an execution credential: it never enters the key or
+ * a tag.
  */
 function getCachedRlsInsightsOverview(
   accessToken: string,
   organizationId: string,
   filtersJson: string,
+  viewerKey: string,
 ) {
   return unstable_cache(
     async () => {
@@ -65,7 +66,7 @@ function getCachedRlsInsightsOverview(
         JSON.parse(filtersJson) as InsightsFilter,
       );
     },
-    ["insights-overview-rls-v5", organizationId, filtersJson],
+    ["insights-overview-rls-v6", organizationId, filtersJson, viewerKey],
     {
       revalidate: 300,
       tags: [insightsOrganizationTag(organizationId)],
@@ -91,7 +92,9 @@ function getCachedRlsInsightsOverview(
  */
 export async function getInsightsOverviewCached(
   organizationId: string,
-  filters: InsightsFilter
+  filters: InsightsFilter,
+  /** The Assistants the Member can read, when the caller already has them. */
+  visibleAssistants?: PromiseLike<readonly { id: string }[]>,
 ): Promise<InsightsOverview> {
   if (!isSupabaseConfigured()) {
     return getInsightsOverview(organizationId, filters);
@@ -102,6 +105,7 @@ export async function getInsightsOverviewCached(
     rlsContext.accessToken,
     organizationId,
     JSON.stringify(filters),
+    await readInsightsViewerKey(organizationId, visibleAssistants),
   );
 }
 

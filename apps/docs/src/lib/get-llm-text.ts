@@ -1,4 +1,4 @@
-import { source } from '@/lib/source';
+import type { source } from '@/lib/source';
 
 /**
  * Render a single docs page as static Markdown for AI/LLM consumption.

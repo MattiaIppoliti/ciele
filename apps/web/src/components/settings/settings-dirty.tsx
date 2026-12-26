@@ -4,10 +4,8 @@ import { createContext, useContext, useEffect, useId } from "react";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
 
 /**
- * Which forms inside the Settings dialog hold unsaved edits. The dialog owns
- * the set and asks before Escape, the backdrop, the close button or a rail
- * link would unmount a dirty tab. A ref-backed set rather than state: forms
- * report on every keystroke, and nothing needs to re-render when they do.
+ * Which forms on the open Settings page hold unsaved edits. The shell owns the
+ * set and asks before a link, a shortcut or Log out would unmount them.
  */
 export interface SettingsDirtyRegistry {
   set(key: string, dirty: boolean): void;
@@ -18,8 +16,8 @@ export const SettingsDirtyContext = createContext<SettingsDirtyRegistry | null>(
 );
 
 /**
- * Report a form's dirty flag to the Settings dialog, and warn on reload while
- * it is dirty. Outside the dialog only the reload warning applies.
+ * Report a form's dirty flag to the Settings shell, and warn on reload while
+ * it is dirty. Outside Settings only the reload warning applies.
  */
 export function useSettingsDirty(dirty: boolean) {
   const registry = useContext(SettingsDirtyContext);

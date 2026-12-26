@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowLeft, ChevronRight, Lock, RotateCcw, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Lock, RotateCcw, Trash2 } from "lucide-react";
 import { CAPABILITIES, CAPABILITY_CATALOG, builtinRoleDefaults, isBuiltinRoleKey } from "@agent-hub/core";
 import type { RoleView } from "@ciele/ops";
 import { Badge, Button, Input, Label } from "@agent-hub/ui";
@@ -32,7 +32,9 @@ import {
   toggleBundle,
   toggleCapability,
 } from "@/lib/roles/role-editor";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { SearchField } from "@/components/ui/search-field";
 
 const NOTHING = "__nothing__";
 
@@ -152,7 +154,7 @@ export function RoleEditorClient({
           toast.success(`${updated.name} saved`);
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save the role");
+        toast.error(actionErrorMessage(error, "Could not save the role"));
       }
     });
   }
@@ -170,7 +172,7 @@ export function RoleEditorClient({
           setName(updated.name);
           toast.success(`${updated.name} reset to default`);
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not reset the role");
+          toast.error(actionErrorMessage(error, "Could not reset the role"));
         }
       },
     });
@@ -188,7 +190,7 @@ export function RoleEditorClient({
           toast.success(`${role.name} deleted`);
           router.push("/settings/roles");
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not delete the role");
+          toast.error(actionErrorMessage(error, "Could not delete the role"));
         }
       },
     });
@@ -307,21 +309,18 @@ export function RoleEditorClient({
 
       <section className="rounded-xl border">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
-          <div className="relative min-w-0 flex-1">
-            <Search aria-hidden className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search capabilities"
-              aria-label="Search capabilities"
-              className="h-9 pl-8"
-            />
-          </div>
+          <SearchField
+            className="flex-1"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search capabilities"
+            aria-label="Search capabilities"
+          />
           <span className="text-muted-foreground text-sm tabular-nums">
             <RollInText text={`${selected.size} of ${offeredCount} selected`} />
           </span>
           {!readOnly && (
-            <Button variant="ghost" className="h-9" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
               Clear all
             </Button>
           )}
@@ -420,7 +419,7 @@ export function RoleEditorClient({
             </Button>
           )}
           {role && !role.builtIn && (
-            <Button variant="outline" onClick={remove} className="text-destructive">
+            <Button variant="destructive" onClick={remove}>
               <Trash2 className="size-4" />
               Delete role
             </Button>

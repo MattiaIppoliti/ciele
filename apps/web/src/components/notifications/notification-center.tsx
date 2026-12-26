@@ -180,6 +180,9 @@ export function NotificationCenter({
         // the page in a new tab. The keyboard keeps `onViewAll`.
         viewAllHref={viewAllHref}
         onClose={closeAll}
+        // On a phone the resting card covered the bottom third of the page,
+        // so there it rests as its count and opens on a tap.
+        compactBelowSm
         className="pointer-events-auto shadow-strong"
       />
     </div>

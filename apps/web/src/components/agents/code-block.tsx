@@ -1,11 +1,9 @@
 "use client";
 // beui.dev/components/agents/code-block
 
-import { Button as CieleButton } from "@agent-hub/ui";
+import { Button as CieleButton, CopyFeedbackIcon } from "@agent-hub/ui";
+import { writeClipboard } from "@agent-hub/ui/clipboard";
 import { Check, FileCode2 } from "lucide-react";
-// Icon data for the copy mark, which reshapes into the check on click.
-import { Check as CheckData, Copy as CopyData } from "lucide";
-import { MorphIcon } from "morphicons/react";
 import {
   type AgentCodeLanguage,
   AgentCodeLine,
@@ -35,8 +33,7 @@ export function CodeBlock({
   }
 
   const handleCopy = async () => {
-    await navigator.clipboard?.writeText(code);
-    markCopied();
+    await writeClipboard(code).then(markCopied, () => {});
   };
 
   return (
@@ -68,7 +65,7 @@ export function CodeBlock({
 
           className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <MorphIcon icon={copied ? CheckData : CopyData} size={14} />
+          <CopyFeedbackIcon copied={copied} size={14} />
         </CieleButton>
       </div>
 

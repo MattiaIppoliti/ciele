@@ -4,6 +4,8 @@ import {
   assistantScopedKnowledge,
   sharedAssistantNames,
   bulkRemovalChoice,
+  mayWriteSource,
+  soleSourceIds,
   sourceRemovalChoice,
   directAccessSummary,
   isKnowledgeTabSlug,
@@ -345,5 +347,39 @@ describe("tabSources", () => {
 
   it("treats an empty query and an empty status as no filter", () => {
     expect(tabSources(rows, "files", { query: "", status: "" })).toHaveLength(2);
+  });
+});
+
+describe("a Role on one Assistant and the Sources it reaches", () => {
+  const items = [
+    { id: "own", linkedAssistants: [{ assistantId: "a1" }] },
+    { id: "shared", linkedAssistants: [{ assistantId: "a1" }, { assistantId: "a2" }] },
+    { id: "library", linkedAssistants: [] },
+    { id: "other", linkedAssistants: [{ assistantId: "a2" }] },
+  ];
+
+  it("counts only the Sources that answer for this Assistant alone", () => {
+    expect(soleSourceIds("a1", items)).toEqual(["own"]);
+  });
+
+  it("allows those, and leaves the rest to the Organization Role", () => {
+    const raised = { assistant: true, organization: false, soleSourceIds: ["own"] };
+    expect(mayWriteSource(raised, "own")).toBe(true);
+    expect(mayWriteSource(raised, "shared")).toBe(false);
+    // A row with no Source, and a list that never loaded, show no control.
+    expect(mayWriteSource(raised, null)).toBe(false);
+    expect(mayWriteSource({ ...raised, soleSourceIds: [] }, "own")).toBe(false);
+    expect(mayWriteSource({ ...raised, organization: true }, "shared")).toBe(true);
+    // The Role on this Assistant can take away what the Organization gives.
+    expect(mayWriteSource({ assistant: false, organization: true, soleSourceIds: ["own"] }, "own")).toBe(false);
+  });
+
+  it("offers only the removal from this assistant where the delete is not theirs", () => {
+    const one = sourceRemovalChoice({ name: "Docs", sharedWith: undefined, deleteLabel: "Delete website", deleteEffect: "It goes.", mayDelete: false });
+    expect(one).toMatchObject({ mode: "unlink", confirmLabel: "Remove from this assistant" });
+    expect(one.secondaryLabel).toBeUndefined();
+    const many = bulkRemovalChoice({ count: 3, sharedCount: 0, noun: "FAQ", deleteLabel: "Delete FAQs", deleteEffect: "They go.", mayDelete: false });
+    expect(many).toMatchObject({ mode: "unlink", title: "Remove 3 FAQs from this assistant?" });
+    expect(many.secondaryLabel).toBeUndefined();
   });
 });

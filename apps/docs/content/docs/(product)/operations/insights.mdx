@@ -5,7 +5,9 @@ description: Review current Conversation, answer, escalation, feedback, and Noti
 
 Insights calculates Organization metrics from stored runtime events. Use the available date range and Assistant filters to change the data set.
 
-Charts in Insights, Eval, Assistant Overview, and Usage use a grayscale palette that adapts to light and dark themes. Positive and negative outcomes remain green and red. Changes use each measure's direction: lower costs, latency, and failures are positive. Labels, legends, and exact values identify each measure. The latency timeline uses a dashed line for p95.
+To open Insights, a Member needs the **View Insights** capability. All built-in Roles have it by default. Without it, each Insights page shows a permission message and Ciele sends no Insights data.
+
+Charts in Insights, Eval, Assistant Overview, and Usage use shades of your **Theme color** and adapt to light and dark themes. Positive and negative outcomes remain green and red. Changes use each measure's direction: lower costs, latency, and failures are positive. Labels, legends, and exact values identify each measure. The latency timeline uses a dashed line for p95.
 
 Chart and stat cards place their visualization in a rounded inset. The title and description sit below it, with period changes and available actions on the right. Costs, Observability, platform Admin, and individual Eval runs use the same card layout.
 
@@ -82,6 +84,8 @@ Days are UTC days. A model call recorded before surface attribution has no surfa
 
 Use **Export CSV** to download one row for each day in the range. For a report file with more options, use [Exports](/operations/exports).
 
+A Member who is limited to some Assistants sees only the usage of those Assistants on both dashboards. Usage that belongs to no Assistant does not show for that Member. This includes **Teammates**, **Internal**, and **Unattributed**. A note above the charts tells the Member that the numbers are limited.
+
 ## Platform reporting
 
 In managed deployments, authorized Owners and Admins of the designated platform Organization see **Admin** as the last Insights tab.
@@ -92,11 +96,11 @@ Other Organizations and Members do not have access to this tab.
 
 ## Data freshness
 
-Insights stores the calculated overview and dashboards for up to five minutes for each Organization and filter set. Every Member of the Organization reads the same stored data.
+Insights stores the calculated overview and dashboards for up to five minutes for each Organization and filter set. Members who can open the same Assistants read the same stored data. A Member who is limited to some Assistants gets a separate calculation. For that Member, the overview, the Conversation counts, and the two dashboards include only those Assistants.
 
 A change a Member makes in the console (to an Assistant, a Conversation, or an Improvement) clears the stored overview at once. Widget traffic (new Conversations, answer ratings, satisfaction scores, escalations) reaches the numbers within five minutes.
 
-To force a new calculation before the five minutes end, send `DELETE /api/insights` from a signed-in browser session. The response is `204` and the next read calculates the overview again. Any Member of the Organization can send this request.
+To force a new calculation before the five minutes end, send `DELETE /api/insights` from a signed-in browser session. The response is `204` and the next read calculates the overview again. A Member needs the **View Insights** capability to send this request.
 
 ## Notification counting
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  checkEscalationAllowance,
   checkWidgetTurnAllowance,
   resetWidgetTurnAllowance,
   widgetThrottledResponse,
@@ -66,6 +67,31 @@ describe("checkWidgetTurnAllowance", () => {
     for (let i = 0; i < 288; i++) {
       expect(send(1, { subjectId: `neighbour-${i}` }).allowed).toBe(true);
     }
+  });
+});
+
+describe("checkEscalationAllowance", () => {
+  const submit = (subjectId: string, address = "203.0.113.7") =>
+    checkEscalationAllowance({ assistantId: "a1", subjectId, headers: headersFrom(address), now: NOW }).allowed;
+
+  it("lets a Visitor submit ten in ten minutes and refuses the eleventh", () => {
+    for (let i = 0; i < 10; i++) expect(submit("v1")).toBe(true);
+    expect(submit("v1")).toBe(false);
+    expect(submit("v2")).toBe(true);
+  });
+
+  it("caps one address across renamed visitor ids", () => {
+    for (let i = 0; i < 100; i++) expect(submit(`rotating-${i}`)).toBe(true);
+    expect(submit("rotating-final")).toBe(false);
+    expect(submit("elsewhere", "198.51.100.4")).toBe(true);
+  });
+
+  it("stops counting visitor ids once the address is over its budget", () => {
+    for (let i = 0; i < 100; i++) submit(`rotating-${i}`);
+    // 10,000 more ids from the refused address would fill the visitor limiter
+    // and refuse everyone if each one were stored.
+    for (let i = 0; i < 10_000; i++) expect(submit(`flood-${i}`)).toBe(false);
+    expect(submit("someone-else", "198.51.100.4")).toBe(true);
   });
 });
 

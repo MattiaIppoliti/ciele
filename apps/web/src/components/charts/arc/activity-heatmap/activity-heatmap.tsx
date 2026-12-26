@@ -1,8 +1,10 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useInView, useMotionValue } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import type { Variants } from "motion/react";
 import { motionTokens } from "../motion-tokens";
 import styles from "./activity-heatmap.module.css";
@@ -118,6 +120,7 @@ function RiseText({ text, reduced, children }: { text: string; reduced: boolean;
 }
 
 export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBUTIONS, thresholds, weekStartsOn = 0, selectedDate = null, onSelectDate, actions, locale = "en-US", className }: ActivityHeatmapProps) {
+  const dates = useDates();
   const reduced = useReducedMotionSafe();
   const id = useId();
   // Keyed by its words, so an inline unit object does not rebuild every cell on each render.
@@ -133,7 +136,6 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   const model = useMemo(() => buildModel(days, weekStartsOn, thresholds, locale), [days, weekStartsOn, thresholds, locale]);
   const formats = useMemo(() => ({
     long: new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
-    short: new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }),
     weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }),
     number: new Intl.NumberFormat(locale),
   }), [locale]);
@@ -179,7 +181,7 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   function contentFor(index: number, anchor: HTMLElement): Tip {
     const count = model.counts[index];
     const date = new Date(model.start + index * DAY);
-    return { key: `day-${toIso(date.getTime())}`, primary: count ? `${formats.number.format(count)} ${noun(count, unit)}` : `No ${unit.other}`, secondary: formats.short.format(date), value: count, anchor };
+    return { key: `day-${toIso(date.getTime())}`, primary: count ? `${formats.number.format(count)} ${noun(count, unit)}` : `No ${unit.other}`, secondary: `${formats.weekday.format(date)}, ${dates.day(date)}`, value: count, anchor };
   }
   const [a, b, c] = model.thresholds;
   const ranges = [`no ${unit.other}`, a === 1 ? `1 ${unit.one}` : `1 to ${a} ${unit.other}`, `${a + 1} to ${b} ${unit.other}`, `${b + 1} to ${c} ${unit.other}`, `${c + 1} or more ${unit.other}`];

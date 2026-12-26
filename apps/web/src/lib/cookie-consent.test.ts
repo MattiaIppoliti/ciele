@@ -13,6 +13,7 @@ import {
   PRIVACY_POLICY_PATH,
   withdrawableKeys,
 } from "./cookie-consent";
+import { rememberConversation } from "@/components/widget/widget-resume";
 
 /**
  * These are compliance assertions, not style checks. A failure here means the
@@ -183,6 +184,7 @@ describe("consent is recorded, time-boxed and revocable", () => {
   it("erases exactly the keys a withdrawn category owns, prefixes included", () => {
     const present = [
       "ciele-visitor",
+      "ciele-conversation.assistant-1",
       "preview-panel-collapsed",
       "ciele.local-connector.pairing.abc",
       "ciele.preview.ai-preferences.abc",
@@ -190,11 +192,27 @@ describe("consent is recorded, time-boxed and revocable", () => {
       "unrelated-key",
     ];
     expect(withdrawableKeys("functional", present).sort()).toEqual([
+      "ciele-conversation.assistant-1",
       "ciele-visitor",
       "ciele.local-connector.pairing.abc",
       "ciele.preview.ai-preferences.abc",
       "preview-panel-collapsed",
     ]);
+  });
+
+  it("erases the Conversation the Widget remembered, under the key it really writes", () => {
+    const stored = new Map<string, string>();
+    rememberConversation(
+      {
+        getItem: (key) => stored.get(key) ?? null,
+        setItem: (key, value) => void stored.set(key, value),
+        removeItem: (key) => void stored.delete(key),
+      },
+      "assistant-1",
+      "conversation-1",
+    );
+    expect(stored.size).toBe(1);
+    expect(withdrawableKeys("functional", [...stored.keys()])).toEqual([...stored.keys()]);
   });
 
   it("never reaches past the keys a category declared", () => {

@@ -8,7 +8,8 @@ import { RollInText } from "@/components/motion/roll-in-text";
 // Adapted from Saurabh Sharma's Great UI Github Card.
 // https://great-ui.com/components/github-card — Great UI Custom License Agreement.
 import { useEffect, useState, type PointerEvent } from "react";
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { z } from "zod";
 import styles from "./footer-github-card.module.css";
 import { FOOTER_GITHUB_PROFILE, type FooterGithubProfile } from "@/lib/marketing/github-profile";

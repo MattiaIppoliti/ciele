@@ -1,51 +1,118 @@
 ---
 title: Einen Assistenten veröffentlichen
-description: Erstellen Sie einen unveränderlichen Widget-Snapshot und steuern Sie, wo er ausgeführt werden kann.
+description: Erstellen Sie einen unveränderlichen Widget-Snapshot und legen Sie fest, wo er ausgeführt werden darf.
 ---
 
-Eine Veröffentlichung fixiert die aktuelle Konfiguration des Assistenten. Das
-Live-Widget liest die aktive Veröffentlichung anstelle des Entwurfs.
+Eine Publication friert die aktuelle Konfiguration des Assistants ein. Das
+Live-Widget liest die aktive Publication anstelle des Entwurfs.
 
-## Bereiten Sie die Veröffentlichung vor
+## Die Veröffentlichung vorbereiten
 
 1. Testen Sie den Entwurf in der Vorschau.
-2. Vergewissern Sie sich, dass die erforderlichen Wissensquellen bereitstehen.
+2. Stellen Sie sicher, dass die erforderlichen Knowledge Sources bereit sind.
 3. Testen Sie übereinstimmende und nicht übereinstimmende Flow-Nachrichten.
-4. Testen Sie den Helpdesk und die Authentifizierungspfade, sofern diese
-   aktiviert sind.
+4. Testen Sie Help Desk und Authentifizierungspfade, sofern diese aktiviert
+   sind.
 5. Öffnen Sie **Publish**.
 
 ## Zulässige Domains konfigurieren
 
-Fügen Sie jede Website-Ursprungsdomain hinzu, die den Assistenten einbetten
-kann. Verwenden Sie genau das Schema und den Host, die der Browser sendet.
+Fügen Sie den Hostnamen jeder Website hinzu, die den Assistenten einbetten kann,
+zum Beispiel `www.example.com`. Trennen Sie Hostnamen durch Kommas. Ein Hostname
+erlaubt auch seine Subdomains. Wenn Sie eine vollständige Adresse einfügen,
+behält die Konsole nur den Hostnamen bei. Die API, die CLI und der MCP-Server
+wenden dieselbe Regel an. Sie lehnen einen Eintrag ab, der kein Hostname ist.
 
-Fügen Sie keine allgemeine Domain hinzu, wenn nur eine Anwendung das Widget
+Fügen Sie keine umfassende Domain hinzu, wenn nur eine Anwendung das Widget
 benötigt.
 
-## Erstellen Sie die Veröffentlichung
+Wenn die Liste leer ist, kann jede Website den Assistant einbetten.
 
-1. Wählen Sie **Publish**.
+Wenn die Liste Einträge enthält, können nur diese Websites das Widget anzeigen:
+
+- Auf einer Website, die nicht in der Liste steht, lädt der Browser das Widget
+  nicht.
+- Die Schaltfläche „Launcher“ entfernt sich selbst von dieser Website. Es
+  schreibt eine Nachricht in die Browserkonsole, in der der hinzuzufügende
+  Hostname genannt wird.
+- Der Server lehnt eine Nachricht ab, die von einer Website stammt, die nicht in
+  der Liste aufgeführt ist.
+
+Die Regel gilt für HTTP und HTTPS sowie für jeden Port eines in der Liste
+aufgeführten Hostnamens. Sie können das Widget jederzeit direkt über Ihre
+Ciele-Adresse öffnen. Die Vorschau in der Konsole ist davon nicht betroffen.
+
+Wenn eine in der Liste aufgeführte Website innerhalb einer anderen Website
+angezeigt wird, beispielsweise in einem Portal, fügen Sie auch den Hostnamen
+dieser Website hinzu. Der Browser überprüft jede Website im Umfeld des Widgets.
+
+Eine Änderung an der Liste wird mit der nächsten Publication wirksam. Speichern
+Sie die Liste und veröffentlichen Sie sie anschließend erneut. Nach der
+Veröffentlichung kann der Browser die alte Liste noch bis zu einer Minute lang
+anwenden.
+
+Bevor die Konsole eine Liste speichert, überprüft sie die 100 neuesten
+Conversations der letzten 30 Tage. Es wird eine Warnung angezeigt, wenn eine
+dieser Konversationen auf einer Website begonnen hat, die nicht in der Liste
+enthalten ist. Wählen Sie **Save anyway** nur aus, wenn diese Website das Widget
+verlieren muss. Das Fehlen einer Warnung bedeutet nicht, dass keine Website
+betroffen ist. Vergleichen Sie die Liste vor der Veröffentlichung mit Ihren
+Websites.
+
+## Die Veröffentlichung erstellen
+
+1. Wählen Sie **Publish** aus.
 2. Bestätigen Sie die Veröffentlichungsaktion.
 3. Kopieren Sie den Einbettungscode.
-4. Fügen Sie den Code zu einer zulässigen Website hinzu.
+4. Fügen Sie den Code einer zulässigen Website hinzu.
 5. Öffnen Sie die Website in einer privaten Browsersitzung.
 6. Senden Sie eine Testnachricht.
 
-Spätere Änderungen am Entwurf wirken sich nicht auf diese Veröffentlichung aus.
+Spätere Änderungen am Entwurf wirken sich nicht auf diese Publication aus.
 Veröffentlichen Sie erneut, um einen neuen unveränderlichen Snapshot zu
 erstellen und zu aktivieren.
 
+## Konversationen über mehrere Seiten hinweg
+
+Das Widget wird auf jeder Seite Ihrer Website erneut geladen. Es öffnet die
+Konversation, in der sich der Besucher auf der vorherigen Seite befand. Die
+letzte Nachricht dieser Conversation darf höchstens 30 Minuten alt sein. Nach 30
+Minuten öffnet sich das Widget ohne Conversation. Der Besucher kann **View
+history** auswählen, um eine frühere Conversation zu öffnen.
+
+Diese Bedingungen ändern das Verhalten:
+
+- Ein Member antwortet in der Conversation, oder der Visitor wartet auf eine
+  Person. Das Widget öffnet dann diese Conversation jederzeit.
+- Der Visitor wählt **New chat** aus. Die nächste Seite wird dann ebenfalls ohne
+  Conversation geöffnet.
+- Die Conversation enthält nur eine Notification, und der Visitor hat nicht
+  geantwortet. Das Widget öffnet es nicht erneut.
+- Der Assistant erfordert eine Anmeldung. Die Conversation wird geöffnet,
+  nachdem sich der Visitor angemeldet hat.
+
+Wenn der Visitor die Seite wechselt, bevor eine Antwort vollständig ist, öffnet
+das Widget die Conversation und gibt an, dass die Antwort nicht vollständig ist.
+Der Visitor kann **Try again** auswählen, um die Antwort zu erhalten. Die
+Conversation zeigt die Frage nicht zweimal an.
+
+Der Browser speichert den Bezeichner der Conversation. Ein anderer Browser oder
+ein anderes Gerät wird ohne Conversation geöffnet.
+
+Eine Notification mit der Zustellregel **Once per conversation** wird auf der
+nächsten Seite nicht wiederholt, solange dieselbe Conversation geöffnet ist.
+Siehe [Notifications](/flows/notifications).
+
 ## Eine Veröffentlichung wiederherstellen
 
-Wählen Sie eine frühere Veröffentlichung aus, wenn Sie deren Konfiguration
-wiederherstellen müssen. Durch die Wiederherstellungsaktion wird diese
-unveränderliche Version wieder aktiv.
+Wählen Sie eine frühere Publication aus, wenn Sie deren Konfiguration
+wiederherstellen müssen. Die Aktion Restore aktiviert diese unveränderliche
+Version erneut.
 
 ## Veröffentlichung aufheben
 
 Verwenden Sie **Unpublish**, um die Widget-Konfiguration offline zu schalten.
-Der vorhandene Einbettungscode kann nach dem Vorgang keinen aktiven Assistenten
+Vorhandener Einbettungscode kann nach dem Vorgang keinen aktiven Assistenten
 laden.
 
 <Callout type="warn" title="Test before publication">

@@ -10,6 +10,7 @@ import {
   isApplicationOAuthProvider,
   safeApplicationReturnTo,
 } from "@/lib/application-oauth";
+import { APPLICATION_PROVIDER_SETUP } from "@/lib/application-provider-setup";
 import { ApplicationConnect } from "@/components/knowledge/application-connect";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,8 @@ export default async function ApplicationConnectPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { provider } = await params;
-  // Instance-specific providers keep their protected credential form.
-  if (!isApplicationOAuthProvider(provider) || provider === "salesforce" || provider === "servicenow") {
+  // Providers that need something typed first keep their protected form.
+  if (!isApplicationOAuthProvider(provider) || APPLICATION_PROVIDER_SETUP[provider]) {
     notFound();
   }
   const query = await searchParams;

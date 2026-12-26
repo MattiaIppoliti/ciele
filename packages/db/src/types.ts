@@ -88,6 +88,7 @@ import type {
   InsightsFilter,
   InsightsOverview,
   Invite,
+  InvitePreview,
   KnowledgeCollection,
   KnowledgeMemoryExtraction,
   KnowledgeMemoryExtractionStatus,
@@ -113,6 +114,7 @@ import type {
   OrgKnowledgeSourcePage,
   OrgKnowledgeSourceOptions,
   Organization,
+  OrganizationBrand,
   OrganizationPatch,
   Profile,
   ProfilePatch,
@@ -265,7 +267,17 @@ export interface Db {
    */
   listOrganizations(): Promise<Organization[]>;
   createOrganization(name: string): Promise<string>;
+  /**
+   * Joins the invitation's Organization as the signed-in account. The
+   * database refuses an expired invitation and, for one that names an
+   * address, any account whose email is another (`20261226140050`).
+   */
   acceptInvite(token: string): Promise<string>;
+  /**
+   * What an invitation link says about itself, readable before sign-in by
+   * whoever holds the token. Null for an unknown or already used token.
+   */
+  previewInvite(token: string): Promise<InvitePreview | null>;
   listMembers(organizationId: string): Promise<Member[]>;
   /**
    * One member's current Role, or null when they are not a member. The
@@ -308,6 +320,15 @@ export interface Db {
     email?: string
   ): Promise<Invite>;
   revokeInvite(inviteId: string): Promise<void>;
+  /**
+   * Sends a pending invitation again: a new 7-day window, the same link.
+   * Null when there is no pending invitation the caller may renew.
+   */
+  renewInvite(inviteId: string): Promise<Invite | null>;
+  /** What an email or public page shows of an Organization. Service-role reads. */
+  getOrganizationBrand(organizationId: string): Promise<OrganizationBrand | null>;
+  /** The same for an open invite; null once it is accepted, revoked or unknown. */
+  getInviteBrand(token: string): Promise<OrganizationBrand | null>;
   /** Org name + logo, admin+ only (enforced by RLS and requireMember). */
   updateOrganization(
     organizationId: string,

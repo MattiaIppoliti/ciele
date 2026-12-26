@@ -4,6 +4,10 @@ import { FEATURES, findFeature } from "@/components/marketing/feature-catalog";
 import { FeatureContent } from "@/components/marketing/feature-content";
 import { marketingMetadata } from "@/lib/marketing/seo";
 
+/* loading.tsx streams a 200 before notFound() can run, so an unknown slug has
+   to be refused before the page renders at all. */
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return FEATURES.map((feature) => ({ slug: feature.slug }));
 }
@@ -16,7 +20,7 @@ export async function generateMetadata({
   const feature = findFeature((await params).slug);
   if (!feature) return {};
   return marketingMetadata({
-    title: `${feature.label} | Ciele`,
+    title: feature.metaTitle,
     description: feature.meta,
     path: `/features/${feature.slug}`,
   });

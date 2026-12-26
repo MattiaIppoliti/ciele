@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Plus, Search } from "lucide-react";
 import {
   Button,
@@ -172,7 +173,6 @@ export function Assignees({
             size="icon"
             aria-label={addLabel}
             title={addLabel}
-            className="text-muted-foreground border-muted-foreground/50 hover:border-muted-foreground rounded-full border-2 border-dashed p-0"
             style={{ width: geometry.faceSize, height: geometry.faceSize }}
           />
         }

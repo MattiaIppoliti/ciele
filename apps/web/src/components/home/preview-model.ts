@@ -5,6 +5,8 @@
    components (preview-panes.tsx) and the shell (app-preview.tsx) are thin
    renderers over these values. */
 
+import { IMPROVEMENT_WORKFLOW } from "@agent-hub/core";
+
 /* ---------------------------------------------------------------- */
 /* Views + idle cycling                                              */
 /* ---------------------------------------------------------------- */
@@ -349,7 +351,7 @@ export const IMPROVEMENT_COLUMNS: Array<{
   items: Array<{ title: string; assistant: string; date: string }>;
 }> = [
   {
-    label: "Pending review",
+    label: IMPROVEMENT_WORKFLOW.to_do.label,
     items: [
       {
         title: "Clarify VPN reset steps for external contractors",
@@ -364,7 +366,7 @@ export const IMPROVEMENT_COLUMNS: Array<{
     ],
   },
   {
-    label: "Approved",
+    label: IMPROVEMENT_WORKFLOW.in_progress.label,
     items: [
       {
         title: "New answer for parental-leave policy update",
@@ -374,7 +376,7 @@ export const IMPROVEMENT_COLUMNS: Array<{
     ],
   },
   {
-    label: "Published",
+    label: IMPROVEMENT_WORKFLOW.in_review.label,
     items: [
       {
         title: "Webhook payload examples for order events",

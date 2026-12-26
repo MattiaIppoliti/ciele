@@ -278,7 +278,7 @@ export function ToolsClient({
                   <Hint label="Edit skill">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label="Edit skill"
                       render={<Link href={`/assistants/${assistantId}/tools/skills/${skill.id}`} />}
                       nativeButton={false}
@@ -289,7 +289,7 @@ export function ToolsClient({
                   <Hint label="Delete skill">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label="Delete skill"
                       onClick={() => removeSkill(skill)}
                     >

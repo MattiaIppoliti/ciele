@@ -1,15 +1,8 @@
-import { defineOperation } from "@ciele/ops";
-import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
-import { applicationConnectionOwnerType, sealSecret } from "@agent-hub/core";
-import { connectorAlertKey } from "@agent-hub/agent";
 import { getSession } from "@/lib/auth";
 import { getDb } from "@/lib/data";
-import { getWidgetDb } from "@/lib/widget-db";
-import {
-  canAuthorizeApplicationProvider,
-  canReconnectApplicationConnection,
-} from "@/lib/application-connections";
+import { canAuthorizeApplicationProvider } from "@/lib/application-connections";
+import { saveApplicationGrant } from "@/lib/application-grant";
 import {
   APPLICATION_OAUTH_COOKIE,
   exchangeApplicationOAuthCode,
@@ -20,7 +13,6 @@ import {
   APPLICATION_CONNECTED_MESSAGE,
   type ApplicationConnectedMessage,
 } from "@/lib/application-connected";
-import { revalidateEntities } from "@/lib/org-mutation";
 
 function completionPage(returnTo: string, provider: string): NextResponse {
   const inlineJson = (value: unknown) =>
@@ -98,76 +90,19 @@ export async function GET(
       transaction,
       code,
     });
-    const authorization = defineOperation({
-      name: "applications.connections.authorize", capability: "member", effect: "consequential", input: z.undefined(),
-      entities: (_input, id: string) => [{ kind: "applicationConnection" as const, id }],
-      run: async () => {
-    const mutationDb = getWidgetDb();
-    const ownerType = applicationConnectionOwnerType(provider);
-    if (transaction.connectionId) {
-      const visible = await sessionDb.getSafeApplicationConnection(
-        transaction.connectionId
-      );
-      if (
-        !visible ||
-        visible.organizationId !== transaction.organizationId ||
-        visible.provider !== provider ||
-        !canReconnectApplicationConnection(
-          visible,
-          transaction.memberId,
-          session
-        )
-      ) {
-        return clearTransaction(
-          new NextResponse("Application Connection not found", { status: 404 })
-        );
-      }
-      await mutationDb.updateApplicationConnection(visible.id, {
-        ...(ownerType === "member"
-          ? { ownerType, ownerMemberId: transaction.memberId }
-          : {}),
-        name: result.name,
-        sealedCredentials: sealSecret(JSON.stringify(result.credentials)),
-        scopes: result.scopes,
-        providerAccountId: result.providerAccountId,
-        // Keep the opt-in only when the same Slack installation is renewed.
-        // Choosing a different workspace/app must never publish its knowledge there.
-        metadata: {
-          ...(provider === "slack" && visible.providerAccountId === result.providerAccountId &&
-            visible.metadata.slackAppId === result.metadata.slackAppId
-            ? { slackBot: visible.metadata.slackBot } : {}),
-          ...result.metadata,
-        },
-        status: "connected",
-        error: "",
-        lastConnectedAt: new Date().toISOString(),
-      });
-      // A reconnect clears the Alert a failed Connector call raised (#839),
-      // and the Alerts page and its sidebar badge render that row, so they are
-      // revalidated the way every other alert mutation does it (ADR-0005).
-      await mutationDb.resolveAlertsByKey(
-        transaction.organizationId,
-        connectorAlertKey(visible.id)
-      );
-      revalidateEntities([{ kind: "alerts" }], transaction.organizationId);
-      return visible.id;
-    } else {
-      const created = await mutationDb.createApplicationConnection({
-        organizationId: transaction.organizationId,
-        ownerMemberId:
-          ownerType === "member" ? transaction.memberId : undefined,
-        provider,
-        name: result.name,
-        sealedCredentials: sealSecret(JSON.stringify(result.credentials)),
-        scopes: result.scopes,
-        providerAccountId: result.providerAccountId,
-        metadata: result.metadata,
-      });
-      return created.id;
-    }
-      },
+    const saved = await saveApplicationGrant({
+      provider,
+      grant: result,
+      organizationId: transaction.organizationId,
+      session,
+      sessionDb,
+      connectionId: transaction.connectionId,
     });
-    await authorization.run({ organizationId: transaction.organizationId, userId: transaction.memberId, actorEmail: session.email, role: session.role ?? "viewer", db: sessionDb, surface: "console" },undefined);
+    if (!saved) {
+      return clearTransaction(
+        new NextResponse("Application Connection not found", { status: 404 })
+      );
+    }
     return clearTransaction(completionPage(transaction.returnTo, provider));
   } catch (error) {
     return clearTransaction(

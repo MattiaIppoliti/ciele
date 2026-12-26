@@ -12,14 +12,14 @@ description: Hier finden Sie die Bereiche Product Setup, Operations und Organiza
 - **General** konfiguriert Identity, Model, Answer Style und Chat Defaults.
 - **Knowledge** verwaltet die Quellen, aus denen dieser Assistent seine
   Antworten bezieht.
-- **Flows** steuert Routing, Trigger, Bedingungen und Aktionen.
+- **Flows** steuert Routing, Trigger, Conditions und Actions.
 - **Tools & Skills** steuert Runtime-Tools und wiederverwendbare Anweisungen.
 - **Goals** verwaltet geplante Antwortprüfungen.
 - **Guardrails** überprüft Visitor-Nachrichten und blendet markierten
   Antworttext aus.
 - **Assistant Help Desks** verbindet verfügbare Help Desks.
 - **Style** steuert die Markenfarbe und die Position des Launchers.
-- **Authentication** steuert die Anmelde-Anforderung für Besucher.
+- **Authentication** steuert die Anmeldeanforderung für Besucher.
 - **Publish** verwaltet den Widget-Snapshot und die Einbettungskonfiguration.
 
 ## Vorgänge der Organisation
@@ -28,7 +28,7 @@ Verwenden Sie die Hauptnavigation, um **Inbox**, **Improvements**, **Insights**,
 **Library** und **Alerts** zu öffnen.
 
 **Library** ist die Organization-Ansicht von Knowledge. Es listet alle Sources
-auf und steuert, welche Assistants aus jeder einzelnen Source antworten. Siehe
+auf und steuert, welche Assistants aus jeder Source antworten. Siehe
 [Library](/knowledge/library).
 
 ## Suchen
@@ -46,7 +46,7 @@ shortcuts** auf.
 **Find** hebt in jedem Ergebnis den Text hervor, der Ihrer Suche entspricht. Ein
 Titel kann mit ein oder zwei Tippfehlern übereinstimmen, und die Hervorhebung
 zeigt die korrekten Buchstaben an. Wenn ein Ergebnis nur im Text übereinstimmt,
-zeigt die Zeile den übereinstimmenden Textabschnitt an.
+zeigt die Zeile den übereinstimmenden Teil des Textes an.
 
 Verwenden Sie die Filter unter dem Suchfeld, um die Ergebnisse einzugrenzen:
 
@@ -58,7 +58,7 @@ Verwenden Sie die Filter unter dem Suchfeld, um die Ergebnisse einzugrenzen:
 
 Der Bereich auf der rechten Seite zeigt das ausgewählte Ergebnis als kleine
 Seite an. Wichtige Details werden darin angezeigt. Beispielsweise werden der
-Status einer Improvement, die Channels eines Help Desks oder die erste Frage
+Status einer Improvement, die Channels eines Help Desk oder die erste Frage
 einer Conversation angezeigt. Ciele lädt nicht die vollständige Seite. Wählen
 Sie eine Karte oder eine Zeile innerhalb der Vorschau aus, um dieses Element zu
 öffnen. Drücken Sie **Enter**, um es zu öffnen. Drücken Sie **Cmd+Enter** oder
@@ -79,7 +79,7 @@ Buchstaben, um eine Seite zu öffnen:
 | **G** dann **P** | Projects |
 | **G** dann **A** | All tasks |
 | **G** dann **I** | Inbox |
-| **G** dann **S** | Settings. Eigentümer und Administratoren öffnen die Organization settings. Andere Mitglieder öffnen ihre eigenen Einstellungen. |
+| **G** dann **S** | Settings, auf Ihrem **Preferences** |
 | **G** dann **N** | Notifications |
 
 Weitere Tastenkombinationen:
@@ -92,11 +92,33 @@ Weitere Tastenkombinationen:
 
 ## Einstellungen
 
-Verwenden Sie **Settings**, um General Organization-Daten, Members, AI
-Provider-Verbindungen, Crawling, API Keys, Usage und Billing zu verwalten.
+**Settings** öffnet anstelle der Seitenleiste eine eigene Liste von Seiten. **My
+settings** wechselt die Konsole für Sie. **Admin** und **Features** wechseln die
+Organisation. Siehe [Organization settings](/organization).
 
-Wählen Sie **Personal settings** am Ende der Gruppe **Settings**, um Ihr
-Profile, Theme und Memory zu öffnen. Das Account-Menü öffnet ebenfalls Ihr
-Profile.
+Drücken Sie **/** in Settings, um **Quick search** zu verwenden, womit einzelne
+Einstellungen gesucht werden. Wählen Sie **Back to app**, um zu Ihrer Arbeit
+zurückzukehren.
 
-Die verfügbaren Aktionen hängen von Ihrer Member-Rolle ab.
+Die verfügbaren Aktionen hängen von Ihrer Member Role ab.
+
+## Die Seitenleiste ändern
+
+Öffnen Sie **Settings → Sidebar**, um die Seitenleiste für Sie anzuordnen. Die
+Vorschau zeigt das Ergebnis an, bevor Sie speichern.
+
+- Geben Sie ein **Group name** ein, um eine Gruppe umzubenennen. Löschen Sie die
+  Eingabe, um den Standardnamen zu verwenden.
+- Ziehen Sie eine Seite an ihrem Handle, um sie innerhalb ihrer Gruppe zu
+  verschieben. Setzen Sie mit der Tastatur den Fokus auf den Handle und drücken
+  Sie die Pfeiltaste nach oben oder nach unten.
+- Verwenden Sie den Schalter einer Seite, um sie auszublenden. **Assistants**
+  und **Settings** werden immer angezeigt.
+- Verwenden Sie **Show counts**, um die Nummern neben den Seiten ein- oder
+  auszublenden.
+- Verwenden Sie **Shortcut hints**, um die Tasten anzuzeigen, mit denen die
+  einzelnen Seiten geöffnet werden.
+
+Wählen Sie **Save changes**. Ciele behält diese Seitenleiste für Sie auf jedem
+Gerät und in jeder Organisation bei. Eine ausgeblendete Seite bleibt in **Find**
+und über einen Link verfügbar.

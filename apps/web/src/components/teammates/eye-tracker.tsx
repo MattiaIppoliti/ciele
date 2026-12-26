@@ -2,6 +2,7 @@
 
 // Adapted from Bencho Eye tracker (MIT): https://bencho.dev/licence
 // Copyright (c) 2026 Lorenzo Cabra. See eye-tracker.LICENSE.
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 
 /* ══ Eye tracker ═══════════════════════════════════════════
@@ -54,9 +55,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, type CSSProperties 
 
 /* Read once, the way the wheel and the pill nav do. A
    preference, not a live input. */
-const stillness = () =>
-  typeof window !== "undefined" &&
-  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const stillness = () => prefersReducedMotion();
 
 const R = 50; /* the ball's radius, in the 100-unit viewBox */
 

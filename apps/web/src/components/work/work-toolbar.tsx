@@ -151,6 +151,7 @@ export function WorkToolbar({
             onChange={(event) => onChange({ ...query, text: event.target.value })}
             placeholder="Search tasks"
             aria-label="Search tasks"
+            data-text-completion="off"
             className="h-7 pl-7 text-xs md:text-xs"
           />
         </div>

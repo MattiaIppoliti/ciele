@@ -3,6 +3,7 @@
 import { Button as CieleButton } from "@agent-hub/ui";
 import { useEffect } from "react";
 import Link from "next/link";
+import { actionRefusalWords } from "@/lib/action-error";
 import { isStaleBundleError } from "@/lib/stale-bundle";
 
 const RELOAD_KEY = "ciele:stale-bundle-reload";
@@ -53,7 +54,7 @@ export default function Error({
   return (
     <main className="bg-background text-foreground flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-md space-y-4 text-center">
-        <h1 className="text-2xl">Something went wrong</h1>
+        <h1 className="text-2xl font-semibold">Something went wrong</h1>
         <p className="text-muted-foreground text-sm">
           That request did not go through. Trying again usually works.
         </p>
@@ -73,7 +74,7 @@ export default function Error({
           // The digest names a server-side failure; the message is what a
           // client-side throw has instead. Either is what support needs to hear.
           <p className="text-muted-foreground pt-4 font-mono text-xs break-words">
-            {error.digest ?? error.message}
+            {actionRefusalWords(error) ?? error.digest ?? error.message}
           </p>
         )}
       </div>

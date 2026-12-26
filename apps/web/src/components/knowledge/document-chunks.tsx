@@ -3,17 +3,17 @@
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Search } from "lucide-react";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import type { DocumentChunkListItem } from "@agent-hub/core";
-import { DialogBody, DialogSection,
+import {
+  DialogBody,
+  DialogSection,
   Button,
   CopyFeedbackIcon,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  Input,
   useCopyFeedback,
 } from "@agent-hub/ui";
 import { listDocumentChunksAction } from "@/app/actions";
@@ -27,6 +27,7 @@ import {
 import { toast } from "@/lib/toast";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { SearchField } from "@/components/ui/search-field";
 
 /**
  * A Document's chunks (#929): the slices retrieval actually matches, which is
@@ -140,16 +141,13 @@ export function DocumentChunks({
             </>
           )}
         </p>
-        <div className="relative">
-          <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search chunks…"
-            aria-label="Search the loaded chunks"
-            className="w-64 pl-8"
-          />
-        </div>
+        <SearchField
+          className="w-64"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search chunks…"
+          aria-label="Search the loaded chunks"
+        />
       </div>
 
       {shown.length === 0 ? (
@@ -170,7 +168,7 @@ export function DocumentChunks({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute top-1.5 right-1.5 size-7"
+                className="absolute top-1.5 right-1.5"
                 aria-label={`Open chunk ${chunkLabel(chunk.index)}`}
                 title="Open"
                 onClick={() => setOpenIndex(chunk.index)}

@@ -1,28 +1,7 @@
-// Cached, explicit-locale formatters keep server and browser output identical
-// without maintaining a second calendar implementation.
-const DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import type { Instant } from "@/lib/date-format";
 
-const SHORT_DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC",
-});
-
+// Dates are in `date-format.ts`, in the format each person chose. These cached,
+// explicit-locale formatters keep server and browser output identical.
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -33,24 +12,6 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 const COUNT_FORMATTER = new Intl.NumberFormat("en-US");
 
 const STAT_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-
-/** An ISO string, epoch milliseconds, or a Date. */
-type Instant = string | number | Date;
-
-/** "03 Jul 2026". */
-export function formatDay(iso: Instant): string {
-  return DAY_FORMATTER.format(new Date(iso));
-}
-
-/** "3 Jul": a recent date where the year goes without saying. */
-export function formatShortDay(iso: Instant): string {
-  return SHORT_DAY_FORMATTER.format(new Date(iso));
-}
-
-/** "03 Jul 26 07:44". */
-export function formatDateTime(iso: Instant): string {
-  return DATE_TIME_FORMATTER.format(new Date(iso)).replace(",", "");
-}
 
 /** "07:44". */
 export function formatTime(iso: Instant): string {

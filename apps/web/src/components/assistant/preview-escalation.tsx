@@ -21,10 +21,8 @@ import {
   type EscalationNav,
 } from "@/lib/escalation-navigation";
 import { channelAvailabilityNow } from "@/lib/channel-availability";
-import {
-  EscalationFieldInput,
-  initialFormValues,
-} from "@/components/widget/widget-escalation";
+import { EscalationFieldInput } from "@/components/widget/widget-escalation";
+import { initialFormValues } from "@/components/widget/widget-escalation-draft";
 
 /**
  * A channel target is admin-typed (an External link's URL), so only the

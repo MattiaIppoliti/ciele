@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { createContext, useContext, useEffect, useState, type ComponentProps, type RefObject } from "react";
 import { SPRING_REFLOW } from "@/lib/ease";
 

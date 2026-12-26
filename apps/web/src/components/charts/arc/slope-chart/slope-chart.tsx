@@ -1,7 +1,8 @@
 "use client";
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { AnimatePresence, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { AnimatePresence, motion, useInView, useMotionValue, useSpring } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motionTokens } from "../motion-tokens";
 import styles from "./slope-chart.module.css";
 

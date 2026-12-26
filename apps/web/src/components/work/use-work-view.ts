@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { WorkViewQuery } from "@agent-hub/core";
 import { workQueryToParams } from "@agent-hub/core";
 import { replaceFilterParams } from "@/lib/url-state";
-import { DATE_VIEW_DEFAULTS, dateViewFromSearchParams, type DateViewUrlState } from "@/lib/work/work-calendar";
+import { dateViewFromSearchParams, writeDateView, type DateViewUrlState } from "@/lib/work/work-calendar";
 
 /**
  * A work view's shareable state (#1050): the query and the open Task live in
@@ -53,15 +53,14 @@ export function useOpenTask(initialTaskId: string | null) {
 /**
  * Where the Calendar and the Timeline are looking (#1065): the period, the
  * day and the zoom. The URL is the only copy, read through `useSearchParams`
- * (which Next keeps in step with `replaceFilterParams`), so the server renders
+ * (which Next keeps in step with `writeDateView`), so the server renders
  * a shared link on its period, and back or forward lands on the one its entry
  * recorded.
  */
 export function useDateView(): [DateViewUrlState, (patch: Partial<DateViewUrlState>) => void] {
   const place = dateViewFromSearchParams(useSearchParams());
   const setPlace = useCallback((patch: Partial<DateViewUrlState>) => {
-    const current = dateViewFromSearchParams(new URLSearchParams(window.location.search));
-    replaceFilterParams({ ...current, ...patch }, DATE_VIEW_DEFAULTS);
+    writeDateView(patch, window);
   }, []);
   return [place, setPlace];
 }

@@ -394,6 +394,14 @@ export interface OperationPorts {
     collectionId: string;
     sourceId: string;
   }): Promise<number>;
+  /**
+   * Every Assistant a Source answers for, including the ones the caller's own
+   * Db does not show: a Member limited to some Assistants reads a shared Source
+   * as if it were theirs alone, and that would hand them a write on the others'
+   * knowledge. Absent, the Role on one Assistant decides nothing here
+   * (`soleSourceAssistant`).
+   */
+  sourceAssistantIds?(sourceId: string): Promise<string[]>;
   /** Restart a website Source's crawl lifecycle. */
   restartCrawl?(sourceId: string): Promise<void>;
   /** Tell the widget cache a new latest Publication exists (#623). */

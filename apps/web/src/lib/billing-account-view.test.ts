@@ -7,6 +7,9 @@ import {
   invoiceRows,
   invoiceStatusView,
 } from "./billing-account-view";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 const invoice = (over: Partial<BillingInvoice> = {}): BillingInvoice => ({
   id: "in_1",
@@ -21,18 +24,18 @@ const invoice = (over: Partial<BillingInvoice> = {}): BillingInvoice => ({
 
 describe("formatBillingDate", () => {
   it("prints a fixed day/month/year", () => {
-    expect(formatBillingDate("2026-07-28T14:47:49.000Z")).toBe("28 Jul 2026");
+    expect(formatBillingDate("2026-07-28T14:47:49.000Z", dates)).toBe("28 Jul 2026");
   });
 
   it("reads the instant in UTC, not the runtime's zone", () => {
     // 23:30 UTC is already the 29th in CEST; the tab must say the 28th for
     // everyone, or two admins reconcile against different dates.
-    expect(formatBillingDate("2026-07-28T23:30:00.000Z")).toBe("28 Jul 2026");
+    expect(formatBillingDate("2026-07-28T23:30:00.000Z", dates)).toBe("28 Jul 2026");
   });
 
   it("falls back to the em dash rather than printing Invalid Date", () => {
-    expect(formatBillingDate(null)).toBe(EMPTY_FIELD);
-    expect(formatBillingDate("not-a-date")).toBe(EMPTY_FIELD);
+    expect(formatBillingDate(null, dates)).toBe(EMPTY_FIELD);
+    expect(formatBillingDate("not-a-date", dates)).toBe(EMPTY_FIELD);
   });
 });
 
@@ -82,7 +85,7 @@ describe("invoiceStatusView", () => {
 
 describe("invoiceRows", () => {
   it("formats a row for the table", () => {
-    expect(invoiceRows([invoice()])).toEqual([
+    expect(invoiceRows([invoice()], dates)).toEqual([
       {
         id: "in_1",
         dateLabel: "28 Jul 2026",
@@ -96,7 +99,7 @@ describe("invoiceRows", () => {
   });
 
   it("shows the em dash for an invoice with no number yet", () => {
-    expect(invoiceRows([invoice({ number: null })])[0].numberLabel).toBe(
+    expect(invoiceRows([invoice({ number: null })], dates)[0].numberLabel).toBe(
       EMPTY_FIELD,
     );
   });
@@ -105,7 +108,7 @@ describe("invoiceRows", () => {
     const rows = invoiceRows([
       invoice({ id: "in_2", issuedAt: "2026-07-28T00:00:00.000Z" }),
       invoice({ id: "in_1", issuedAt: "2026-06-28T00:00:00.000Z" }),
-    ]);
+    ], dates);
     expect(rows.map((row) => row.dateLabel)).toEqual([
       "28 Jul 2026",
       "28 Jun 2026",

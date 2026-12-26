@@ -2,7 +2,8 @@
 // beui.dev/components/agents/agent-activity
 
 import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type ReactNode,
   useEffect,

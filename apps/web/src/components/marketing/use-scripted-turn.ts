@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { TurnPhase, TurnStep } from "@agent-hub/agent/client";
+import { useMotionPaused } from "@/components/home/use-in-viewport";
 
 /** The setters a scripted demo turn drives. */
 export interface ScriptApi {
@@ -45,6 +46,12 @@ export function finalSteps(buildScript: BuildScript): TurnStep[] {
  * for `dwellMs` before each replay. Starts on the finished conversation; the
  * first activation resets and plays. Under reduced motion `active` never
  * flips, so the still is all there is.
+ *
+ * The site's pause control is the other way to the still. Scrolling a demo off
+ * screen leaves it wherever its timers stopped, which nobody sees; pausing one
+ * in view must not, because a turn frozen mid-thought keeps its caret blinking
+ * and its panel pulsing. So a pause settles the turn on its finished frame,
+ * and play starts it again from the top.
  */
 export function useScriptedTurn(
   active: boolean,
@@ -94,6 +101,20 @@ export function useScriptedTurn(
       for (const timer of timers) window.clearTimeout(timer);
     };
   }, [active, runId, buildScript, dwellMs]);
+
+  const paused = useMotionPaused();
+  useEffect(() => {
+    if (!paused) return;
+    // Deferred a tick, for the same reason as the reset above.
+    const timer = window.setTimeout(() => {
+      setSteps(final);
+      setPhase("done");
+      setProgress([]);
+      setStreaming(null);
+      setAnswered(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [paused, final]);
 
   return { steps, phase, progress, streaming, answered, runId };
 }

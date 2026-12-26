@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { TableCell } from "./table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function TableEditableCell<T extends string>({ editor, children, ...props
       setEditing(false);
     } catch (error) {
       finishing.current = false;
-      toast.error(error instanceof Error ? error.message : "Could not save this change");
+      toast.error(actionErrorMessage(error, "Could not save this change"));
       input.current?.focus();
     } finally { setSaving(false); }
   }

@@ -11,10 +11,14 @@ import type {
 } from "@agent-hub/core";
 import {
   EVALUATION_STAGES,
+  FRAME_ANCESTORS_MAX_CHARS,
   GUARDRAIL_TYPES,
+  darkenForWhiteText,
   externalLinkUrl,
   guardrailListProblem,
+  normalizeAllowedDomains,
   sortFlows,
+  widgetFrameAncestors,
 } from "@agent-hub/core";
 import { OperationError, defineOperation } from "./operation";
 
@@ -86,16 +90,47 @@ export const assistantPatchSchema = z
     style: z.custom<Assistant["style"]>(
       (v) => typeof v === "object" && v !== null
     ),
-    allowedDomains: z.array(z.string().max(253)).max(100),
+    // The websites that may embed the Widget. Normalised here, not only in the
+    // Publish form: the origin check compares bare host names, so a value sent
+    // through `/api/v1`, the CLI or the MCP server with a scheme or a path
+    // used to be stored as typed and matched no website at all. An entry that
+    // names no host is refused instead of saved.
+    allowedDomains: z
+      .array(z.string().max(253))
+      .max(100)
+      .describe(
+        "Host names of the websites that may embed the Widget, for example example.com. A host name also allows its subdomains. A scheme, a path or a port is dropped, and an entry that is not a host name is refused. An empty list allows every website. The change is live after the next Publication."
+      )
+      .transform((entries, ctx) => {
+        const { domains, invalid } = normalizeAllowedDomains(entries);
+        if (invalid.length > 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `"${invalid[0]}" is not a domain. Send host names such as example.com.`,
+          });
+          return z.NEVER;
+        }
+        if ((widgetFrameAncestors(domains) ?? "").length > FRAME_ANCESTORS_MAX_CHARS) {
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "The allowed domains do not fit in one response header. Remove host names, or list a parent domain in place of its subdomains.",
+          });
+          return z.NEVER;
+        }
+        return domains;
+      }),
     helpDeskSettings: z.custom<HelpDeskSettings>(
       (v) => typeof v === "object" && v !== null
     ),
     tools: z.custom<Assistant["tools"]>(
       (v) => typeof v === "object" && v !== null
     ).superRefine((tools, ctx) => {
+      // `forwarded`: the text is the nested parse's own, not one written here,
+      // so the console does not show it to a Member as a sentence.
       if (tools.remoteMcp !== undefined) {
         const selected = z.array(z.object({ serverId: z.string().min(1).max(200), tools: z.array(z.object({ name: z.string().min(1).max(200), definitionHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict()).max(200) }).strict()).max(20).safeParse(tools.remoteMcp);
-        if (!selected.success) for (const issue of selected.error.issues) ctx.addIssue({ code: "custom", path: ["remoteMcp", ...issue.path], message: issue.message });
+        if (!selected.success) for (const issue of selected.error.issues) ctx.addIssue({ code: "custom", path: ["remoteMcp", ...issue.path], message: issue.message, params: { forwarded: true } });
       }
       if (tools.evaluationModels !== undefined) {
         const defaults = z.partialRecord(z.enum(EVALUATION_STAGES), z.object({
@@ -103,7 +138,7 @@ export const assistantPatchSchema = z
           modelId: z.string().min(1).max(200),
         }).strict()).safeParse(tools.evaluationModels);
         if (!defaults.success) for (const issue of defaults.error.issues)
-          ctx.addIssue({ code: "custom", path: ["evaluationModels", ...issue.path], message: issue.message });
+          ctx.addIssue({ code: "custom", path: ["evaluationModels", ...issue.path], message: issue.message, params: { forwarded: true } });
       }
       if (tools.studyMode === undefined) return;
       const parsed = z.object({
@@ -190,7 +225,13 @@ export const createAssistantOp = defineOperation({
     description: z.string().max(500).optional(),
   }),
   entities: () => [{ kind: "assistantList" as const }],
-  run: (ctx, input) => ctx.db.createAssistant(ctx.organizationId, input),
+  run: async (ctx, input) => {
+    // A new Assistant starts in the Organization's color, shaded so the
+    // widget's white text stays readable. Existing Assistants never change.
+    const branding = (await ctx.db.getOrganizationBrand(ctx.organizationId))?.branding;
+    const style = branding?.enabled && branding.color ? { brandColor: darkenForWhiteText(branding.color) } : undefined;
+    return ctx.db.createAssistant(ctx.organizationId, { ...input, ...(style ? { style } : {}) });
+  },
 });
 
 export const updateAssistantOp = defineOperation({

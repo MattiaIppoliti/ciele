@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { PanelContent } from "@/components/home/nav-panel";
 import type { MenuItem } from "@/components/home/nav-menu";
 import type { TriggerBounds } from "@/components/home/motion-navigation-menu";

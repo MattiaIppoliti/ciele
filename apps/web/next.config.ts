@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   // traces every runtime file into .next/standalone, so the container ships
   // node_modules-free (see apps/web/Dockerfile). No effect on Vercel deploys.
   output: "standalone",
+  poweredByHeader: false,
   // Deployment skew: a console tab left open across a deploy keeps the
   // old runtime, and its first soft navigation into a route it never loaded
   // asks the new deployment for modules the old runtime cannot link. With an
@@ -89,10 +90,29 @@ const nextConfig: NextConfig = {
   async headers() {
     // Crawlers still need these resources to render pages and social cards.
     // Exclude them from search results without blocking their fetches.
-    return ["/opengraph-image", "/_next/static/:path*"].map((source) => ({
+    const noindex = ["/opengraph-image", "/_next/static/:path*"].map((source) => ({
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex" }],
     }));
+    return [
+      ...noindex,
+      // No Permissions-Policy: the widget's voice mode needs the microphone.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      // Everything but the widget, which customers embed on their own sites.
+      {
+        source: "/((?!widget(?:/|$)).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+    ];
   },
   // The org-level knowledge hub moved from /knowledge to /library with its nav
   // label, so bookmarks and browser history keep resolving. Only the two
@@ -120,6 +140,7 @@ const nextConfig: NextConfig = {
       // Renamed to "General". Redirecting from a page under a loading boundary
       // crashed the client ("Rendered more hooks"), so the server answers it.
       { source: "/settings/organization", destination: "/settings/general", permanent: true },
+      { source: "/settings/theme", destination: "/settings/preferences", permanent: true },
     ];
   },
   experimental: {
@@ -150,6 +171,12 @@ const nextConfig: NextConfig = {
       // direct-to-storage path.
       bodySizeLimit: "50mb",
     },
+    // The middleware reads every request body before the Server Action does,
+    // and keeps only the first 10 MB unless told otherwise. A knowledge file
+    // between 10 MB and the 25 MB the upload forms accept therefore arrived cut
+    // short and failed with a 500 on any deployment that is not behind Vercel's
+    // own smaller limit. `src/upload-body-limit.test.ts` holds the two together.
+    proxyClientMaxBodySize: "30mb",
   },
 };
 

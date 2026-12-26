@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "../reduced-motion";
 import type { CueName } from "@foleyjs/core";
 import type { AudioPatch } from "@web-kits/audio";
 import type { BenchoPlayer } from "./sounds/bencho";
@@ -276,7 +277,7 @@ export function attachFeedback(doc: Document, options: AttachOptions): FeedbackR
         (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") ||
         hapticsReady,
       coarsePointer: win?.matchMedia?.("(pointer: coarse)").matches ?? false,
-      reducedMotion: win?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+      reducedMotion: prefersReducedMotion(win ?? undefined),
       documentHidden: doc.hidden,
     };
   }

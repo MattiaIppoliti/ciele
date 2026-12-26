@@ -1,5 +1,6 @@
 "use client";
 
+import { useDates } from "@/components/date-format-provider";
 import { Button as CieleButton } from "@agent-hub/ui";
 import { RollInText } from "@/components/motion/roll-in-text";
 
@@ -510,13 +511,14 @@ export function ChatThread({
   /** An authenticated Teammate host supplies the live computer card for its tool receipts. */
   renderComputerActivity?: (message: ChatBotMsg, live: boolean) => ReactNode;
 }) {
+  const dates = useDates();
   return (
     <>
           {messages.flatMap((msg, i) => [
             showTimestamps && msg.sentAt && showMessageTimeSeparator(msg.sentAt, messages.slice(0, i).findLast((previous) => previous.sentAt)?.sentAt) ? (
               <div key={`date-${i}`} className="text-muted-foreground py-4 text-center text-xs">
                 <time dateTime={msg.sentAt} suppressHydrationWarning>
-                  {new Date(msg.sentAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                  {dates.dateTime(msg.sentAt, "local")}
                 </time>
               </div>
             ) : null,

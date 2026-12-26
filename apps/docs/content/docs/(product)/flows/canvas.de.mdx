@@ -1,6 +1,6 @@
 ---
 title: Flow Canvas
-description: Bearbeiten Sie einen Flow als Kette von Nodes, mit denselben Feldern wie im Formular.
+description: Bearbeiten Sie einen Flow als Kette von Nodes mit denselben Feldern wie im Formular.
 ---
 
 ## Canvas öffnen
@@ -10,7 +10,7 @@ description: Bearbeiten Sie einen Flow als Kette von Nodes, mit denselben Felder
 3. Öffnen Sie einen Flow oder erstellen Sie einen.
 4. Wählen Sie **Canvas** in der Kopfzeile aus.
 
-Wählen Sie **Form** aus, um zum dreistufigen Formular zurückzukehren. Beide
+Wählen Sie **Form**, um zum dreistufigen Formular zurückzukehren. Beide
 Ansichten bearbeiten denselben nicht gespeicherten Entwurf. Beim Wechseln der
 Ansichten bleiben alle Änderungen erhalten. Die Konsole merkt sich Ihre letzte
 Auswahl in diesem Browser.
@@ -25,11 +25,11 @@ wenn Sie zurückkehren.
 
 Der Entwurf gehört nur Ihnen: Er wird nicht an den Server gesendet, sodass ihn
 niemand sonst sieht und nichts davon ausgeführt wird. Wenn Sie den Flow
-speichern oder löschen, wird der Entwurf verworfen. Wenn Sie bis zum
+speichern oder löschen, wird der Entwurf gelöscht. Wenn Sie bis zum
 Ausgangspunkt zurücksetzen, wird der Entwurf ebenfalls gelöscht, da dann nichts
 mehr zu speichern ist.
 
-Wählen Sie **Discard** neben **Draft saved**, um zum gespeicherten Flow
+Wählen Sie **Discard** neben **Draft saved** aus, um zum gespeicherten Flow
 zurückzukehren. Wählen Sie **Undo** aus, um die Änderungen wiederherzustellen.
 
 ## Lesen Sie die Chain
@@ -48,12 +48,12 @@ verschwunden sind.
 
 ## Einen leeren Flow starten
 
-Ein neuer Flow öffnet sich als leere Arbeitsfläche mit einem Feld in der Mitte:
-**What should this flow do?** Geben Sie eine Beschreibung ein und drücken Sie
-die Eingabetaste, damit der Flows Agent den Flow entwirft. Oder wählen Sie
-**build it by hand**, um den Start-Knoten zu platzieren und selbst Schritte
-hinzuzufügen. Die Knoten werden angezeigt, sobald der Flow einen Trigger oder
-eine Aktion hat.
+Ein neuer Flow wird als leere Arbeitsfläche mit einem Feld in der Mitte
+geöffnet: **What should this flow do?** Geben Sie eine Beschreibung ein und
+drücken Sie die Eingabetaste, damit der Flows Agent den Flow entwirft. Oder
+wählen Sie **build it by hand**, um den Start-Knoten zu platzieren und selbst
+Schritte hinzuzufügen. Die Knoten werden angezeigt, sobald der Flow einen
+Trigger oder eine Aktion hat.
 
 ## Einen Knoten hinzufügen
 
@@ -73,9 +73,9 @@ um sie zwischen zwei Schritten einzufügen, anstatt sie am Ende hinzuzufügen.
 
 Beide bieten nur die Schritte an, die der aktuelle Trigger ausführen kann, und
 keiner zeigt einen Schritt an, den der Flow bereits enthält. Ein Trigger wird
-nur angezeigt, solange der Flow keinen Trigger hat. Um einen zu ersetzen, wählen
-Sie den Start-Knoten aus und ändern Sie ihn dort. Die Konsole zeigt Ihnen dann
-an, was dadurch entfernt wird.
+nur angezeigt, solange der Flow keinen Trigger hat. Um einen Trigger zu
+ersetzen, wählen Sie den Start-Knoten aus und ändern Sie ihn dort. Die Konsole
+teilt Ihnen dann mit, was dadurch entfernt wird.
 
 ## Vom Canvas aus fragen
 
@@ -95,27 +95,26 @@ Panel mit zwei Tabs:
   stellen können.
 
 Sein Header enthält drei Steuerelemente. Die drei Punkte enthalten **Reset
-position**, **Open Preview** und **Remove step**. Die Pfeile vergrößern den
-Bereich, sodass er das Fenster ausfüllt, und verkleinern ihn wieder. Das Kreuz
-schließt das Panel. Wenn das Panel das Fenster ausfüllt, verlässt das Kreuz
-zuerst den Vollbildmodus.
+position**, **Open preview** und **Remove step**. Die Pfeile vergrößern das
+Panel, sodass es das Fenster ausfüllt, und verkleinern es anschließend wieder.
+Das Kreuz schließt das Panel. Wenn das Panel das Fenster ausfüllt, verlässt das
+Kreuz zuerst den Vollbildmodus.
 
 Diese beiden Steuerelemente befinden sich ebenfalls unten links, unter den
-Zoom-Schaltflächen, wenn ein Schritt ausgewählt ist. Wenn das Panel im
+Zoom-Schaltflächen, wenn ein Schritt ausgewählt ist. Wenn der Bereich im
 Vollbildmodus ist, befindet sich seine eigene Kopfzeile in der Ecke, abseits der
 Canvas-Steuerelemente. **Open full screen** ist ebenfalls im Kontextmenü eines
 Knotens zu finden.
 
 ## Klicken Sie mit der rechten Maustaste, um Aktionen anzuzeigen
 
-Klicken Sie mit der rechten Maustaste auf die Leinwand, um die
-Ansichtssteuerungen anzuzeigen: **Add a step**, **Fit to view**, **Tidy up**,
-**Switch to vertical layout** und **Open Preview**. Klicken Sie mit der rechten
-Maustaste auf einen Knoten, und das Menü bezieht sich ebenfalls auf diesen
-Schritt. **Configure** öffnet seine Einstellungen. **Open full screen** öffnet
-ihn im Vollbildmodus. **Reset position** stellt ihn auf das automatische Layout
-zurück. **Remove step** löscht ihn. `Delete` entfernt auch den ausgewählten
-Schritt.
+Klicken Sie mit der rechten Maustaste auf den Canvas, um die Ansichtssteuerungen
+anzuzeigen: **Add a step**, **Fit to view**, **Tidy up**, **Switch to vertical
+layout** und **Open preview**. Klicken Sie mit der rechten Maustaste auf einen
+Knoten, und das Kontextmenü bezieht sich ebenfalls auf diesen Schritt.
+**Configure** öffnet dessen Einstellungen. **Open full screen** öffnet ihn im
+Vollbildmodus. **Reset position** stellt ihn auf das automatische Layout zurück.
+**Remove step** löscht ihn. `Delete` entfernt auch den ausgewählten Schritt.
 
 Auf einem Touchscreen halten Sie den Finger gedrückt, anstatt mit der rechten
 Maustaste zu klicken.
@@ -123,16 +122,16 @@ Maustaste zu klicken.
 ## Auf dem Canvas navigieren
 
 Scrollen Sie, um die Leinwand zu verschieben. Auf einem Trackpad geschieht dies
-durch eine Zwei-Finger-Wischbewegung in beliebige Richtung. Zum Zoomen zwei
+durch eine Zwei-Finger-Wischbewegung in eine beliebige Richtung. Zum Zoomen zwei
 Finger zusammenziehen oder `Ctrl` gedrückt halten und scrollen. Ziehen Sie auf
 einem Touchscreen an einer beliebigen Stelle auf dem Canvas, um ihn zu
 verschieben.
 
-Mit der Maus legen die beiden Schaltflächen am unteren Rand des Canvas fest, was
-beim Ziehen auf leerem Bereich geschieht. **Select** zeichnet einen Rahmen um
-Knoten. **Hand** verschiebt das Canvas.
+Bei Verwendung einer Maus legen die beiden Schaltflächen am unteren Rand des
+Canvas fest, was beim Ziehen auf leerem Bereich geschieht. **Select** zeichnet
+einen Rahmen um Knoten. **Hand** verschiebt das Canvas.
 
-## Reihenfolge ändern und anordnen
+## Neu ordnen und anordnen
 
 - Ziehen Sie einen Action-Knoten an seinem Nachbarn vorbei, um die Reihenfolge
   der Actions zu ändern. Die Reihenfolge entspricht der Reihenfolge, in der der
@@ -143,22 +142,22 @@ Knoten. **Hand** verschiebt das Canvas.
   Schaltflächen.
 - Ziehen Sie einen Knoten ein kleines Stück, um die Darstellung zu ordnen. Die
   Position wird nur in Ihrem Browser gespeichert.
-- Verwenden Sie die Steuerelemente unten links, um zu zoomen und den Flow an das
+- Verwenden Sie die Bedienelemente unten links, um zu zoomen und den Flow an das
   Fenster anzupassen. Während ein Schritt ausgewählt ist, enthalten sie auch die
   Steuerelemente für den Vollbildmodus und das Drei-Punkte-Menü dieses Schritts.
-- **Tidy up** (`Shift`+`T`) verwirft alle Feinjustierungen und stellt die Kette
+- **Tidy up** (`Shift`+`T`) verwirft alle Verschiebungen und stellt die Kette
   wieder auf das automatische Layout zurück.
 - **Switch to vertical layout** lässt die Kette vertikal über die Leinwand
-  verlaufen, statt horizontal. Ein langer Flow lässt sich auf diese Weise besser
-  lesen. Jede Ausrichtung behält ihre eigene Anordnung bei, sodass Sie beim
-  Zurückwechseln das zuletzt verwendete Layout wiederfinden. Die Auswahl wird in
-  Ihrem Browser gespeichert.
+  verlaufen, statt horizontal. Ein langer Flow lässt sich so besser lesen. Jede
+  Ausrichtung behält ihre eigene Anordnung bei, sodass Sie beim Zurückwechseln
+  das zuletzt verwendete Layout wiederfinden. Die Auswahl wird in Ihrem Browser
+  gespeichert.
 
 ## Den Flows Agent fragen
 
 Der **Flows Agent** erstellt und bearbeitet den offenen Flow anhand einer
 Beschreibung. Es handelt sich um einen KI-Teammate, den die Konsole für jeden
-Assistenten erstellt. Es wird nicht in **Teammates** angezeigt.
+Assistant erstellt. Es wird nicht in **Teammates** angezeigt.
 
 So öffnen Sie es:
 
@@ -166,15 +165,15 @@ So öffnen Sie es:
   tun soll, und drücken Sie die Eingabetaste.
 - Wählen Sie auf einer beliebigen Canvas im Header **Agent** aus.
 
-Der Agent wird im Panel auf der rechten Seite geöffnet, wo sich die
-Live-Vorschau befindet, und funktioniert auf die gleiche Weise. Ziehen Sie den
-linken Rand, um die Größe zu ändern. Verwenden Sie die Steuerelemente in der
-Kopfzeile für frühere Konversationen, einen neuen Chat und den Vollbildmodus.
-Die beiden teilen sich diesen Bereich, sodass das Öffnen des Agents die Preview
-ausblendet und das Öffnen der Preview den Agent ausblendet. Wählen Sie **Show
-preview** am rechten Rand, um zurückzuwechseln.
+Der Agent öffnet sich im Panel auf der rechten Seite, wo sich die Live-Vorschau
+befindet, und funktioniert auf die gleiche Weise. Ziehen Sie den linken Rand, um
+die Größe zu ändern. Verwenden Sie die Steuerelemente in der Kopfzeile für
+frühere Konversationen, einen neuen Chat und den Vollbildmodus. Die beiden
+teilen sich diesen Bereich, sodass das Öffnen des Agents die Preview ausblendet
+und das Öffnen der Preview den Agent ausblendet. Wählen Sie **Show preview** am
+rechten Rand, um zurückzuwechseln.
 
-Der Agent sieht den geöffneten Entwurf, die anderen Flows des Assistenten, seine
+Der Agent sieht den geöffneten Entwurf, die anderen Flows des Assistants, seine
 Help Desks, FAQs und Application Connections. Jede Änderung, die er vornimmt,
 wird als ein einzelner Schritt im nicht gespeicherten Entwurf erfasst. Sie
 können dies mit **Undo** rückgängig machen. Der Agent speichert niemals. Wählen
@@ -185,18 +184,18 @@ separaten Flow vor, anstatt den geöffneten zu ändern. Der Vorschlag wird als
 Karte angezeigt. Wählen Sie **Create and open**, um diesen Flow zu erstellen,
 oder **Dismiss**.
 
-Nur Editors und Admins können den Agent verwenden. Frühere Konversationen über
-denselben Flow finden Sie unter der Schaltfläche „history“ im Header des Panels.
-Der Agent nutzt dieselben Provider Connections wie Ihre Teammates,
-einschließlich Ihres eigenen persönlichen Abonnements, sofern Sie eines
-verbunden haben.
+Nur Editors und Admins können den Agenten verwenden. Frühere Konversationen zum
+selben Flow finden Sie unter der Schaltfläche „history“ in der Kopfzeile des
+Panels. Der Agent nutzt dieselben Provider Connections wie Ihre Teammates,
+einschließlich Ihres eigenen persönlichen Abonnements, falls Sie eines verbunden
+haben.
 
 ## Rückgängig machen und wiederholen
 
 Verwenden Sie **Undo** und **Redo** in der Kopfzeile oder `Ctrl+Z` und
 `Ctrl+Shift+Z` (`Cmd` unter macOS). Undo betrifft nicht gespeicherte Änderungen
-in beiden Ansichten. Durch das Speichern des Flows wird der Verlauf nicht
-gelöscht. Das Verlassen des Flows hingegen schon.
+in beiden Ansichten. Das Speichern des Flows löscht den Verlauf nicht. Das
+Verlassen des Flows hingegen schon.
 
 ## Speichern
 

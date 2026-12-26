@@ -19,6 +19,7 @@ import {
   recrawlSourceAction,
   unlinkSourceAction,
 } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { RollInText } from "@/components/motion/roll-in-text";
 
@@ -74,9 +75,7 @@ export function SourceHeaderMenu({
                   toast.success("Re-crawl started.");
                   router.refresh();
                 } catch (error) {
-                  toast.error(
-                    error instanceof Error ? error.message : "Re-crawl failed"
-                  );
+                  toast.error(actionErrorMessage(error, "Re-crawl failed"));
                 } finally {
                   setRecrawling(false);
                 }

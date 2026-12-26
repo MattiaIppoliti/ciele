@@ -1,8 +1,8 @@
-import { redirect } from "next/navigation";
 import { capabilitiesAllow } from "@agent-hub/core";
 import { listRolesOp } from "@ciele/ops";
 import { RoleEditorClient } from "@/components/settings/role-editor-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
+import { SettingsRedirect } from "@/components/settings/settings-redirect";
 import { requirePageMember } from "@/lib/authz";
 import { runPageOperation } from "@/lib/operations";
 
@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 export default async function NewRolePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const { capabilities, role } = await requirePageMember();
-  if (!capabilitiesAllow(capabilities, "roles:manage")) redirect("/settings/roles");
+  // A client-side replace, not a server redirect: this page streams (see SettingsRedirect).
+  if (!capabilitiesAllow(capabilities, "roles:manage")) return <SettingsRedirect to="/settings/roles" />;
   const [{ from }, roles] = await Promise.all([searchParams, runPageOperation(listRolesOp, {})]);
 
   return (

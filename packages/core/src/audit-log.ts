@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = {
   "members.assistantScope.set": { label: "Changed assistant access", tone: "changed" },
   "invites.create": { label: "Sent invitation", tone: "added" },
   "invites.revoke": { label: "Withdrew invitation", tone: "removed" },
+  "invites.resend": { label: "Sent invitation again", tone: "changed" },
+  "invites.accept": { label: "Accepted invitation", tone: "added" },
   "apiKeys.create": { label: "Created API key", tone: "added" },
   "apiKeys.revoke": { label: "Revoked API key", tone: "removed" },
   "apiKeys.delete": { label: "Deleted API key", tone: "removed" },

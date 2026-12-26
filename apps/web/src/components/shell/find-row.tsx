@@ -10,12 +10,13 @@ import {
   FolderKanban,
   MessageSquareText,
   MessagesSquare,
-  MousePointerClick,
+  Bot,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { AnimatedGlyph, AnimatedIcon } from "@/components/ui/animated-icon";
-import { localGlyphFor } from "@/components/ui/icons/local-glyphs";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { pixilIconFor } from "@/components/ui/icons/nav-icons";
+import { NavIcon } from "@/components/ui/nav-icon";
 import { opensInNewTab, type FindKind, type FindRecord } from "@/lib/find-index";
 import type { MatchRanges } from "@/lib/fuzzy";
 
@@ -63,7 +64,7 @@ export const KIND_ICONS: Record<FindKind, LucideIcon> = {
   conversation: MessageSquareText,
   improvement: FlaskConical,
   help_desk: UsersRound,
-  teammate: MousePointerClick,
+  teammate: Bot,
   task: CircleCheckBig,
   project: FolderKanban,
 };
@@ -91,7 +92,6 @@ export const FindRow = memo(function FindRow({
   onSelect: (item: FindItem, newTab: boolean) => void;
 }) {
   const Icon = item.icon;
-  const localGlyph = localGlyphFor(Icon);
   return (
     <button
       type="button"
@@ -108,10 +108,11 @@ export const FindRow = memo(function FindRow({
         isActive ? "text-foreground" : "text-muted-foreground"
       }`}
     >
-      {!isActive ? (
+      {/* A page keeps the glyph its sidebar row has. */}
+      {pixilIconFor(Icon) ? (
+        <NavIcon icon={Icon} size={16} />
+      ) : !isActive ? (
         <Icon aria-hidden className="size-4 shrink-0" />
-      ) : localGlyph ? (
-        <AnimatedGlyph icon={localGlyph} size={16} className="shrink-0" />
       ) : (
         <AnimatedIcon icon={Icon} size={16} className="shrink-0" />
       )}

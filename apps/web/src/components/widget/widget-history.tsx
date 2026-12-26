@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Button as CieleButton } from "@agent-hub/ui";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -7,6 +8,7 @@ import { MessageSquareText, SquarePen, Trash2 } from "lucide-react";
 import { ScanTextIcon } from "@/components/ui/icons/scan-text";
 import { AISidebar, type SidebarResource } from "@/components/agents/ai-sidebar";
 import { DAY_GROUP_PREFIX, groupByDay } from "@/lib/history-groups";
+import { useDates } from "@/components/date-format-provider";
 
 export interface WidgetConversationSummary {
   id: string;
@@ -50,7 +52,18 @@ export function WidgetHistory({
     onDelete: (id: string) => void;
   } | null;
 }) {
-  const groups: SidebarResource[] = groupByDay(conversations).map((group) => ({
+  // The view takes focus when it opens. Left on the header button that
+  // opened it (or dropped to the page, when that button did not survive the
+  // change), a keyboard user would have to find the list and a screen reader
+  // would say nothing about it. The title is read out, and the next Tab is
+  // the first Conversation. Closing the view sends focus back to the button.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
+
+  const dates = useDates();
+  const groups: SidebarResource[] = groupByDay(conversations, dates).map((group) => ({
     id: group.id,
     label: group.label,
     kind: "folder",
@@ -64,9 +77,13 @@ export function WidgetHistory({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b px-4">
-        <span className="text-primary border-primary inline-block border-b-2 px-1 pt-3 pb-2 text-sm font-semibold">
+        <h2
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-primary border-primary inline-block border-b-2 px-1 pt-3 pb-2 text-sm font-semibold outline-none"
+        >
           My conversations
-        </span>
+        </h2>
       </div>
       <div className="no-scrollbar flex-1 overflow-y-auto px-2 py-2">
         {groups.length === 0 ? (

@@ -1,6 +1,7 @@
 # apps/docs, `@agent-hub/docs`
 
-Public documentation site, built on Fumadocs (`fumadocs-core` / `fumadocs-mdx` / `fumadocs-ui`).
+Public documentation site, built on Fumadocs (`fumadocs-core` / `fumadocs-mdx` /
+`fumadocs-ui` / `fumadocs-openapi`).
 
 ## Commands
 
@@ -55,9 +56,23 @@ Dev server: Browser pane, config `docs` (port 3200).
   it); the translated UI chrome lives in `src/lib/i18n-ui.ts`, which only the root layout imports.
   English keeps the bare paths (`hideLocale: 'default-locale'`); `/llms.txt`, `/llms-full.txt` and
   the `.md` endpoints stay English-only and are excluded from the middleware matcher.
-- `postinstall` runs `fumadocs-mdx` to regenerate the source map. After adding or renaming
-  content files, re-run `pnpm install --filter @agent-hub/docs` (or the `fumadocs-mdx` binary) if
-  the new page 404s.
+- **There is no generated source map.** `src/lib/source.ts` declares the collection with
+  `fumadocs-mdx/macro`, and the bundler expands it, so a new page needs no codegen step. Page bodies
+  load on demand: `await page.data.load()` returns `body` and `toc`.
+- **The layout is Fumadocs' Spacious** (`fumadocs-ui/layouts/spacious`, with its own CSS import in
+  `global.css`). The window scrolls, not the panel. What this site adds hangs off the layout's
+  variables rather than its class names: the bottom fade follows `--fd-sidebar-col`, and the Ask AI
+  drawer reserves its room with padding on `<html>`.
+- **`/` is a React page, not MDX** (`src/app/[lang]/(home)/`, on Fumadocs' `HomeLayout`). Its cards take
+  title and description from the page they open, so only the few strings in `src/lib/home-strings.ts`
+  need all five languages, and those are written by hand. A card whose page was renamed fails the
+  build. The home page has no Markdown twin: an agent that asks for it gets the `llms.txt` index.
+- **Fumadocs reads the pathname from `docs-providers.tsx`, not from Next.** English is prerendered at
+  `/en/…` and served on the bare path, so Next's `usePathname` differs between server and browser.
+  Going back to `fumadocs-ui/provider/next` fails hydration on every English page.
+- **Agents read this site three ways**: the `.md` and `llms*.txt` endpoints, `Accept: text/markdown`
+  on a page's own URL (`src/middleware.ts`), and the public read-only MCP server at `/api/mcp`.
+- **Search has two indexes** (`src/lib/search.ts`): English is stemmed, the other locales are not.
 - Shared primitives come from `@agent-hub/ui`; don't fork them here. `global.css` must keep its
   `@source "../../../../packages/ui/src"` line, Tailwind v4 only scans this app's own tree, so
   without it any utility used *only* inside the shared package is never generated and the component

@@ -3,7 +3,8 @@
 
 import { IntentLink } from "@/components/ui/intent-link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cancelFrame, frame, motion, MotionConfig, useReducedMotion, type Transition } from "motion/react";
+import { cancelFrame, frame, motion, MotionConfig, type Transition } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   Children,
   isValidElement,
@@ -319,7 +320,7 @@ export function TabsList({
       ref={rootRef}
       className={cn(
         "relative isolate flex w-full max-w-full min-w-0 items-center",
-        edges.overflow && "rounded-full bg-card",
+        edges.overflow && "rounded-lg bg-card",
         wrapperClassName,
       )}
     >
@@ -330,7 +331,7 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.left}
           onClick={() => scroll(-1)}
-          className={cn(controlClass, "left-0 rounded-l-full")}
+          className={cn(controlClass, "left-0 rounded-l-lg")}
         >
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
@@ -362,7 +363,7 @@ export function TabsList({
           role={isTablist ? "tablist" : "group"}
           aria-orientation={isTablist ? "horizontal" : undefined}
           aria-label={ariaLabel}
-          className={cn("bg-tabs-track inline-flex w-max items-center gap-1 rounded-full p-1", className)}
+          className={cn("bg-tabs-track inline-flex w-max items-center gap-0.5 rounded-lg p-0.5", className)}
         >
           {children}
         </div>
@@ -386,7 +387,7 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.right}
           onClick={() => scroll(1)}
-          className={cn(controlClass, "right-0 rounded-r-full")}
+          className={cn(controlClass, "right-0 rounded-r-lg")}
         >
           <ChevronRight size={20} aria-hidden="true" />
         </button>
@@ -475,15 +476,15 @@ export function TabsTrigger({
           data-tabs-indicator=""
           layoutId={layoutId}
           layout
-          style={{ borderRadius: 9999 }}
-          className="absolute inset-0 rounded-full bg-primary"
+          style={{ borderRadius: 6 }}
+          className="absolute inset-0 rounded-md bg-tabs-pill shadow-light"
         />
       ) : null}
       {renderTrigger(
         cn(
-          "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3 py-1 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
           "text-muted-foreground hover:text-foreground",
-          "rounded-full",
+          "rounded-md",
           className,
         ),
         <>
@@ -492,7 +493,7 @@ export function TabsTrigger({
             data-tabs-label=""
             aria-hidden="true"
             inert
-            className="pointer-events-none absolute inset-0 inline-flex items-center justify-center text-primary-foreground [gap:inherit] [padding:inherit]"
+            className="pointer-events-none absolute inset-0 inline-flex items-center justify-center text-foreground [gap:inherit] [padding:inherit]"
             style={{ clipPath: initialClip }}
           >
             {children}

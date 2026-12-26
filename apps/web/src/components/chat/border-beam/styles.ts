@@ -50,6 +50,15 @@ export function createBorderBeamStyles(id: string, theme: "dark" | "light") {
     animation: none !important;
   }
 }
+/* The console's own switch. A string, so the PostCSS step cannot add it. */
+:where(html[data-motion="reduce"]) [data-beam="${id}"][data-active] {
+  animation: none;
+  --beam-opacity-${id}: 1;
+}
+:where(html[data-motion="reduce"]) [data-beam="${id}"]::before,
+:where(html[data-motion="reduce"]) [data-beam="${id}"]::after {
+  animation: none !important;
+}
 `;
 }
 

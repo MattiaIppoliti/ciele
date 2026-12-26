@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInView, useReducedMotion, type UseInViewOptions } from "motion/react";
+import { useInView, type UseInViewOptions } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { RollInText } from "@/components/motion/roll-in-text";
+import { useMotionPaused } from "@/components/home/use-in-viewport";
 
 export interface HeroRollingWordProps {
   prefix?: string;
@@ -37,18 +39,20 @@ export function HeroRollingWord({
   const host = useRef<HTMLSpanElement>(null);
   const [index, setIndex] = useState(0);
   const reduced = useReducedMotion();
+  // The site's pause control holds the word it is on; play carries on from it.
+  const paused = useMotionPaused();
   const visible = useInView(host, { once, margin: inViewMargin });
   const active = !startOnView || visible;
   const last = index >= words.length - 1;
 
   useEffect(() => {
-    if (!active || reduced || words.length < 2 || (!loop && last)) return;
+    if (!active || reduced || paused || words.length < 2 || (!loop && last)) return;
     const timer = window.setTimeout(
       () => setIndex((current) => (current + 1) % words.length),
       (duration + pauseDuration + (index === 0 ? delay : 0)) * 1000,
     );
     return () => window.clearTimeout(timer);
-  }, [active, reduced, words.length, loop, last, duration, pauseDuration, delay, index]);
+  }, [active, reduced, paused, words.length, loop, last, duration, pauseDuration, delay, index]);
 
   return (
     <span ref={host} className={`inline-flex items-baseline ${className ?? ""}`}>
@@ -56,9 +60,14 @@ export function HeroRollingWord({
       {words.length > 0 && (
         <span className="relative inline-grid" style={{ color: foregroundColor }}>
           {Array.from(new Set(words)).map((word) => (
-            <span key={word} aria-hidden className="invisible col-start-1 row-start-1 whitespace-nowrap">
-              {word}{suffix}
-            </span>
+            /* The word is generated content, so the invisible sizers stay out
+               of the heading's text for anything that reads the HTML. */
+            <span
+              key={word}
+              aria-hidden
+              data-word={`${word}${suffix}`}
+              className="invisible col-start-1 row-start-1 whitespace-nowrap before:content-[attr(data-word)]"
+            />
           ))}
           <RollInText
             text={`${words[index % words.length]}${suffix}`}

@@ -6,12 +6,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 import type { ReactNode } from "react";
 import type { MemoryDocumentChange } from "@agent-hub/core";
-import { formatDateTime } from "@/lib/format";
+
 import {
   historyAuthor,
   historyChangeSummary,
   historyNote,
 } from "@/lib/teammates/memory-copy";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The history of writes to one memory document: who, when, and what changed
@@ -40,6 +41,7 @@ export function MemoryHistory({
   /** An action for the row, e.g. undo. Omitted where there is nothing to offer. */
   renderAction?: (change: MemoryDocumentChange) => ReactNode;
 }) {
+  const dates = useDates();
   if (changes.length === 0) {
     return <EmptyState size="sm" title="No changes yet" description={emptyHint} />;
   }
@@ -59,7 +61,7 @@ export function MemoryHistory({
                 <span className="text-muted-foreground font-normal">
                   {" · "}
                   {/* `formatDateTime` renders UTC, so it says so. */}
-                  <RollInText text={formatDateTime(entry.createdAt)} /> UTC
+                  <RollInText text={dates.dateTime(entry.createdAt)} /> UTC
                   {" · "}
                   {historyChangeSummary(change)}
                 </span>

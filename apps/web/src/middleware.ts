@@ -1,8 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_HINT_COOKIE, authHintIsCurrent } from "@/lib/auth-hint";
+import { failedLinkPath, signedInLoginDestination } from "@/lib/auth/links";
+import { isSelfHosted, registrationOpen } from "@/lib/auth/registration";
 import { isAppRoute, isMarketingPath } from "@/lib/console-routes";
+import { DEMO_ID_HEADER, DEMO_SURFACE_HEADER, DEMO_TURN_PATH, demoDecision } from "@/lib/demo/gate";
+import { isPublicDemo } from "@/lib/demo/mode";
 import { rustRewrite } from "@/lib/rust-routing";
+import { framePolicyEnv, widgetFramePolicy } from "@/lib/widget-frame-policy";
 
 function marketingOrigin(): URL {
   const configured = process.env.CIELE_MARKETING_ORIGIN?.trim();
@@ -43,6 +48,65 @@ function anonymousRootResponse(request: NextRequest, onMarketingHost: boolean): 
   return NextResponse.redirect(url);
 }
 
+/** Sign-in that comes back to the page that was asked for, query included. */
+function loginRedirect(request: NextRequest): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+  return NextResponse.redirect(url);
+}
+
+/**
+ * Console pages that only redirect. Answered here on a page load, because a
+ * `redirect()` under a loading.tsx is streamed into the page and runs during
+ * hydration, where it throws in the router instead of navigating. The pages
+ * stay for client navigation. Temporary on purpose: a cached 308 would skip
+ * the sign-in gate for a visitor who is signed out later.
+ */
+const MOVED_PAGES: Record<string, string> = {
+  "/assistants": "/",
+  // No page of its own: every Settings link names a tab, so only a hand-edited
+  // address lands here, and it used to get the public 404 instead of Settings.
+  "/settings": "/settings/preferences",
+  // The same for SETUP: only `/setup/<section>` is a page (the "choose an
+  // Assistant" picker), and no single section is the obvious one to open.
+  "/setup": "/",
+};
+
+function movedPageRedirect(request: NextRequest): NextResponse | null {
+  const target = Object.hasOwn(MOVED_PAGES, request.nextUrl.pathname)
+    ? MOVED_PAGES[request.nextUrl.pathname]
+    : null;
+  if (!target) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = target;
+  url.search = "";
+  return NextResponse.redirect(url);
+}
+
+/**
+ * `/signup` where account creation is closed. Answered here for the reason
+ * above: under its loading.tsx the page can only stream a 200 with a redirect
+ * inside, and old links to it (crawlers, bookmarks) need a real one. The page
+ * keeps the same decision for client navigation. The variables are read by
+ * name because an Edge bundle is only guaranteed the ones it names.
+ */
+function closedSignupRedirect(request: NextRequest): NextResponse | null {
+  if (request.nextUrl.pathname !== "/signup") return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const env = {
+    CIELE_SELF_HOSTED: process.env.CIELE_SELF_HOSTED,
+    DISABLE_SIGNUP: process.env.DISABLE_SIGNUP,
+  };
+  if (registrationOpen(env)) return null;
+  const url = request.nextUrl.clone();
+  url.search = "";
+  // An install whose operator closed sign-up has no sales form to offer.
+  url.pathname = isSelfHosted(env) ? "/login" : "/contact/sales";
+  return NextResponse.redirect(url, isSelfHosted(env) ? 307 : 308);
+}
+
 // The whole `(marketing)` route group is public through `isMarketingPath`
 // (pinned to the filesystem); these are the one-off public paths outside it.
 const PUBLIC_PATHS = [
@@ -54,9 +118,8 @@ const PUBLIC_PATHS = [
   // scheduler has no browser session, so the admin auth middleware must let
   // the request reach `withCronAuth` instead of redirecting it to /login.
   /^\/api\/cron(?:\/|$)/,
-  // Checkout gates itself (see the route): letting middleware bounce it would
-  // drop the ?plan= the buyer just picked, since the /login redirect below
-  // carries only the pathname.
+  // Checkout gates itself (see the route): an unknown plan or an edition with
+  // no Stripe goes to sales, so a visitor must reach it before any sign-in.
   /^\/api\/ee\/stripe\/checkout$/,
   // The consent banner runs on the public site, so the visitors whose choice it
   // records are anonymous by definition; the route is its own trust boundary
@@ -66,8 +129,12 @@ const PUBLIC_PATHS = [
   // The connection page authenticates itself and preserves returnTo and the
   // reconnect target through sign-in, including when opened in another browser.
   /^\/application-connect\/[^/]+$/,
-  // Self-serve signup is closed; /signup is a redirect stub to /contact/sales
-  // (see app/signup/page.tsx). Public so signed-out visitors reach the redirect.
+  // Links from account emails land on /auth/confirm before any session
+  // exists; /auth/reset sends a visitor with no session to /login/forgot.
+  /^\/auth\//,
+  // Open on a self-hosted install only; everywhere else it redirects to
+  // /contact/sales (see app/signup/page.tsx). Public either way, so a
+  // signed-out visitor reaches the form or the redirect.
   /^\/signup/,
   /^\/join\//,
   // (/contact is public through the `(marketing)` group, see the note above.)
@@ -115,6 +182,9 @@ const PUBLIC_PATHS = [
  */
 const AUTH_COOKIE = /^(sb-.+-auth-token(\.\d+)?|supabase-auth-token)$/;
 
+/** What supabase-js keeps in the browser that asked for an account email. */
+const CODE_VERIFIER_COOKIE = /^sb-.+-auth-token-code-verifier(\.\d+)?$/;
+
 function hasSupabaseAuthCookie(request: NextRequest): boolean {
   return request.cookies.getAll().some(({ name }) => AUTH_COOKIE.test(name));
 }
@@ -127,7 +197,63 @@ function signedOutHint(request: NextRequest, response: NextResponse) {
   return response;
 }
 
+/** Set on the first answer, so `/` leads to Ciele AI once and is Assistants after. */
+const DEMO_STARTED_COOKIE = "ciele_demo_started";
+
+/** The public demo's perimeter: `lib/demo/gate.ts` decides, this answers. */
+function publicDemoResponse(request: NextRequest): NextResponse {
+  const started = request.cookies.has(DEMO_STARTED_COOKIE);
+  const decision = demoDecision(request.method, request.nextUrl.pathname, started);
+  let response: NextResponse;
+  switch (decision.kind) {
+    case "turn": {
+      const headers = new Headers(request.headers);
+      headers.set(DEMO_SURFACE_HEADER, decision.surface);
+      headers.set(DEMO_ID_HEADER, decision.id);
+      response = NextResponse.rewrite(new URL(DEMO_TURN_PATH, request.url), { request: { headers } });
+      break;
+    }
+    case "redirect":
+      response = NextResponse.redirect(new URL(decision.path, request.url));
+      break;
+    case "respond":
+      response =
+        decision.body === null
+          ? new NextResponse(null, { status: decision.status })
+          : NextResponse.json(decision.body, { status: decision.status });
+      break;
+    default:
+      response = movedPageRedirect(request) ?? NextResponse.next();
+  }
+  // Sample data has no business in a search result beside the real site.
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (!started) {
+    response.cookies.set(DEMO_STARTED_COOKIE, "1", { path: "/", sameSite: "lax", httpOnly: true });
+  }
+  return response;
+}
+
+/**
+ * The Widget page's `frame-ancestors` policy, from its Assistant's allowed
+ * domains (`lib/widget-frame-policy.ts`). Added here because the page is
+ * static per Publication and cannot set a header of its own. Every other path
+ * costs one failed pattern match, and the lookup runs beside the routing
+ * rather than after it.
+ *
+ * Whatever the method: Next answers a form POST to the page with the page, so
+ * a website that targets its iframe with a form would otherwise get it without
+ * the policy.
+ */
 export async function middleware(request: NextRequest) {
+  const [response, policy] = await Promise.all([
+    route(request),
+    widgetFramePolicy(request.nextUrl.pathname, framePolicyEnv()),
+  ]);
+  if (policy) response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   // A request the Rust service answers itself goes there before anything else
   // here runs: an /api/v1 endpoint of a listed operation (#1134), the hosted
   // MCP endpoint under CIELE_RUST_MCP=1 (#1135), a widget endpoint named in
@@ -174,7 +300,9 @@ export async function middleware(request: NextRequest) {
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   ) {
-    const demo = NextResponse.next();
+    const demo = isPublicDemo()
+      ? publicDemoResponse(request)
+      : movedPageRedirect(request) ?? NextResponse.next();
     if (!authHintIsCurrent(request.cookies.get(AUTH_HINT_COOKIE)?.value, true)) {
       demo.cookies.set(AUTH_HINT_COOKIE, "1", {
         path: "/",
@@ -184,6 +312,34 @@ export async function middleware(request: NextRequest) {
     }
     return demo;
   }
+
+  // An account email whose return address the auth service did not accept
+  // comes back to the site root with its code (the service falls back to its
+  // site URL). Hand the code to the route that exchanges it rather than
+  // dropping it on the home page, where a recovery would silently go nowhere.
+  // Only the code travels on: `/auth/confirm` picks the destination itself.
+  // Without the verifier this browser kept when it asked for the email, the
+  // exchange cannot succeed, so any other `?code=` is just a visit to the root.
+  const emailCode =
+    pathname === "/" && request.cookies.getAll().some(({ name }) => CODE_VERIFIER_COOKIE.test(name))
+      ? request.nextUrl.searchParams.get("code")
+      : null;
+  if (emailCode) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/confirm";
+    url.search = "";
+    url.searchParams.set("code", emailCode);
+    return NextResponse.redirect(url);
+  }
+
+  // The same fallback for a link that is used or expired carries an error
+  // instead of a code. It gets the notice, not a home page that says nothing.
+  if (pathname === "/" && request.nextUrl.searchParams.get("error_code") === "otp_expired") {
+    return NextResponse.redirect(new URL(failedLinkPath("/"), request.nextUrl));
+  }
+
+  const closedSignup = closedSignupRedirect(request);
+  if (closedSignup) return closedSignup;
 
   // An unknown path is public too, so it reaches the 404 page instead of a
   // /login redirect (see `isAppRoute`).
@@ -215,10 +371,7 @@ export async function middleware(request: NextRequest) {
       if (pathname === "/") {
         return signedOutHint(request, anonymousRootResponse(request, onMarketingHost));
       }
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("next", pathname);
-      return signedOutHint(request, NextResponse.redirect(url));
+      return signedOutHint(request, loginRedirect(request));
     }
     return signedOutHint(request, NextResponse.next({ request }));
   }
@@ -287,17 +440,22 @@ export async function middleware(request: NextRequest) {
     if (pathname === "/") {
       return applyAuthHint(anonymousRootResponse(request, onMarketingHost));
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
-    return applyAuthHint(NextResponse.redirect(url));
+    return applyAuthHint(loginRedirect(request));
   }
 
-  if (user && pathname.startsWith("/login")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
-    return applyAuthHint(NextResponse.redirect(url));
+  const signedInTo =
+    user && pathname.startsWith("/login")
+      ? signedInLoginDestination(request.nextUrl.searchParams)
+      : null;
+  if (signedInTo) {
+    return applyAuthHint(NextResponse.redirect(new URL(signedInTo, request.nextUrl)));
+  }
+
+  const moved = movedPageRedirect(request);
+  if (moved) {
+    // getClaims() may have rotated the session: carry its cookies along.
+    response.cookies.getAll().forEach((cookie) => moved.cookies.set(cookie));
+    return applyAuthHint(moved);
   }
 
   return applyAuthHint(response);

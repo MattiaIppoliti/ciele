@@ -1,19 +1,21 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { GitPullRequest, MessageSquare } from "lucide-react";
 import type { ImprovementListItem, ImprovementStatus } from "@agent-hub/core";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { SPRING_REFLOW } from "@/lib/ease";
-import { formatDay } from "@/lib/format";
+
 import { memberDisplayName } from "@/lib/members";
 import {
   improvementKey,
   improvementKeyClass,
   priorityMeta,
 } from "@/lib/improvements";
+import { useDates } from "@/components/date-format-provider";
 
 /** Stable elements change their grid positions, rather than fading between copies. */
 export function ImprovementGroupedRow({
@@ -27,6 +29,7 @@ export function ImprovementGroupedRow({
   email: string | null;
   width: number;
 }) {
+  const dates = useDates();
   const reduce = useReducedMotion();
   const columns = width >= 768;
   const expanded = width >= 896;
@@ -122,10 +125,10 @@ export function ImprovementGroupedRow({
         {...animate}
         data-field="date"
         className="text-muted-foreground whitespace-nowrap py-3 text-xs"
-        title={`${item.dueDate ? "Due" : "Created"} ${formatDay(date)}`}
+        title={`${item.dueDate ? "Due" : "Created"} ${dates.day(date)}`}
       >
         <span className="sr-only">{item.dueDate ? "Due" : "Created"} </span>
-        <RollInText text={formatDay(date)} />
+        <RollInText text={dates.day(date)} />
       </motion.span>
       <motion.span
         {...animate}

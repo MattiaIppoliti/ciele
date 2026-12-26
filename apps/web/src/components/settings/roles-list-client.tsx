@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 
 /** Who holds a Role, in one phrase: "3 members · 1 key". */
@@ -61,7 +62,7 @@ export function RolesListClient({
           await deleteRoleAction(role.id);
           toast.success(`${role.name} deleted`);
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not delete the role");
+          toast.error(actionErrorMessage(error, "Could not delete the role"));
         }
       },
     });
@@ -171,10 +172,10 @@ export function RolesListClient({
     <div className={`mt-8 space-y-4 ${isPending ? "opacity-70" : ""}`}>
       {canManage && (
         <div className="flex justify-end gap-2">
-          <Button variant="outline" className="h-9" onClick={() => setDefaultsOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => setDefaultsOpen(true)}>
             Manage defaults
           </Button>
-          <Button className="h-9" render={<IntentLink href="/settings/roles/new" />}>
+          <Button size="sm" render={<IntentLink href="/settings/roles/new" />}>
             <Plus className="size-4" />
             New role
           </Button>
@@ -189,6 +190,14 @@ export function RolesListClient({
         onRowClick={(role) => startTransition(() => router.push(`/settings/roles/${role.id}`))}
         emptyState="No roles yet"
         noun="role"
+        rowMenu={(role) => ({
+          title: role.name,
+          actions: [
+            { label: canManage && !role.locked && role.id !== heldRoleId ? "Edit" : "View", icon: Pencil, href: `/settings/roles/${role.id}` },
+            canManage && { label: "Duplicate", icon: Copy, href: `/settings/roles/new?from=${role.id}` },
+            canManage && !role.builtIn && { label: "Delete", icon: Trash2, destructive: true, onSelect: () => remove(role) },
+          ],
+        })}
       />
       {confirmDeleteModal}
       {defaultsOpen && <DefaultsDialog roles={roles} onClose={() => setDefaultsOpen(false)} />}
@@ -216,7 +225,7 @@ function DefaultsDialog({ roles, onClose }: { roles: RoleView[]; onClose: () => 
         toast.success("Default roles updated");
         onClose();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not update the default roles");
+        toast.error(actionErrorMessage(error, "Could not update the default roles"));
       }
     });
   }
@@ -250,7 +259,7 @@ function DefaultsDialog({ roles, onClose }: { roles: RoleView[]; onClose: () => 
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button onClick={save} loading={saving} disabled={saving || !memberRoleId || !assistantRoleId}>Save</Button>
         </DialogFooter>
       </DialogContent>

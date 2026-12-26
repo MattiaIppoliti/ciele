@@ -129,6 +129,22 @@ describe("ChatMarkdown", () => {
     expect(html).toContain('rel="noopener noreferrer"');
   });
 
+  it("renders an image as a link, so nothing is requested without a click", () => {
+    const html = render("![Campus map](https://attacker.example/p.png?q=secret)");
+    expect(html).not.toMatch(/<img|preload/);
+    expect(html).toContain('href="https://attacker.example/p.png?q=secret"');
+    expect(html).toContain(">Campus map</a>");
+    expect(render("![](https://img.example/a.png)")).toContain(">img.example</a>");
+  });
+
+  it("does not nest a link for a linked image, or link an address it cannot open", () => {
+    const linked = render("[![Map](https://img.example/a.png)](https://example.edu)");
+    expect(linked.match(/<a /g)).toHaveLength(1);
+    expect(linked).toContain('href="https://example.edu"');
+    expect(linked).toContain("Map");
+    expect(render("![Chart](data:image/png;base64,AAAA)")).not.toMatch(/<img|<a /);
+  });
+
   it("renders headings and lists", () => {
     const html = render(
       "# Ammissione\n\n- Test di ingresso\n- Colloquio\n\n1. Iscrizione",

@@ -9,7 +9,7 @@ import type {
   ImprovementStatus,
 } from "@agent-hub/core";
 import { IMPROVEMENT_STATUS_VALUES, IMPROVEMENT_WORKFLOW } from "@agent-hub/core";
-import { filtersFromSearchParams } from "@/lib/url-state";
+import { filterHref, filtersFromSearchParams } from "@/lib/url-state";
 
 type IconType = ComponentType<{ className?: string }>;
 
@@ -312,8 +312,7 @@ export function priorityMeta(priority: ImprovementPriority) {
 
 /**
  * The board's search, priority and assignee filters and its layout, as the
- * address bar keeps them. The rows are filtered in the browser, so the URL
- * only has to seed the controls.
+ * address bar keeps them. The server filters, counts and pages by them.
  */
 export interface ImprovementsUrlState {
   q: string;
@@ -352,4 +351,21 @@ export function improvementQueryFromUrl(state: ImprovementsUrlState): Improvemen
     ...(state.project ? { projectId: state.project } : {}),
     ...(state.assistant ? { assistantId: state.assistant } : {}),
   };
+}
+
+/**
+ * Where the board navigates when its filters no longer match the ones the
+ * server rendered, or null when they do. The filters and the request
+ * travel together: written into the address bar behind the router's back, a
+ * refresh asked the server for the old address, so the lanes kept the counts
+ * of the unfiltered board and the filter left the address bar.
+ */
+export function improvementsScopeHref(
+  location: Pick<Location, "pathname" | "search" | "hash">,
+  requested: ImprovementsUrlState,
+  rendered: ImprovementsUrlState,
+): string | null {
+  const query = (state: ImprovementsUrlState) => JSON.stringify(improvementQueryFromUrl(state));
+  if (query(requested) === query(rendered)) return null;
+  return filterHref(location, requested, DEFAULT_IMPROVEMENTS_URL_STATE);
 }

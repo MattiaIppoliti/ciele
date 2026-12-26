@@ -29,7 +29,7 @@ export default async function AssistantSourceDocumentsPage({
 }) {
   const { id, sourceId } = await params;
   const search = parseSourceDocumentsParams(await searchParams);
-  const { access } = await requireAssistantPageAccess(id);
+  const { access, role, capabilities } = await requireAssistantPageAccess(id);
 
   const page = await runPageOperation(listSourceDocumentsOp, {
     sourceId,
@@ -53,7 +53,9 @@ export default async function AssistantSourceDocumentsPage({
       params={search}
       basePath={assistantDocumentsHref(id, page.source.id)}
       backHref={assistantKnowledgeHref(id, page.source.kind)}
-      canEdit={can(access, "knowledge:edit")}
+      // Memories, review and exclusion change the Organization's knowledge, so
+      // they need the Capability there too, not only on this Assistant.
+      canEdit={can(access, "knowledge:edit") && can({ role, capabilities }, "knowledge:edit")}
       backLabel="Knowledge"
       assistantId={id}
     />

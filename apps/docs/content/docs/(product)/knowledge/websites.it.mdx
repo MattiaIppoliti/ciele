@@ -1,6 +1,6 @@
 ---
 title: Siti web
-description: Aggiungi l'URL di un sito web e monitora lo stato di ingestione.
+description: Aggiungi l'URL di un sito web e monitora lo stato della sua acquisizione.
 ---
 
 ## Aggiungi una Source di tipo sito web
@@ -10,7 +10,7 @@ description: Aggiungi l'URL di un sito web e monitora lo stato di ingestione.
 3. Aggiungi una Source di tipo sito web.
 4. Inserisci l'URL della pagina.
 5. Avvia l'ingestione.
-6. Attendi finché lo stato della Source non è **Ready**.
+6. Attendi fino a quando lo stato della Source è **Ready**.
 7. Poni una domanda a cui la pagina fornisce una risposta.
 8. Conferma la citazione della Source restituita.
 
@@ -29,26 +29,26 @@ La scheda conta le **pagine** che il crawler aggiunge a Ciele, ad esempio
 gruppo di pagine. Prima di quel momento, la scheda mostra solo il numero di
 pagine indicizzate.
 
-Mentre Apify esegue il crawling del sito web, la riga relativa alla Source
-mostra l'avanzamento segnalato da Apify, ad esempio **12 of 197 pages crawled**.
-Il secondo numero aumenta man mano che Apify trova altri link.
+Mentre Apify esegue il crawling del sito web, la riga relativa a Source mostra
+l'avanzamento segnalato da Apify, ad esempio **12 of 197 pages crawled**. Il
+secondo numero aumenta man mano che Apify trova altri link.
 
 La Library conta **Documents** per la stessa Source. Ciele crea un Document da
 una pagina. La scheda conta ciò che il crawler recupera. La Library conta ciò
 che Ciele conserva. I due numeri coincidono al termine del crawl.
 
-1. Seleziona la freccia sulla scheda per visualizzare le Sources.
+1. Seleziona la freccia sulla card per visualizzare le Sources.
 2. Leggi lo stato di ciascuna Source. La scheda mostra al massimo quattro
    Sources contemporaneamente.
 3. Seleziona il controllo close per nascondere la scheda. Il crawl prosegue.
 
-Una Source che fallisce rimane sulla scheda finché non la chiudi. Una Source
+Una Source che non riesce rimane sulla scheda finché non la chiudi. Una Source
 completata scompare dopo alcuni secondi.
 
 ## Esegui nuovamente il crawling di una Source
 
 Usa **Recrawl** quando il contenuto del sito web di origine cambia. Ciele
-riavvia il crawling e sostituisce il contenuto indicizzato dopo l'ingestione
+riavvia il crawl e sostituisce il contenuto indicizzato dopo l'ingestione
 completata con successo.
 
 L'API e la CLI supportano il recrawling solo per le Source di tipo sito web.
@@ -58,15 +58,24 @@ L'API e la CLI supportano il recrawling solo per le Source di tipo sito web.
 Il crawler deve raggiungere l'URL dalla rete di deployment. I contenuti protetti
 da autenticazione non sono disponibili senza un percorso di accesso supportato.
 
-Il crawler integrato segue un redirect verso lo stesso sito. Ad esempio,
-`https://example.com` può andare a `https://www.example.com` e `http` può andare
-a `https`. Un redirect verso un dominio o un sottodominio diverso interrompe il
-crawling con un errore.
+Il crawler rifiuta un indirizzo privato o interno, ad esempio `localhost` o
+`10.0.0.8`. Rifiuta anche un nome host che non si risolve. Se aggiungi un URL di
+questo tipo, Ciele non crea la Source. Il modulo rimane aperto e mostra il
+motivo. Correggi l'URL e aggiungi di nuovo il sito web.
 
-## Usa il tuo account Apify
+Se la ricerca dell'indirizzo stessa non riesce, ad esempio perché il name server
+non risponde, Ciele mantiene la Source in **Error**. Riprova la Source in un
+secondo momento.
+
+Il crawler integrato segue un reindirizzamento verso lo stesso sito. Ad esempio,
+`https://example.com` può andare a `https://www.example.com` e `http` può andare
+a `https`. Un reindirizzamento a un dominio o a un sottodominio diverso
+interrompe il crawling con un errore.
+
+## Usa il tuo account Apify personale
 
 Apify è il crawler gestito per i download di file, i siti protetti da accesso e
-i crawl su larga scala. Puoi collegare l'account Apify della tua Organization.
+i crawl su larga scala. Puoi collegare l'account Apify della tua organizzazione.
 Quindi i crawl di Apify utilizzano il tuo token e il tuo account Apify li paga.
 
 1. In Apify Console, apri **Settings** e quindi **API & Integrations**.
@@ -88,7 +97,7 @@ Gli altri crawler si fermano sempre al raggiungimento del proprio limite. Il
 crawler integrato si ferma a 30 pagine e Crawl4AI a 5.000. Apify sull'account
 della piattaforma si ferma a 100.000.
 
-Ciele crittografa il token e ne mostra solo gli ultimi quattro caratteri. Solo
-gli owner e gli admin possono collegare o rimuovere l'account. Se rimuovi il
-token mentre è in corso un crawl di Apify, tale crawl si interrompe con un
-errore.
+Ciele crittografa il token e mostra solo i suoi ultimi quattro caratteri. Solo
+gli utenti con ruolo Owner e Admin possono collegare o rimuovere l'account. Se
+rimuovi il token mentre è in corso un crawl di Apify, quel crawl si interrompe
+con un errore.

@@ -1,0 +1,58 @@
+---
+title: Branding
+description: Zeigen Sie das Logo und die Farbe Ihrer Organisation in E-Mails, Einladungen und freigegebenen Links an.
+---
+
+Öffnen Sie **Settings → Branding**. Ein Mitglied, dessen Role die Organisation
+bearbeiten darf, kann diese Seite öffnen.
+
+Wählen Sie **Use branding outside the console**, um zu starten. Solange der
+Schalter deaktiviert ist, sehen Personen außerhalb der Konsole die
+Ciele-Standardeinstellungen. Das Logo in der Sidebar ist nicht vom Schalter
+abhängig.
+
+## Bilder
+
+Ciele speichert ein Bild, sobald Sie es auswählen.
+
+| Image | Wo es angezeigt wird | Format |
+| --- | --- | --- |
+| **Square logo** | Die Seitenleiste und der Organization switcher. Auch in E-Mails und Einladungen, wenn kein breites Logo vorhanden ist. | PNG, JPEG, GIF oder WebP |
+| **Wide logo** | E-Mails und Einladungsseiten. Mindestens 48 Pixel hoch und breiter als hoch. | PNG oder JPEG |
+| **Social image** | Die Vorschau eines geteilten Links. Mindestens 500 x 260 Pixel. | PNG oder JPEG |
+
+Jede Datei darf bis zu 2 MB groß sein. SVG-Dateien werden nicht akzeptiert.
+
+Ohne ein quadratisches Logo zeigt die Sidebar den ersten Buchstaben des Namens
+an. Verwenden Sie **When there is no logo**, um stattdessen einen generierten
+Avatar anzuzeigen.
+
+## Markenfarbe
+
+Die Markenfarbe wird in E-Mails und hinter dem ersten Buchstaben des Namens
+angezeigt. Neue Assistants beginnen mit dieser Farbe. Wenn weißer Text darauf
+schwer lesbar ist, verwenden neue Assistants einen dunkleren Farbton.
+Assistants, die Sie bereits haben, ändern sich nicht.
+
+## Wo das Branding angezeigt wird
+
+- **Emails to members**: zugewiesene Tasks, Erwähnungen, Verbesserungen und
+  Exporte von Insights.
+- **Invitation pages**: Eine Person, die nicht angemeldet ist, sieht Ihr Logo
+  und Ihren Namen und wählt dann **Log in to accept** aus.
+- **Link previews**: der direkte Link zu einem veröffentlichten Assistenten
+  sowie ein Einladungslink.
+
+Die Vorschau auf der Seite zeigt Ihre Änderungen an, bevor Sie sie speichern.
+E-Mails an einen Help Desk bleiben als reiner Text.
+
+Mit einem API-Schlüssel können Sie das Branding aktivieren oder deaktivieren,
+die Farbe ändern und ein Bild entfernen. Sie können ein Bild nur in der Konsole
+hochladen.
+
+```bash
+curl -X PATCH "https://ciele.app/api/v1/organization" \
+  --header "Authorization: Bearer $CIELE_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{"branding":{"enabled":true,"color":"#1D4ED8"}}'
+```

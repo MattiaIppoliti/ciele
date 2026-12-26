@@ -586,7 +586,15 @@ Companion widget endpoints: `GET /config` (public published config), `GET /conve
 (visitor history by `visitorId`), `POST /feedback`. All four widget routes enter through
 **`resolveWidgetContext`** (`lib/widget-db.ts`): it resolves the latest Publication, derives CORS
 from its allowed domains, and returns the uniform `{"error":"not_published"}` 404, routes are thin
-adapters over it (plus a shared `widgetOptions` preflight). Publication resolution is **cached**
+adapters over it (plus a shared `widgetOptions` preflight). **Allowed domains are enforced in two
+places, because CORS alone refused nothing** (the Widget is an iframe on this origin, so its own
+requests are same-origin): the middleware puts a per-Assistant `frame-ancestors` policy on
+`/widget/{id}` (`lib/widget-frame-policy.ts`; the page is static per Publication and cannot set a
+header itself; the list is kept in memory for up to 60 seconds per Assistant, and the last one read
+is used while the database does not answer), and `resolveWidgetContext` answers 403 `origin_not_allowed` to a foreign `Origin` the
+list does not cover, as do chat and trigger for a launcher-reported page outside it
+(`requireAllowedPage`). An empty list allows every website. The host rules are
+`packages/core/src/allowed-domains.ts`. Publication resolution is **cached**
 (`getLatestPublicationCached`, `unstable_cache` tagged per assistant) and invalidated by
 `invalidatePublication()` at the moment of Publish, widget requests don't pay a Postgres round-trip
 for a snapshot that only changes on Publish. Demo/mock mode bypasses the cache (deterministic

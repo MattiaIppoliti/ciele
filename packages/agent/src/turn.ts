@@ -38,6 +38,7 @@ import {
   messageText,
   needsVisitorDeliveryHistory,
   notificationDelivery,
+  openedConversationId,
   proactiveFlowCandidates,
   reviewTemplateVariables,
   standingContextSections,
@@ -558,7 +559,8 @@ async function streamProactiveTurn(
     : null;
   if (
     conversation &&
-    (conversation.subjectId !== subjectId ||
+    (conversation.subjectType !== subjectType ||
+      conversation.subjectId !== subjectId ||
       conversation.assistantId !== assistant.id)
   ) {
     conversation = null;
@@ -1070,7 +1072,7 @@ async function streamClockedTurn(
   if (!conversation) {
     const ownerId = teammate?.id ?? assistant.id;
     conversation = await db.createConversation({
-      ...(input.turnId ? { id: `turn_${ownerId}_${requestId}` } : {}),
+      ...(input.turnId ? { id: openedConversationId(ownerId, requestId) } : {}),
       // Exactly one owner (#768): the Teammate, or the Assistant.
       ...subject.conversationOwner,
       subjectType,

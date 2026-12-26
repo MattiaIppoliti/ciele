@@ -1,11 +1,8 @@
 "use client";
 // beui.dev/components/motion/bouncy-accordion
 
-import {
-  motion,
-  useReducedMotion,
-  type Transition,
-} from "motion/react";
+import { motion, type Transition } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { ChevronDown } from "lucide-react";
 import {
   useId,

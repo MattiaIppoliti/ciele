@@ -84,7 +84,7 @@ export function CreateAssistantDialog({
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : requestClose())}
       >
-        <DialogTrigger render={<Button size="lg" className="px-4" />}>
+        <DialogTrigger render={<Button />}>
           {triggerLabel}
         </DialogTrigger>
         <DialogContent className="sm:max-w-md">
@@ -102,6 +102,9 @@ export function CreateAssistantDialog({
                     id="new-title"
                     name="title"
                     autoComplete="off"
+                    // The limits the create validates; past them it could
+                    // only answer "Try again".
+                    maxLength={200}
                     value={title}
                     onChange={(e) => {
                       setTitle(e.target.value);
@@ -112,6 +115,8 @@ export function CreateAssistantDialog({
                       titleError ? "new-title-error" : undefined
                     }
                     placeholder="e.g. Customer Support Assistant"
+                    // The hint is not a value: Tab moves on instead of filling it in.
+                    data-text-completion="off"
                     autoFocus={canAutoFocus()}
                   />
                   {titleError && (
@@ -131,6 +136,7 @@ export function CreateAssistantDialog({
                     id="new-nickname"
                     name="nickname"
                     autoComplete="off"
+                    maxLength={200}
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                   />
@@ -143,6 +149,7 @@ export function CreateAssistantDialog({
                     id="new-description"
                     name="description"
                     autoComplete="off"
+                    maxLength={500}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={3}
@@ -151,7 +158,7 @@ export function CreateAssistantDialog({
               </DialogSection>
             </DialogBody>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button type="button" variant="ghost" onClick={requestClose}>
                 Cancel
               </Button>
               <Button loading={isPending} type="submit" disabled={isPending}>

@@ -2,8 +2,10 @@
 
 import { ASSISTANT_BUNDLE_MAX_BYTES } from "@agent-hub/core";
 import { exportAssistantBundleAction, importAssistantBundleAction } from "@/app/(admin)/assistants/bundle-actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { downloadFile } from "@/lib/download";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@agent-hub/ui";
+import { duplicateAndOpenAssistant } from "./duplicate-assistant";
 import { ManageAccessDialog } from "./manage-access-dialog";
 import { listAssistantAccessAction } from "@/app/(admin)/assistants/access-actions";
 import { useRouter } from "next/navigation";
@@ -12,7 +14,6 @@ import { CopyPlus, Trash2 } from "lucide-react";
 import { Ellipsis } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { toast } from "@/lib/toast";
-import { duplicateAssistantAction } from "@/app/actions";
 import { DeleteAssistantModal } from "@/components/assistants/delete-assistant-modal";
 import { Button } from "@agent-hub/ui";
 import {
@@ -51,7 +52,7 @@ export function AssistantOptionsMenu({
     if (file.size > ASSISTANT_BUNDLE_MAX_BYTES) { toast.error("The bundle must be 5 MB or smaller"); return; }
     startTransition(async () => {
       try { const bundle: unknown = JSON.parse(await file.text()); const response = await importAssistantBundleAction(bundle); if (response.ok) setBundleResult(response.result); else toast.error(response.error); }
-      catch (error) { toast.error(error instanceof Error ? error.message : "Could not import the Assistant bundle"); }
+      catch (error) { toast.error(actionErrorMessage(error, "Could not import the Assistant bundle")); }
     });
   }
   const { copyText, isCopied } = useCopyFeedback<"id">();
@@ -65,14 +66,9 @@ export function AssistantOptionsMenu({
   }
 
   function handleDuplicate() {
-    startTransition(async () => {
-      try {
-        const copy = await duplicateAssistantAction(assistantId);
-        toast.success(`Duplicated as “${copy.title}”`);
-        router.push(`/assistants/${copy.id}`);
-      } catch {
-        toast.error("Could not duplicate the assistant. Try again.");
-      }
+    duplicateAndOpenAssistant(assistantId, {
+      start: (work) => startTransition(work),
+      open: (href) => router.push(href),
     });
   }
 

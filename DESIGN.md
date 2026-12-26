@@ -25,13 +25,13 @@ colors:
   hairline-dark: "#23252a"
   ink: "oklch(0.145 0 0)"
   ink-dark: "#f7f8f8"
-  ink-muted: "oklch(0.52 0 0)"
+  ink-muted: "oklch(0.5 0 0)"
   ink-muted-dark: "#8a8f98"
   alpha-lighter: "rgba(0,0,0,0.02)"
   alpha-light: "rgba(0,0,0,0.04)"
   alpha-medium: "rgba(0,0,0,0.08)"
   alpha-strong: "rgba(0,0,0,0.16)"
-  destructive: "oklch(0.577 0.245 27.325)"
+  destructive: "oklch(0.53 0.215 27.325)"
 
 typography:
   page-title:
@@ -187,15 +187,15 @@ changed in one without the other is a bug in the front matter.
 | `bg-card` / `bg-popover` | `#f1f1f1` | `#141516` | Cards, popovers, panels |
 | `bg-muted` / `bg-secondary` / `bg-accent` | `#f1f1f1` | `#18191a` | Recessed panels, hover rows |
 | `bg-table-frame` | `#eeeeee` | `#0b0c0d` | The table's title, history controls and footer tray |
-| `bg-table-sheet` | `#ffffff` | `#141516` | The rounded sheet shared by headings and data cells, 4px inside the frame at the concentric radius so its border never runs flush against the frame's |
+| `bg-table-sheet` | `#ffffff` | `#141516` | The rounded sheet shared by headings and data cells, 8px inside the frame at the concentric radius, 16px below its toolbar, so its border never runs flush against the frame's |
 | `border` / `input` | `oklch(0.922 0 0)` | `#23252a` / `#34343a` | Hairlines: cards and panels, then inputs |
 | `text-foreground` | `oklch(0.145 0 0)` | `#f7f8f8` | Body ink |
-| `text-muted-foreground` | `oklch(0.52 0 0)` | `#8a8f98` | Secondary ink. 0.52 is ~5.0:1 on the ground; `#8a8f98` is 5.4:1 on the darkest control surface and better elsewhere |
+| `text-muted-foreground` | `oklch(0.5 0 0)` | `#8a8f98` | Secondary ink. 0.5 is ~5.5:1 on the ground and 4.7:1 on the modal frame (`#e4e4e7`). `#8a8f98` is 5.4:1 on the darkest control surface and better elsewhere. The darkest surface it is drawn on is the tabs track (`--tabs-track`, muted with 3% black), where an inactive tab label measures 4.86:1. Never draw it at reduced opacity: 70% of it is under 4.5:1 on every ground |
 | `bg-primary` / `text-primary-foreground` | near-black / white | near-white / near-black | Solid neutral ink: avatars, checked controls, the old CTA |
 | `bg-brand` / `text-brand-foreground` | `#5e6ad2` / white | `#5e6ad2` / white | Brand marks and state accents; committing buttons use the shared neutral gradient |
 | `hover:bg-brand-hover` | brand + 12% black | same | Hover for brand surfaces; shared buttons own their hover paint |
 | `text-brand-ink` | `#4c57c0` | `#828fff` | An inline link that should stand out. `#5e6ad2` as text is 4.3:1 on `#f5f5f5` |
-| `text-destructive` | `oklch(0.577 0.245 27)` | `oklch(0.704 0.191 22)` | Destructive actions and invalid fields only |
+| `text-destructive` | `oklch(0.53 0.215 27)` (`#cb0314`) | `oklch(0.704 0.191 22)` | Destructive actions and invalid fields only. Light is 5.4:1 on the ground, 5.2:1 on muted, 4.95:1 on the sidebar and 4.65:1 on the modal frame; it was `0.577 0.245` (`#e7000b`), which measured 4.37:1, 4.2:1, 4.0:1 and 3.8:1. Dark is 5.1:1 or better on every dark surface. On its own 10% wash (`bg-destructive/10`) light is 4.5:1 over the ground and 4.4:1 over muted, so do not draw small red text on that wash over a grey |
 | `ring-ring` | `#5e6ad2` in the console, grey elsewhere | same | Focus rings, drawn at 50% (`ring-ring/50`) |
 | `chart-1..5` | grey ramp | grey ramp | Default chart series (see `packages/charts`) |
 
@@ -245,6 +245,14 @@ these replace.
 `tone-<hue>` (pale surface) + `tone-<hue>-ink` (dark end of the same hue) for `gray`, `blue`,
 `green`, `amber`, `red`, `purple`. Both halves flip in dark mode.
 
+Every ink is at least 4.5:1 on its own surface (the lowest are light red at 4.50:1 and light green
+at 4.73:1; amber is 5.6:1 light and 8.1:1 dark), and that is the only pair the tokens promise.
+**Never fade a toned element with `opacity`**: it fades the ink and the surface together, and
+whatever sits inside. A finished Task's Calendar chip at 55% opacity drew its title at 4.1:1 and
+the assignee's amber initials at 2.3:1 (3.4:1 dark). Fade the surface and the text as two colours
+instead (`components/work/done-chip.ts`: the fill at 55%, the title at 65% of the ink). All of
+these ratios are computed from the stylesheet in `apps/web/src/app/globals-contrast.test.ts`.
+
 Use them through `<Badge tone="green">`, never by class at a call site. The one exception is a
 **status dot**: a 6-8px dot has to carry the state on its own and a tint disappears at that size,
 so a dot uses a solid hue. See the `StatusDot` gap in §6.
@@ -268,6 +276,12 @@ lavender accent. **Mist Blue** is white canvas, navy actions (in both themes, th
 stays on the monochrome theme. A component written against tokens needs nothing to support it.
 A component with a hard-coded hex breaks it.
 
+**A person's choices stack on the palette, all as attributes on `<html>`** set before paint from
+local storage: `data-theme-color` (swaps `--primary`, `--ring` and the chart ramp, `theme-color.test.ts`
+holds the contrast), `data-font`, `data-density` (`density.css`, fine pointers on wide windows only),
+`data-layout` and `data-motion`. They are the console's: the marketing site, the widget and the Preview
+never carry them. A component that hard-codes a color, a px gap or a font opts out of all of them.
+
 ### 2.5 Typography
 
 | Face | Variable | Where |
@@ -288,11 +302,23 @@ A component with a hard-coded hex breaks it.
 - **Weights.** `font-medium` for labels, buttons and table headers; `font-semibold` for page and
   card titles. Nothing in the console is `font-bold`: Linear holds display at 600 and body at 400,
   and so do we. Bold is left to marketing headings and to `<strong>` inside content.
-- **Page titles** are `text-display` (`globals.css`): `clamp(2.25rem, 7cqi, 4.5rem)` at 600,
-  -0.045em, line-height 1. The console's `SectionHeading` and the public component catalog share
-  it, so the two cannot drift. It is sized on the nearest container, so a title in a narrow list
-  pane (Notifications) steps down to 36px instead of overflowing; give that pane's header
-  `container-type: inline-size`. A title inside a dialog stays `text-2xl`.
+- **Page titles** are `text-display` (`globals.css`): `1.5625rem` (23px in the console) at 600,
+  -0.02em, line-height 1.25, one step above an entity's `text-2xl`. The console's `SectionHeading` and the public component catalog share
+  it, so the two cannot drift. The description under it is `text-sm`. A page that is a list beside a detail (Inbox,
+  Notifications) has no visible title: the breadcrumb names it, its `h1` is `sr-only`, and its
+  controls sit in the top bar. A title inside a dialog stays `text-2xl`.
+- **Title scale of the console.** One step per role, no `tracking-tight`, nothing in between:
+
+  | Title of | Classes |
+  |---|---|
+  | A page | `SectionHeading` (`text-display`) |
+  | One entity, a document, a settings page | `text-2xl font-semibold` |
+  | A dialog or a confirm | `DialogTitle`, `ModalHeader` (`text-lg font-semibold`), no override |
+  | A section, a card, a panel | `text-base font-semibold` (`CardTitle` already is) |
+  | A sub section or a tile | `text-sm font-medium` |
+  | A caption over a group | the eyebrow below |
+
+  `apps/web/src/lib/ui-consistency.test.ts` holds it.
 - **Eyebrows** (the small label over a heading or a group) are
   `text-xs font-medium uppercase tracking-wide text-muted-foreground`. Positive tracking is what
   marks them as taxonomy against a negatively tracked heading.
@@ -347,7 +373,7 @@ Two exemptions, both deliberate:
   Help Desks is the two-figure UsersRound, not a question mark: a help desk is people. The Work
   rows have twins too (CircleCheckBig for My Tasks, FolderKanban for Projects, ListChecks for All
   tasks), Notifications takes the bell and Alerts a CCTV camera that pans. A row that is not a
-  `menuitem` plays its icon by carrying `data-animate-group`. Sounds is the exception that is a
+  `menuitem` plays its icon by carrying `data-animate-group` (`data-pxi` for a `NavIcon`). Sounds is the exception that is a
   state, not a hover: `motion/sound-icon.tsx` draws its waves out when sound is on and strikes a
   cross when it is off, on an interruptible spring. Buttons carry 16 / 18 / 20px icons for `sm` / `md` / `lg`,
   menu rows 16px (`size-4`), badges 12px.
@@ -359,10 +385,24 @@ Two exemptions, both deliberate:
 - **Animated icons** (`components/ui/animated-icon.tsx`, `feather-icon.tsx`, `components/ui/icons/`)
   are for a control whose glyph shows what it does on hover or press. They are exempt from
   reduced-motion blanket rules because the motion is local and small; keep it that way.
+- **Navigation icons** (`components/ui/nav-icon.tsx`) are PixilUI's, in the sidebar, the top bar, the
+  Settings rail and the marketing header. CSS only, played by the link or button around them, still
+  under reduced motion. The console sets `--pxi-stroke` to the same 1.75. A Teammate is always the AI
+  agent, a Teammate's Workspace the computer use icon.
+- **State icons** (`components/ui/state-icon.tsx`) are PixilUI's too, for an icon beside work in
+  progress: dashed while it waits, a running outline while it works, then a check or a cross. Prefer
+  one over a spinner when the icon names the thing (a file, a Source, a tool call, the Workspace).
+  Pass `settles` where the icon stays on the page, so finished work goes back to a plain icon. The
+  text beside it still says the state.
 - Icon-only buttons need an `aria-label`. On touch the admin surface expands every
   `data-size^="icon"` button to a 44px target; a bare `<button>` does not get that.
 
 ### 2.9 Motion
+
+**Ask `useReducedMotion` from `@agent-hub/ui/reduced-motion`**, never `motion/react`'s: it is true for
+the device setting *and* the Preferences switch. In CSS write the plain
+`@media (prefers-reduced-motion: reduce)` or `motion-reduce:`; `postcss-reduce-motion.mjs` adds the
+`data-motion` twin at build time. `lib/reduce-motion.test.ts` scans the source for the wrong import.
 
 Constants live in `lib/ease.ts`. Use them, do not write a new bezier or spring inline.
 
@@ -405,7 +445,7 @@ Preserve menu, tab, calendar, switch, drag-handle and navigable-card geometry an
 - `.press-text` for links and text triggers: an opacity dip, because scaling text reflows it.
 - Reduced motion keeps the acknowledgement and drops the travel (opacity 0.7 on press utilities, 0.8 on buttons).
 
-Operational `SectionHeading` titles are static display-size type (`text-display`) and carry no icon: the title names the page and its sidebar row already shows the glyph. The exception is an entity with an icon of its own, the Project header, as in the gr8r-studio reference; that icon is unboxed and sized in `em` (0.6em) so it follows the title down the clamp. Only the marketing variant uses a decorative tile and text entrance. Switch travel and validation feedback take at most 150ms and respect `static` and reduced motion.
+Operational `SectionHeading` titles are static type (`text-display`) and carry no icon: the title names the page and its sidebar row already shows the glyph. The exception is an entity with an icon of its own, the Project header, as in the gr8r-studio reference; that icon is unboxed and sized in `em` (0.85em) so it follows the title. Only the marketing variant uses a decorative tile and text entrance. Switch travel and validation feedback take at most 150ms and respect `static` and reduced motion.
 
 **Sound and haptics** come with the primitive (`packages/ui/src/feedback/`). `Button` carries
 `data-foley-press`/`-release`; put `data-foley-toggle` on switches and disclosures and
@@ -450,6 +490,19 @@ Keyboard search opens instantly, and reduced motion disables entrance animation.
 Preserve focus trapping, Escape, close guards and pending
 action states when adapting a popup.
 
+**Which Button.** The place decides the size and the action decides the variant, so the same
+action looks the same on every page:
+
+- `sm` (32px): the top bar, a toolbar, a table, an action in a section header or a list.
+  Icon buttons beside them are `icon-sm`.
+- `md` (40px, the default): the commit at the foot of a form or a dialog.
+- `lg` belongs to the public site. The console has none.
+- Cancel is `ghost`. A Delete with a word on it is `destructive`; a trash glyph in a row is
+  `ghost` until its confirm.
+- `className` on a `Button` places it (margin, width, position). It cannot restyle it:
+  `button.css` sits outside the cascade layers, so `h-8`, `px-3`, `text-sm` or
+  `text-destructive` there does nothing except mislead the next reader. The same test refuses them.
+
 Import shared primitives from `@agent-hub/ui`, app primitives from `@/components/ui/*` or
 `@/components/motion/*`. Check this table before building anything.
 
@@ -457,13 +510,16 @@ Import shared primitives from `@agent-hub/ui`, app primitives from `@/components
 |---|---|---|
 | A button or button-shaped link (12 / 16 / 20px padding for 32 / 40 / 48px height) | `Button` (`variant`: primary / secondary / ghost / destructive; `size`: sm / md / lg, with compatibility aliases and icon sizes). Links through `render={<Link/>}` | a bare `<button>` with classes |
 | A status label | `Badge tone="…"` | `bg-emerald-50 text-emerald-700 dark:…` |
+| A search box | `ui/search-field` (`sm` in a toolbar, `md` above a list); `className` sets the width | an `Input` with a positioned glyph |
+| Grid, list or board of one list | `ui/view-toggle` | a hand made pair of icon buttons |
 | A tooltip or hint | `Hint` | a `title` attribute on a control |
 | A card | `Card` + `CardHeader`/`CardContent`/`CardFooter` (`size="sm"` for dense) | `div.rounded-xl.border.bg-card` by hand |
-| A modal | `Dialog` (shared); `confirm-delete-modal` for destructive confirms; `slide-to-confirm` for irreversible ones | a custom overlay |
+| A modal | `Dialog` (shared); `confirm-delete-modal` for destructive confirms, `ui/modal-header` for the heading of any other confirm; `slide-to-confirm` for irreversible ones | a custom overlay |
 | A popover | `Popover` (shared) | |
-| A menu | `dropdown-menu`, `motion/context-menu` for right-click | |
-| A select | `ui/select` | `<select>`, `motion/select` (see §6) |
-| Tabs | `motion/tabs` (sliding pill, link tabs) | `ui/tabs` (see §6) |
+| A menu | `dropdown-menu` on a control, `motion/context-menu` for a row or card that also answers a right-click. A setting that turns on or off inside one is a `DropdownMenuCheckboxItem` row | a `<button>`, a `progressbar` or any other control inside the menu: a menu owns only its items and groups, and the keyboard reaches nothing else |
+| A select | `ui/select`. Pass `aria-required` to `SelectTrigger` for a required choice: the trigger is a button, so it says "Required" through its description | `<select>`, `motion/select` (see §6) |
+| Tabs | `motion/tabs` (a sliding lifted sheet, link tabs). The selected tab is a surface (`--tabs-pill`), never a colour | `ui/tabs` (see §6) |
+| A group of figures | `StatStrip` + `StatCell` in `components/insights/stat-strip.tsx`: one bordered panel split by hairlines, each cell label, value, hint. The cells must fill every row | one card per figure |
 | A switch | `ui/switch` (`ui/motion-switch` is a compatibility re-export) | another track/thumb implementation |
 | Checkbox / radio | `ui/checkbox`, `ui/radio-group` | `<input type="checkbox">` |
 | Input / textarea / label | `Input`, `ui/textarea`, `Label`: `alpha-medium` hairline on an `alpha-lighter` fill, 8/12px padding, lavender border and ring on focus | `border-input`, `dark:bg-input/30` |
@@ -472,6 +528,7 @@ Import shared primitives from `@agent-hub/ui`, app primitives from `@/components
 | An empty list | `EmptyState` (one drawn mark, your sentence) | a lucide glyph in a dashed circle |
 | A page or section title | `SectionHeading` | an `h1` with ad-hoc spacing |
 | A loading placeholder | `Skeleton` inside a route `loading.tsx` shaped like the page ([`docs/ui-loading-states.md`](docs/ui-loading-states.md)) | a centred spinner |
+| An icon for work that waits, runs, finishes or fails | `StateIcon` with a PixilUI icon; `SourceIcon` for a Source | swapping the icon for a `Loader2` |
 | Copy-to-clipboard feedback | `useCopyFeedback` + `CopyFeedbackIcon` | a hand-rolled "Copied!" timer |
 | Avatars | `user-avatar`, `generated-avatar`, `assignees` | |
 | Code or a snippet | `ui/code-block` | |
@@ -481,6 +538,7 @@ Import shared primitives from `@agent-hub/ui`, app primitives from `@/components
 | Markdown with a formatting toolbar | `ui/markdown-editor` (`MARKDOWN_TOOLBAR_BASIC` / `_FULL` / `_COMPACT`, optional `history`) | a second copy of the toolbar buttons |
 | A Task's status or priority glyph | `TaskStatusIcon`, `PriorityIcon` in `components/work/work-icons.tsx` | a coloured dot or a `Badge` per status |
 | A label beside its picker in a properties grid | `PropertyField` in `components/work/task-pickers.tsx`, the picker's `trigger` being a `PillButton` | a hand-aligned label column |
+| What a person can do to one row of a list | a `…` ghost `icon-sm` button that shows on hover and focus, and a right-click on the row, both opening the same `motion/context-menu` (`ContextMenuButton`). Group related actions between separators, put Delete last in red, and give each action a one-key `shortcut` (`components/thread-row.tsx`) | a drawer of coloured blocks |
 | Rows that act on a horizontal swipe (archive, snooze, delete) | `motion/swipe-actions` (`SwipeActions` + `SwipeActionsRow`): one row open at a time, a full swipe commits the outermost action, a More actions menu is the keyboard path. Make the full swipe the reversible action and put a destructive one behind `confirm-delete-modal` (`keepRow`) | a drag handler on a list item |
 | Fields that should spring into place when their layout reflows | `SpringSpan` in `motion/layout-spring.tsx`, with the width or column list as its `dependency` | a `motion` element with an inline spring |
 | "Done, and you can take it back" feedback | `toast.undo(message, revert)`: the button runs once, and a revert answering `{ ok: false }` becomes an error toast | a success toast plus a separate Undo button |
@@ -511,6 +569,11 @@ inside the work views; elsewhere the table above still holds.
   sidebar and the frame are one surface: the sidebar draws no background and no border of its own.
   An iPad (from `md`, 768px) gets the desktop shell; below it the sidebar is a floating rounded
   drawer on the same inset, opened by the desktop's panel toggle, never a hamburger.
+- **Page body.** A list or dashboard page fills the workspace on one gutter, `px-4 sm:px-6` (24px from
+  `sm`) with `pt-5` above its first row, so tabs, toolbars, tables and the breadcrumb share a left
+  edge. No centred `max-w-*` column on a list or a dashboard; only prose, a settings form and the
+  page of one entity (an Assistant, a desk, a Task) are capped. A panel that holds rows is flat (`bg-content rounded-xl border`, rows split by hairlines);
+  the card sheen is for a card that stands alone.
 - **Sidebar.** Resizable by a handle that sits on the panel's left border (`gap={SHELL_GAP}`), not
   in the gap before it. Dragged below the icon threshold it becomes a rail: the Organization's
   avatar alone at the top, top-level rows only (a fold group shows its parent row, lit while you
@@ -521,7 +584,8 @@ inside the work views; elsewhere the table above still holds.
 - **Sidebar groups.** Four captions (`NavSection`): "Workspace" (Assistants through Library),
   "Observability" (Improvements, Insights, Eval: how the Assistants are doing), "Work" (My Tasks,
   Notifications, Projects with the starred ones under it, All tasks) and "Options" (Alerts,
-  Support, Settings). A caption is plain text at `text-xs`, 70% of the rows' muted tone,
+  Support, Settings). A caption is plain text at `text-xs` in the rows' muted tone (the full
+  token: 70% of it measured 2.67:1 on the frame), a size smaller than the rows
   so it reads as secondary; it neither navigates nor folds, and it carries
   `data-highlight-clear`, which takes the sliding hover pill off the row above it (otherwise
   the pill stayed there and looked like a second hover). On the rail a caption becomes a rule.
@@ -529,7 +593,8 @@ inside the work views; elsewhere the table above still holds.
   on every console page that is not the Chat or Settings. Fold groups (Overview's sections,
   Settings' tabs) start shut on every load; clicking the row's label opens its page, clicking the
   rest of the row folds it. One solid triangle is the fold marker everywhere (the fold group's
-  button in `components/shell/nav-tree.tsx`).
+  button in `components/shell/nav-tree.tsx`). A row's count is a plain number in the muted ink; only
+  Alerts, the count of things that are broken, is tinted red (`urgent` on `NavRow`).
 - **Right rail.** One tenant at a time, two shapes:
   - The **Preview** lives inside the workspace panel. Open, it is the chat card and nothing
     around it: the title row sits on the panel itself, with the toggle sliding in left of the
@@ -542,8 +607,8 @@ inside the work views; elsewhere the table above still holds.
     workspace panel, its handle on the panel's right border, its toggle left of its title.
   - Both open and close on `SPRING_UNFOLD` / `SPRING_REFOLD`, width only, with the content
     keeping its width and sliding out from behind the edge. No fade: the toggle stays visible
-    the whole way. The rail toggle is the sidebar toggle mirrored (an icon with a hover wash, its
-    arrow turning with the state through `MorphIcon`), not a disc.
+    the whole way. The rail toggle is the sidebar toggle mirrored (PixilUI's close
+    icon with a hover wash), not a disc.
   - Anything fixed to the bottom-right offsets by `--right-rail-width`.
 - **Resize handles.** A pointer-lit line, no grip. It brightens near the pointer and fades toward
   both ends; `span` limits it to the edge it resizes (the panel, or the chat card) and `cornered`
@@ -557,13 +622,12 @@ inside the work views; elsewhere the table above still holds.
   `<SlotPortal id={TOP_BAR_SLOT}>`: "New flow", "Add goal", "Add Help Desk", a Skill's
   Cancel / Save. The page body keeps inline affordances ("Create new flow" at the end of a
   list), never a second primary button.
-- **Settings is a dialog over the page you were on.** Opening it from the console is intercepted
-  into the admin layout's `@modal` slot (`@modal/(.)settings/*`, each file re-exporting the real
-  route), so the page stays underneath and closing returns to it. The sidebar and the breadcrumb
-  read `useUnderlyingPathname()`, so Chat stays lit while Settings is open over it. A direct visit
-  to `/settings/*` renders the ordinary route. `ModalRouteGate` hides the slot once a link leads
-  out of Settings, because a parallel slot keeps its state across a soft navigation it does not
-  match.
+- **Settings is its own area.** On `/settings/*` the app sidebar gives its place to the Settings list
+  (`settings-sidebar.tsx`): Back to app, Quick search (`/`), the groups My settings, Admin and
+  Features, Log out. The page is one centred column (`SettingsPanel`, `wide` for tables) of titled
+  sections (`SettingsSection`), and a setting is a `SettingsRow`: its name and helper text come from
+  `settings-index.ts`, the same entry Quick search reads, so a new setting is added there first.
+  Back to app returns to the last console page (`return-path.ts`); the save bar is `SettingsSaveBar`.
 - **Document pages.** An entity with a long body (a Project, a Skill) is edited as a document, not
   a form in a dialog: a borderless `text-2xl` title line, a one-line description, the body in a
   borderless textarea under a hairline, and optional parts in a boxed section. Focus shows as an
@@ -739,6 +803,7 @@ charts for type. When the next row reaches zero, add its pattern there.
 - [ ] Every colour, border, shadow and radius is a token or comes from a primitive.
 - [ ] No new `dark:` class. If you needed one, a token is missing; add it to all three stylesheets.
 - [ ] No `text-[Npx]`, no `shadow-md`, no hex, no raw palette colour outside a chart or a status dot.
+- [ ] Titles sit on the title scale (§2.5) and a `Button` is styled by `variant` and `size` only (§3).
 - [ ] Status uses `Badge tone`, with the mapping in §2.3.
 - [ ] Lavender appears only on brand marks, the focus ring or an inline link
       (`text-brand-ink`), and at most one committing `Button` per view is `primary`.

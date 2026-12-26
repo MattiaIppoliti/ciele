@@ -1,9 +1,10 @@
 {
-  "title": "Per iniziare",
+  "title": "Introduzione",
   "pages": [
     "index",
     "core-concepts",
     "create-an-assistant",
-    "navigating-the-console"
+    "navigating-the-console",
+    "console-interface"
   ]
 }

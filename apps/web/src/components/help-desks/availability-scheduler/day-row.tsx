@@ -206,7 +206,6 @@ export function DayRow({
                           variant="ghost"
                           size="icon"
                           aria-label="Remove window"
-                          className="text-muted-foreground hover:text-destructive size-9 shrink-0"
                           onClick={() => removeRange(r.id)}
                         >
                           <AnimatedIcon icon={Trash2} size={15} />
@@ -233,7 +232,6 @@ export function DayRow({
             variant="ghost"
             size="icon"
             aria-label="Add a window"
-            className="text-muted-foreground size-9"
             onClick={addRange}
           >
             <AnimatedIcon icon={Plus} size={16} />
@@ -247,7 +245,6 @@ export function DayRow({
                 variant="ghost"
                 size="icon"
                 aria-label="Copy times to other days"
-                className="text-muted-foreground size-9"
                 disabled={!enabled || state.ranges.length === 0}
               >
                 <AnimatedIcon icon={Copy} size={15} />

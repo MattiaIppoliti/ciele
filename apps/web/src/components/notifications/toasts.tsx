@@ -8,14 +8,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react'
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  LoaderCircleIcon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from 'lucide-react'
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
+import { useReducedMotion } from '@agent-hub/ui/reduced-motion'
+import { IconDone } from '@pixilui/icons/react/done'
+import { IconFailed } from '@pixilui/icons/react/failed'
+import { IconInfo } from '@pixilui/icons/react/info'
+import { IconWarning } from '@pixilui/icons/react/warning'
+import { LoaderCircleIcon } from 'lucide-react'
 import { Button, cn } from '@agent-hub/ui'
 import {
   TOAST_EVENT,
@@ -99,18 +98,19 @@ const TONE_INK: Record<Exclude<ToastState, 'pending' | 'success'>, string> = {
   info: 'text-primary',
 }
 
+/** PixilUI draws each outcome in as the toast lands; the state is what plays it. */
 function ToastGlyph({ state }: { state: ToastState }) {
   switch (state) {
     case 'pending':
       return <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
     case 'success':
-      return <CircleCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+      return <span data-state="done"><IconDone size={16} className="text-emerald-600 dark:text-emerald-400" /></span>
     case 'error':
-      return <OctagonXIcon className={cn('size-4', TONE_INK[state])} aria-hidden />
+      return <span data-state="failed"><IconFailed size={16} className={TONE_INK[state]} /></span>
     case 'warning':
-      return <TriangleAlertIcon className={cn('size-4', TONE_INK[state])} aria-hidden />
+      return <span data-state="warning"><IconWarning size={16} className={TONE_INK[state]} /></span>
     case 'info':
-      return <InfoIcon className={cn('size-4', TONE_INK[state])} aria-hidden />
+      return <span data-state="shown"><IconInfo size={16} className={TONE_INK[state]} /></span>
     default: {
       const exhaustive: never = state
       return exhaustive
@@ -260,7 +260,7 @@ function ToastPill({
               className="flex items-center overflow-hidden"
             >
               <div className="w-max pl-7">
-                <Button type="button" size="sm" onClick={onAction} className="h-7 rounded-full">
+                <Button type="button" size="sm" onClick={onAction}>
                   {action.label}
                 </Button>
               </div>
@@ -458,6 +458,7 @@ function ToastStack({
 }
 
 export function Toasts() {
+  const reduce = useReducedMotion()
   const [notes, setNotes] = useState<ToastNote[]>([])
   const [reading, setReading] = useState(false)
   const clock = useRef<ToastClock>({ waits: new Map(), since: null })
@@ -511,7 +512,7 @@ export function Toasts() {
   }, [notes, reading])
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reduce ? "always" : "never"}>
       <ToastStack
         onOpen={setReading}
         cards={notes.map((note) => {

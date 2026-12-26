@@ -12,6 +12,7 @@ import { playFeedback } from "@agent-hub/ui/feedback";
 import { Button } from "@agent-hub/ui";
 import { SquarePen } from "lucide-react";
 import { chatMessagesFromStored } from "@/components/chat/stored-messages";
+import { actionErrorMessage } from "@/lib/action-error";
 import { chatFeedbackForEvent } from "@/lib/chat-feedback";
 import type { FlowDraft } from "@/lib/flow-editor";
 import { FLOW_ACTIONS, FLOW_TRIGGER_LABELS } from "@/lib/flow-actions";
@@ -30,7 +31,10 @@ import {
   flowsAgentThreadAction,
 } from "@/app/(admin)/assistants/[id]/flows/flows-agent-actions";
 import { patchLastBot, runTurn } from "@/components/chat/turn-session";
-import { formatDateTime } from "@/lib/format";
+import { useDates } from "@/components/date-format-provider";
+import { DemoPresets } from "@/components/demo/demo-presets";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { isDemoConversation } from "@/lib/demo/transcripts";
 
 /**
  * The Flows Agent panel (#838): the Teammate chat, docked in the workspace's
@@ -107,6 +111,7 @@ export function FlowsAgentPanel({
    */
   providerReady: boolean;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [pending, setPending] = useState(false);
@@ -211,7 +216,7 @@ export function FlowsAgentPanel({
   // conversation anyway, and letting the server transcript land after the new
   // message would drop the bubble the Editor just watched appear.
   useEffect(() => {
-    if (!resumeConversationId || prompt) return;
+    if (!resumeConversationId || prompt || isDemoConversation(resumeConversationId)) return;
     void openConversation(resumeConversationId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -268,7 +273,7 @@ export function FlowsAgentPanel({
         toast.success(`Created "${flow.name}"`);
         router.push(`/assistants/${assistantId}/flows/${flow.id}`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not create the flow");
+        toast.error(actionErrorMessage(error, "Could not create the flow"));
       }
     });
   }
@@ -349,7 +354,7 @@ export function FlowsAgentPanel({
                           {entry.title || "Conversation"}
                         </span>
                         <span className="text-muted-foreground text-xs">
-                          <RollInText text={formatDateTime(entry.updatedAt)} />
+                          <RollInText text={dates.dateTime(entry.updatedAt)} />
                         </span>
                       </button>
                     </li>
@@ -381,7 +386,10 @@ export function FlowsAgentPanel({
                   No AI provider is connected. An Owner can add one in Settings → AI Provider.
                 </p>
               )}
-              {messages.length === 0 && providerReady && (
+              {messages.length === 0 && providerReady && isPublicDemo() && (
+                <p className="text-muted-foreground text-sm">Describe what this flow should do, or pick one below.</p>
+              )}
+              {messages.length === 0 && providerReady && !isPublicDemo() && (
                 <div className="text-muted-foreground space-y-2 text-sm">
                   <p>Describe what this flow should do. For example:</p>
                   <ul className="list-disc space-y-1 pl-5">
@@ -417,6 +425,9 @@ export function FlowsAgentPanel({
                 <p className="text-muted-foreground mb-2 text-xs">
                   Connect an AI provider under Settings → AI Provider to use the Flows Agent.
                 </p>
+              )}
+              {isPublicDemo() && messages.length === 0 && (
+                <DemoPresets persona="flows" onSend={(preset) => void send(preset)} disabled={pending} className="justify-start pb-2" />
               )}
               <PromptInput
                 onSubmit={(value) => void send(value)}

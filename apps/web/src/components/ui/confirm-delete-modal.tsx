@@ -2,8 +2,9 @@
 
 import { type ReactNode, useCallback, useState, useTransition } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { ModalHeader } from "@/components/ui/modal-header";
 import { MorphingModal } from "@/components/motion/morphing-modal";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { DialogBody, DialogFooter, Button } from "@agent-hub/ui";
 
@@ -48,14 +49,7 @@ export function ConfirmDeleteModal({
       placement="bottom"
     >
       <div className="ui-modal-stack">
-        <div className="ui-modal-header flex items-start gap-3">
-          <div className="bg-destructive/10 text-destructive rounded-full p-2">
-            <AnimatedIcon icon={TriangleAlert} size={20} />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold">{title}</h3>
-          </div>
-        </div>
+        <ModalHeader icon={TriangleAlert}>{title}</ModalHeader>
         <DialogBody>
           <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
             {description}
@@ -137,7 +131,7 @@ export function useConfirmDelete() {
         if (isRedirectError(error)) throw error;
         setRequest(null);
         toast.error(
-          error instanceof Error ? error.message : "The action failed",
+          actionErrorMessage(error, "The action failed"),
         );
       }
     });

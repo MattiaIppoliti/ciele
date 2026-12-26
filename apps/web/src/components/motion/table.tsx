@@ -201,7 +201,7 @@ export function Table<T>({
                 choices={menuChoices(entry.row)}
               >
               <TableRow
-                style={{ height: 56 }}
+                style={{ height: "var(--row-record)" }}
                 onClick={onRowClick ? () => onRowClick(entry.row) : undefined}
                 data-state={isRowSelected?.(entry.row) ? "selected" : undefined}
                 className={cn("border-border/60 last:border-b-0", onRowClick && "cursor-pointer")}

@@ -14,6 +14,7 @@ import {
   sharedAssistantNames,
 } from "@/lib/knowledge-hub";
 import { parseKnowledgeMode } from "@/lib/knowledge-mode";
+import { soleSourceIdsFor } from "@/lib/source-links";
 import { websiteCrawlerCapabilities } from "@agent-hub/agent";
 import { getAssistantCached } from "../get-assistant";
 
@@ -36,7 +37,15 @@ export default async function KnowledgePage({
   const { id } = await params;
   const { c, mode } = await searchParams;
   const { db, organizationId, session } = await requirePageMember();
-  const { access } = await requireAssistantPageAccess(id);
+  const { access, role, capabilities } = await requireAssistantPageAccess(id);
+  // A Source other Assistants answer from needs the Capability in the
+  // Organization (`soleSourceAssistant`), so the rows ask for both.
+  const organization = { role, capabilities };
+  const organizationEdit = can(organization, "knowledge:edit");
+  const organizationDelete = can(organization, "knowledge:delete");
+  const raisedHere =
+    (can(access, "knowledge:edit") && !organizationEdit) ||
+    (can(access, "knowledge:delete") && !organizationDelete);
   const assistant = await getAssistantCached(id);
   if (!assistant) notFound();
 
@@ -85,9 +94,9 @@ export default async function KnowledgePage({
   // Collection; everything else linked to this assistant is listed read-only
   // below, so nothing it answers from is invisible here.
   //
-  // None of these four reads depends on another or on the selected
+  // None of these reads depends on another or on the selected
   // Collection, so they share one round trip instead of four in a row.
-  const [linkedPage, nullEmbeddingIds, orgApify, operationalStates] =
+  const [linkedPage, nullEmbeddingIds, orgApify, operationalStates, soleSourceIds] =
     await Promise.all([
       db
         .listOrgKnowledgeSources(organizationId, {
@@ -105,6 +114,7 @@ export default async function KnowledgePage({
       // error, the same answer the environment gives.
       db.getCrawlerConnection(organizationId, "apify").catch(() => null),
       db.listApplicationOperationalState(organizationId),
+      raisedHere ? soleSourceIdsFor(organizationId, id) : [],
     ]);
   const linkedItems = linkedPage?.items ?? [];
   const linkedElsewhere = linkedItems
@@ -143,6 +153,11 @@ export default async function KnowledgePage({
           title: item.title,
         }))}
         currentMemberId={session.userId}
+        canEdit={can(access, "knowledge:edit")}
+        canDelete={can(access, "knowledge:delete")}
+        organizationEdit={organizationEdit}
+        organizationDelete={organizationDelete}
+        soleSourceIds={soleSourceIds}
         canEditApplications={can(access, "applications:edit")}
         canManageApplicationConnections={can(access, "applications:connect")}
         applicationOAuthAvailability={applicationOAuthAvailability()}

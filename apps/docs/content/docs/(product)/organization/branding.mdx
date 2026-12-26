@@ -1,0 +1,43 @@
+---
+title: Branding
+description: Show the logo and color of your Organization in emails, invitations and shared links.
+---
+
+Open **Settings → Branding**. A member whose Role can edit the Organization can open this page.
+
+Select **Use branding outside the console** to start. While the switch is off, people outside the console see the Ciele defaults. The logo in the sidebar does not depend on the switch.
+
+## Images
+
+Ciele stores an image as soon as you select it.
+
+| Image | Where it shows | Format |
+| --- | --- | --- |
+| **Square logo** | The sidebar and the Organization switcher. Also emails and invitations when there is no wide logo. | PNG, JPEG, GIF or WebP |
+| **Wide logo** | Emails and invitation pages. At least 48 pixels tall, and wider than it is tall. | PNG or JPEG |
+| **Social image** | The preview of a shared link. At least 500 x 260 pixels. | PNG or JPEG |
+
+Each file can be up to 2 MB. SVG files are not accepted.
+
+Without a square logo, the sidebar shows the first letter of the name. Use **When there is no logo** to show a generated avatar instead.
+
+## Brand color
+
+The brand color shows in emails and behind the first letter of the name. New Assistants start with this color. If white text is hard to read on it, new Assistants use a darker shade. Assistants that you already have do not change.
+
+## Where branding shows
+
+- **Emails to members**: assigned Tasks, mentions, Improvements and Insights exports.
+- **Invitation pages**: a person who is not signed in sees your logo and name, then selects **Log in to accept**.
+- **Link previews**: the direct link to a published Assistant, and an invitation link.
+
+The preview on the page shows your changes before you save them. Emails to a Help Desk stay as plain text.
+
+An API key can turn branding on or off, change the color and clear an image. You can upload an image only in the console.
+
+```bash
+curl -X PATCH "https://ciele.app/api/v1/organization" \
+  --header "Authorization: Bearer $CIELE_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{"branding":{"enabled":true,"color":"#1D4ED8"}}'
+```

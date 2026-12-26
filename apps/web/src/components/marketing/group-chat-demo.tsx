@@ -19,7 +19,7 @@ import { ThinkingPanel } from "@/components/chat/thinking-panel";
 import { ChatMarkdown } from "@/components/chat/chat-markdown";
 import { AuthorLine, type ChatAuthor } from "@/components/chat/chat-thread";
 import { GeneratedAvatar } from "@/components/ui/generated-avatar";
-import { useShouldAnimate } from "@/components/home/use-in-viewport";
+import { useMotionPaused, useShouldAnimate } from "@/components/home/use-in-viewport";
 import { cn } from "@/lib/utils";
 
 /* The coda shot on /features/teammates: a group, where one message reaches
@@ -361,6 +361,27 @@ export function GroupChatDemo({ className }: { className?: string }) {
       for (const timer of timers) window.clearTimeout(timer);
     };
   }, [active, runId]);
+
+  // The site's pause control settles the thread on its finished frame, the
+  // still it opens on, rather than freezing two panels mid-thought. Play runs
+  // it again from the top (see use-scripted-turn.ts).
+  const paused = useMotionPaused();
+  useEffect(() => {
+    if (!paused) return;
+    const timer = window.setTimeout(() => {
+      setStepsA(FINAL.a);
+      setStepsB(FINAL.b);
+      setPhaseA("done");
+      setPhaseB("done");
+      setAnsweredA(true);
+      setAnsweredB(true);
+      setVisibleA(true);
+      setVisibleB(true);
+      setVisibleTomas(true);
+      setVisiblePriya(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [paused]);
 
   const pending = phaseA !== "done" || phaseB !== "done";
 

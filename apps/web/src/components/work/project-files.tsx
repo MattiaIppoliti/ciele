@@ -70,6 +70,7 @@ import {
 import { useWorkDirectory } from "./work-directory";
 import { BAR_BUTTON } from "./work-toolbar";
 import { PillButton, Segmented, WorkAvatar, WorkBar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * Project files and Task attachments (#1068), one record behind both: the
@@ -548,6 +549,7 @@ export function ProjectFilesView({
   onOpenTask: (id: string) => void;
   onChanged: () => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FileFilter>("all");
@@ -597,6 +599,7 @@ export function ProjectFilesView({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search files"
             aria-label="Search files"
+            data-text-completion="off"
             className="h-7 pl-7 text-xs md:text-xs"
           />
         </div>
@@ -680,7 +683,7 @@ export function ProjectFilesView({
                     {file.name}
                   </span>
                   <span className="text-muted-foreground flex items-center gap-1.5 text-2xs">
-                    {formatBytes(file.sizeBytes)} · {agoText(file.createdAt)}
+                    {formatBytes(file.sizeBytes)} · {agoText(file.createdAt, dates)}
                     <span className="flex-1" />
                     {taskBadge(file)}
                   </span>
@@ -717,7 +720,7 @@ export function ProjectFilesView({
                   {taskBadge(file)}
                   <span className="text-muted-foreground w-16 shrink-0 text-right text-xs tabular-nums">{formatBytes(file.sizeBytes)}</span>
                   <WorkAvatar person={dir.person(file.uploadedBy)} size="sm" />
-                  <span className="text-muted-foreground hidden w-20 shrink-0 text-xs @2xl:inline">{agoText(file.createdAt)}</span>
+                  <span className="text-muted-foreground hidden w-20 shrink-0 text-xs @2xl:inline">{agoText(file.createdAt, dates)}</span>
                   <FileMenu
                     file={file}
                     editable={editable}

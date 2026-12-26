@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "../reduced-motion";
 import type { HapticInput } from "web-haptics";
 
 /**
@@ -94,7 +95,7 @@ export function readHapticEnvironment(): HapticEnvironment {
   return {
     supported: transport !== null || vibrationApiAvailable(),
     coarsePointer: window.matchMedia?.("(pointer: coarse)").matches ?? false,
-    reducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    reducedMotion: prefersReducedMotion(),
   };
 }
 

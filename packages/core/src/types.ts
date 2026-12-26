@@ -1237,6 +1237,26 @@ export interface MemberGrant {
 /** Every Role, ladder first, for the schemas and pickers that list them. */
 export const ROLES = ["owner", "admin", "editor", "viewer", "support_agent"] as const satisfies readonly Role[];
 
+export interface OrganizationBranding {
+  /** Off means everything outside the console shows Ciele's own defaults. */
+  enabled: boolean;
+  /** Storage path in the public assets bucket, never a URL. */
+  wideLogoPath: string | null;
+  socialImagePath: string | null;
+  /** `#RRGGBB`; also the starting color of a new Assistant. */
+  color: string | null;
+  /** What stands for the Organization while it has no square logo. */
+  fallback: "initial" | "avatar";
+}
+
+/** What a page or email outside the console needs to know of its Organization. */
+export interface OrganizationBrand {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  branding: OrganizationBranding;
+}
+
 export interface Organization {
   /** Starting timezone for new schedules and availability settings. */
   defaultTimezone?: string;
@@ -1245,6 +1265,8 @@ export interface Organization {
   /** Circular logo shown in the org switcher, same treatment as an
    * Assistant's avatarUrl (data URL, falls back to an initial letter). */
   logoUrl?: string | null;
+  /** How the Organization looks in emails, invitations and link previews. */
+  branding?: OrganizationBranding;
   /**
    * How many days a message keeps its persisted Turn Trace before the cron
    * sweep strips it (#573). Null (the default) keeps traces forever, an
@@ -1318,6 +1340,22 @@ export interface Profile {
   firstName: string;
   lastName: string;
   avatarUrl: string | null;
+  /** How this person arranged the console's sidebar; null or absent is the default. */
+  sidebarPreferences?: SidebarPreferences | null;
+}
+
+/**
+ * One person's sidebar, holding only what differs from the default. Ids are
+ * plain strings: one this build does not know is kept, never an error.
+ */
+export interface SidebarPreferences {
+  groups: Record<string, { label?: string; order?: string[] }>;
+  /** Hidden rather than shown, so a page added later is visible. */
+  hidden: string[];
+  /** Absent means true. */
+  showCounts?: boolean;
+  /** Absent means false. */
+  shortcutHints?: boolean;
 }
 
 export interface ProfilePatch {
@@ -1325,11 +1363,14 @@ export interface ProfilePatch {
   firstName?: string;
   lastName?: string;
   avatarUrl?: string | null;
+  sidebarPreferences?: SidebarPreferences | null;
 }
 
 export interface OrganizationPatch {
   name?: string;
   logoUrl?: string | null;
+  /** The whole value; `updateOrganizationOp` merges a partial change first. */
+  branding?: OrganizationBranding;
   /** Trace retention window in days; null = keep forever (#573). */
   traceRetentionDays?: number | null;
   /** Transcript retention window in days; null = keep forever (#801, CYB-12). */
@@ -1352,6 +1393,25 @@ export interface Invite {
   roleName?: string;
   token: string;
   createdAt: string;
+  /**
+   * When the invitation stops being accepted: 7 days after it was sent or
+   * last sent again (`invites.ts`). Absent only on a row read from a schema
+   * one migration behind the rule.
+   */
+  expiresAt?: string;
+}
+
+/**
+ * What the holder of an invitation link learns from it before signing in: the
+ * link's own content and nothing else. No id of anything.
+ */
+export interface InvitePreview {
+  organizationName: string;
+  /** The invited address, empty for a link anyone may use. */
+  email: string;
+  roleName: string;
+  expiresAt: string;
+  expired: boolean;
 }
 
 /**
@@ -3315,7 +3375,19 @@ export interface Source {
 export interface ApplicationScopeOption {
   id: string;
   label: string;
-  kind: "language" | "category" | "knowledge_base" | "channel" | "drive" | "folder";
+  kind:
+    | "language"
+    | "category"
+    | "knowledge_base"
+    | "channel"
+    | "drive"
+    | "folder"
+    | "site"
+    | "space"
+    | "project"
+    | "page"
+    | "database"
+    | "repository";
   parentId: string | null;
   metadata: Record<string, unknown>;
 }
@@ -3326,6 +3398,26 @@ export type ApplicationProvider =
   | "slack"
   | "onedrive"
   | "google_drive"
+  | "sharepoint"
+  | "confluence"
+  | "notion"
+  | "zendesk"
+  | "microsoft_teams"
+  | "box"
+  | "dropbox"
+  | "jira"
+  | "dynamics365"
+  | "freshservice"
+  | "sap_successfactors"
+  | "sap_s4hana"
+  | "hubspot"
+  | "freshdesk"
+  | "intercom"
+  | "topdesk"
+  | "zoho_desk"
+  | "github"
+  | "gitlab"
+  | "guru"
   /**
    * A Member's own Microsoft 365 mailbox with the delegated mail-send scope
    * (#841): the sender of a Human review's email. Same Entra app registration
@@ -5609,6 +5701,8 @@ export interface FlowContinuation {
 
 export interface AssistantInput {
   title: string;
+  /** The starting look; empty when the Organization has no brand color. */
+  style?: WidgetStyle;
   nickname?: string;
   description?: string;
 }

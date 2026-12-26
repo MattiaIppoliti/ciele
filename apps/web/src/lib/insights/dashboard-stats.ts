@@ -1,5 +1,5 @@
 import type { DashboardDay, UsageDashboard } from "@agent-hub/core";
-import { formatShortDay } from "@/lib/format";
+import type { Dates } from "@/lib/date-format";
 
 /**
  * The stat cards on the Costs and Observability dashboards, as data. Pure and
@@ -57,14 +57,14 @@ const NO_EARLIER = "No earlier data to compare";
 type Card = Omit<StatSpec, "labels" | "caption"> & { caption?: string };
 
 /** Every card shares the window's day labels; a null card is left out. */
-function withDays(daily: readonly DashboardDay[], cards: Array<Card | null>): StatSpec[] {
-  const labels = daily.map((d) => formatShortDay(d.day));
+function withDays(daily: readonly DashboardDay[], dates: Dates, cards: Array<Card | null>): StatSpec[] {
+  const labels = daily.map((d) => dates.shortDay(d.day));
   return cards.flatMap((card) => (card ? [{ ...card, labels, caption: card.caption ?? NO_EARLIER }] : []));
 }
 
-export function costStats(dashboard: UsageDashboard, previous: Totals | null): StatSpec[] {
+export function costStats(dashboard: UsageDashboard, previous: Totals | null, dates: Dates): StatSpec[] {
   const { daily, totals } = dashboard;
-  return withDays(daily, [
+  return withDays(daily, dates, [
     {
       key: "spend",
       label: "Estimated spend",
@@ -109,10 +109,10 @@ export function costStats(dashboard: UsageDashboard, previous: Totals | null): S
  * Accuracy and autonomy are Assistant measures: when the filter leaves them
  * with nothing to measure, their cards are left out rather than shown at 0%.
  */
-export function observabilityStats(dashboard: UsageDashboard, previous: Totals | null): StatSpec[] {
+export function observabilityStats(dashboard: UsageDashboard, previous: Totals | null, dates: Dates): StatSpec[] {
   const { daily, totals } = dashboard;
   const percent = (rate: number | null) => (rate === null ? null : rate * 100);
-  return withDays(daily, [
+  return withDays(daily, dates, [
     {
       key: "turns",
       label: "Finished turns",
@@ -202,10 +202,10 @@ export function observabilityStats(dashboard: UsageDashboard, previous: Totals |
  * latency over the last seven days. The same `StatSpec`s the dashboards
  * render, so the Overview scrubs and compares exactly as they do.
  */
-export function activityStats(dashboard: UsageDashboard, previous: Totals | null): StatSpec[] {
+export function activityStats(dashboard: UsageDashboard, previous: Totals | null, dates: Dates): StatSpec[] {
   const { daily, totals } = dashboard;
   const failure = (t: Totals) => (t.turns > 0 ? (t.failedTurns / t.turns) * 100 : null);
-  return withDays(daily, [
+  return withDays(daily, dates, [
     {
       key: "turns",
       label: "Turns",

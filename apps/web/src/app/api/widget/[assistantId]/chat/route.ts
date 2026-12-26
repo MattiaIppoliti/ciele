@@ -8,12 +8,21 @@ import {
   streamConversationTurn,
 } from "@agent-hub/agent";
 import { openAttachments } from "@/lib/attachments";
-import { resolveWidgetContext, widgetOptions, widgetSubject } from "@/lib/widget-db";
+import {
+  addIdentityClaim,
+  requireAllowedPage,
+  resolveWidgetContext,
+  widgetOptions,
+  widgetSubject,
+} from "@/lib/widget-db";
 import { getRuntimeDb } from "@/lib/runtime-db";
 import {
+  MAX_VISITOR_ID_CHARS,
   checkWidgetTurnAllowance,
   widgetThrottledResponse,
 } from "@/lib/widget-rate-limit";
+import { readWidgetBody } from "@/lib/widget-body";
+import { MAX_WIDGET_MESSAGE_CHARS, WIDGET_BODY_LIMITS } from "@/lib/widget-limits";
 
 export const maxDuration = 300;
 
@@ -74,19 +83,34 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/chat", "wi
      */
     attachments?: unknown;
   };
+  // Read with a ceiling: this route is public and the body is the caller's.
+  const raw = await readWidgetBody(request, WIDGET_BODY_LIMITS.chat, cors);
+  if (raw instanceof Response) return raw;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return new Response("Bad request", { status: 400, headers: cors });
   }
+  // The website the launcher says it sits on, held to the allowed domains
+  // before the turn costs anything.
+  const unlisted = requireAllowedPage(ctx, request, body.pageUrl);
+  if (unlisted) return unlisted;
+
   const message = (body.message ?? "").trim();
   const visitorId = (body.visitorId ?? "").trim();
   const subject = gated.gate
     ? gated
     : { ...gated, id: visitorId };
 
-  if (!message || !subject.id) {
+  if (!message || !subject.id || visitorId.length > MAX_VISITOR_ID_CHARS) {
     return new Response("Bad request", { status: 400, headers: cors });
+  }
+
+  if (message.length > MAX_WIDGET_MESSAGE_CHARS) {
+    return Response.json(
+      { error: "message_too_long", maxLength: MAX_WIDGET_MESSAGE_CHARS },
+      { status: 413, headers: cors }
+    );
   }
 
   // One caller's budget (`widget-rate-limit.ts`), checked before any Db read:
@@ -135,20 +159,11 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/chat", "wi
     config.assistant.organizationId
   );
 
-  // The verified identity claim rides the conversation's session context so
-  // the Inbox (and template variables) can show who was signed in. Verified
-  // server-side from the sealed gate, never a client-supplied value.
   // Computed ONCE, with the embed-reported page URL: a second header-only
   // sessionMetadata spread on top used to clobber the pageUrl-derived
   // launchUrl with the header fallback, breaking URL Flow Conditions.
   const metadata = sessionMetadata(request.headers, body.pageUrl ?? undefined);
-  if (subject.gate?.claim) {
-    metadata.ssoClaimName = subject.gate.claim.name;
-    metadata.ssoClaimValue = subject.gate.claim.value;
-    if (subject.gate.claim.name === "email" && !metadata.userEmail) {
-      metadata.userEmail = subject.gate.claim.value;
-    }
-  }
+  addIdentityClaim(metadata, subject);
 
   const stream = await streamConversationTurn({
     publicationId: publication.id,

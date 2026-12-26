@@ -45,7 +45,7 @@ import {
   embeddingConnectionKind,
 } from "./embeddings";
 import { getEnterpriseCapabilities } from "./ee";
-import { validateEgressTarget } from "./egress";
+import { EgressPolicyError, validateEgressTarget } from "./egress";
 import { redactCrawl4aiSecrets } from "./crawl4ai";
 import { errorClassOf, recordRuntimeEvent } from "./telemetry";
 import { activeTurnClock, timedSync } from "./turn-clock";
@@ -447,6 +447,15 @@ export type CrawlStartResult =
        */
       outcome: "refused" | "failed";
       reason: string;
+      /**
+       * Set on a `failed` start when the egress guard refused the address
+       * itself (a private or loopback host, a host that does not resolve), and
+       * not when the lookup failed for a reason a retry can clear.
+       * That is a fact about the URL, and a Source's URL is fixed once it is
+       * written, so the caller that has just created the Source takes it back
+       * instead of leaving a row that can only be deleted.
+       */
+      addressRefused?: true;
     };
 
 /**
@@ -530,12 +539,20 @@ export async function beginWebsiteCrawl(options: {
   sourceId: string;
 }): Promise<CrawlStartResult> {
   const { db, sourceId } = options;
+  // Only the guard's verdict on the Source's own address counts: a later
+  // egress refusal (a crawler endpoint, a redirect) says nothing about it.
+  let addressRefused = false;
   try {
     const source = await db.getSource(sourceId);
     if (!source) throw new Error("Not found");
     const config = source.config;
     if (!config.url) throw new Error("Missing URL in source config");
-    await validateEgressTarget(config.url);
+    try {
+      await validateEgressTarget(config.url);
+    } catch (error) {
+      addressRefused = error instanceof EgressPolicyError && !error.temporary;
+      throw error;
+    }
     const collection = await db.getCollection(source.collectionId);
     const credentials = await orgCrawlerCredentials(
       db,
@@ -624,7 +641,9 @@ export async function beginWebsiteCrawl(options: {
     const reason =
       error instanceof Error ? error.message : "Crawl failed to start";
     await db.updateSource(sourceId, { status: "error", error: reason });
-    return { started: false, outcome: "failed", reason };
+    return addressRefused
+      ? { started: false, outcome: "failed", reason, addressRefused: true }
+      : { started: false, outcome: "failed", reason };
   }
 }
 

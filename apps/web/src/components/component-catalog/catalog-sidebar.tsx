@@ -7,7 +7,7 @@ import {
   MessagesSquare, PanelLeft, Search, Table2, WandSparkles, type LucideIcon,
 } from "lucide-react";
 import { Button, Hint, Input, cn } from "@agent-hub/ui";
-import { useTheme } from "@/components/theme-provider";
+import { useAppearance } from "@/components/theme-provider";
 import { NavSection } from "@/components/shell/nav-tree";
 import { ROW_IDLE } from "@/components/shell/sidebar-row";
 import type { SidebarContentOptions } from "@/components/shell/sidebar-frame";
@@ -42,7 +42,7 @@ export function CatalogSidebar({
   const overviewPath = kind === "block" ? "/components/blocks" : "/components";
   const entries = COMPONENT_FAMILIES.filter((family) => family.kind === kind);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { colorPalette, setColorPalette } = useTheme();
+  const { appearance: { colorPalette }, setAppearance } = useAppearance();
   const current = entries.find((family) => pathname === catalogPath(family));
   const visible = entries.filter((family) =>
     `${family.title} ${family.kind} ${family.description} ${family.variants.join(" ")}`
@@ -75,7 +75,7 @@ export function CatalogSidebar({
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className={cn(
-        "flex h-16 shrink-0 items-center pt-2",
+        "flex h-[calc(3.5rem+var(--shell-gap))] shrink-0 items-center pt-[var(--shell-gap)]",
         collapsed ? "flex-col justify-center px-2" : "gap-2.5 px-4",
       )}>
         <Link href="/home" aria-label="Ciele home" className="press-control flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">C</Link>
@@ -126,7 +126,7 @@ export function CatalogSidebar({
       {!collapsed && <div className="space-y-2 bg-alpha-lighter px-4 py-4">
         <p className="text-sm text-muted-foreground">Preview palette</p>
         <div className="flex gap-2">
-          {(["midnight", "mist-blue"] as const).map((palette) => <Button key={palette} variant="ghost" size="xs" className={colorPalette === palette ? "bg-alpha-medium" : "bg-alpha-light"} aria-pressed={colorPalette === palette} onClick={() => setColorPalette(palette)}>{colorPalette === palette && <Check className="size-3" />}{palette === "midnight" ? "Midnight" : "Mist Blue"}</Button>)}
+          {(["midnight", "mist-blue"] as const).map((palette) => <Button key={palette} variant="ghost" size="xs" className={colorPalette === palette ? "bg-alpha-medium" : "bg-alpha-light"} aria-pressed={colorPalette === palette} onClick={() => setAppearance("colorPalette", palette)}>{colorPalette === palette && <Check className="size-3" />}{palette === "midnight" ? "Midnight" : "Mist Blue"}</Button>)}
         </div>
       </div>}
     </div>

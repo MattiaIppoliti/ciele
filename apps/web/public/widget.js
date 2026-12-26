@@ -85,13 +85,13 @@
   }
 
   var button = document.createElement("button");
-  button.setAttribute("aria-label", "Open chat");
   var frame = document.createElement("iframe");
   var src = base + "/widget/" + encodeURIComponent(assistantId);
   // launcher=1 tells the chat it is inside this floater: the iframe is warmed on
   // idle, long before the visitor opens it, so "chat opens" is an event only this
   // script can report (see the ciele:open message below).
-  var query = "?launcher=1&theme=" + encodeURIComponent(detectTheme());
+  var srcTheme = detectTheme();
+  var query = "?launcher=1&theme=" + encodeURIComponent(srcTheme);
   if (collection) query += "&c=" + encodeURIComponent(collection);
   // The page the visitor is on. The chat is a cross-origin iframe, so its own
   // referer describes us, not the host page. URL Flow Conditions (and the
@@ -199,19 +199,30 @@
   }
   window.addEventListener("resize", applyStyles);
 
+  // Whether the chat in the frame listens. It says so itself (`ciele:ready`,
+  // below), because no event of the frame does: `load` fires for the empty
+  // about:blank the browser puts there first, and for the page before its code
+  // has started. Nothing is posted into the frame until then.
+  var frameReady = false;
+  function postToFrame(message) {
+    // No window once the host page, or the config below, took the frame away.
+    if (frame.contentWindow) frame.contentWindow.postMessage(message, "*");
+  }
+
   // Forward later host theme changes (a light/dark toggle on the embedding
   // page) to the already-loaded iframe, its src can't be re-read, so the
   // widget applies `ciele:theme` messages live. Only meaningful when the host
   // hasn't pinned a theme via data-theme.
-  var lastTheme = detectTheme();
+  var lastTheme = srcTheme;
+  function postTheme() {
+    postToFrame({ type: "ciele:theme", theme: lastTheme });
+  }
   function syncTheme() {
     var theme = detectTheme();
     if (theme === lastTheme) return;
     lastTheme = theme;
     applyStyles(); // refresh the pre-paint frame background
-    if (frameLoaded && frame.contentWindow) {
-      frame.contentWindow.postMessage({ type: "ciele:theme", theme: theme }, "*");
-    }
+    if (frameReady) postTheme();
   }
   if (!themeAttr) {
     var themeObserver = new MutationObserver(syncTheme);
@@ -246,6 +257,8 @@
     button.innerHTML = state.open
       ? (st.closeIconUrl ? customIcon(st.closeIconUrl) : closeIcon)
       : (st.launcherIcon ? customIcon(st.launcherIcon) : chatIcon);
+    button.setAttribute("aria-label", state.open ? "Close chat" : "Open chat");
+    button.setAttribute("aria-expanded", String(state.open));
     button.appendChild(dot); // innerHTML above replaces the button's children
     renderDot();
     applyStyles();
@@ -258,38 +271,31 @@
   // this page nothing.
   //
   // Everything is posted into the frame, which can only hear it once its own
-  // listener is mounted, so events that happen while the frame is still loading
-  // are replayed on its load.
-  var frameReady = false;
+  // listener is mounted, so what happens before that is kept, with the address
+  // it happened on, and delivered when the frame says it is ready.
   var pendingTriggers = [];
-  function postTrigger(report) {
-    if (frame.contentWindow) {
-      frame.contentWindow.postMessage(
-        {
-          type: "ciele:trigger",
-          trigger: report.trigger,
-          url: location.href,
-          elapsedSeconds: report.elapsedSeconds,
-        },
-        "*"
-      );
-    }
-  }
   function reportTrigger(trigger, elapsedSeconds) {
-    var report = { trigger: trigger, elapsedSeconds: elapsedSeconds };
+    var report = {
+      type: "ciele:trigger",
+      trigger: trigger,
+      url: location.href,
+      elapsedSeconds: elapsedSeconds,
+    };
     if (frameReady) {
-      postTrigger(report);
+      postToFrame(report);
     } else {
       pendingTriggers.push(report);
       warmFrame(); // a proactive event is a reason to load the frame now
     }
   }
-  frame.addEventListener("load", function () {
+  function onFrameReady() {
     frameReady = true;
+    // The page may have changed theme since the frame's address was written.
+    if (lastTheme !== srcTheme) postTheme();
     var queued = pendingTriggers;
     pendingTriggers = [];
-    for (var i = 0; i < queued.length; i++) postTrigger(queued[i]);
-  });
+    for (var i = 0; i < queued.length; i++) postToFrame(queued[i]);
+  }
 
   // "Time on page": one timer per configured threshold, restarted whenever the
   // host page changes. An SPA route change is a new page, and the visitor has not
@@ -351,7 +357,12 @@
     state.open = !state.open;
     if (state.open) unread = false; // opening is reading it
     render();
-    if (state.open) reportOpen();
+    if (state.open) {
+      // The frame precedes the launcher in the page, so without this the next
+      // Tab would leave the widget instead of entering the chat.
+      frame.focus();
+      reportOpen();
+    }
   });
   button.addEventListener("mouseenter", function () {
     warmFrame();
@@ -373,10 +384,17 @@
     button.style.transform = "scale(1)";
   });
   window.addEventListener("message", function (event) {
-    if (event.data === "ciele:close" || event.data === "agent-hub:close") {
+    if (event.data === "ciele:ready") {
+      // Only this launcher's own frame: a page may hold two of them.
+      if (frame.contentWindow && event.source === frame.contentWindow) onFrameReady();
+    } else if (event.data === "ciele:close" || event.data === "agent-hub:close") {
+      // Read before render() hides the frame. Focus elsewhere on the host page
+      // is the visitor's own and stays where it is.
+      var hadFocus = document.activeElement === frame;
       state.open = false;
       state.fullscreen = false;
       render();
+      if (hadFocus) button.focus();
     } else if (event.data === "ciele:fullscreen") {
       state.fullscreen = true;
       render();
@@ -392,7 +410,23 @@
 
   // Pull published style (launcher color/position/enabled) from the config.
   fetch(base + "/api/widget/" + encodeURIComponent(assistantId) + "/config")
-    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (r) {
+      if (r.status === 403) {
+        // This website is not in the Assistant's allowed domains (Publish). The
+        // chat frame is refused here too, so the launcher would open nothing:
+        // take both off the page and tell whoever reads the console why.
+        button.remove();
+        frame.remove();
+        if (window.console && console.warn) {
+          console.warn(
+            "Ciele: " + location.hostname + " is not in the allowed domains of this Assistant, " +
+              "so the Widget does not load here. Add the host name in Publish, then publish again."
+          );
+        }
+        return null;
+      }
+      return r.ok ? r.json() : null;
+    })
     .then(function (config) {
       if (!config) return;
       if (config.chatLauncherEnabled === false) {

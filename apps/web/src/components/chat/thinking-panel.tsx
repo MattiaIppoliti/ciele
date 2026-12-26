@@ -68,9 +68,13 @@ export function ThinkingPanel({
   // Stamp "Thought for X.Xs" the first time the turn reaches its answer.
   useEffect(() => {
     if (finished && thoughtMs === null && steps.length > 0) {
-      setThoughtMs(Date.now() - (startRef.current ?? Date.now()));
+      const watched = Date.now() - (startRef.current ?? Date.now());
+      // A turn that was over before this mounted was never watched: a reopened
+      // chat says how long its steps took instead of "0.0s".
+      const measured = steps.reduce((sum, step) => sum + (step.durationMs ?? 0), 0);
+      setThoughtMs(watched < 50 ? measured : watched);
     }
-  }, [finished, thoughtMs, steps.length]);
+  }, [finished, thoughtMs, steps]);
 
   // Follow the streaming reasoning (#584): the body is height-capped, so while
   // the turn is live it tails its own bottom the way a terminal does,
@@ -114,7 +118,7 @@ export function ThinkingPanel({
               soloIcon ? "p-1" : "py-1 pr-2 pl-1"
             }`}
           >
-            <span className="flex -space-x-1.5">
+            <span className="flex -space-x-0.5">
               {stack.map((step) => (
                 <StepIcon
                   key={step.id}

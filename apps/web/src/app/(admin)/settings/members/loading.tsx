@@ -1,6 +1,6 @@
 import { Skeleton } from "@agent-hub/ui";
 
-/** Members' own loading state, at the Settings dialog's scale. */
+/** Members' own loading state, at a settings tab's scale. */
 export default function MembersLoading() {
   return (
     <div className="mx-auto max-w-3xl pr-6" role="status" aria-busy="true">

@@ -13,20 +13,20 @@ enregistrements complets des Conversations sélectionnées.
 2. Sélectionnez **Exports**.
 3. Sélectionnez **New export**.
 4. Saisissez un nom dans **Export name**.
-5. Définissez les filtres pour le rapport : la plage de dates, l’Assistant,
+5. Définissez les filtres pour le rapport : la plage de dates, l'Assistant,
    **Aggregated**, **Feedback** et **Escalated**.
 6. Sélectionnez le type d'exportation.
 7. Sélectionnez le type de fichier : **CSV**, **JSON** ou **XLSX**.
 8. Sélectionnez **Create**.
 
-Ciele génère le fichier en tant que tâche en arrière-plan. L’exportation
-apparaît dans la liste avec son nom, son type et son type de fichier. Lorsque le
-statut est **Ready**, sélectionnez **Download**.
+Ciele génère le fichier en tant que tâche d'arrière-plan. L’exportation apparaît
+dans la liste avec son nom, son type et son type de fichier. Lorsque le statut
+est **Ready**, sélectionnez **Download**.
 
-Les filtres sont identiques à ceux de la page Insights. Un export et la page
+Les filtres sont les mêmes que ceux de la page Insights. Un export et la page
 Insights affichent les mêmes chiffres pour les mêmes filtres.
 
-## Types d’exportation des Insights
+## Types d'exportation des Insights
 
 - **Aggregated insights** : chaque série de graphiques, avec une ligne pour
   chaque jour, chaque semaine ou chaque mois.
@@ -36,27 +36,41 @@ Insights affichent les mêmes chiffres pour les mêmes filtres.
 - **Languages** : le nombre de Conversations pour chaque langue dans laquelle
   les Visiteurs ont écrit.
 
-**Shortcut button clicks** apparaît dans la liste, mais vous ne pouvez pas le
-sélectionner. Ciele n'enregistre pas encore ces clics.
+**Shortcut button clicks** s’affiche dans la liste, mais vous ne pouvez pas le
+sélectionner. Ciele n’enregistre pas encore ces clics.
 
 ## Téléchargements
 
 Ciele vérifie votre accès chaque fois que vous téléchargez un fichier. Ciele
 enregistre également chaque téléchargement.
 
+Pour créer, relancer ou télécharger un export Insights, un Member doit disposer
+de la capacité **View Insights**. Tous les Roles intégrés en disposent par
+défaut.
+
+Un export Insights couvre tous les Assistants de l’Organisation. Un Member dont
+l’accès est limité à certains Assistants ne peut pas voir, créer, planifier,
+relancer ni télécharger les exportations Insights. Pour ce Membre, la page
+**Exports** indique la raison. Un Owner n’est soumis à aucune limitation de ce
+type.
+
+Les exportations du journal d’audit s’affichent dans la même liste. Pour les
+consulter, les relancer ou les télécharger, un Member doit disposer de la
+capacité **View the audit log**. Le Member n'a pas besoin de **View Insights**.
+
 ## Contenu de l’exportation des conversations
 
 Chaque enregistrement de Conversation utilise le format d’exportation actuel à
-29 champs. L'enregistrement comprend des informations relatives à la
-conversation, à l'Assistant, au visiteur, à la session et au résultat.
+29 champs. L’enregistrement comprend des informations sur la conversation,
+l’Assistant, le visiteur, la session et le résultat.
 
-Les détails du raisonnement dépendent de l'API-key ou du Role du membre. Un Role
+Les détails du raisonnement dépendent de l’API-key ou du Role du membre. Un Role
 de niveau inférieur ne peut pas demander le raisonnement masqué via une option
 d’exportation.
 
-## Accès à l’API et à la CLI
+## Accès à l'API et à la CLI
 
-L’API accepte les identifiants de conversation sélectionnés à l’adresse
+L’API accepte les Conversation IDs sélectionnés à l’adresse
 `POST /api/v1/conversations/export`.
 
 La CLI peut écrire la même structure d’enregistrement dans un fichier :
@@ -102,9 +116,8 @@ Un échec d’exportation planifiée déclenche une alerte opérationnelle. La
 prochaine exécution réussie la résout. Les échecs d’envoi d’e-mails déclenchent
 une alerte distincte.
 
-Le worker authentifié doit vider les exportations au moins toutes les cinq
-minutes. Le worker Docker externe prend en charge ce calendrier sur Vercel
-Hobby.
+Le worker authentifié doit vider les exports au moins toutes les cinq minutes.
+Le worker Docker externe prend en charge ce planning sur Vercel Hobby.
 
 Les clients API gèrent les planifications sous `/api/v1/exports/schedules`. MCP
 expose les actions export-schedule via `manage_configuration`.

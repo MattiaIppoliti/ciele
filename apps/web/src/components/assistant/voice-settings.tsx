@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { RollInText } from "@/components/motion/roll-in-text";
 import type { VoiceCatalog, VoiceCatalogVoice } from "@/lib/voice-providers";
@@ -54,7 +55,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
     fetch(`/api/assistants/${encodeURIComponent(assistantId)}/voice`, { signal: controller.signal })
       .then(async (res) => { if (!res.ok) throw new Error("Could not load voice models"); return res.json() as Promise<VoiceCatalog>; })
       .then((result) => { setCatalog(result); setLoadError(""); })
-      .catch((error) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : "Could not load voice models"); })
+      .catch((error) => { if (!controller.signal.aborted) setLoadError(actionErrorMessage(error, "Could not load voice models")); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [assistantId, revision]);
@@ -138,7 +139,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
       await audio.play();
       if (!controller.signal.aborted) { setPreparing(null); setPlaying(voiceId); }
     } catch (error) {
-      if (!controller.signal.aborted) { stopPreview(); toast.error(error instanceof Error ? error.message : "Voice preview unavailable"); }
+      if (!controller.signal.aborted) { stopPreview(); toast.error(actionErrorMessage(error, "Voice preview unavailable")); }
     }
   }
 
@@ -180,7 +181,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
             const modelAvailable = models.some((model) => modelKey(model) === currentModelKey);
             return <section key={kind} className={isInput ? "space-y-3" : "space-y-3 border-t pt-5"} aria-label={isInput ? "Voice input" : "Voice output"}>
               <div>
-                <h3 className="text-sm font-semibold">{isInput ? "Voice input" : "Voice output"}</h3>
+                <h3 className="text-sm font-medium">{isInput ? "Voice input" : "Voice output"}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">{isInput
                   ? "Transcribe your microphone recording. Auto detects the spoken language without translating it."
                   : "Choose how the assistant speaks. Auto follows the language of the latest input."}</p>
@@ -236,7 +237,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
             </section>;
           })}
           <div className="flex items-start justify-between gap-3">
-            <div><h3 className="text-sm font-semibold">Voice</h3><p className="text-muted-foreground mt-1 text-xs">{selectedVoice ? `Selected: ${selectedVoice.name}. Save changes to apply.` : "Choose a playback model and voice."}</p></div>
+            <div><h3 className="text-sm font-medium">Voice</h3><p className="text-muted-foreground mt-1 text-xs">{selectedVoice ? `Selected: ${selectedVoice.name}. Save changes to apply.` : "Choose a playback model and voice."}</p></div>
             <details className="max-w-56 text-xs text-muted-foreground"><summary className="cursor-pointer">Preview transcript</summary><p className="pt-2">{voiceSample(outputLanguage)}</p></details>
           </div>
           <p className="text-muted-foreground text-xs">Voices speak the output language above. Changes apply to new answers only.</p>
@@ -247,7 +248,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
                 <span className="min-w-0"><span className="block text-sm font-medium">{voice.name}</span><span className="text-muted-foreground block text-xs">{voice.description || PROVIDER_LABEL[voice.provider]}</span></span>
               </label>
               <div className="ml-auto flex shrink-0 items-center gap-2">
-              <Button type="button" size="icon" variant="outline" className="size-8 shrink-0 rounded-full" aria-label={`${playing === voice.id || preparing === voice.id ? "Stop" : "Preview"} ${voice.name}`} onClick={() => void preview(voice.id)}>
+              <Button type="button" size="icon" variant="outline" aria-label={`${playing === voice.id || preparing === voice.id ? "Stop" : "Preview"} ${voice.name}`} onClick={() => void preview(voice.id)}>
                 {preparing === voice.id ? <Loader2 className="size-3.5 animate-spin" /> : playing === voice.id ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
               </Button>
               </div>

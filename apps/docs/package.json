@@ -7,7 +7,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "postinstall": "fumadocs-mdx",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "translate:docs": "node scripts/translate-docs.mjs",
@@ -19,16 +18,19 @@
   "dependencies": {
     "@agent-hub/core": "workspace:*",
     "@agent-hub/ui": "workspace:*",
-    "fumadocs-core": "^16.11.5",
-    "fumadocs-mdx": "^15.2.0",
-    "fumadocs-openapi": "^11.0.0",
-    "fumadocs-ui": "^16.11.5",
+    "@fumadocs/language": "^0.2.23",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "fumadocs-core": "^17.0.6",
+    "fumadocs-mdx": "^16.1.6",
+    "fumadocs-openapi": "^13.0.2",
+    "fumadocs-ui": "^17.0.6",
     "lucide-react": "^1.23.0",
     "mermaid": "^11.16.0",
     "next": "16.2.10",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "yaml": "2.9.0"
+    "yaml": "2.9.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@agent-hub/eslint-config": "workspace:*",

@@ -1,4 +1,10 @@
-import type { ApplicationProvider, ApplicationScopeOption } from "@agent-hub/core";
+import {
+  MAX_SELECTED_SCOPES,
+  isSelectedScopeProvider,
+  type ApplicationProvider,
+  type ApplicationScopeOption,
+  type SelectedApplicationScope,
+} from "@agent-hub/core";
 
 function strings(value: unknown, label: string): string[] {
   if (!Array.isArray(value)) throw new Error(`${label} must be selected`);
@@ -20,6 +26,14 @@ export function normalizeApplicationImportConfig(
   provider: ApplicationProvider,
   config: Record<string, unknown>
 ): Record<string, unknown> {
+  if (isSelectedScopeProvider(provider)) {
+    const scopeIds = strings(config.scopeIds, "At least one item");
+    if (scopeIds.length === 0) throw new Error("Select at least one item to import");
+    if (scopeIds.length > MAX_SELECTED_SCOPES) {
+      throw new Error(`Select at most ${MAX_SELECTED_SCOPES} items to import`);
+    }
+    return { scopeIds };
+  }
   if (provider === "slack") {
     const channelIds = strings(config.channelIds, "At least one Slack channel");
     if (channelIds.length === 0) throw new Error("Select at least one Slack channel");
@@ -86,11 +100,17 @@ export function normalizeApplicationImportConfig(
   return { scopeId, driveId, folderId };
 }
 
-/** Refuses guessed provider IDs and derives drive coordinates from discovery. */
+/**
+ * Refuses guessed provider IDs and derives drive coordinates from discovery.
+ * `stored` are the scopes an Import being edited already confirmed: they stay
+ * valid when a large or changed account no longer lists them, or a rename
+ * would be refused.
+ */
 export function validateApplicationImportScopes(
   provider: ApplicationProvider,
   config: Record<string, unknown>,
-  scopes: ApplicationScopeOption[]
+  scopes: ApplicationScopeOption[],
+  stored: SelectedApplicationScope[] = []
 ): Record<string, unknown> {
   const byId = new Map(scopes.map((scope) => [scope.id, scope]));
   const requireIds = (ids: string[], kinds: ApplicationScopeOption["kind"][]) => {
@@ -98,6 +118,18 @@ export function validateApplicationImportScopes(
       throw new Error("Selected Application scope is not available to this Connection");
     }
   };
+  if (isSelectedScopeProvider(provider)) {
+    // The Connector reads provider coordinates from what discovery returned,
+    // never from the caller's payload.
+    const selectedScopes = (config.scopeIds as string[]).map((id): SelectedApplicationScope => {
+      const scope = byId.get(id) ?? stored.find((item) => item.id === id);
+      if (!scope) {
+        throw new Error("Selected Application scope is not available to this Connection");
+      }
+      return { id, label: scope.label, kind: scope.kind, metadata: scope.metadata };
+    });
+    return { ...config, selectedScopes };
+  }
   if (provider === "slack") {
     requireIds(config.channelIds as string[], ["channel"]);
     // Discovery lists every public channel so the console can say "invite

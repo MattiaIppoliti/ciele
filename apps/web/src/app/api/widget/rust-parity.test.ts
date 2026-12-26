@@ -10,6 +10,7 @@ import { sealSecret } from "@agent-hub/core";
 import { createDb, type Db } from "@agent-hub/db";
 import { createPgliteSupabaseClient, createSchemaLoadedPglite } from "@agent-hub/db/testing";
 import { RUST_WIDGET_ROUTES } from "@/lib/rust-routing";
+import { WIDGET_BODY_LIMITS } from "@/lib/widget-limits";
 import { sealGate } from "@/lib/sso/session";
 
 /**
@@ -177,6 +178,9 @@ async function viaRust(c: Case): Promise<Answer> {
   );
 }
 
+/** The service holds the same number in `widget/feedback.rs`; these cases are what keeps the two equal. */
+const FEEDBACK_BODY_MAX = WIDGET_BODY_LIMITS.feedback;
+
 const recorded: Record<string, Answer> = {};
 /** Starts the binary with `extra` over the shared environment; set in `beforeAll`. */
 let startService: (extra: Record<string, string>) => Promise<void>;
@@ -307,7 +311,9 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
     await pg.query(
       `insert into public.assistants (id, organization_id, title) values
          ('as-published', $1, 'Campus help'), ('as-gated', $1, 'Staff only'),
-         ('as-unpublished', $1, 'Draft'), ('as-foreign', $2, 'Elsewhere')`,
+         ('as-unpublished', $1, 'Draft'), ('as-foreign', $2, 'Elsewhere'),
+         ('as-legacy', $1, 'Legacy entries'), ('as-garbage', $1, 'Unreadable entries'),
+         ('as-blank', $1, 'Blank entries')`,
       [ORG, FOREIGN_ORG]
     );
     await pg.query(`insert into public.sso_connections (organization_id, provider) values ($1, 'entra')`, [ORG]);
@@ -332,6 +338,14 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
          ('m-sso-rs', 'cv-sso', 'assistant', '[]', null, null, '2026-10-20T11:00:01Z'),
          ('m-other-assistant', 'cv-other-assistant', 'assistant', '[]', null, null, '2026-10-20T11:00:00Z'),
          ('m-foreign', 'cv-foreign', 'assistant', '[]', null, null, '2026-10-20T11:00:00Z')`
+    );
+    // One trace with records a Visitor must not see, one with nothing else.
+    await pg.query(
+      `update public.messages set trace = case id
+         when 'm-bot-ts' then '{"steps":[{"kind":"tool","label":"Searching","status":"done"}],"searchCount":1,"truncated":false,"iteration":2,"iterationLimit":6,
+           "terminal":"answer","preflight":{"id":"secret-flow"},"guardrails":[{"name":"secret-rule"}],"piiMasking":{"secret":1}}'::jsonb
+         else '{"steps":[],"searchCount":0,"guardrails":[{"name":"secret-rule"}]}'::jsonb end
+       where id in ('m-bot-ts', 'm-bot-rs')`
     );
     await pg.query(
       `insert into public.memories (id, organization_id, subject_id, text, created_at) values
@@ -363,7 +377,7 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
       `insert into public.assistant_sources (assistant_id, source_id, direct_access) values
          ('as-published', 'src-open', true), ('as-published', 'src-closed', false),
          ('as-published', 'src-url', true), ('as-published', 'src-no-original', true),
-         ('as-published', 'src-gone', true), ('as-foreign', 'src-foreign', true)`
+         ('as-published', 'src-gone', true), ('as-gated', 'src-open', true), ('as-foreign', 'src-foreign', true)`
     );
     await pg.query(
       `insert into public.help_desks (id, organization_id, name) values
@@ -403,6 +417,26 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
     await publish("pub-published-1", "as-published", 1, PUBLISHED());
     await publish("pub-gated-1", "as-gated", 1, {
       assistant: assistantConfig({ id: "as-gated", title: "Staff only", requireSignIn: true, allowedDomains: [] }),
+      collections: [],
+      flows: [],
+    });
+    // Snapshots are immutable: these two hold entries as they were typed before
+    // the list was normalised on save.
+    await publish("pub-legacy-1", "as-legacy", 1, {
+      assistant: assistantConfig({
+        id: "as-legacy",
+        allowedDomains: ["https://Portal.School.edu/apply?x=1", "*.partner.org", " localhost:3000 "],
+      }),
+      collections: [],
+      flows: [],
+    });
+    await publish("pub-garbage-1", "as-garbage", 1, {
+      assistant: assistantConfig({ id: "as-garbage", allowedDomains: ["not a domain", "https://"] }),
+      collections: [],
+      flows: [],
+    });
+    await publish("pub-blank-1", "as-blank", 1, {
+      assistant: assistantConfig({ id: "as-blank", allowedDomains: ["", " "] }),
       collections: [],
       flows: [],
     });
@@ -507,14 +541,71 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
       expect(body.proactiveDwellSeconds).toEqual([30, 90]);
     });
 
-    it("refuses an origin outside the allowed domains the same way", async () => {
+    it("refuses a website outside the allowed domains the same way, and says why", async () => {
       const answer = await same("config: published, foreign origin", {
         route: "config",
         assistantId: "as-published",
         headers: { origin: "https://evil.example" },
       });
-      expect(answer.headers["access-control-allow-origin"]).toBe("null");
-      await same("config: published, no origin", { route: "config", assistantId: "as-published" });
+      expect(answer.status).toBe(403);
+      expect(answer.body).toEqual({ error: "origin_not_allowed" });
+      // Readable from the refused website: the launcher takes itself off the page on it.
+      expect(answer.headers["access-control-allow-origin"]).toBe("https://evil.example");
+      for (const [name, origin] of [
+        ["a host that only ends like a listed one", "https://notschool.edu"],
+        ["a listed host as a subdomain of another", "https://school.edu.evil.example"],
+        ["an opaque origin", "null"],
+      ] as const) {
+        const refused = await same(`config: published, ${name}`, { route: "config", assistantId: "as-published", headers: { origin } });
+        expect(refused.status, name).toBe(403);
+      }
+    });
+
+    it("lets through a listed website, the Widget's own requests and a caller that names no website", async () => {
+      for (const [name, headers] of [
+        ["no origin", {}],
+        ["a listed host on a port", { origin: "http://school.edu:8080" }],
+        ["a subdomain in capitals", { origin: "https://Portal.SCHOOL.edu" }],
+        // The iframe's own requests: the browser says so, or the origin is the host that was asked.
+        ["the Widget itself, by fetch metadata", { origin: "https://ciele.test", "sec-fetch-site": "same-origin" }],
+        ["the Widget itself, by forwarded host", { origin: "https://ciele.test", "x-forwarded-host": "ciele.test" }],
+      ] as const) {
+        const answer = await same(`config: published, ${name}`, { route: "config", assistantId: "as-published", headers });
+        expect(answer.status, name).toBe(200);
+      }
+      // A page cannot write `Sec-Fetch-Site`, and `cross-site` is not `same-origin`.
+      const cross = await same("config: published, cross-site fetch metadata", {
+        route: "config",
+        assistantId: "as-published",
+        headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+      });
+      expect(cross.status).toBe(403);
+    });
+
+    it("reads a Publication frozen before entries were normalised the way it reads a new one", async () => {
+      for (const [name, origin, status] of [
+        ["a URL entry", "https://portal.school.edu", 200],
+        ["a wildcard entry", "https://apply.partner.org", 200],
+        ["an entry with a port", "http://localhost:3000", 200],
+        ["an unlisted website", "https://evil.example", 403],
+      ] as const) {
+        const answer = await same(`config: legacy entries, ${name}`, { route: "config", assistantId: "as-legacy", headers: { origin } });
+        expect(answer.status, name).toBe(status);
+      }
+      // Entries that name no host match nothing: the list still restricts.
+      const garbage = await same("config: unreadable entries", {
+        route: "config",
+        assistantId: "as-garbage",
+        headers: { origin: "https://www.school.edu" },
+      });
+      expect(garbage.status).toBe(403);
+      // A blank entry is no entry: this list allows every website.
+      const blank = await same("config: blank entries", {
+        route: "config",
+        assistantId: "as-blank",
+        headers: { origin: "https://evil.example" },
+      });
+      expect(blank.status).toBe(200);
     });
 
     it("answers an Assistant with no picker, an unpublished one and an unknown id", async () => {
@@ -680,11 +771,9 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
         ["another Visitor", "as-published", "m-v2"],
         ["another Assistant", "as-published", "m-other-assistant"],
         ["another Organization", "as-published", "m-foreign"],
-        ["an SSO subject's, claimed by its id", "as-gated", "m-sso-ts"],
         ["a missing message", "as-published", "m-missing"],
       ] as const) {
-        const visitorId = name.startsWith("an SSO") ? "sso-sub-1" : "v-1";
-        const answer = await same(`feedback: ${name}`, rate(assistantId, { messageId, visitorId, reaction: "negative" }));
+        const answer = await same(`feedback: ${name}`, rate(assistantId, { messageId, visitorId: "v-1", reaction: "negative" }));
         expect(answer.status, name).toBe(404);
       }
       const untouched = await pg.query(
@@ -700,11 +789,38 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
         rate("as-gated", { messageId: "m-sso-rs", reaction: "neutral" }, { cookie: gateCookie(ORG) })
       );
       expect(await stored("m-sso-rs")).toEqual(await stored("m-sso-ts"));
-      await same(
-        "feedback: SSO answer, another Organization's gate",
-        rate("as-gated", { messageId: "m-sso-ts", reaction: "neutral" }, { cookie: gateCookie(FOREIGN_ORG) })
-      );
       await same("feedback: unpublished", rate("as-unpublished", { messageId: "m-bot-ts", visitorId: "v-1", feedback: 1 }));
+    });
+
+    it("refuses a body over the limit, and reads one at it", async () => {
+      // Padded with a field neither side reads, and no message id: at the
+      // limit the body is read and the request is the ordinary 400.
+      const sized = (bytes: number) => {
+        const body = { visitorId: "v-1", reaction: "positive", pad: "" };
+        return { ...body, pad: "x".repeat(bytes - JSON.stringify(body).length) };
+      };
+      const over = await same("feedback: body one byte over the limit", rate("as-published", sized(FEEDBACK_BODY_MAX + 1)));
+      expect([over.status, over.body]).toEqual([413, { error: "payload_too_large", maxBytes: FEEDBACK_BODY_MAX }]);
+      expect((await same("feedback: body at the limit", rate("as-published", sized(FEEDBACK_BODY_MAX)))).status).toBe(400);
+      // The sign-in gate still answers first.
+      expect((await same("feedback: gated, body over the limit", rate("as-gated", sized(FEEDBACK_BODY_MAX + 1)))).status).toBe(401);
+    });
+
+    it("takes no rating for an Assistant that requires sign in from anyone without its gate", async () => {
+      for (const [name, body, headers] of [
+        // The Visitor's own answer, from before the Assistant required sign in.
+        ["anonymous Visitor's own answer", { messageId: "m-other-assistant", visitorId: "v-1", reaction: "negative" }, {}],
+        ["an SSO subject's, claimed by its id", { messageId: "m-sso-ts", visitorId: "sso-sub-1", reaction: "negative" }, {}],
+        ["another Organization's gate", { messageId: "m-sso-ts", reaction: "neutral" }, { cookie: gateCookie(FOREIGN_ORG) }],
+        ["an expired gate", { messageId: "m-sso-ts", reaction: "neutral" }, { cookie: gateCookie(ORG, 1) }],
+        // Refused before the body is read: a malformed one is not a 400 or a 500.
+        ["a malformed rating", { visitorId: "v-1", reaction: "love" }, {}],
+      ] as const) {
+        const answer = await same(`feedback: gated, ${name}`, rate("as-gated", body, headers));
+        expect([answer.status, answer.body], name).toEqual([401, { error: "sign_in_required" }]);
+      }
+      const untouched = await pg.query(`select id from public.messages where id = 'm-other-assistant' and feedback <> 0`);
+      expect(untouched.rows).toEqual([]);
     });
   });
 
@@ -760,6 +876,43 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
       );
       expect(touched.rows).toEqual([]);
     });
+
+    it("refuses a body over the limit, and reads one at it", async () => {
+      const sized = (bytes: number) => {
+        const body = { visitorId: "v-1", text: "x", pad: "" };
+        return { ...body, pad: "x".repeat(bytes - JSON.stringify(body).length) };
+      };
+      const over = await same("conversation feedback: body one byte over the limit", send("as-published", sized(FEEDBACK_BODY_MAX + 1)));
+      expect([over.status, over.body]).toEqual([413, { error: "payload_too_large", maxBytes: FEEDBACK_BODY_MAX }]);
+      expect((await same("conversation feedback: body at the limit", send("as-published", sized(FEEDBACK_BODY_MAX)))).status).toBe(400);
+    });
+
+    it("takes none for an Assistant that requires sign in without its gate, and the subject's with it", async () => {
+      for (const [name, body, headers] of [
+        ["anonymous Visitor's own Conversation", { conversationId: "cv-other-assistant", visitorId: "v-1", text: "x" }, {}],
+        ["an SSO subject's, claimed by its id", { conversationId: "cv-sso", visitorId: "sso-sub-1", text: "x" }, {}],
+        ["another Organization's gate", { conversationId: "cv-sso", text: "x" }, { cookie: gateCookie(FOREIGN_ORG) }],
+        ["a malformed request", { visitorId: "v-1" }, {}],
+      ] as const) {
+        const answer = await same(`conversation feedback: gated, ${name}`, send("as-gated", body, headers));
+        expect([answer.status, answer.body], name).toEqual([401, { error: "sign_in_required" }]);
+      }
+      const touched = await pg.query(
+        `select id from public.conversations where id in ('cv-other-assistant', 'cv-sso') and metadata ? 'feedbackText'`
+      );
+      expect(touched.rows).toEqual([]);
+      const signed = await same(
+        "conversation feedback: gated, signed in",
+        send("as-gated", { conversationId: "cv-sso", text: "Clear answer" }, { cookie: gateCookie(ORG) })
+      );
+      expect(signed.status).toBe(200);
+      // Signed in, the anonymous Visitor's Conversation is still not this subject's.
+      const other = await same(
+        "conversation feedback: gated, signed in, a Visitor's Conversation",
+        send("as-gated", { conversationId: "cv-other-assistant", visitorId: "v-1", text: "x" }, { cookie: gateCookie(ORG) })
+      );
+      expect(other.status).toBe(404);
+    });
   });
 
   describe("conversations", () => {
@@ -780,18 +933,33 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
     it("lists an SSO subject's from the gate, never from a claimed visitor id", async () => {
       const signed = await same("conversations: SSO gate", list("as-gated", "?visitorId=v-1", { cookie: gateCookie(ORG) }));
       expect((signed.body as { conversations: { id: string }[] }).conversations.map((c) => c.id)).toEqual(["cv-sso"]);
-      const claimed = await same("conversations: SSO id claimed anonymously", list("as-gated", "?visitorId=sso-sub-1"));
-      expect(claimed.body).toEqual({ conversations: [] });
+    });
+
+    it("gives no history of an Assistant that requires sign in to anyone without its gate", async () => {
+      for (const [name, query, headers] of [
+        ["SSO id claimed anonymously", "?visitorId=sso-sub-1", undefined],
+        // v-1 chatted before the Assistant required sign in; that history is closed too.
+        ["anonymous Visitor's own list", "?visitorId=v-1", undefined],
+        ["anonymous Visitor's own transcript", "?visitorId=v-1&messages=cv-other-assistant", undefined],
+        ["an SSO transcript by its id", "?visitorId=sso-sub-1&messages=cv-sso", undefined],
+        ["another Organization's gate", "?visitorId=v-1", { cookie: gateCookie(FOREIGN_ORG) }],
+        ["an expired gate", "?messages=cv-sso", { cookie: gateCookie(ORG, 1) }],
+        ["no visitor", "", undefined],
+      ] as const) {
+        const answer = await same(`conversations: gated, ${name}`, list("as-gated", query, headers));
+        expect([answer.status, answer.body], name).toEqual([401, { error: "sign_in_required" }]);
+      }
     });
 
     it("reads the transcript of the Visitor's own Conversation only", async () => {
       const answer = await same("conversations: own transcript", list("as-published", "?visitorId=v-1&messages=cv-v1"));
       expect((answer.body as { messages: { id: string }[] }).messages.map((m) => m.id)).toEqual(["m-user", "m-bot-ts", "m-bot-rs"]);
+      expect(JSON.stringify(answer.body)).toContain("Searching");
+      expect(JSON.stringify(answer.body)).not.toContain("secret");
       for (const [name, assistantId, query] of [
         ["another Visitor's transcript", "as-published", "?visitorId=v-1&messages=cv-v2"],
         ["another Assistant's transcript", "as-published", "?visitorId=v-1&messages=cv-other-assistant"],
         ["another Organization's transcript", "as-published", "?visitorId=v-1&messages=cv-foreign"],
-        ["an SSO transcript by its id", "as-gated", "?visitorId=sso-sub-1&messages=cv-sso"],
       ] as const) {
         expect((await same(`conversations: ${name}`, list(assistantId, query))).status, name).toBe(404);
       }
@@ -806,7 +974,11 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
       expect(desks.map((d) => d.id)).toEqual(["hd-2", "hd-1"]);
       expect(desks[1].channels.map((c) => c.id)).toEqual(["ch-phone", "ch-email", "ch-email-empty", "ch-api"]);
       expect(JSON.stringify(answer.body)).not.toContain("secret");
-      await same("help desks: none selected", { route: "help-desks", assistantId: "as-gated" });
+      await same("help desks: none selected", { route: "help-desks", assistantId: "as-gated", headers: { cookie: gateCookie(ORG) } });
+      for (const [name, cookie] of [["anonymous", ""], ["another Organization's gate", gateCookie(FOREIGN_ORG)]]) {
+        const refused = await same(`help desks: gated, ${name}`, { route: "help-desks", assistantId: "as-gated", headers: { cookie } });
+        expect([refused.status, refused.body]).toEqual([401, { error: "sign_in_required" }]);
+      }
       await same("help desks: unpublished", { route: "help-desks", assistantId: "as-unpublished" });
     });
   });
@@ -941,6 +1113,18 @@ describe.skipIf(!BIN && !REQUIRED)("widget endpoints: Rust service parity with t
       expect(gated.rows[0]).toMatchObject({ actor_id: "sso-sub-1" });
       const anonymous = await sameDownload("download: anonymous", download("src-open", "", "198.51.100.8"));
       expect(anonymous.rows[0]).toMatchObject({ actor_id: "anonymous" });
+    });
+
+    it("serves a gated Assistant's original to a signed-in Visitor only", async () => {
+      const gated = (headers: Record<string, string>): Case => ({
+        ...download("src-open", "?visitorId=v-1", "198.51.100.11", headers),
+        assistantId: "as-gated",
+      });
+      const refused = await sameDownload("download: gated, anonymous", gated({}));
+      expect([refused.answer.status, refused.answer.body]).toEqual([404, "Not found"]);
+      expect(refused.rows).toEqual([expect.objectContaining({ result: "refused", actor_id: "v-1" })]);
+      const served = await sameDownload("download: gated, signed in", gated({ cookie: gateCookie(ORG) }));
+      expect(served.answer.status).toBe(200);
     });
 
     it("refuses every other Source with one 404, and records each refusal", async () => {

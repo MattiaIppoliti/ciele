@@ -3,6 +3,7 @@ import { parseCsv } from "@ciele/ops/csv";
 import {
   FAQ_ANSWER_MAX,
   FAQ_IMPORT_MAX_ROWS,
+  faqImportOutcome,
   parseFaqCsv,
   serializeFaqCsv,
 } from "./faq-csv";
@@ -82,5 +83,37 @@ describe("serializeFaqCsv", () => {
     const { rows: reparsed, skipped } = parseFaqCsv(serializeFaqCsv(rows));
     expect(reparsed).toEqual(rows);
     expect(skipped).toEqual([]);
+  });
+});
+
+describe("faqImportOutcome", () => {
+  it("reports a file with no usable row as a failure, with the first reason", () => {
+    expect(
+      faqImportOutcome({
+        imported: 0,
+        skipped: ["row 1: expected 2 columns (question, answer), got 1", "row 2: x"],
+      }),
+    ).toEqual({
+      ok: false,
+      message: "Nothing imported, row 1: expected 2 columns (question, answer), got 1",
+    });
+    expect(faqImportOutcome({ imported: 0, skipped: [] })).toEqual({
+      ok: false,
+      message: "Nothing imported, the file has no valid rows",
+    });
+  });
+
+  it("counts what was imported and what was skipped", () => {
+    expect(faqImportOutcome({ imported: 1, skipped: [] })).toEqual({
+      ok: true,
+      message: "Imported 1 FAQ",
+    });
+    expect(faqImportOutcome({ imported: 3, skipped: ["row 2: x"] })).toEqual({
+      ok: true,
+      message: "Imported 3 FAQs · 1 row skipped",
+    });
+    expect(faqImportOutcome({ imported: 2, skipped: ["a", "b"] }).message).toBe(
+      "Imported 2 FAQs · 2 rows skipped",
+    );
   });
 });

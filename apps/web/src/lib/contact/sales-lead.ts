@@ -54,14 +54,17 @@ export interface SalesLeadSubmission {
   size: string;
   interest: string;
   message: string;
-  /** GDPR marketing consent. Must be `true`; the form gates the button on it too. */
+  /**
+   * Marketing consent, optional. The enquiry is sent either way: asking to
+   * hear from sales is not agreeing to marketing, and the GDPR does not let
+   * the second be a condition of the first.
+   */
   consent: boolean;
 }
 
 /** A submission that passed validation, trimmed and stamped. */
 export interface SalesLead extends SalesLeadSubmission {
-  consent: true;
-  /** ISO-8601 instant the consent was given, recorded alongside the value. */
+  /** ISO-8601 instant the choice was made, recorded alongside the value. */
   consentAt: string;
 }
 
@@ -161,9 +164,9 @@ export function validateSalesLead(
     errors.message = "Please keep your message under 4000 characters.";
   }
 
-  if (input.consent !== true) {
-    errors.consent = "We need your consent before we can contact you.";
-  }
+  // Only a boolean `true` is consent. Anything else, an absent field and a
+  // truthy string included, is recorded as not given and never as an error.
+  const consent = input.consent === true;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
@@ -178,7 +181,7 @@ export function validateSalesLead(
       size,
       interest,
       message,
-      consent: true,
+      consent,
       consentAt: now.toISOString(),
     },
   };
@@ -190,8 +193,10 @@ export function salesInboxAddress(): string {
 }
 
 /**
- * The lead as an email. The consent value and its timestamp travel in the body
- * because this message *is* the record of consent; there is no lead table.
+ * The lead as an email. The consent choice and its timestamp travel in the body
+ * because this message *is* the record of consent; there is no lead table. A
+ * lead that did not consent says so in as many words, so nobody adds it to a
+ * mailing list because the line was missing.
  * `replyTo` is the enquirer, so a reply from the alias reaches them directly.
  */
 export function salesLeadEmail(
@@ -210,7 +215,9 @@ export function salesLeadEmail(
     "How can we help?",
     lead.message || "—",
     "",
-    `Marketing consent: granted at ${lead.consentAt}`,
+    lead.consent
+      ? `Marketing consent: granted at ${lead.consentAt}`
+      : `Marketing consent: not given (recorded at ${lead.consentAt}). Answer this request only.`,
     meta.sourceUrl ? `Submitted from: ${meta.sourceUrl}` : "Submitted from: /contact/sales",
   ];
   return {

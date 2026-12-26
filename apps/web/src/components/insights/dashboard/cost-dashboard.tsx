@@ -5,6 +5,7 @@ import type { DashboardView } from "@/lib/insights/dashboard-filter";
 import { costStats } from "@/lib/insights/dashboard-stats";
 import { DashboardFrame, DashboardStatCards, useDashboardView, type AssistantOption } from "./dashboard-kit";
 import { SpendTrendCard, TokenActivityCard, SurfaceSpendCard, ModelSpendCard, ModelUsageCard, StageSpendCard } from "./dashboard-blocks";
+import { useDates } from "@/components/date-format-provider";
 
 
 /**
@@ -20,6 +21,7 @@ export function CostDashboard({
   initialFilter: UsageDashboardFilter;
   assistants: AssistantOption[];
 }) {
+  const dates = useDates();
   const { filter, setFilter, view, refreshing, stale } = useDashboardView(initial, initialFilter);
   const { dashboard } = view;
 
@@ -31,6 +33,7 @@ export function CostDashboard({
       setFilter={setFilter}
       refreshing={refreshing}
       unavailable={view.unavailable}
+      limited={view.limited}
       assistants={assistants}
       exportRows={() =>
         dashboard.daily.map((d) => ({
@@ -46,7 +49,7 @@ export function CostDashboard({
         }))
       }
     >
-      <DashboardStatCards specs={costStats(dashboard, view.previous)} loading={stale} />
+      <DashboardStatCards specs={costStats(dashboard, view.previous, dates)} loading={stale} />
 
       <SpendTrendCard daily={dashboard.daily} surface={filter.surface} />
       <div className="grid grid-cols-12 gap-4">

@@ -146,7 +146,7 @@ export function HomeFooter() {
                         the notice. */}
                     {column.title === "Legal" ? (
                       <li>
-                        <CookiePreferencesButton className="press-text text-foreground/80 hover:text-foreground cursor-pointer text-left transition-colors" />
+                        <CookiePreferencesButton className="press-text text-foreground/80 hover:text-foreground cursor-pointer justify-start px-0! text-left transition-colors" />
                       </li>
                     ) : null}
                   </ul>

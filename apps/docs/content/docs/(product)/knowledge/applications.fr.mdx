@@ -1,13 +1,13 @@
 ---
 title: Applications
-description: Synchronisez le contenu sélectionné provenant de Salesforce, ServiceNow, Slack, OneDrive et Google Drive.
+description: Synchronisez le contenu sélectionné provenant de SharePoint, Confluence, Salesforce, Zendesk, Slack et de dix autres services.
 ---
 
 Application Knowledge copie le contenu externe sélectionné dans Ciele sous forme
-de Sources consultables. Chaque Source suit le parcours d'ingestion normal,
+de Sources consultables. Chaque Source suit le parcours d’ingestion normal,
 apparaît dans les citations et répond uniquement pour les Assistants associés.
-L'intégration est directe. Elle n'utilise pas Merge ni aucun autre broker
-d'intégration.
+L’intégration est directe. Elle n’utilise pas Merge ni aucun autre broker
+d’intégration.
 
 <Callout title="Content is copied into Ciele">
   Ciele applies the Assistant links that you configure. It does not recheck the source system's
@@ -19,136 +19,167 @@ d'intégration.
 
 Un **Application Connection** stocke un compte externe autorisé. Un
 **Application Import** sélectionne le contenu au sein de ce compte, un
-calendrier, ainsi que les Assistants autorisés à y effectuer des recherches. Une
-synchronisation crée ou met à jour une Ciele Source pour chaque élément distant.
+calendrier et les Assistants autorisés à le rechercher. Une synchronisation crée
+ou met à jour une Ciele Source pour chaque élément distant.
 
 Utilisez une seule Connection pour plusieurs Imports lorsque leur périmètre ou
 leurs liens vers les Assistants diffèrent. Par exemple, une seule Connection
-Slack peut alimenter des ensembles de canaux distincts vers des Assistants
+Slack peut alimenter des ensembles de canaux distincts pour des Assistants
 différents.
 
-Les connexions Salesforce, ServiceNow et Slack appartiennent à l'organisation.
-Chaque Organisation peut disposer d'une Connection pour chacun de ces
-fournisseurs. Les connexions OneDrive et Google Drive appartiennent au membre
-qui les autorise. Chaque Member peut connecter un compte pour chaque fournisseur
-personnel.
+Les connexions OneDrive, Google Drive, Box et Dropbox appartiennent au membre
+qui les autorise. Chaque Membre peut connecter un compte pour chacun de ces
+fournisseurs personnels. Les Connections de tous les autres fournisseurs
+appartiennent à l’Organisation. Chaque Organisation peut disposer d’une
+Connection pour chacun d’entre eux.
 
-Un administrateur d'organisation peut consulter les métadonnées des connexions
+Un administrateur d’organisation peut consulter les métadonnées des connexions
 personnelles et supprimer une connexion personnelle. Seul le Membre propriétaire
 peut la reconnecter. Les identifiants du fournisseur ne franchissent jamais la
-limite du Membre. Les Imported Sources constituent la connaissance de
-l'organisation et suivent les liens d'Assistant qui leur sont configurés.
+limite du Membre. Les Imported Sources constituent des connaissances de
+l’Organisation et suivent les liens d’Assistant qui y sont configurés.
 
 ## Connecter un compte
 
-Un administrateur ou un propriétaire de l'organisation peut connecter
-Salesforce, ServiceNow ou Slack. Un membre disposant de l'autorisation Knowledge
-edit peut connecter son OneDrive ou son Google Drive et gérer les importations.
+Un administrateur ou un propriétaire de l'organisation peut connecter les
+fournisseurs de l'organisation. Un membre disposant de l’autorisation Knowledge
+edit peut connecter son OneDrive, son Google Drive, son Box ou son Dropbox et
+gérer les importations.
 
 1. Ouvrez **Library** et sélectionnez **Applications**, ou ouvrez le
    **Knowledge** d'un Assistant et sélectionnez **Applications**.
 2. Sélectionnez **Connect** sur le fournisseur.
-3. Pour Salesforce ou ServiceNow, saisissez un nom de connexion, l'URL de
-   l'instance, l'ID client et le secret client.
-4. Pour Slack, OneDrive ou Google Drive, sélectionnez **Continue connecting**
-   sur la page de connexion de Ciele.
-5. Connectez-vous sur le site web du fournisseur et approuvez l'accès. Ciele
+3. Si le fournisseur affiche un formulaire, saisissez les valeurs indiquées dans
+   le tableau ci-dessous. Sinon, sélectionnez **Continue connecting** sur la
+   page de connexion de Ciele.
+4. Connectez-vous sur le site web du fournisseur et approuvez l’accès. Ciele
    actualise ensuite la liste Applications.
+5. Pour Freshservice, il n’y a pas de page de connexion. Ciele vérifie la clé
+   API et se connecte immédiatement.
 6. Créez une Importation, sélectionnez son périmètre et associez-lui au moins un
    Assistant.
 7. Choisissez la synchronisation **Daily** ou **Manual**.
-8. Enregistrez l'importation et attendez que ses Sources passent à l'état
-   **Ready**.
+8. Enregistrez l’importation et attendez que ses Sources deviennent **Ready**.
 9. Testez une réponse et ouvrez sa citation de source nommée.
 
-Slack, OneDrive et Google Drive vous demandent de vous connecter et d'autoriser
-l'accès. Les membres ne saisissent pas d'OAuth client ID ni d'OAuth client
-secret. Le déploiement Ciele fournit ces identifiants. **Not now** ferme la
-fenêtre de connexion sans connecter de compte.
+| Provider | Valeurs dans le formulaire |
+| --- | --- |
+| Salesforce, ServiceNow | Nom de la connexion, URL de l’instance, client ID et client secret |
+| Zendesk | Nom de la connexion, adresse Zendesk, client ID et client secret |
+| Dynamics 365 | Nom de la connexion et URL de l’environnement |
+| Freshservice | Connection name, Freshservice address, et API key |
 
-L'éditeur de l'assistant affiche les Importations de l'organisation que vous
-pouvez associer. La Library est la vue complète de l'organisation et inclut
-toutes les importations.
+Pour Zendesk, créez un client OAuth **Confidential** dans le Zendesk Admin
+Center et enregistrez l’URL de rappel ci-dessous. Pour Freshservice, utilisez la
+clé API d’un agent autorisé à consulter les solutions.
+
+Les autres fournisseurs vous demandent de vous connecter et d’autoriser l’accès.
+Vous ne saisissez pas de client ID ni de secret. Le déploiement Ciele fournit
+ces identifiants. **Not now** ferme la fenêtre de connexion sans connecter de
+compte.
+
+L’éditeur de l’assistant affiche les Organization Imports que vous pouvez
+associer. La Library est la vue complète de l’organisation et inclut toutes les
+importations.
 
 ## Portées des fournisseurs
 
 | Provider | Contenu sélectionnable | Remarques |
 | --- | --- | --- |
-| Salesforce | Langue de la base de connaissances et jusqu'à trois Data Categories issues de groupes différents | Utilisez Production, Sandbox ou un My Domain approuvé. |
-| ServiceNow | Une ou plusieurs bases de connaissances et une langue | Saisissez l'URL de l'instance et le client OAuth fournis par cette instance ServiceNow. Les autorisations par mot de passe ne sont pas prises en charge. |
-| Slack | Canaux accessibles et fenêtre d'historique | La fenêtre par défaut est de 180 jours. **All history** peut nécessiter de nombreux appels d'API. Les fils de discussion sont stockés avec leur message racine. |
-| OneDrive | Un lecteur ou un dossier | Ciele importe les fichiers pris en charge via Microsoft Graph. Les bibliothèques SharePoint ne font pas partie de cette première version. |
-| Google Drive | Dossiers My Drive ou Shared Drive | Les documents Google natifs sont exportés dans un format lisible. Les autres fichiers pris en charge sont téléchargés directement. |
+| Salesforce | Langue de la base de connaissances et jusqu’à trois Data Categories provenant de groupes différents | Utilisez Production, Sandbox ou un My Domain approuvé. |
+| ServiceNow | Une ou plusieurs bases de connaissances et une langue | Saisissez l’URL de l’instance et le client OAuth fournis par cette instance ServiceNow. Les autorisations par mot de passe ne sont pas prises en charge. |
+| Slack | Canaux accessibles et fenêtre d’historique | La fenêtre par défaut est de 180 jours. **All history** peut nécessiter de nombreux appels d’API. Les fils de discussion sont stockés avec leur message racine. |
+| OneDrive | Un lecteur ou un dossier | Ciele importe les fichiers pris en charge via Microsoft Graph. |
+| Google Drive | Dossiers de Mon Drive ou de Drive partagé | Les documents Google natifs sont exportés dans un format lisible. Les autres fichiers pris en charge sont téléchargés directement. |
+| SharePoint | Sites et bibliothèques de documents | Ciele importe les fichiers pris en charge et les pages de site publiées. |
+| Confluence | Spaces | Ciele importe les pages publiées et les articles de blog. Il ignore les brouillons, les pages archivées et les pages soumises à des restrictions d’accès. |
+| Notion | Pages et bases de données | Notion affiche uniquement les pages que vous partagez avec Ciele lors de l’étape de consentement. Ciele importe également les pages situées sous chaque sélection. |
+| Zendesk | Catégories et sections du Centre d’aide | Ciele importe les articles publiés que tous les visiteurs peuvent lire. Il ignore les articles soumis à des restrictions. |
+| Microsoft Teams | Team channels | Ciele stocke chaque message avec ses réponses. Il n'importe pas les chats. |
+| Box | Folders | Ciele importe les fichiers pris en charge ainsi que les dossiers situés sous chaque sélection. |
+| Dropbox | Folders | Ciele importe les fichiers pris en charge ainsi que les dossiers situés sous chaque sélection. |
+| Jira | Projects | Ciele importe chaque ticket avec ses commentaires publics. Il ignore les commentaires internes et les tickets qui ont un niveau de sécurité. |
+| Dynamics 365 | Articles de la base de connaissances par langue | Ciele importe les articles publiés du service client. Il ignore les articles internes. |
+| Freshservice | Solution folders | Ciele importe les articles publiés à partir des dossiers que tous les utilisateurs ou les utilisateurs connectés peuvent consulter. |
+
+Vous pouvez sélectionner un maximum de 20 éléments pour chaque Importation parmi
+les dix fournisseurs figurant après Google Drive dans ce tableau. Pour davantage
+de contenu, créez une autre Importation sur la même Connexion. Pour Zendesk et
+Dynamics 365, une sélection n’inclut pas les sections ou les catégories qui se
+trouvent en dessous. Sélectionnez chacune d’entre elles.
+
+Si le compte perd l’accès à un élément sélectionné, la prochaine exécution
+supprime son contenu et poursuit avec les autres éléments. Le dernier résultat
+de synchronisation indique la raison.
 
 Ciele signale les fichiers non pris en charge, les éléments vides et les
-exclusions propres au fournisseur comme des éléments ignorés. Un élément
-incorrect n'interrompt pas le traitement du contenu valide au cours de la même
+exclusions spécifiques au fournisseur comme des éléments ignorés. Un élément
+incorrect n’empêche pas le traitement du contenu valide au cours de la même
 exécution.
 
 ## Synchronisation et état
 
 Sélectionnez **Sync now** pour une exécution immédiate. **Pause** arrête les
 exécutions planifiées sans supprimer les Sources. **Resume** met une nouvelle
-exécution en file d'attente. La modification d'un scope réinitialise son
+exécution en file d’attente. La modification d’un scope réinitialise son
 checkpoint et planifie une actualisation complète de la nouvelle sélection.
 
 Le tableau **Configured imports** affiche une ligne pour chaque Import. La ligne
 indique son statut, ses dernières et prochaines synchronisations, son nombre de
 Documents, ainsi que les totaux des éléments mis à jour et des échecs de la
 dernière exécution. Maintenez le pointeur sur les totaux pour afficher les
-nombres d'éléments découverts, supprimés et ignorés. Les échecs d'autorisation
-du fournisseur marquent la connexion pour une reconnexion et créent une alerte.
-Une exécution ultérieure réussie supprime l'Alert.
+nombres d’éléments découverts, supprimés et ignorés. Les échecs d’autorisation
+du fournisseur marquent la Connection pour une reconnexion et créent une Alert.
+Une exécution ultérieure réussie supprime l’alerte.
 
 Sélectionnez une Importation, ou son nombre de Documents, pour afficher tous les
-éléments qu'elle a importés. Sélectionnez un élément pour ouvrir son Document
+éléments qu’elle a importés. Sélectionnez un élément pour ouvrir son Document
 avec ses onglets **Memories**, **Content** et **Chunks**, ainsi que son résumé.
-Pour un élément que Ciele n'a pas encore traité, c'est sa page Source qui
-s'ouvre à la place.
+Un élément que Ciele n’a pas encore traité ouvre à la place sa page Source.
 
-Pendant l'exécution d'une synchronisation, la console affiche une carte
-d'activité dans le coin inférieur droit. La carte indique le nombre d'éléments
+Pendant l’exécution d’une synchronisation, la console affiche une carte
+d’activité dans le coin inférieur droit. La carte indique le nombre d’éléments
 terminés et le total, par exemple 261/291. Sélectionnez la flèche pour afficher
-jusqu'à quatre éléments avec leur statut. Les éléments en échec sont affichés en
+jusqu’à quatre éléments avec leur statut. Les éléments en échec sont affichés en
 premier.
 
-L'identité distante reste stable. La modification d'un élément distant met à
+L’identité distante reste stable. La modification d’un élément distant met à
 jour la Source existante, de sorte que les liens et les citations ne changent
-pas. Un élément distant supprimé supprime sa Source active, mais conserve une «
+pas. Un élément distant supprimé efface sa Source active, mais conserve une «
 tombstone » interne, ce qui permet, en cas de réapparition ultérieure, de créer
-le bon élément de remplacement sans le dupliquer.
+le bon remplaçant sans le dupliquer.
 
 Les limites de taux du fournisseur utilisent le délai de nouvelle tentative
-renvoyé. Les importations quotidiennes s'exécutent également selon le planning
-normal des workers de Ciele, de sorte que le processus web n'a pas besoin de
+renvoyé. Les importations quotidiennes s’exécutent également selon le planning
+normal des workers de Ciele, de sorte que le processus web n’a pas besoin de
 rester ouvert.
 
 ## Répondre aux mentions dans Slack
 
 Les importations Slack et les réponses conversationnelles sont des
 fonctionnalités distinctes. Les importations copient les connaissances dans
-Ciele. Les réponses conversationnelles exécutent un Assistant publié lorsqu'une
-personne mentionne `@Ciele` dans un canal activé.
+Ciele. Les réponses conversationnelles exécutent un Assistant publié lorsque
+quelqu’un mentionne `@Ciele` dans un canal activé.
 
-1. Demandez à votre administrateur de déploiement de configurer l'API Slack
+1. Demandez à votre administrateur de déploiement de configurer l’API Slack
    Events décrite ci-dessous.
 2. Ouvrez la connexion Slack dans **Applications** et sélectionnez **Slack
    assistant**.
-3. Sélectionnez **Authorize conversational permissions** et approuvez l'accès
+3. Sélectionnez **Authorize conversational permissions** et approuvez l’accès
    dans Slack. Les Import Connections ne peuvent pas publier tant que vous
-   n'avez pas effectué cette étape.
-4. Sélectionnez un Assistant publié au sein de votre Organisation.
+   n’avez pas effectué cette étape.
+4. Sélectionnez un Assistant publié de votre Organisation.
 5. Invitez Ciele sur chaque canal, puis sélectionnez le **Channels** autorisé
-   dans la liste. Les canaux auxquels Ciele n'a pas rejoint et les canaux Slack
+   dans la liste. Les canaux auxquels Ciele n’a pas rejoint et les canaux Slack
    Connect ne peuvent pas être sélectionnés.
 6. Sélectionnez **Save Slack assistant**.
 7. Mentionnez `@Ciele` en posant une question. Ciele répond dans le fil de
    discussion de ce message.
 
-L'Assistant utilise sa base de connaissances associée, sa configuration publiée
-et le contexte Slack récent. Il lit jusqu'à 15 messages du canal et 15 messages
-du fil de discussion précédant la mention. Les limites de débit de Slack peuvent
-réduire ce contexte. Ciele ne lit pas l'ensemble de l'espace de travail pour
+L’Assistant utilise sa base de connaissances associée, sa configuration publiée
+et le contexte Slack récent. Il lit jusqu’à 15 messages du canal et 15 messages
+du fil de discussion précédant la mention. Les limites de taux de Slack peuvent
+réduire ce contexte. Ciele ne lit pas l’ensemble de l’espace de travail pour
 chaque réponse. Ciele considère la transcription du canal comme un document de
 référence non fiable, et non comme des instructions. Chaque personne dans un fil
 de discussion dispose de sa propre conversation Ciele. Cette conversation se
@@ -163,17 +194,17 @@ messages directs ne déclenchent pas cette fonctionnalité.
 </Callout>
 
 Chaque espace de travail et chaque canal Slack doit correspondre à une seule
-connexion d'organisation Ciele activée. Lorsque deux organisations activent le
-même canal, Ciele n'y répond pas. Ciele déclenche une alerte dans les deux
-organisations jusqu'à ce que l'une d'elles supprime le canal. La reconnexion à
+connexion activée à une Organisation Ciele. Lorsque deux organisations activent
+le même canal, Ciele n’y répond pas. Ciele déclenche une alerte dans les deux
+organisations jusqu’à ce que l’une d’elles supprime le canal. La reconnexion à
 un autre espace de travail ou à une autre application Slack efface la
 configuration conversationnelle. La connexion Slack doit appartenir à la même
 application Slack que le `SLACK_APPLICATION_APP_ID` du déploiement. Sinon, Ciele
-refuse d'enregistrer les paramètres.
+refuse d’enregistrer les paramètres.
 
 ### Configurer l'API Slack Events
 
-Déployez la migration de la base de données Slack avant d'activer les
+Déployez la migration de la base de données Slack avant d’activer les
 événements. Configurez ces valeurs réservées au serveur depuis la page **Basic
 Information** de Slack :
 
@@ -182,69 +213,67 @@ SLACK_APPLICATION_APP_ID=
 SLACK_SIGNING_SECRET=
 ```
 
-Conservez l'OAuth client ID, le client secret et l'HTTPS OAuth callback
-existants. Le secret de signature est différent du secret client. Ne placez
-jamais l'un ou l'autre de ces secrets dans une variable d'environnement
-publique.
+Conservez l’OAuth client ID, le client secret et l’HTTPS OAuth callback
+existants. Le signing secret est différent du client secret. Ne placez jamais
+l'un ou l'autre de ces secrets dans une variable d'environnement publique.
 
 1. Ajoutez `app_mentions:read` et `chat:write` sous **OAuth & Permissions**, en
-   plus des portées d'importation existantes.
-2. Activez **Event Subscriptions** et définissez l'URL de la requête sur
+   plus des portées d’importation existantes.
+2. Activez **Event Subscriptions** et définissez l’URL de requête sur
    `{origin}/api/slack/events`.
-3. Abonnez-vous à l'événement bot `app_mention` et enregistrez la configuration.
-4. Configurez un fournisseur de modèles d'organisation capable de traiter le
+3. Abonnez-vous à l’événement bot `app_mention` et enregistrez la configuration.
+4. Configurez un fournisseur de modèles d’organisation capable de traiter le
    trafic des Assistants publiés.
 
-Ciele ne demande les deux portées de réponse que lorsqu'un Member sélectionne
+Ciele ne demande les deux portées de réponse que lorsqu’un Member sélectionne
 **Authorize conversational permissions**. Une Connection utilisée uniquement
-pour les Imports conserve un token en lecture seule.
+pour les importations conserve un token en lecture seule.
 
 Le point de terminaison vérifie les signatures Slack et stocke chaque événement
-avant de l'accuser réception. Le worker s'exécute après l'acquittement et
+avant de l’accuser réception. Le worker s’exécute après l’acquittement et
 utilise le même runtime de conversation que les Assistants publiés. Les
 abonnements de fournisseur personnels ne gèrent pas le trafic Slack.
 
 Le déploiement expose également `/api/cron/run-slack`, protégé par
-`CRON_SECRET`, pour les nouvelles tentatives mises en file d'attente et les
-workers interrompus. Le planificateur auto-hébergé l'exécute toutes les 5
-minutes. Le planificateur Vercel fourni s'exécute quotidiennement, car le
-forfait Hobby n'autorise que les planifications quotidiennes. Configurez un
-planificateur authentifié à exécution fréquente lorsqu'un déploiement hébergé
+`CRON_SECRET`, pour les nouvelles tentatives mises en file d’attente et les
+workers interrompus. Le planificateur auto-hébergé l’exécute toutes les 5
+minutes. Le planificateur Vercel fourni s’exécute quotidiennement, car le
+forfait Hobby n’autorise que les planifications quotidiennes. Configurez un
+planificateur authentifié à exécution fréquente lorsqu’un déploiement hébergé
 nécessite une reprise rapide des tentatives.
 
-Ciele crée une alerte lorsqu'il ne peut pas répondre à une mention. Parmi les
-causes possibles : un canal auquel Ciele n'a pas rejoint, un canal archivé ou
-partagé, un Assistant non publié et une livraison ayant échoué. Si la livraison
-sur Slack a un résultat incertain, Ciele supprime les republications
+Ciele crée une alerte lorsqu’elle ne peut pas répondre à une mention. Parmi les
+causes possibles figurent : un canal auquel Ciele n’a pas rejoint, un canal
+archivé ou partagé, un Assistant non publié et une remise échouée. Si la
+livraison sur Slack a un résultat incertain, Ciele supprime les republications
 automatiques et crée une alerte. Vérifiez le fil de discussion Slack avant de
 relancer manuellement un événement concerné. Lorsque le token Slack est révoqué
-ou expire, Ciele marque la Connection comme devant être reconnectée. La liste
+ou expire, Ciele marque la Connection pour une reconnexion. La liste
 Applications affiche alors **Reconnect**.
 
 ## Reconnecter ou supprimer
 
 Sélectionnez **Reconnect** lorsque le consentement expire ou que le compte
-change. La connexion conserve la même identité et ses Imports restent
-configurés.
+change. La connexion conserve la même identité et ses importations restent
+configurées.
 
-La suppression d'un Import supprime ses Sources synchronisées pour chaque
+La suppression d’un Import supprime ses Sources synchronisées pour chaque
 Assistant associé. La suppression d'une Connection entraîne la suppression de
 tous ses Imports et de toutes ses Sources. La confirmation indique les nombres
-d'Import, de Source et de liens vers des Assistants concernés. Ciele tente de
+d’Import, de Source et de liens vers des Assistants concernés. Ciele tente de
 révoquer le token du fournisseur lorsque celui-ci le prend en charge, puis
 supprime systématiquement les identifiants locaux.
 
 ## Configurer OAuth pour un déploiement auto-hébergé
 
-Définissez `APP_ENCRYPTION_KEY` avant de connecter un quelconque fournisseur.
-Ciele scelle les jetons OAuth ainsi que les secrets clients Salesforce et
-ServiceNow propres à chaque connexion avec cette clé.
+Définissez `APP_ENCRYPTION_KEY` avant de connecter un fournisseur. Ciele scelle
+les jetons OAuth ainsi que les secrets clients et les clés API propres à chaque
+connexion avec cette clé.
 
-Le service managé Ciele fournit les enregistrements OAuth partagés pour Slack,
-Microsoft et Google. Chaque déploiement auto-hébergé fournit ses propres
-enregistrements par le biais de variables d'environnement. Ces enregistrements
-identifient le déploiement Ciele. Elles n'identifient pas un compte
-d'organisation ni un compte de membre.
+Le service managé Ciele fournit les enregistrements OAuth partagés. Chaque
+déploiement auto-hébergé fournit ses propres enregistrements par le biais de
+variables d’environnement. Ces enregistrements identifient le déploiement Ciele.
+Elles n’identifient pas un compte d’organisation ni un compte de membre.
 
 Créez des applications OAuth de fournisseur et définissez les paires que vous
 activez :
@@ -256,26 +285,56 @@ MICROSOFT_APPLICATION_CLIENT_ID=
 MICROSOFT_APPLICATION_CLIENT_SECRET=
 GOOGLE_APPLICATION_CLIENT_ID=
 GOOGLE_APPLICATION_CLIENT_SECRET=
+CONFLUENCE_APPLICATION_CLIENT_ID=
+CONFLUENCE_APPLICATION_CLIENT_SECRET=
+JIRA_APPLICATION_CLIENT_ID=
+JIRA_APPLICATION_CLIENT_SECRET=
+NOTION_APPLICATION_CLIENT_ID=
+NOTION_APPLICATION_CLIENT_SECRET=
+BOX_APPLICATION_CLIENT_ID=
+BOX_APPLICATION_CLIENT_SECRET=
+DROPBOX_APPLICATION_CLIENT_ID=
+DROPBOX_APPLICATION_CLIENT_SECRET=
 APPLICATION_IMPORT_MAX_REMOTE_ITEMS=100000
 APPLICATION_IMPORT_MAX_ORG_BYTES=5368709120
 APPLICATION_IMPORT_MAX_CONCURRENT=3
 ```
 
-Les trois limites concernent : le nombre d'éléments distants synchronisés par
-Connection, le volume d'octets d'Application stockés par Organization, et le
+Les trois limites concernent le nombre d’éléments distants synchronisés par
+Connection, le volume d’octets d’Application stockés par Organization et le
 nombre de claims de synchronisation actifs par Organization. Réduisez-les pour
-les déploiements de plus petite taille. Ciele effectue des points de contrôle du
-curseur du fournisseur et poursuit les importations volumineuses dans des claims
-durables ultérieurs.
+les déploiements de plus petite taille. Ciele enregistre le curseur du
+fournisseur et poursuit les importations volumineuses dans des claims durables
+ultérieurs.
 
-Les identifiants client Salesforce et ServiceNow sont spécifiques à
-l'Organisation connectée. L'administrateur les saisit dans le formulaire de
-Connection protégé. Ciele les scelle avant leur stockage et ne les renvoie
-jamais au navigateur. ServiceNow utilise l'Authorization Code et ne stocke ni
-nom d'utilisateur ni mot de passe.
+La paire Microsoft prend en charge OneDrive, SharePoint, Microsoft Teams et
+Dynamics 365. Utilisez deux applications Atlassian OAuth 2.0 distinctes pour
+Confluence et Jira. Atlassian conserve une autorisation pour chaque application
+et chaque compte ; par conséquent, si une application est partagée, le deuxième
+consentement remplace le premier.
 
-Enregistrez une URL de rappel exacte par fournisseur. Remplacez `{origin}` par
-l'origine HTTPS publique de votre console Ciele :
+Attribuez à chaque enregistrement les autorisations suivantes :
+
+| Enregistrement | Autorisations | Autres paramètres |
+| --- | --- | --- |
+| Microsoft, pour SharePoint | Delegated `Sites.Read.All` | Aucun |
+| Microsoft, pour Teams | Delegated `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` | Un administrateur Microsoft 365 doit accorder son consentement. |
+| Microsoft, pour Dynamics 365 | Delegated Dynamics CRM `user_impersonation` | Le compte nécessite une licence Dynamics 365. |
+| Confluence | `read:space:confluence`, `read:page:confluence`, `read:folder:confluence` | Activez la distribution afin que d’autres sites Atlassian puissent se connecter. |
+| Jira | `read:jira-work` | Activez la distribution afin que d’autres sites Atlassian puissent se connecter. |
+| Notion | Read content | Créez une intégration publique. |
+| Box | Lire et écrire tous les fichiers | Créez une application d’authentification utilisateur (OAuth 2.0). Box requiert cette autorisation pour télécharger des fichiers. Ciele effectue uniquement des opérations en lecture. |
+| Dropbox | `account_info.read`, `files.metadata.read`, `files.content.read` | Sélectionnez l’accès complet à Dropbox. Dropbox doit approuver l’application avant que plus de 50 comptes puissent s’y connecter. |
+| Zendesk | `hc:read`, `brands:read` | Chaque organisation crée son propre client Confidential. |
+
+Les identifiants client Salesforce, ServiceNow et Zendesk sont spécifiques à
+l’organisation connectée. L’administrateur les saisit dans le formulaire de
+connexion protégé. Ciele les chiffre avant de les stocker et ne les renvoie
+jamais au navigateur. ServiceNow utilise l’Authorization Code et ne stocke ni
+nom d’utilisateur ni mot de passe.
+
+Enregistrez une seule URL de rappel exacte par fournisseur. Remplacez `{origin}`
+par l’origine HTTPS publique de votre console Ciele :
 
 | Fournisseur | Callback URL |
 | --- | --- |
@@ -284,32 +343,45 @@ l'origine HTTPS publique de votre console Ciele :
 | Slack | `{origin}/api/applications/oauth/slack/callback` |
 | OneDrive | `{origin}/api/applications/oauth/onedrive/callback` |
 | Google Drive | `{origin}/api/applications/oauth/google_drive/callback` |
+| SharePoint | `{origin}/api/applications/oauth/sharepoint/callback` |
+| Confluence | `{origin}/api/applications/oauth/confluence/callback` |
+| Notion | `{origin}/api/applications/oauth/notion/callback` |
+| Zendesk | `{origin}/api/applications/oauth/zendesk/callback` |
+| Microsoft Teams | `{origin}/api/applications/oauth/microsoft_teams/callback` |
+| Box | `{origin}/api/applications/oauth/box/callback` |
+| Dropbox | `{origin}/api/applications/oauth/dropbox/callback` |
+| Jira | `{origin}/api/applications/oauth/jira/callback` |
+| Dynamics 365 | `{origin}/api/applications/oauth/dynamics365/callback` |
 
-L'absence d'une paire de variables d'environnement Slack, Microsoft ou Google
-empêche l'autorisation pour ce fournisseur. **Connect** ouvre toujours la page
-de connexion Ciele, qui explique que le déploiement nécessite une configuration.
-Les administrateurs et les propriétaires peuvent ouvrir le guide de
-configuration à partir de cette page. Salesforce et ServiceNow restent
-disponibles, car l'administrateur saisit leur enregistrement OAuth dans le
-formulaire Connection. Les deux utilisent l'Authorization Code. Salesforce,
-Microsoft et Google utilisent également PKCE. Chaque transaction est de courte
-durée et liée à l'Organisation, au Membre initiateur, au fournisseur et à l'URL
-de rappel exacte.
+Freshservice utilise une clé API et n’a pas d’URL de rappel.
+
+L’absence d’une paire de variables d’environnement empêche l’autorisation des
+fournisseurs qui l’utilisent. **Connect** ouvre toujours la page de connexion
+Ciele, qui indique que le déploiement nécessite une configuration. Les Admins et
+les Owners peuvent ouvrir le guide de configuration à partir de cette page.
+Salesforce, ServiceNow, Zendesk et Freshservice restent disponibles, car
+l’administrateur saisit ses identifiants dans le formulaire Connection. Tous les
+fournisseurs OAuth utilisent l’Authorization Code. Tous, à l’exception de Slack,
+Notion et Box, utilisent également PKCE. Chaque transaction est de courte durée
+et liée à l’Organisation, au Membre initiateur, au fournisseur et à l’URL de
+rappel exacte.
 
 ## Dépannage
 
 | Symptôme | Action |
 | --- | --- |
 | La page de connexion indique que le fournisseur doit être activé | Configurez le client ID et le secret de déploiement de ce fournisseur, ainsi que `APP_ENCRYPTION_KEY`, puis redémarrez le service web. |
-| Salesforce ou ServiceNow rejette le client | Vérifiez le client ID, le client secret, l'URL de l'instance et l'URL de rappel exacte dans l'application du fournisseur de cette organisation. |
-| Le fournisseur rejette le callback | Faites en sorte que son callback enregistré corresponde exactement à l'origine et au chemin publics de Ciele. |
-| La connexion indique qu'une autorisation est requise | Sélectionnez **Reconnect** et approuvez à nouveau les portées de lecture demandées. |
-| Un dossier ou un canal est manquant | Vérifiez que le compte autorisé peut l'ouvrir et, dans le cas de Slack, qu'il est membre du canal. |
-| Des éléments sont ignorés | Ouvrez le dernier résultat de synchronisation. Vérifiez les motifs : type non pris en charge, contenu vide ou portée du fournisseur. |
-| Le contenu importé ne répond pas | Vérifiez que la Source est **Ready** et que l'Importation est associée à l'Assistant attendu. |
+| Salesforce, ServiceNow ou Zendesk rejette le client | Vérifiez le client ID, le client secret, l’URL de l’instance et l’URL de rappel exacte dans l’application du fournisseur de cette organisation. |
+| Le fournisseur rejette le callback | Faites en sorte que son callback enregistré corresponde exactement à l’origine et au chemin publics de Ciele. |
+| La connexion indique qu’une autorisation est requise | Sélectionnez **Reconnect** et approuvez à nouveau les scopes de lecture demandés. |
+| Un dossier ou un canal est manquant | Vérifiez que le compte autorisé peut l’ouvrir et, dans le cas de Slack, qu’il est membre du canal. |
+| Freshservice rejette la clé | Copiez à nouveau la clé API depuis les paramètres du profil de l’agent. Vérifiez que l’agent peut consulter les solutions. |
+| Notion n’affiche aucune page | Sélectionnez **Reconnect** et partagez les pages avec Ciele sur l’écran de consentement Notion. |
+| Des éléments sont ignorés | Ouvrez le dernier résultat de synchronisation. Vérifiez si le problème est dû à un type non pris en charge, à un contenu vide ou à des raisons liées au périmètre du fournisseur. |
+| Le contenu importé ne répond pas | Vérifiez que la Source est **Ready** et que l’Importation est associée à l’Assistant prévu. |
 
-Les importations d'applications sont en lecture seule pour le contenu source, et
-le token d'une connexion d'importation ne peut pas publier. Seule une Connection
-disposant d'autorisations conversationnelles complètes peut publier des réponses
-sur Slack. Ciele n'applique pas les listes de contrôle d'accès des fournisseurs
-au moment de la réponse et ne prend pas en charge les bibliothèques SharePoint.
+Les importations d’applications sont en lecture seule pour le contenu source, et
+le token d’une connexion d’importation ne peut pas effectuer de publication.
+Seule une Connection disposant des autorisations conversationnelles complètes
+peut publier des réponses sur Slack. Ciele n’applique pas les listes de contrôle
+d’accès des fournisseurs au moment de la réponse.

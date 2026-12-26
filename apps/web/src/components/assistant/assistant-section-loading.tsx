@@ -292,14 +292,12 @@ export function AssistantSectionLoading({
       aria-label="Loading assistant section"
     >
       <span className="sr-only">Loading…</span>
-      {/* SectionHeading: an icon on the first line of a display-size title
-          (`text-display`, line-height 1), then a text-base description. */}
+      {/* SectionHeading: the title (`text-display`), then a text-sm description. */}
       <div className="min-w-0">
-        <div className="text-display flex items-center gap-[0.25em]">
-          <Skeleton className="size-[0.6em] shrink-0 rounded-lg" />
+        <div className="text-display flex h-[1.25em] items-center">
           <Skeleton className="h-[0.8em] w-[5em] max-w-full" />
         </div>
-        <Skeleton className="mt-3 h-5 w-3/4 max-w-xl" />
+        <Skeleton className="mt-1 h-5 w-3/4 max-w-xl" />
       </div>
       <SectionBody />
     </div>

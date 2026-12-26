@@ -1,6 +1,6 @@
 ---
 title: Objetivos
-description: Programa comprobaciones repetibles para las respuestas importantes del asistente.
+description: Programa comprobaciones repetibles para las respuestas importantes del Asistente.
 ---
 
 Un Goal plantea una pregunta permanente y compara la respuesta con expectativas
@@ -22,26 +22,26 @@ deterministas. Un Goal que falla genera una Alert.
 | Debe citar una fuente | La respuesta contiene al menos una cita de fuente. |
 | Cited URL contains | Una URL citada contiene el texto configurado. |
 | Answer contains | La respuesta contiene cada fragmento de texto configurado. |
-| Respuesta no alternativa | El entorno de ejecución no devolvió su resultado alternativo. |
+| Respuesta no de fallback | El entorno de ejecución no devolvió su resultado de fallback. |
 
 Ciele siempre comprueba si hay una respuesta que no sea de fallback. Otras
 expectativas dependen de la configuración del Goal.
 
 ## Estado del objetivo
 
-Un Goal activo se ejecuta según su programación. Ciele puede poner en cuarentena
-un Goal tras repetidos problemas de ejecución.
+Un Goal activo se ejecuta según su programación. Ciele puede pausar un Goal tras
+repetidos problemas de ejecución.
 
-Un Goal en cuarentena no sigue su programación habitual. Revisa el Goal y su
-Alert antes de volver a activarlo.
+Un Goal pausado no sigue su programación habitual. Revisa el Goal y su Alert
+antes de seleccionar **Resume**.
 
 ## Revisar un fallo
 
 1. Abre **Alerts**.
-2. Selecciona el fallo del Goal.
+2. Selecciona el fallo del objetivo.
 3. Revisa la respuesta y la expectativa no cumplida.
 4. Corrige el Knowledge, el Flow o el Goal.
 5. Ejecuta el Goal de nuevo.
 
-Los objetivos utilizan comprobaciones exactas. No utilizan un evaluador de
-modelos de tipo abierto.
+Los Goals utilizan comprobaciones exactas. No utilizan un evaluador de modelos
+de tipo abierto.

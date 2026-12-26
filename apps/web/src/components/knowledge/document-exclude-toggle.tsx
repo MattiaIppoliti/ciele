@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Switch } from "@/components/ui/motion-switch";
 import { setDocumentExcludedAction } from "@/app/actions";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 
 /**
@@ -45,9 +46,7 @@ export function DocumentExcludeToggle({
               );
             } catch (error) {
               setOn(!next);
-              toast.error(
-                error instanceof Error ? error.message : "Could not save that"
-              );
+              toast.error(actionErrorMessage(error, "Could not save that"));
             }
           });
         }}

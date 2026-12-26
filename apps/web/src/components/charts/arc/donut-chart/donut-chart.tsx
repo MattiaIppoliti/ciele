@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from "react";
-import { animate, frame, cancelFrame, motion, motionValue, useInView, useReducedMotion, type MotionValue, type Transition } from "motion/react";
+import { animate, frame, cancelFrame, motion, motionValue, useInView, type MotionValue, type Transition } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motionTokens } from "../motion-tokens";
 import styles from "./donut-chart.module.css";
 

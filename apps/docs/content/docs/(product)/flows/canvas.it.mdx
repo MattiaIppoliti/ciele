@@ -11,26 +11,26 @@ description: Modifica un Flow come una catena di nodi, con gli stessi campi del 
 4. Seleziona **Canvas** nell'intestazione.
 
 Seleziona **Form** per tornare al modulo in tre passaggi. Entrambe le viste
-modificano un'unica bozza non salvata. Quando passi da una vista all'altra,
-tutte le modifiche vengono mantenute. La console ricorda la tua ultima scelta su
-questo browser.
+modificano un'unica bozza non salvata. Passando da una vista all'altra, tutte le
+modifiche vengono mantenute. La console ricorda la tua ultima scelta su questo
+browser.
 
 ## Bozze
 
 Le tue modifiche non salvate vengono conservate in questo browser come bozza, in
-entrambe le visualizzazioni. L'intestazione mostra **Draft saved** quando sono
-presenti modifiche da mantenere. Esci dal Flow, ricarica la pagina o chiudi la
-scheda: al tuo ritorno, la bozza ti aspetterà.
+entrambe le viste. L'intestazione mostra **Draft saved** quando sono presenti
+modifiche da mantenere. Esci dal Flow, ricarica la pagina o chiudi la scheda: al
+tuo ritorno, la bozza ti aspetterà.
 
 La bozza è solo tua: non viene inviata al server, quindi nessun altro la vede e
-non viene eseguito nulla a partire da essa. Salvando il Flow, o eliminandolo, il
-draft viene cancellato. Anche annullare fino al punto di partenza lo elimina,
+non viene eseguito nulla a partire da essa. Se salvi il Flow o lo elimini, la
+bozza viene cancellata. Anche annullare fino al punto di partenza lo elimina,
 perché non rimane nulla da conservare.
 
 Seleziona **Discard** accanto a **Draft saved** per tornare al Flow salvato.
 Seleziona **Undo** per ripristinare le modifiche.
 
-## Leggi la catena
+## Leggi la chain
 
 Il canvas disegna il Flow da sinistra a destra:
 
@@ -45,29 +45,29 @@ obbligatorie. Non puoi salvare il Flow finché non sono scomparsi tutti i badge.
 
 ## Avvia un Flow vuoto
 
-Un nuovo Flow si apre come una tela vuota con un riquadro al centro: **What
+Un nuovo Flow si apre come una tela vuota con una casella al centro: **What
 should this flow do?** Digita una descrizione e premi Invio per consentire al
 Flows Agent di redigere il Flow. Oppure seleziona **build it by hand** per
 posizionare il nodo Start e aggiungere i passaggi autonomamente. I nodi vengono
-visualizzati non appena il Flow dispone di un trigger o di un'azione.
+visualizzati non appena il Flow dispone di un trigger o di un'action.
 
 ## Aggiungi un nodo
 
 Esistono due modi per aggiungere un passaggio.
 
-**From a node.** Tieni il puntatore del mouse sopra qualsiasi nodo. Un piccolo
-**+** appare sul bordo destro e apre lo stesso menu. La posizione del **+**
-determina dove viene inserito lo step. Da un nodo nel mezzo della catena, lo
-step viene inserito dopo quel nodo. Dall'ultimo nodo, viene aggiunto alla fine.
-Il nuovo passaggio si apre per la configurazione.
+**From a node.** Tieni il puntatore del mouse sopra qualsiasi nodo.
+Sull'estremità destra del nodo compare un piccolo **+** che apre lo stesso menu.
+La posizione del **+** determina dove viene inserito lo step. Da un nodo nel
+mezzo della catena, lo step viene inserito dopo quel nodo. Dall'ultimo nodo,
+viene aggiunto alla fine. Il nuovo passaggio si apre per la configurazione.
 
 **From the bottom bar.** Seleziona **Add a step** nella barra nella parte
 inferiore della canvas. Cerca nell'elenco oppure filtralo con i chip
 **Trigger**, **Action** e **Connector**. Trascina una riga sul canvas per
-inserirla tra due step, invece di aggiungerla alla fine.
+inserirla tra due step, anziché aggiungerla alla fine.
 
-Entrambi propongono solo gli step che il trigger corrente può eseguire e nessuno
-dei due mostra uno step già presente nel Flow. Un trigger viene visualizzato
+Entrambi offrono solo i passaggi che il trigger corrente può eseguire e nessuno
+dei due mostra un passaggio già presente nel Flow. Un trigger viene visualizzato
 solo quando il Flow non ne ha alcuno. Per sostituirne uno, seleziona il nodo
 Start e modificalo lì. La console ti indica quindi cosa viene rimosso.
 
@@ -84,14 +84,14 @@ schede:
 
 - **Configure** mostra gli stessi campi del modulo per quel passaggio.
 - **Run node** esegue il nodo da solo. API request invia una richiesta di test
-  con valori di esempio. Search knowledge apre la Preview, così puoi porre una
-  domanda.
+  con valori di esempio. Search knowledge apre la finestra Preview, dove puoi
+  porre una domanda.
 
 La sua intestazione contiene tre controlli. I tre puntini contengono **Reset
-position**, **Open Preview** e **Remove step**. Le frecce espandono il pannello
+position**, **Open preview** e **Remove step**. Le frecce espandono il pannello
 fino a riempire la finestra e lo riportano alle dimensioni originali. La croce
-chiude il pannello. Quando il pannello occupa l'intera finestra, la crocetta
-esce per prima dalla modalità a schermo intero.
+chiude il pannello. Quando il pannello occupa l'intera finestra, la croce esce
+per prima dalla modalità a schermo intero.
 
 Questi due controlli si trovano anche in basso a sinistra, sotto i pulsanti di
 zoom, quando è selezionato uno step. Quando il pannello è a schermo intero, la
@@ -101,27 +101,27 @@ un nodo.
 
 ## Fai clic con il pulsante destro del mouse per visualizzare le azioni
 
-Fai clic con il pulsante destro del mouse sull'area di lavoro per visualizzare i
-controlli della vista: **Add a step**, **Fit to view**, **Tidy up**, **Switch to
-vertical layout** e **Open Preview**. Fai clic con il pulsante destro del mouse
-su un nodo e il menu riguarderà anche quel passaggio. **Configure** ne apre le
-impostazioni. **Open full screen** lo apre a schermo intero. **Reset position**
-lo riporta al layout automatico. **Remove step** lo elimina. `Delete` rimuove
-anche il passaggio selezionato.
+Fai clic con il pulsante destro del mouse sul canvas per visualizzare i
+controlli di visualizzazione: **Add a step**, **Fit to view**, **Tidy up**,
+**Switch to vertical layout** e **Open preview**. Fai clic con il pulsante
+destro del mouse su un nodo e il menu riguarderà anche quel passaggio.
+**Configure** ne apre le impostazioni. **Open full screen** lo apre a schermo
+intero. **Reset position** lo riporta al layout automatico. **Remove step** lo
+elimina. `Delete` rimuove anche il passaggio selezionato.
 
 Su uno schermo tattile, tieni premuto invece di fare clic con il pulsante destro
 del mouse.
 
 ## Spostati all'interno del canvas
 
-Scorri per spostare la canvas; su un trackpad, ciò corrisponde a un gesto di
+Scorri per spostare la canvas; su un trackpad, corrisponde a un gesto di
 scorrimento con due dita in qualsiasi direzione. Pizzica per ingrandire o
 rimpicciolire, oppure tieni premuto `Ctrl` e scorri. Su uno schermo tattile,
 trascina in qualsiasi punto del canvas per spostarlo.
 
-Con il mouse, i due pulsanti nella parte inferiore della canvas determinano
+Con il mouse, i due pulsanti nella parte inferiore del canvas determinano
 l'effetto del trascinamento sullo spazio vuoto. **Select** disegna un riquadro
-attorno ai nodi. **Hand** sposta la canvas.
+attorno ai nodi. **Hand** sposta il canvas.
 
 ## Riordina e disponi
 
@@ -129,15 +129,16 @@ attorno ai nodi. **Hand** sposta la canvas.
   azioni. L'ordine è quello in cui il Flow le esegue.
 - Per spostare un'azione con la tastiera, apri il menu con i tre puntini del
   passaggio e seleziona **Move earlier** o **Move later**. Ogni azione nella
-  vista modulo presenta gli stessi due pulsanti.
+  vista modulo ha gli stessi due pulsanti.
 - Trascina un nodo di una breve distanza per riordinare la visualizzazione. La
   posizione viene memorizzata solo nel tuo browser.
 - Usa i controlli in basso a sinistra per ingrandire e adattare il Flow alla
   finestra. Quando uno step è selezionato, questi controlli includono anche i
-  comandi di full-screen e del menu a tre puntini di quello step.
+  comandi di visualizzazione a schermo intero e il menu con i tre puntini
+  relativi a quello step.
 - **Tidy up** (`Shift`+`T`) annulla ogni spostamento e riporta la catena al
   layout automatico.
-- **Switch to vertical layout** fa sì che la catena proceda lungo il canvas in
+- **Switch to vertical layout** fa sì che la catena scorra lungo il canvas in
   senso verticale anziché orizzontale. Un Flow lungo si legge meglio in questo
   modo. Ogni direzione mantiene la propria disposizione, quindi tornando
   indietro ritrovi l'immagine che avevi lasciato. La scelta viene memorizzata
@@ -145,9 +146,9 @@ attorno ai nodi. **Hand** sposta la canvas.
 
 ## Chiedi al Flows Agent
 
-Il **Flows Agent** crea e modifica il Flow aperto partendo da una descrizione. È
-un AI Teammate che la console crea per ogni Assistente. Non compare in
-**Teammates**.
+Il **Flows Agent** crea e modifica il Flow aperto a partire da una descrizione.
+È un AI Teammate che la console crea per ogni Assistente. Non viene visualizzato
+in **Teammates**.
 
 Per aprirlo:
 

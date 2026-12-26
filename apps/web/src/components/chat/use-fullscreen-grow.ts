@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { EASE_GROW_CSS, GROW_DURATION_MS } from "@/lib/ease";
@@ -66,7 +67,7 @@ export function useFullscreenGrow() {
     const el = surfaceRef.current;
     // No captured start frame = no FLIP: the panel simply snaps, which is also
     // what prefers-reduced-motion asks for.
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = prefersReducedMotion();
     from.current = el && !reduced ? frameOf(el) : null;
     if (from.current) setAnimating(true);
     setFullscreenState(next);

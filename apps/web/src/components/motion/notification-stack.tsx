@@ -3,13 +3,8 @@
 
 import { CircleCheck, OctagonX, X, type LucideIcon } from "lucide-react";
 import { ArrowUpRight, Info, TriangleAlert } from "lucide-react";
-import {
-  motion,
-  useAnimationControls,
-  useReducedMotion,
-  type PanInfo,
-  type Transition,
-} from "motion/react";
+import { motion, useAnimationControls, type PanInfo, type Transition } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   useEffect,
   useRef,
@@ -22,6 +17,16 @@ import Link from "next/link";
 import { Button } from "@agent-hub/ui";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import {
+  COMPACT_CARDS,
+  COMPACT_CLOSE,
+  COMPACT_FOOTER,
+  COMPACT_FOOTPRINT,
+  COMPACT_ROOT,
+  COMPACT_SHELL,
+  collapsesOnOutsidePress,
+  stackPressTracker,
+} from "@/components/motion/notification-stack-compact";
 import { shouldDismissSwipe } from "@/components/motion/swipe-dismiss";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import { useHoverCapable } from "@/lib/hooks/use-hover-capable";
@@ -51,6 +56,13 @@ export interface NotificationStackProps {
   onClose: () => void;
   collapsedLabel: string;
   expandedLabel: string;
+  /**
+   * Below `sm`, rest as the count and its label alone, with no card: on a
+   * phone the resting card covered the bottom third of every page. A tap (or
+   * focus) fans the whole stack out, and a press anywhere else puts it back.
+   * The breakpoint is CSS, so the server render is already the right size.
+   */
+  compactBelowSm?: boolean;
   className?: string;
 }
 
@@ -133,15 +145,16 @@ export function NotificationStack({
   onClose,
   collapsedLabel,
   expandedLabel,
+  compactBelowSm = false,
   className,
 }: NotificationStackProps) {
   const reduce = useReducedMotion();
   const canHover = useHoverCapable();
   const hasFocus = useRef(false);
   const swipe = useAnimationControls();
-  // A drag ends with a click event on the stack button; this keeps the release
-  // from also expanding or "View all"-ing the banner on the way out.
-  const didDrag = useRef(false);
+  // What a click on the stack means. The click that ends a drag is not a
+  // press, and the click that ends the first tap only opens the stack.
+  const [press] = useState(stackPressTracker);
   const rootRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLSpanElement>(null);
   // The expanded stack grows upward out of the root's collapsed footprint, so
@@ -156,6 +169,24 @@ export function NotificationStack({
     collapseTimer.current = null;
   };
   useEffect(() => cancelCollapse, []);
+  // At rest and asked to be compact: the classes below only bite under `sm`.
+  const compact = compactBelowSm && !isExpanded;
+
+  // A touch browser does not reliably blur a button when the finger lands on
+  // something that takes no focus, and blur is what collapses the stack. So a
+  // press outside it collapses it directly, which is what returns a phone to
+  // the count.
+  useEffect(() => {
+    if (!collapsesOnOutsidePress({ expanded: isExpanded, canHover })) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const root = rootRef.current;
+      if (!root || (event.target instanceof Node && root.contains(event.target))) return;
+      hasFocus.current = false;
+      setIsExpanded(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [isExpanded, canHover]);
 
   const primaryItem = items[0];
   const noun = items.length === 1 ? "notification" : "notifications";
@@ -189,6 +220,7 @@ export function NotificationStack({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    press.keyDown();
     if (event.key !== "Escape") return;
     event.preventDefault();
     setIsExpanded(false);
@@ -217,17 +249,9 @@ export function NotificationStack({
   };
 
   const handleClick = () => {
-    if (didDrag.current) {
-      didDrag.current = false;
-      return;
-    }
-
-    if (!isExpanded) {
-      setIsExpanded(true);
-      return;
-    }
-
-    onViewAll();
+    const pressed = press.click(isExpanded);
+    if (pressed === "expand") setIsExpanded(true);
+    else if (pressed === "view-all") onViewAll();
   };
 
   return (
@@ -249,12 +273,8 @@ export function NotificationStack({
       dragElastic={{ left: 0.05, right: 0.9, top: 0, bottom: 0 }}
       dragMomentum={false}
       animate={swipe}
-      onPointerDown={() => {
-        didDrag.current = false;
-      }}
-      onDragStart={() => {
-        didDrag.current = true;
-      }}
+      onPointerDown={() => press.pointerDown(isExpanded)}
+      onDragStart={() => press.drag()}
       onDragEnd={handleDragEnd}
       // Hover lives here, not on the stack button: the dismiss control sits
       // outside that button's box, and chasing a control that collapses the
@@ -283,11 +303,15 @@ export function NotificationStack({
         "relative w-full max-w-[22rem]",
         // touch-pan-y keeps vertical page scrolling working on the card.
         "touch-pan-y",
+        compact && COMPACT_ROOT,
         className,
       )}
     >
       <span
-        className="absolute -top-3 -right-3 z-20 transition-transform duration-300 ease-out motion-reduce:transition-none"
+        className={cn(
+          "absolute -top-3 -right-3 z-20 transition-transform duration-300 ease-out motion-reduce:transition-none",
+          compact && COMPACT_CLOSE,
+        )}
         style={{ transform: `translateY(${closeOffset}px)` }}
       >
         <Button variant="secondary" size="icon-sm" onClick={onClose} aria-label="Close">
@@ -305,9 +329,7 @@ export function NotificationStack({
           aria-hidden="true"
           draggable={false}
           onClick={(event) => {
-            if (!didDrag.current) return;
-            didDrag.current = false;
-            event.preventDefault();
+            if (press.endDrag()) event.preventDefault();
           }}
           style={{ top: closeOffset }}
           className="absolute inset-x-0 bottom-0 z-[15] cursor-pointer rounded-3xl"
@@ -335,7 +357,10 @@ export function NotificationStack({
         )}
       >
         {/* This invisible first card gives the button its compact intrinsic footprint. */}
-        <span aria-hidden="true" className="invisible block p-3">
+        <span
+          aria-hidden="true"
+          className={cn("invisible block p-3", compact && COMPACT_FOOTPRINT)}
+        >
           <span className="block">
             <span className="block rounded-2xl border border-transparent px-4">
               <NotificationCardContent item={primaryItem} />
@@ -344,7 +369,13 @@ export function NotificationStack({
           <span className="mt-2 block h-9" />
         </span>
 
-        <span ref={shellRef} className="absolute inset-x-0 bottom-0 block p-3">
+        <span
+          ref={shellRef}
+          className={cn(
+            "absolute inset-x-0 bottom-0 block p-3",
+            compact && COMPACT_SHELL,
+          )}
+        >
           <motion.span
             aria-hidden="true"
             layout
@@ -356,6 +387,7 @@ export function NotificationStack({
             className={cn(
               "relative z-10 grid gap-1",
               !isExpanded && "pb-2",
+              compact && COMPACT_CARDS,
             )}
           >
             {items.map((item, index) => {
@@ -396,7 +428,10 @@ export function NotificationStack({
           <motion.span
             layout="position"
             transition={transition}
-            className="relative z-10 mt-2 flex min-h-9 items-center gap-2 px-1"
+            className={cn(
+              "relative z-10 mt-2 flex min-h-9 items-center gap-2 px-1",
+              compact && COMPACT_FOOTER,
+            )}
           >
             <span className="bg-foreground text-background grid size-7 shrink-0 place-items-center rounded-full text-xs font-medium shadow-[inset_0_1px_2px_rgb(0_0_0/0.2),inset_0_-1px_0_rgb(255_255_255/0.16)]">
               <RollingNumber value={items.length} />

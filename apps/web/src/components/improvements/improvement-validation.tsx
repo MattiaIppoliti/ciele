@@ -10,9 +10,10 @@ import {
   recordImprovementValidationAction,
   requestImprovementReplayAction,
 } from "@/app/actions";
-import { formatDateTime } from "@/lib/format";
+import { actionErrorMessage } from "@/lib/action-error";
 import { memberDisplayName } from "@/lib/members";
 import { toast } from "@/lib/toast";
+import { useDates } from "@/components/date-format-provider";
 
 type View = Awaited<ReturnType<typeof listImprovementValidationsAction>>;
 
@@ -39,6 +40,7 @@ export function ImprovementValidationPanel({
   canEdit: boolean;
   members: { userId: string; email: string }[];
 }) {
+  const dates = useDates();
   const [view, setView] = useState<View | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [expectedBehavior, setExpectedBehavior] = useState("");
@@ -90,7 +92,7 @@ export function ImprovementValidationPanel({
         setDetail("");
         toast.success("Widget check recorded");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not record the check");
+        toast.error(actionErrorMessage(error, "Could not record the check"));
       }
     });
   }
@@ -109,7 +111,7 @@ export function ImprovementValidationPanel({
         setView(await listImprovementValidationsAction(improvementId));
         toast.success("Replay queued. Refresh to read the result.");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not request a replay");
+        toast.error(actionErrorMessage(error, "Could not request a replay"));
       }
     });
   }
@@ -129,7 +131,7 @@ export function ImprovementValidationPanel({
   return (
     <section className="space-y-3 border-t pt-5" aria-label="Validation evidence">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Validation evidence</h2>
+        <h2 className="text-base font-semibold">Validation evidence</h2>
         <Button variant="ghost" size="sm" onClick={refresh} disabled={pending}>
           Refresh
         </Button>
@@ -163,7 +165,7 @@ export function ImprovementValidationPanel({
             <RollInText text={`${STATUS_LABEL[run.status]}${run.stale ? " · Stale" : ""}`} />
           </p>
           <p className="text-muted-foreground text-xs">
-            {formatDateTime(run.completedAt ?? run.createdAt)} ·{" "}
+            {dates.dateTime(run.completedAt ?? run.createdAt)} ·{" "}
             {run.publicationId ? `Publication ${run.publicationId}` : "Not published"} ·{" "}
             {validatorName(run.validatorId)}
           </p>

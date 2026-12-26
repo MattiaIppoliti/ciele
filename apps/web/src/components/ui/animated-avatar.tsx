@@ -3,22 +3,13 @@
 import { useRef, useSyncExternalStore } from "react";
 import { useInView } from "motion/react";
 import { Squishmoji } from "@usespaceui/squishmoji/react";
+import { prefersReducedMotion, subscribeReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { SQUISHMOJI_OPTIONS } from "@/lib/avatar-generator";
-
-function subscribeToMotionPreference(onChange: () => void) {
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 export default function AnimatedAvatar({ seed }: { seed: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const visible = useInView(ref);
-  const reducedMotion = useSyncExternalStore(subscribeToMotionPreference, prefersReducedMotion, () => true);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, () => prefersReducedMotion(), () => true);
   const animate = visible && !reducedMotion;
   return (
     <span ref={ref} className="size-full" data-avatar-playing={animate}>

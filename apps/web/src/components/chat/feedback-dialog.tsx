@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { toast } from "@/lib/toast";
 import { Button as CieleButton, Dialog, DialogContent, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";

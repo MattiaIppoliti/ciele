@@ -34,6 +34,7 @@ import { useOpenTask } from "./use-work-view";
 import { useCreateShortcut } from "./use-create-shortcut";
 import { useWorkDirectory } from "./work-directory";
 import { Segmented } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The work pages' client roots (#1063): one per route, each a thin assembly of
@@ -43,7 +44,7 @@ import { Segmented } from "./work-ui";
 /** The toolbar's committing action, at its right end. */
 function NewTaskButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button size="sm" onClick={onClick} className="h-7">
+    <Button size="sm" onClick={onClick}>
       <Plus className="size-3.5" /> New task
     </Button>
   );
@@ -209,6 +210,7 @@ export function MyTasksView({
   initialQuery: WorkViewQuery;
   initialTaskId: string | null;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [creating, setCreating] = useState(false);
   const [layout, setLayout] = useState(initialLayout);
@@ -273,7 +275,7 @@ export function MyTasksView({
                         <Badge tone={IMPROVEMENT_STATUS_TONE[item.status]}>
                           {IMPROVEMENT_STATUSES.find((s) => s.value === item.status)?.label ?? item.status}
                         </Badge>
-                        {item.dueDate && <span className="text-muted-foreground text-xs">{dueLabel(item.dueDate, dir.today).text}</span>}
+                        {item.dueDate && <span className="text-muted-foreground text-xs">{dueLabel(item.dueDate, dir.today, dates).text}</span>}
                       </Link>
                     </li>
                   ))}

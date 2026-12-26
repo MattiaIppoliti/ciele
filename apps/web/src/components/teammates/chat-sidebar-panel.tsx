@@ -1,6 +1,6 @@
 "use client";
 
-import { ThreadSwipeRow } from "@/components/thread-swipe-row";
+import { ThreadRow } from "@/components/thread-row";
 import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/components/thread-preferences";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -8,8 +8,9 @@ import { useMemo, useTransition, type ReactNode } from "react";
 import { IntentLink } from "@/components/ui/intent-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Teammate } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import type { SidebarConversation } from "@/lib/chat-session";
-import { Copy, Eye, EyeOff, MessageSquareText, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Eye, MessageSquareText, Plus } from "lucide-react";
 import { Button as CieleButton, Hint } from "@agent-hub/ui";
 import { useRouter } from "next/navigation";
 import {
@@ -24,7 +25,6 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/motion/context-menu";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { DAY_GROUP_PREFIX, groupByDay } from "@/lib/history-groups";
 import { AISidebar, type SidebarResource } from "@/components/agents/ai-sidebar";
@@ -35,6 +35,7 @@ import { useGuardedLinkClick, useGuardedNavigate } from "@/components/teammates/
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { threadEntryLabel } from "@/lib/teammates/thread-label";
 import { toast } from "@/lib/toast";
+import { useDates } from "@/components/date-format-provider";
 
 /** "en" so the faces sort the same on the server and in any browser. */
 const byName = new Intl.Collator("en", { sensitivity: "base" });
@@ -67,7 +68,7 @@ function useRosterHiding() {
             : `${teammate.name} is back on your roster.`
         );
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not update your roster");
+        toast.error(actionErrorMessage(error, "Could not update your roster"));
       }
     });
   }
@@ -134,7 +135,7 @@ function TeammateFace({
           toast.success(`${teammate.name} was deleted`);
           if (active) router.push("/teammates");
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not delete");
+          toast.error(actionErrorMessage(error, "Could not delete"));
         }
       },
     });
@@ -177,25 +178,25 @@ function TeammateFace({
         <ContextMenuContent ariaLabel={`Actions for ${teammate.name}`} className="w-56">
           {canEdit && (
             <ContextMenuItem
-              textValue="Configure"
+              shortcut="C"
               onSelect={() => navigate(`/teammates/${teammate.id}/settings`)}
             >
-              <AnimatedIcon icon={SlidersHorizontal} size={16} /> Configure
+              Configure
             </ContextMenuItem>
           )}
-          <ContextMenuItem textValue="Copy ID" onSelect={() => void copyId()}>
-            <AnimatedIcon icon={Copy} size={16} /> Copy ID
+          <ContextMenuItem shortcut="I" onSelect={() => void copyId()}>
+            Copy ID
           </ContextMenuItem>
           {onHide && (
-            <ContextMenuItem textValue="Hide from my roster" onSelect={onHide}>
-              <AnimatedIcon icon={EyeOff} size={16} /> Hide from my roster
+            <ContextMenuItem shortcut="H" onSelect={onHide}>
+              Hide from my roster
             </ContextMenuItem>
           )}
           {canEdit && onHide && (
             <>
               <ContextMenuSeparator />
-              <ContextMenuItem textValue="Delete" tone="destructive" onSelect={askDelete}>
-                <AnimatedIcon icon={Trash2} size={16} /> Delete
+              <ContextMenuItem shortcut="Backspace" tone="destructive" onSelect={askDelete}>
+                Delete
               </ContextMenuItem>
             </>
           )}
@@ -236,6 +237,7 @@ export function ChatSidebarPanel({
   onNewTeammate: () => void;
   onNewGroup: () => void;
 }) {
+  const dates = useDates();
   const pathname = usePathname();
   const openConversationId = useSearchParams().get("c");
   const guardedClick = useGuardedLinkClick();
@@ -255,7 +257,7 @@ export function ChatSidebarPanel({
     [conversations]
   );
 
-  const dayGroups = useMemo(() => groupByDay(visibleConversations), [visibleConversations]);
+  const dayGroups = useMemo(() => groupByDay(visibleConversations, dates), [visibleConversations, dates]);
 
   const activeTeammateId = pathname.match(/^\/teammates\/([^/]+)/)?.[1];
 
@@ -301,6 +303,14 @@ export function ChatSidebarPanel({
     </div>
   ) : null;
 
+  function conversationHref(id: string) {
+    const conversation = conversationById.get(id);
+    if (!conversation) return undefined;
+    return conversation.teammateId === cieleAi.id
+      ? `/teammates?c=${conversation.id}`
+      : `/teammates/${conversation.teammateId}?c=${conversation.id}`;
+  }
+
   const groupRows = visibleChannels.map((channel) => {
     const href = `/teammates/channels/${channel.id}`;
     const active = pathname === href;
@@ -345,7 +355,7 @@ export function ChatSidebarPanel({
         {row}
       </Hint>
     ) : (
-      <ThreadSwipeRow key={channel.id} target={{ kind: "channel", id: channel.id }} label={channel.name} height={40} canDelete={channel.canDelete}>{row}</ThreadSwipeRow>
+      <ThreadRow key={channel.id} target={{ kind: "channel", id: channel.id }} label={channel.name} href={href} height="var(--row-group-chat)" canDelete={channel.canDelete}>{row}</ThreadRow>
     );
   });
 
@@ -421,14 +431,8 @@ export function ChatSidebarPanel({
             onActiveChange={(id) => {
               // Day folders toggle; only conversation rows navigate.
               if (id.startsWith(DAY_GROUP_PREFIX)) return;
-              const conversation = conversationById.get(id);
-              if (conversation) {
-                navigate(
-                  conversation.teammateId === cieleAi.id
-                    ? `/teammates?c=${conversation.id}`
-                    : `/teammates/${conversation.teammateId}?c=${conversation.id}`
-                );
-              }
+              const href = conversationHref(id);
+              if (href) navigate(href);
             }}
             renderIcon={(item) => {
               if (item.kind !== "file") return undefined;
@@ -442,7 +446,7 @@ export function ChatSidebarPanel({
               );
             }}
             wrapRow={(item, row) => item.kind === "file" ? (
-              <ThreadSwipeRow target={{ kind: "conversation", id: item.id }} label={item.label} height={36}>{row}</ThreadSwipeRow>
+              <ThreadRow target={{ kind: "conversation", id: item.id }} label={item.label} href={conversationHref(item.id)} height="var(--row-chat)">{row}</ThreadRow>
             ) : row}
             ariaLabel="Your conversations with teammates"
           />

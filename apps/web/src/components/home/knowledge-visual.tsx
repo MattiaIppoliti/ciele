@@ -1,10 +1,10 @@
 "use client";
 
 import { FileText, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { useContext } from "react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Visual1 } from "@/components/core/visual-1";
-import { AmbientActiveContext } from "@/components/home/use-in-viewport";
+import { useAmbientActive } from "@/components/home/use-in-viewport";
 import { EASE_OUT } from "@/lib/ease";
 
 /** Compact "document indexing" row, a file with a looping upload bar. Appears
@@ -13,7 +13,7 @@ function UploadingFileRow() {
   const reduce = useReducedMotion();
   // Pause the looping upload bar when the Features section is off screen
   // (null = no provider, e.g. inside the opened dialog → treat as active).
-  const active = useContext(AmbientActiveContext) ?? true;
+  const active = useAmbientActive();
   const animating = active && !reduce;
 
   return (

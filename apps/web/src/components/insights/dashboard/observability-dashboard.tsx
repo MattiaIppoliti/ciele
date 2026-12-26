@@ -16,6 +16,7 @@ import {
 
 import { AssistantAvailabilityCard } from "./assistant-availability-card";
 import { LatencyCard, RatesComparisonCard, FlowRankingCard } from "./dashboard-blocks";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The Observability dashboard: how reliably and how fast the AI answers, how
@@ -31,6 +32,7 @@ export function ObservabilityDashboard({
   initialFilter: UsageDashboardFilter;
   assistants: AssistantOption[];
 }) {
+  const dates = useDates();
   const { filter, setFilter, view, refreshing, stale } = useDashboardView(initial, initialFilter);
   const { dashboard } = view;
   const totals = dashboard.totals;
@@ -44,6 +46,7 @@ export function ObservabilityDashboard({
       setFilter={setFilter}
       refreshing={refreshing}
       unavailable={view.unavailable}
+      limited={view.limited}
       assistants={assistants}
       exportRows={() =>
         dashboard.daily.map((d) => ({
@@ -59,7 +62,7 @@ export function ObservabilityDashboard({
         }))
       }
     >
-      <DashboardStatCards specs={observabilityStats(dashboard, view.previous)} loading={stale} />
+      <DashboardStatCards specs={observabilityStats(dashboard, view.previous, dates)} loading={stale} />
 
       {view.moderation && <DashboardStatCards loading={stale} specs={[
         { key: "moderationVisitors", label: "Visitor messages flagged", value: view.moderation.visitors },

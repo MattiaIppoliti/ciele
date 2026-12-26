@@ -78,6 +78,13 @@ export function readTriggerMessage(data: unknown): TriggerReport | null {
   };
 }
 
+/**
+ * Told to the host when this frame listens for its messages. The launcher
+ * keeps what it has to report until it hears this: the frame's own `load`
+ * event fires for the empty page before it, and before this code has started.
+ */
+export const READY_MESSAGE = "ciele:ready";
+
 /** Told to the host so a closed launcher can badge itself. */
 export const UNREAD_MESSAGE = "ciele:unread";
 

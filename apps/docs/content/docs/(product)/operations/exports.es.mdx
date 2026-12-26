@@ -4,7 +4,7 @@ description: Crea y descarga informes de Insights y exportaciones de conversacio
 ---
 
 Ciele ofrece dos tipos de exportación. Una exportación de Insights es un archivo
-de informe de tus métricas de Insights. Una exportación de conversaciones
+de informe con tus métricas de Insights. Una exportación de conversaciones
 contiene los registros completos de las conversaciones seleccionadas.
 
 ## Crea una exportación de Insights
@@ -13,7 +13,7 @@ contiene los registros completos de las conversaciones seleccionadas.
 2. Selecciona **Exports**.
 3. Selecciona **New export**.
 4. Escribe un nombre en **Export name**.
-5. Configura los filtros para el informe: el intervalo de fechas, el asistente,
+5. Configura los filtros para el informe: el intervalo de fechas, el Asistente,
    **Aggregated**, **Feedback** y **Escalated**.
 6. Selecciona el tipo de exportación.
 7. Selecciona el tipo de archivo: **CSV**, **JSON** o **XLSX**.
@@ -31,7 +31,7 @@ página Insights muestran las mismas cifras para los mismos filtros.
 - **Aggregated insights**: todas las series de gráficos, con una fila por cada
   día, semana o mes.
 - **Datapoints**: las métricas principales del intervalo, con una fila por cada
-  métrica. Una métrica sin datos para el intervalo tiene una celda vacía.
+  métrica. Una medida sin datos para el intervalo tiene una celda vacía.
 - **Languages**: el número de Conversations para cada idioma en el que
   escribieron los Visitors.
 
@@ -40,13 +40,26 @@ Ciele aún no registra estos clics.
 
 ## Descargas
 
-Ciele verifica tu acceso cada vez que descargas un archivo. Ciele también
+Ciele comprueba tu acceso cada vez que descargas un archivo. Ciele también
 registra cada descarga.
+
+Para crear, reintentar o descargar una exportación de Insights, un Member
+necesita la capacidad **View Insights**. Todos los Roles integrados la tienen de
+forma predeterminada.
+
+Una exportación de Insights abarca a todos los Assistants de la Organization. Un
+Member que esté limitado a determinados Assistants no puede ver, crear,
+programar, reintentar ni descargar exportaciones de Insights. Para ese Member,
+la página **Exports** indica el motivo. Un Owner no tiene esa limitación.
+
+Las exportaciones del registro de auditoría se muestran en la misma lista. Para
+verlas, reintentarlas o descargarlas, un Member necesita la capacidad **View the
+audit log**. El Member no necesita **View Insights**.
 
 ## Contenido de la exportación de conversaciones
 
 Cada registro de Conversation utiliza el formato de exportación actual de 29
-campos. El registro incluye información sobre la conversación, el Assistant, el
+campos. El registro incluye información sobre la conversación, el asistente, el
 visitante, la sesión y el resultado.
 
 Los detalles del razonamiento dependen de la API-key o del Role del miembro. Un
@@ -74,7 +87,8 @@ En **New export**, habilita la programación después de seleccionar el nombre d
 informe, los filtros, el tipo de exportación y el tipo de archivo.
 
 Elige un día de la semana o un día del mes, una hora en UTC y los destinatarios
-entre los Members de la Organization. La interfaz también muestra tu hora local.
+entre los Miembros de la Organización. La interfaz también muestra tu hora
+local.
 
 Los informes semanales abarcan los últimos siete días completos en UTC. Los
 informes mensuales abarcan el mes natural anterior. El día 31 utiliza el último
@@ -84,9 +98,9 @@ día del mes cuando es necesario.
 pausar, reanudar o eliminar una programación. Al eliminar una programación, se
 conservan los archivos generados anteriormente.
 
-Cada franja programada crea una tarea de exportación normal. Tras un periodo de
-inactividad, el worker crea únicamente el último informe pendiente. No vuelve a
-ejecutar todos los intervalos omitidos.
+Cada franja programada crea una tarea de exportación normal. Después de un
+periodo de inactividad, el worker crea únicamente el último informe pendiente.
+No vuelve a ejecutar todos los intervalos omitidos.
 
 Los destinatarios reciben un correo electrónico cuando el archivo está listo. El
 correo electrónico enlaza con la consola y requiere iniciar sesión. No contiene
@@ -100,9 +114,8 @@ Una exportación programada que falla genera una Alerta operativa. La siguiente
 ejecución correcta lo resuelve. Los errores de correo electrónico generan una
 Alerta independiente.
 
-El worker autenticado debe procesar las exportaciones (drain) al menos cada
-cinco minutos. El worker externo de Docker admite esta programación en Vercel
-Hobby.
+El worker autenticado debe procesar las exportaciones al menos cada cinco
+minutos. El worker externo de Docker admite esta programación en Vercel Hobby.
 
 Los clientes de la API gestionan las programaciones en
 `/api/v1/exports/schedules`. MCP expone las acciones de export-schedule a través

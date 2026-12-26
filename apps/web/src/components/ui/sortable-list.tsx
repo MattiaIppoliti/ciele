@@ -9,7 +9,8 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import { Reorder, useDragControls, useReducedMotion } from "motion/react";
+import { Reorder, useDragControls } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 
 type SortableItemContextValue = ReturnType<typeof useDragControls> | null;
 

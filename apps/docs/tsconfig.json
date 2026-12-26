@@ -32,9 +32,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "collections/*": [
-        "./.source/*"
       ]
     }
   },

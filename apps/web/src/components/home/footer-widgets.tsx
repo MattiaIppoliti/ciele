@@ -46,7 +46,7 @@ export function FooterClock({ className }: { className?: string }) {
   const time = React.useSyncExternalStore(
     subscribe,
     () => romeTime.format(new Date()),
-    () => ", :,",
+    () => "--:--",
   );
   return (
     <span className={className}>
@@ -66,6 +66,7 @@ export function FooterNewsletter() {
   const [result, setResult] = React.useState<SubscribeResult | null>(null);
   const [pending, startTransition] = React.useTransition();
 
+  const sent = result?.status === "check_inbox";
   const message =
     result?.status === "invalid"
       ? result.error
@@ -80,17 +81,20 @@ export function FooterNewsletter() {
       <p className="text-muted-foreground font-mono text-xs font-medium uppercase tracking-wider">
         Newsletter
       </p>
-      {result?.status === "check_inbox" ? (
-        <p className="text-foreground text-sm">
-          Check your inbox. Confirm the link and you are on the list.
-        </p>
-      ) : (
+      {/* Always mounted: a live region added together with its text is not
+          announced. `sr-only` keeps the empty one out of the flex gap. */}
+      <div role="status" className={cn("text-foreground text-sm", !sent && "sr-only")}>
+        {sent ? "Check your inbox. Confirm the link and you are on the list." : null}
+      </div>
+      {sent ? null : (
         <div className="flex flex-col gap-1.5 sm:w-80">
           <form
             onSubmit={(event) => {
               event.preventDefault();
               startTransition(async () => {
-                const response = await subscribeToNewsletterAction({ email, organizationReference: honeypot });
+                const response = await subscribeToNewsletterAction({ email, organizationReference: honeypot })
+                  // A dropped connection rejects, and would replace the page with the error screen.
+                  .catch((): SubscribeResult => ({ status: "unavailable" }));
                 setResult(response);
                 if (response.status === "check_inbox" && !honeypot.trim()) void celebrate();
               });
@@ -108,7 +112,7 @@ export function FooterNewsletter() {
               placeholder="my@email.com"
               aria-label="Email address"
               aria-invalid={result?.status === "invalid" || undefined}
-              className="text-foreground placeholder:text-muted-foreground h-7 min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none"
+              className="text-foreground placeholder:text-muted-foreground h-11 min-w-0 flex-1 bg-transparent px-2.5 text-base outline-none lg:h-7 lg:text-sm"
             />
             {/* Honeypot: off-screen, untabbable, unlabelled to a human. */}
             <input

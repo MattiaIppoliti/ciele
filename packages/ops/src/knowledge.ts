@@ -317,6 +317,31 @@ export const setDirectAccessOp = defineOperation({
   },
 });
 
+/**
+ * The Assistant whose Role decides a write on these Sources (ADR-0028): the
+ * one they all answer for, or null when the Organization's Role decides. A
+ * Source shared with another Assistant, or linked to none, belongs to the
+ * Organization, so a Role on one Assistant is not enough to change it for the
+ * rest. A null also covers every doubt: a Source the caller cannot read, and a
+ * host that cannot say which Assistants are linked.
+ */
+export async function soleSourceAssistant(
+  ctx: Pick<OperationContext, "db" | "ports">,
+  sourceIds: readonly string[]
+): Promise<string | null> {
+  const linkedTo = ctx.ports?.sourceAssistantIds;
+  if (!linkedTo) return null;
+  const assistants = new Set<string>();
+  for (const id of new Set(sourceIds)) {
+    if (!(await ctx.db.getSource(id).catch(() => null))) return null;
+    const linked = await linkedTo(id);
+    if (linked.length === 0) return null;
+    for (const assistantId of linked) assistants.add(assistantId);
+    if (assistants.size > 1) return null;
+  }
+  return [...assistants][0] ?? null;
+}
+
 export const deleteSourceOp = defineOperation({
   name: "knowledge.sources.delete",
   capability: "knowledge:delete",
@@ -326,6 +351,7 @@ export const deleteSourceOp = defineOperation({
     ...assistantEditors(result.assistantIds),
     { kind: "knowledgeHub" as const },
   ],
+  assistant: (ctx, { id }) => soleSourceAssistant(ctx, [id]),
   run: async (ctx, { id }) => ({ assistantIds: await removeSource(ctx, id) }),
 });
 
@@ -349,6 +375,7 @@ export const deleteSourcesOp = defineOperation({
     ...assistantEditors(result.assistantIds),
     { kind: "knowledgeHub" as const },
   ],
+  assistant: (ctx, { ids }) => soleSourceAssistant(ctx, ids),
   run: async (ctx, { ids }) => {
     const assistantIds = new Set<string>();
     for (const id of ids) {
@@ -843,6 +870,7 @@ export const updateOrgFaqOp = defineOperation({
     { kind: "knowledgeHub" as const },
     ...assistantEditors(result.linkedAssistantIds),
   ],
+  assistant: (ctx, { sourceId }) => soleSourceAssistant(ctx, [sourceId]),
   run: (ctx, input) => saveOrgFaq(ctx, input),
 });
 
@@ -856,6 +884,7 @@ export const recrawlSourceOp = defineOperation({
     { kind: "knowledgeHub" as const },
     { kind: "alerts" as const },
   ],
+  assistant: (ctx, { id }) => soleSourceAssistant(ctx, [id]),
   run: async (ctx, { id }) => {
     const { source } = await requireSource(ctx, id);
     if (source.kind !== "website") {
@@ -1325,6 +1354,9 @@ export const renameSourceOp = defineOperation({
   input: z.object({ sourceId: z.string().min(1), name: z.string().trim().min(1).max(500), assistantId: z.string().min(1).optional() }),
   entities: (_input, result: { assistantIds: string[] }) => [{ kind: "knowledgeHub" as const },
     ...result.assistantIds.map((assistantId) => ({ kind: "assistantEditor" as const, assistantId }))],
+  // From the Source, not from the caller's `assistantId`: a rename shows in
+  // every Assistant the Source answers for.
+  assistant: (ctx, { sourceId }) => soleSourceAssistant(ctx, [sourceId]),
   run: async (ctx, { sourceId, name, assistantId }) => {
     const { source } = await requireSource(ctx, sourceId);
     await requireLinkedSource(ctx, source, assistantId);
@@ -1371,6 +1403,7 @@ export const restoreFaqVersionOp = defineOperation({
   name: "knowledge.org.faqs.restore", capability: "knowledge:edit", effect: "write",
   input: faqRestoreInput,
   entities: (_input, result: Concept & { linkedAssistantIds: string[] }) => [{ kind: "knowledgeHub" as const }, ...assistantEditors(result.linkedAssistantIds)],
+  assistant: (ctx, { sourceId }) => soleSourceAssistant(ctx, [sourceId]),
   run: async (ctx, input) => {
     await requireSource(ctx, input.sourceId);
     const version = await ctx.db.table("faqHistory").get(input.versionId);

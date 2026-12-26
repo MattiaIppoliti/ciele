@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Conversation, StoredMessage } from "@agent-hub/core";
-import { roleAllowsCapability, waitingQueue } from "@agent-hub/core";
+import { AI_OPERATOR, roleAllowsCapability, waitingQueue } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
 import { requireConversation } from "./inbox";
@@ -128,7 +128,9 @@ export const readConversationLiveOp = defineOperation({
   run: async (ctx, { id, after }): Promise<ConversationLive> => {
     const conversation = await requireConversation(ctx, id);
     return {
-      operator: conversation.operator ?? null,
+      // A Conversation nobody ever took over may carry no operator at all. It
+      // is still the AI's: without a state the Inbox shows no Take over.
+      operator: conversation.operator ?? AI_OPERATOR,
       messages: await ctx.db.listMessagesSince(id, after),
     };
   },

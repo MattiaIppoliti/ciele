@@ -18,10 +18,12 @@ import {
 import { SkySceneTransition } from "@/components/home/sky-transition";
 import { HeroRotatingWord } from "@/components/home/hero-rotating-word";
 import { resolveSelfHostInstallCommand } from "@/lib/self-host-install";
+import { liveDemoUrl } from "@/lib/demo/mode";
 import { cn } from "@/lib/utils";
 
 export function HeroSection() {
   const installCommand = resolveSelfHostInstallCommand();
+  const demoUrl = liveDemoUrl();
 
   return (
     // The home page choreographs its own entrance (`home-reveal-*`, `Reveal`),
@@ -70,7 +72,7 @@ export function HeroSection() {
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-36 md:pt-44">
         <div className="text-center">
           <Button variant="secondary" size="sm" wrap
-            render={<Link href="/contact/sales" />}
+            nativeButton={false} render={<Link href="/contact/sales" />}
             iconRight={<ArrowRight className="size-4" />} className="mx-auto max-w-full">
             Introducing Ciele, AI Teammates for your business
           </Button>
@@ -123,8 +125,22 @@ export function HeroSection() {
             knowledge.
           </p>
 
-          {/* The fold's only call to action: the self-host one-liner, copyable
-              on the spot. Same command the download page hands out, built by
+          {demoUrl && (
+            <div
+              className="home-reveal-hero mt-8 flex flex-wrap items-center justify-center gap-3"
+              style={{ "--reveal-delay": "0.25s" } as CSSProperties}
+            >
+              <Button size="lg" nativeButton={false} render={<a href={demoUrl} />}>
+                Try the live demo
+              </Button>
+              <Button size="lg" variant="ghost" nativeButton={false} render={<Link href="/contact/sales" />}>
+                Request a demo
+              </Button>
+            </div>
+          )}
+
+          {/* The self-host one-liner, copyable on the spot. Same command the
+              download page hands out, built by
               the module that serves the script, so the two can never drift
               apart. A build that cannot prove its own origin drops the row
               instead of showing a command that would 404. */}

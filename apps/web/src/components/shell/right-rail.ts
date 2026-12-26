@@ -128,8 +128,11 @@ export function useDockedRail(
  * Deregisters on unmount, so navigating away from a rail page returns the fixed
  * furniture to the viewport edge, and so that a panel leaving while another
  * still holds the rail leaves that one's width standing.
+ *
+ * Called directly only by a panel whose width on screen is not the one its
+ * resize state holds (the docked detail panel, clamped to its container).
  */
-function useRightRail(rail: RightRail | null): void {
+export function useRightRail(rail: RightRail | null): void {
   const id = useId();
   const width = rail?.width ?? 0;
   const animated = rail?.animated ?? false;

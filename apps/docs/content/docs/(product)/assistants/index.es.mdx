@@ -22,14 +22,14 @@ historial de publicaciones.
 | Autenticación | Requiere el inicio de sesión con Microsoft Entra para los visitantes. |
 | Publish | Crea y gestiona la instantánea en tiempo real. |
 
-Los cambios se aplican a Preview de inmediato. El widget en tiempo real solo
-cambia después de la publicación.
+Los cambios afectan a Preview de inmediato. El widget en tiempo real solo cambia
+después de la publicación.
 
 Preview puede usar tu suscripción local conectada a Claude o ChatGPT desde
-**Settings → AI**. El panel de progreso informa sobre las búsquedas y sus
-resultados. No solicita el razonamiento privado del modelo. Un modelo conectado
-sigue necesitando Knowledge Sources para responder con fiabilidad a preguntas
-específicas de la organización.
+**Settings → AI Provider**. El panel de progreso informa sobre las búsquedas y
+sus resultados. No solicita el razonamiento privado del modelo. Un modelo
+conectado sigue necesitando Knowledge Sources para responder de forma fiable a
+preguntas específicas de la organización.
 
 ## Inspeccionar las fuentes en la vista previa
 
@@ -48,15 +48,16 @@ debajo de la respuesta.
 ## Duplicar un asistente
 
 La duplicación copia la configuración y los Flows. No copia el contenido de
-Knowledge.
+Knowledge. Si el editor contiene cambios sin guardar, Ciele te pedirá que los
+descartes antes de crear la copia.
 
 Revisa el nuevo asistente antes de publicarlo. En particular, añade las Sources
-necesarias y confirma sus conexiones con el Help Desk.
+necesarias y confirma sus conexiones con Help Desk.
 
 ## Mover un asistente entre organizaciones
 
 Abre el menú Assistant y selecciona **Export bundle** para descargar un archivo
-JSON con control de versiones. Leer un asistente permite exportarlo.
+JSON con control de versiones. Leer un asistente te permite exportarlo.
 
 Selecciona **Import bundle as new Assistant** para subir el archivo. La
 importación requiere acceso de edición y siempre crea un nuevo asistente. Los
@@ -75,8 +76,8 @@ datos de los visitantes. Configura las credenciales después de la importación.
 Las integraciones de API muestran **Needs setup** hasta que las credenciales
 estén disponibles.
 
-El contenido de la colección no se incluye. Importa enlaces a Sources de destino
-existentes desde una Collection coincidente. Las versiones de bundle
+El contenido de la colección no está incluido. Importa enlaces a Sources de
+destino existentes desde una Collection coincidente. Las versiones de bundle
 desconocidas se rechazan antes de su creación.
 
 La API proporciona `GET /api/v1/assistants/{id}/export` y

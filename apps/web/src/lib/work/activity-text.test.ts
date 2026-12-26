@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { WorkActivity } from "@agent-hub/core";
 import { WORK_ACTIVITY_VERBS } from "@agent-hub/core";
 import { activityActor, activityExcerpt, activityText, groupActivityByDay, type ActivityNames } from "./activity-text";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 const names: ActivityNames = {
   person: (id) => (id === "u1" ? "Ada" : id === "u2" ? "Bo" : null),
   label: (id) => (id === "l1" ? "Bug" : null),
   today: "2026-10-09",
+  dates,
 };
 
 function entry(over: Partial<WorkActivity>): WorkActivity {
@@ -83,7 +87,7 @@ describe("grouping by day", () => {
         entry({ id: "3", createdAt: "2026-10-08T23:59:00.000Z" }),
         entry({ id: "4", createdAt: "2026-10-09T09:00:00.000Z" }),
       ],
-      "2026-10-09"
+      "2026-10-09", dates
     );
     expect(days.map((g) => [g.title, g.entries.map((e) => e.id)])).toEqual([
       ["Today", ["4", "2"]],
@@ -95,7 +99,7 @@ describe("grouping by day", () => {
   });
 
   it("finds yesterday across a month boundary", () => {
-    const days = groupActivityByDay([entry({ createdAt: "2026-09-30T18:00:00.000Z" })], "2026-10-01");
+    const days = groupActivityByDay([entry({ createdAt: "2026-09-30T18:00:00.000Z" })], "2026-10-01", dates);
     expect(days.map((g) => g.title)).toEqual(["Yesterday"]);
   });
 });

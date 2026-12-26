@@ -4,6 +4,7 @@ import {
   type RuntimeEvent,
   type TurnView,
 } from "@agent-hub/agent/client";
+import { randomId } from "@/lib/random-id";
 
 /**
  * One Conversation Turn as a chat surface runs it: the Preview, the Widget,
@@ -50,7 +51,41 @@ export type TurnOutcome =
   | { status: "throttled"; retryAfterMs: number }
   /** Stopped by the Member or the Visitor leaving: not an error to report. */
   | { status: "aborted" }
-  | { status: "failed"; error: Error };
+  | {
+      status: "failed";
+      error: Error;
+      /**
+       * Why no answer arrived: the request never got through (`network`), the
+       * route refused it (`http`), or the stream closed before the turn said
+       * it was over (`interrupted`).
+       */
+      reason: TurnFailureReason;
+      /** The refusal, when `reason` is `http`. `body` is its JSON, or null. */
+      http?: { status: number; body: unknown };
+    };
+
+export type TurnFailureReason = "network" | "http" | "interrupted";
+
+/** What a surface says when a stream closed with neither `done` nor `error`. */
+export const TURN_INTERRUPTED = "The reply stopped before it finished. Try again.";
+
+/**
+ * Ends a bubble whose turn is over without the stream having said so: what
+ * was streaming becomes a text part and the turn reads as done, so nothing
+ * keeps pulsing. Returns the same bot when it was already settled.
+ */
+export function settleBot<B extends StreamingBot>(bot: B): B {
+  if (bot.streamingText === null && bot.phase === "done") return bot;
+  const text = bot.streamingText?.trim() ? bot.streamingText : null;
+  return {
+    ...bot,
+    phase: "done",
+    streamingText: null,
+    parts: text
+      ? [...bot.parts, { type: "text", action: "search_knowledge", text }]
+      : bot.parts,
+  };
+}
 
 export interface RunTurnOptions<B extends StreamingBot>
   extends Pick<ConsumeTurnOptions<B>, "update" | "onStart" | "onEvent" | "errorText"> {
@@ -60,6 +95,12 @@ export interface RunTurnOptions<B extends StreamingBot>
    * retry from a new message.
    */
   request: (signal: AbortSignal | undefined, turnId: string) => Promise<Response>;
+  /**
+   * Repeats an earlier turn instead of starting one: the server answers a
+   * turn id once, so a retry that carries the first attempt's id cannot save
+   * the message twice. Left out, every call gets a fresh id.
+   */
+  turnId?: string;
   /** Aborts the turn (a Stop button). Optional: some surfaces cannot stop. */
   signal?: AbortSignal;
   /** Fires after the persisted id has been swapped into the bot bubble. */
@@ -75,8 +116,10 @@ export interface RunTurnOptions<B extends StreamingBot>
  */
 export async function runTurn<B extends StreamingBot>(options: RunTurnOptions<B>): Promise<TurnOutcome> {
   const { request, signal, update, onStart, onEvent, onDone, errorText, failure } = options;
+  let reason: TurnFailureReason = "network";
+  let http: { status: number; body: unknown } | undefined;
   try {
-    const response = await request(signal, crypto.randomUUID());
+    const response = await request(signal, options.turnId ?? randomId());
     if (response.status === 429) {
       // Rendered through the stream consumer as an overload error of its own
       // code, so the bubble ends the way a runtime overload does and a
@@ -91,24 +134,51 @@ export async function runTurn<B extends StreamingBot>(options: RunTurnOptions<B>
       return { status: "throttled", retryAfterMs };
     }
     if (!response.ok || !response.body) {
+      reason = "http";
+      http = {
+        status: response.status,
+        body: await response.clone().json().catch(() => null),
+      };
       throw new Error(failure ? failure(response.status) : "The reply didn't come through. Try again.");
     }
+    // A turn says when it is over, with `done` or with `error`. A stream that
+    // closes having said neither was cut off (a function that ran out of
+    // time), and the answer on screen is not the whole answer. A connection
+    // that drops mid-answer throws out of the reader instead; same reason.
+    let ended = false;
+    reason = "interrupted";
     await consumeTurnStream<B>(response.body, {
       update,
       onStart,
-      onEvent,
+      onEvent: (event) => {
+        if (event.type === "done" || event.type === "error") ended = true;
+        // A turn that breaks while its text is still arriving sends no
+        // `text-end`. Settled here, before the consumer adds the error's own
+        // sentence, so that sentence follows the half answer and no caret
+        // is left beside it.
+        if (event.type === "error") update(settleBot);
+        onEvent?.(event);
+      },
       errorText,
       onDone: (done) => {
         update((bot) => ({ ...bot, id: done.messageId }));
         onDone?.(done);
       },
     });
+    if (!ended) throw new Error(TURN_INTERRUPTED);
     return { status: "done" };
   } catch (error) {
+    // However the turn stopped, the bubble stops streaming with it.
+    update(settleBot);
     if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) {
       return { status: "aborted" };
     }
-    return { status: "failed", error: error instanceof Error ? error : new Error(String(error)) };
+    return {
+      status: "failed",
+      error: error instanceof Error ? error : new Error(String(error)),
+      reason,
+      ...(http ? { http } : {}),
+    };
   }
 }
 

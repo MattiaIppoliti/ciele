@@ -1,6 +1,14 @@
-import { revalidateTag, unstable_cache, updateTag } from "next/cache";
-import { type Conversation, type ConversationSubject, type Publication } from "@agent-hub/core";
-import { getMockDb, isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { revalidatePath, revalidateTag, unstable_cache, updateTag } from "next/cache";
+import {
+  allowsEveryWebsite,
+  originAllowed,
+  type Conversation,
+  type ConversationMetadata,
+  type ConversationSubject,
+  type Publication,
+} from "@agent-hub/core";
+import { isSupabaseConfigured, type Db } from "@agent-hub/db";
+import { getDemoDb } from "@/lib/demo/db";
 import { getServiceRoleDb } from "@/lib/service-db";
 import { SSO_GATE_COOKIE, gateForOrg, type SsoGatePayload } from "@/lib/sso";
 
@@ -26,19 +34,25 @@ const publicationTag = (assistantId: string) => `publication:${assistantId}`;
  * every request. The TTL is only a backstop.
  *
  * Demo/mock mode bypasses the cache: the offline suite and the zero-config
- * demo (ADR-0003) rely on deterministic in-memory reads.
+ * demo (ADR-0003) rely on deterministic in-memory reads. The Widget page is
+ * then cached with no tag, so Publish expires it by path (expireDemoPage).
  */
 export async function getLatestPublicationCached(
   assistantId: string
 ): Promise<Publication | null> {
   if (!isSupabaseConfigured()) {
-    return getMockDb().getLatestPublication(assistantId);
+    return getDemoDb().getLatestPublication(assistantId);
   }
   return unstable_cache(
     () => getWidgetDb().getLatestPublication(assistantId),
     ["publication", assistantId],
     { revalidate: 60 * 60 * 24, tags: [publicationTag(assistantId)] }
   )();
+}
+
+/** Without Supabase the static Widget page carries no Publication tag. */
+function expireDemoPage(assistantId: string) {
+  if (!isSupabaseConfigured()) revalidatePath(`/widget/${assistantId}`);
 }
 
 /**
@@ -49,6 +63,7 @@ export async function getLatestPublicationCached(
  */
 export function invalidatePublication(assistantId: string) {
   updateTag(publicationTag(assistantId));
+  expireDemoPage(assistantId);
 }
 
 /**
@@ -61,6 +76,7 @@ export function invalidatePublication(assistantId: string) {
 export function invalidatePublicationFromRoute(assistantId: string) {
   try {
     revalidateTag(publicationTag(assistantId), { expire: 0 });
+    expireDemoPage(assistantId);
   } catch {
     // outside a Next request scope
   }
@@ -80,7 +96,8 @@ export interface WidgetContext {
  * The shared entrypoint of every public widget route: resolves the latest
  * Publication for the assistant and derives the CORS headers from its
  * allowed domains. Returns a uniform 404 Response when the assistant was
- * never published, callers pass it straight through.
+ * never published, and a 403 when the request names a website the allowed
+ * domains do not cover; callers pass either straight through.
  */
 export async function resolveWidgetContext(
   request: { headers: Headers },
@@ -96,12 +113,98 @@ export async function resolveWidgetContext(
       { status: 404, headers: widgetCors(origin, []) }
     );
   }
+  const { allowedDomains } = publication.config.assistant;
+  if (!widgetOriginPermitted(request.headers, allowedDomains)) {
+    return originNotAllowed(origin);
+  }
   return {
     db,
     assistantId,
     publication,
-    cors: widgetCors(origin, publication.config.assistant.allowedDomains),
+    cors: widgetCors(origin, allowedDomains),
   };
+}
+
+/**
+ * Whether `address` (an origin or a URL) is this deployment itself, as far as
+ * the request can say: the host the request was sent to, or the one a proxy
+ * forwarded it for.
+ */
+function ownAddress(headers: Headers, address: string): boolean {
+  let host: string;
+  try {
+    host = new URL(address).host;
+  } catch {
+    return false;
+  }
+  return host === headers.get("host") || host === headers.get("x-forwarded-host");
+}
+
+/**
+ * The origin half of the allowed-domains rule, for every widget route.
+ *
+ * The Widget is an iframe served from this deployment, so its own requests
+ * are same-origin, and which website may hold that iframe is decided by the
+ * page's `frame-ancestors` policy (`lib/widget-frame-policy.ts`), the one
+ * control an embedding page cannot talk its way around. What reaches a route
+ * with a foreign `Origin` is something else: the launcher script reading the
+ * config from the host page, or a page calling these endpoints directly. The
+ * CORS headers alone only stop that page reading the answer; the turn still
+ * ran, on the customer's model budget. So a foreign origin the list does not
+ * cover is refused here, before the route does anything.
+ *
+ * No `Origin` at all is not a browser on another website (a same-origin GET,
+ * a server, a command line), and no header stops those, so they pass.
+ * `Sec-Fetch-Site` is set by the browser and cannot be written by a page.
+ */
+export function widgetOriginPermitted(
+  headers: Headers,
+  allowedDomains: string[] | undefined
+): boolean {
+  if (allowsEveryWebsite(allowedDomains)) return true;
+  const origin = headers.get("origin");
+  if (origin === null) return true;
+  if (headers.get("sec-fetch-site") === "same-origin") return true;
+  if (ownAddress(headers, origin)) return true;
+  return originAllowed(origin, allowedDomains);
+}
+
+/**
+ * The refusal for a website outside the allowed domains. Unlike every other
+ * widget answer to such a site it is readable from it (the origin is echoed):
+ * it carries nothing but the reason, and the launcher needs the reason to
+ * take itself off a page it will never work on.
+ */
+function originNotAllowed(origin: string | null): Response {
+  return Response.json(
+    { error: "origin_not_allowed" },
+    { status: 403, headers: widgetCors(origin, []) }
+  );
+}
+
+/**
+ * The same rule for the page the launcher says it runs on (`pageUrl`, the
+ * `?u=` it put on the iframe). The claim is the embedding script's own, so
+ * this refuses an honest launcher on an unlisted website and nothing else; a
+ * hand-written iframe that sends no claim is the frame policy's to stop. A
+ * turn is refused only when the page is known: no claim, or one that is not a
+ * URL, passes. So does `about:` and `blob:`, the address of a frame the
+ * website filled itself (a `srcdoc` block in a page builder). It names no
+ * website, the frame policy already judged the website it inherits from, and
+ * leaving the claim out would pass anyway.
+ */
+export function requireAllowedPage(
+  ctx: WidgetContext,
+  request: { headers: Headers },
+  pageUrl: unknown
+): Response | null {
+  const { allowedDomains } = ctx.publication.config.assistant;
+  if (allowsEveryWebsite(allowedDomains)) return null;
+  if (typeof pageUrl !== "string" || !URL.canParse(pageUrl)) return null;
+  if (["about:", "blob:"].includes(new URL(pageUrl).protocol)) return null;
+  if (ownAddress(request.headers, pageUrl)) return null;
+  if (originAllowed(pageUrl, allowedDomains)) return null;
+  return originNotAllowed(request.headers.get("origin"));
 }
 
 /** A conversation subject reference: who a request claims to speak for. */
@@ -138,6 +241,39 @@ export function widgetSubject(
 }
 
 /**
+ * Adds the verified identity claim to the session context a new Conversation
+ * is created with, so the Inbox and the template variables can show who was
+ * signed in. It comes from the sealed gate, never from the client. Every route
+ * that can open a Conversation adds it, because it is written only then.
+ */
+export function addIdentityClaim(metadata: ConversationMetadata, subject: WidgetSubject): void {
+  const claim = subject.gate?.claim;
+  if (!claim) return;
+  metadata.ssoClaimName = claim.name;
+  metadata.ssoClaimValue = claim.value;
+  if (claim.name === "email" && !metadata.userEmail) metadata.userEmail = claim.value;
+}
+
+/**
+ * The sign-in gate for the routes that only need a yes or no: the same
+ * `sign_in_required` answer the chat route gives when an enforced Assistant is
+ * asked by someone with no valid gate cookie, or null when the request may
+ * go on.
+ */
+export function requireWidgetGate(
+  ctx: WidgetContext,
+  request: Parameters<typeof widgetSubject>[0]
+): Response | null {
+  const { assistant } = ctx.publication.config;
+  if (!assistant.requireSignIn) return null;
+  if (widgetSubject(request, assistant.organizationId, "").gate) return null;
+  return Response.json(
+    { error: "sign_in_required" },
+    { status: 401, headers: ctx.cors }
+  );
+}
+
+/**
  * Conversation ownership on the widget surface: the conversation must belong
  * to this assistant AND to this exact subject (type + id), an anonymous
  * visitor can never claim an SSO conversation by guessing its subject id.
@@ -169,19 +305,9 @@ export function widgetCors(
   origin: string | null,
   allowedDomains: string[] | undefined
 ): HeadersInit {
-  allowedDomains ??= [];
-  const allowAll = allowedDomains.length === 0;
   const allowed =
-    allowAll ||
-    (origin !== null &&
-      allowedDomains.some((domain) => {
-        try {
-          const host = new URL(origin).hostname;
-          return host === domain || host.endsWith(`.${domain}`);
-        } catch {
-          return false;
-        }
-      }));
+    allowsEveryWebsite(allowedDomains) ||
+    (origin !== null && originAllowed(origin, allowedDomains));
   return {
     "Access-Control-Allow-Origin": allowed ? (origin ?? "*") : "null",
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",

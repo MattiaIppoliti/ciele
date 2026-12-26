@@ -1,8 +1,12 @@
 import { revalidatePath } from "next/cache";
-import { defineOperation, type MutatedEntity, type OperationEffect } from "@ciele/ops";
+import { OperationError, defineOperation, type MutatedEntity, type OperationEffect } from "@ciele/ops";
 import { z } from "zod";
+import type { Db } from "@agent-hub/db";
 import { observe } from "@agent-hub/diagnostics";
+import { carryActionMessage } from "@/lib/action-error";
+import { refuseInPublicDemo } from "@/lib/demo/refusal";
 import { expireOrganizationInsights } from "@/lib/insights/cache";
+import { expireBrand } from "@/lib/branding";
 import { expireFindCaches } from "@/lib/find-cache";
 import {
   requireMember,
@@ -99,7 +103,7 @@ const ENTITY_RULES: { [K in EntityKind]: EntityRule<K> } = {
   members: { paths: () => [{ path: "/settings/members" }], insights: false },
   roles: { paths: () => [{ path: "/settings/roles", scope: "layout" }, { path: "/settings/members" }, { path: "/settings/api-keys" }], insights: false },
   organization: {
-    paths: () => [{ path: "/settings/general" }, { path: "/", scope: "layout" }],
+    paths: () => [{ path: "/settings/general" }, { path: "/settings/branding" }, { path: "/", scope: "layout" }],
     insights: false,
   },
   apiKeys: { paths: () => [{ path: "/settings/api-keys" }], insights: false },
@@ -224,6 +228,7 @@ export function revalidateEntities(
   // caller swallows that; had the loop run first, the Find palette and Insights
   // would go on serving the state from before the mutation.
   if (entities.length > 0) expireFindCaches(organizationId);
+  if (entities.some((entity) => entity.kind === "organization")) expireBrand(organizationId);
   if (entities.some((entity) => ruleFor(entity).insights)) {
     expireOrganizationInsights(organizationId);
   }
@@ -247,6 +252,12 @@ export interface OrgMutationOptions<T> {
   /** The Role capability requireMember enforces before the mutation runs. */
   capability: MemberCapability;
   /**
+   * The Assistant the mutation is on, or how to find it, as `requireMember`
+   * takes it: the Member's Role there then decides. Absent, their Organization
+   * Role does.
+   */
+  assistantId?: string | null | ((db: Db) => Promise<string | null>);
+  /**
    * What the mutation touched. Pass a function when the entity ids are only
    * known from the result (e.g. a create returning the new id).
    */
@@ -269,7 +280,10 @@ export async function orgMutation<T>(
   options: OrgMutationOptions<T>,
   fn: (ctx: MemberContext) => Promise<T>
 ): Promise<T> {
-  const ctx = await requireMember(options.capability);
+  if (options.operation.effect !== "read") refuseInPublicDemo();
+  const ctx = options.assistantId === undefined
+    ? await requireMember(options.capability)
+    : await requireMember(options.capability, { assistantId: options.assistantId });
   return observe({
     name: "org.mutation",
     context: { surface: "console", organizationId: ctx.organizationId },
@@ -281,7 +295,10 @@ export async function orgMutation<T>(
       entities: (_input,result) => typeof options.entities === "function" ? options.entities(result) : options.entities,
       run: () => fn(ctx),
     });
-    const result = await op.run({ organizationId: ctx.organizationId, userId: ctx.session.userId, actorEmail: ctx.session.email, role: ctx.session.role ?? "viewer", surface: "console", db: ctx.db },undefined);
+    const result = await op.run({ organizationId: ctx.organizationId, userId: ctx.session.userId, actorEmail: ctx.session.email, role: ctx.session.role ?? "viewer", surface: "console", db: ctx.db },undefined).catch((error: unknown) => {
+      // Same as `runOperation`: a refusal keeps its words in a production build.
+      throw error instanceof OperationError ? carryActionMessage(error) : error;
+    });
     if (!options.revalidateIf || options.revalidateIf(result)) {
       revalidateEntities(
         typeof options.entities === "function"

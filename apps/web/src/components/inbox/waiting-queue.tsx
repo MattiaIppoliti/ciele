@@ -39,7 +39,7 @@ export function WaitingQueue({
 
   return (
     <section aria-label="Waiting for a person" className="border-b px-2 pb-2">
-      <h3 className="flex items-center gap-2 px-2 py-2 text-sm font-semibold">
+      <h3 className="text-sm font-medium flex items-center gap-2 px-2 py-2">
         <Headphones className="size-4 text-amber-600" aria-hidden />
         Waiting
         <span className="text-muted-foreground font-normal">
@@ -51,6 +51,7 @@ export function WaitingQueue({
           <li key={row.conversationId}>
             <button
               type="button"
+              data-density-row
               onClick={() => onSelect(row.conversationId)}
               className="press hover:bg-muted w-full rounded-lg px-2 py-1.5 text-left text-sm"
             >

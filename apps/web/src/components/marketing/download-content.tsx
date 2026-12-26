@@ -156,8 +156,8 @@ const STACK = [
     body: "Schema migrations apply before the app starts, and the scheduled jobs run on the same clock the hosted deployment uses.",
   },
   {
-    title: "Optional workers",
-    body: "Graph retrieval and a JavaScript-rendering crawler are one profile switch away when you have the memory to spend.",
+    title: "Optional crawler",
+    body: "A crawler that renders JavaScript pages is one flag away, ./deploy/bootstrap.sh --workers, when you have the memory to spend.",
   },
 ];
 

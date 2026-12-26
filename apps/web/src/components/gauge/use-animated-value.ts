@@ -1,5 +1,6 @@
 "use client"
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useEffect, useRef, useState } from "react"
 
 import {
@@ -133,8 +134,3 @@ export const useAnimatedValue = (
 
   return enabled ? display : target
 }
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches

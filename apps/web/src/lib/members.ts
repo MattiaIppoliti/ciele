@@ -1,6 +1,6 @@
 /**
  * Best-effort display name from an email local part, the schema stores emails
- * but not full names. e.g. "marco.iecher@example.com" -> "Marco Iecher".
+ * but not full names. e.g. "marco.ashford@example.com" -> "Marco Ashford".
  */
 export function memberDisplayName(email: string | null | undefined): string {
   if (!email) return "Unknown"

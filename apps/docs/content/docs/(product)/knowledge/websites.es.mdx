@@ -24,14 +24,14 @@ Ciele muestra una tarjeta de actividad en la esquina inferior derecha de la
 consola cuando se inicia un rastreo. Permanece visible en todas las páginas de
 la consola hasta que finaliza la tarea.
 
-La tarjeta cuenta las **páginas** que el rastreo añade a Ciele, por ejemplo,
+La tarjeta cuenta las **páginas** que el rastreador añade a Ciele, por ejemplo,
 162/291. El total está disponible cuando el rastreador entrega su último grupo
 de páginas a Ciele. Antes de ese momento, la tarjeta solo muestra el número de
 páginas que están indexadas.
 
-Mientras Apify rastrea el sitio web, la fila de Source muestra el progreso que
-informa Apify; por ejemplo, **12 of 197 pages crawled**. El segundo número
-aumenta a medida que Apify va encontrando más enlaces.
+Mientras Apify rastrea el sitio web, la fila correspondiente a Source muestra el
+progreso que informa Apify; por ejemplo, **12 of 197 pages crawled**. El segundo
+número aumenta a medida que Apify va encontrando más enlaces.
 
 La Library cuenta **Documents** para la misma Source. Ciele crea un Document a
 partir de una página. La tarjeta cuenta lo que el rastreador recupera. La
@@ -52,23 +52,31 @@ Usa **Recrawl** cuando cambie el contenido del sitio web de origen. Ciele
 reinicia el rastreo y, una vez completada la ingesta con éxito, sustituye el
 contenido indexado.
 
-La API y la CLI admiten el rastreo repetido únicamente para Sources de sitios
-web.
+La API y la CLI solo admiten el rastreo repetido para Sources de sitios web.
 
 ## Acceso al origen
 
-El rastreador debe acceder a la URL desde la red de despliegue. El contenido
+El rastreador debe acceder a la URL desde la red de implementación. El contenido
 protegido por autenticación no está disponible sin una ruta de acceso admitida.
 
+El rastreador rechaza una dirección privada o interna, por ejemplo, `localhost`
+o `10.0.0.8`. También rechaza un nombre de host que no se pueda resolver. Si
+añades una URL de este tipo, Ciele no creará el origen. El formulario permanece
+abierto y muestra el motivo. Corrige la URL y vuelve a añadir el sitio web.
+
+Si la propia búsqueda de la dirección falla, por ejemplo porque el servidor de
+nombres no responde, Ciele mantiene el Source en **Error**. Inténtalo de nuevo
+con la Source más tarde.
+
 El rastreador integrado sigue una redirección al mismo sitio. Por ejemplo,
-`https://example.com` puede ir a `https://www.example.com`, y `http` puede ir a
+`https://example.com` puede ir a `https://www.example.com` y `http` puede ir a
 `https`. Una redirección a un dominio o subdominio diferente detiene el rastreo
 con un error.
 
 ## Usa tu propia cuenta de Apify
 
 Apify es el rastreador gestionado para descargas de archivos, sitios protegidos
-por inicio de sesión y rastreos de gran escala. Puedes conectar la cuenta de
+por inicio de sesión y rastreos a gran escala. Puedes conectar la cuenta de
 Apify de tu organización. A continuación, los rastreos de Apify utilizan tu
 token y tu cuenta de Apify los paga.
 
@@ -83,17 +91,17 @@ token y tu cuenta de Apify los paga.
 7. Selecciona **Save**.
 
 Cuando la cuenta está conectada, el rastreador **Automatic** utiliza Apify para
-todos los rastreos. Las nuevas Fuentes de sitios web también usan **No page
+todos los rastreos. Las nuevas fuentes de sitios web también usan **No page
 limit** de forma predeterminada. A continuación, Apify continúa hasta que no
 encuentra más páginas en el sitio web. Para detenerte en un número específico de
 páginas, desactiva **No page limit** e introduce un valor en **Max pages to
 crawl**.
 
-Los demás rastreadores siempre se detienen cuando alcanzan su propio límite. El
-rastreador integrado se detiene en 30 páginas y Crawl4AI en 5000. Apify en la
-cuenta de la plataforma se detiene en 100 000.
+Otros rastreadores siempre se detienen al alcanzar su propio límite. El
+rastreador integrado se detiene al llegar a 30 páginas y Crawl4AI, a 5000. Apify
+en la cuenta de la plataforma se detiene en 100 000.
 
 Ciele cifra el token y solo te muestra sus últimos cuatro caracteres. Solo los
 propietarios y los administradores pueden conectar o eliminar la cuenta. Si
-eliminas el token mientras un rastreo de Apify está en curso, ese rastreo se
+eliminas el token mientras una rastreo de Apify está en curso, ese rastreo se
 detiene con un error.

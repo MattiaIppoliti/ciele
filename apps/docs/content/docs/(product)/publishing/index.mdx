@@ -15,9 +15,25 @@ A Publication freezes the current Assistant configuration. The live widget reads
 
 ## Configure allowed domains
 
-Add each website origin that can embed the Assistant. Use the exact scheme and host that the browser sends.
+Add the host name of each website that can embed the Assistant, for example `www.example.com`. Separate host names with commas. A host name also allows its subdomains. If you paste a full address, the console keeps only the host name. The API, the CLI, and the MCP server apply the same rule. They refuse an entry that is not a host name.
 
 Do not add a broad domain when only one application needs the widget.
+
+When the list is empty, every website can embed the Assistant.
+
+When the list has entries, only those websites can show the widget:
+
+- On a website that is not in the list, the browser does not load the widget.
+- The launcher button removes itself from that website. It writes a message to the browser console that names the host name to add.
+- The server refuses a message that comes from a website that is not in the list.
+
+The rule applies to HTTP and HTTPS, and to each port of a listed host name. You can always open the widget directly on your Ciele address. Preview in the console is not affected.
+
+If a listed website shows inside another website, for example a portal, add the host name of that website too. The browser checks each website around the widget.
+
+A change to the list goes live with the next Publication. Save the list, then publish again. After you publish, the browser can apply the old list for up to one minute.
+
+Before it saves a list, the console looks at the 100 most recent Conversations of the last 30 days. It shows a warning if one of them started on a website that is not in the list. Select **Save anyway** only if that website must lose the widget. No warning does not mean that no website is affected. Compare the list with your websites before you publish.
 
 ## Create the Publication
 
@@ -29,6 +45,23 @@ Do not add a broad domain when only one application needs the widget.
 6. Send one test message.
 
 Later draft changes do not modify this Publication. Publish again to create and activate a new immutable snapshot.
+
+## Conversations across pages
+
+The widget loads again on each page of your website. It opens the Conversation that the Visitor was in on the page before. The last message of that Conversation must be 30 minutes old or less. After 30 minutes, the widget opens with no Conversation. The Visitor can select **View history** to open an earlier Conversation.
+
+These conditions change the behavior:
+
+- A Member answers the Conversation, or the Visitor waits for a person. The widget then opens that Conversation at all times.
+- The Visitor selects **New chat**. The next page then also opens with no Conversation.
+- The Conversation contains only a Notification, and the Visitor did not reply. The widget does not open it again.
+- The Assistant requires sign-in. The Conversation opens after the Visitor signs in.
+
+If the Visitor changes the page before an answer is complete, the widget opens the Conversation and says that the answer is not complete. The Visitor can select **Try again** to get the answer. The Conversation does not show the question two times.
+
+The browser keeps the identifier of the Conversation. A different browser or device opens with no Conversation.
+
+A Notification with the **Once per conversation** delivery rule does not repeat on the next page while the same Conversation is open. Refer to [Notifications](/flows/notifications).
 
 ## Restore a publication
 

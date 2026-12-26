@@ -1,5 +1,6 @@
 import { getLLMText } from '@/lib/get-llm-text';
 import { getApiReferenceMarkdown } from '@/lib/get-api-reference-markdown';
+import { docsLlms } from '@/lib/llms';
 import { source } from '@/lib/source';
 import { notFound } from 'next/navigation';
 
@@ -17,6 +18,17 @@ export async function GET(
   if (slug?.length === 2 && slug[0] === 'api-reference' && slug[1] === 'all') {
     const language = new URL(request.url).searchParams.get('lang') ?? 'en';
     return new Response(await getApiReferenceMarkdown(language), {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'X-Robots-Tag': 'noindex',
+      },
+    });
+  }
+
+  // The home page has no Markdown of its own. An agent that asks for it gets
+  // the list of pages instead.
+  if (!slug?.length) {
+    return new Response(docsLlms.index('en'), {
       headers: {
         'Content-Type': 'text/markdown; charset=utf-8',
         'X-Robots-Tag': 'noindex',
@@ -45,5 +57,5 @@ export function generateStaticParams() {
     .generateParams()
     .filter((params) => params.lang === 'en')
     .map(({ slug }) => ({ slug }));
-  return [...pages, { slug: ['api-reference', 'all'] }];
+  return [...pages, { slug: [] }, { slug: ['api-reference', 'all'] }];
 }

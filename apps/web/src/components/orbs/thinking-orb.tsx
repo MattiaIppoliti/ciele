@@ -13,7 +13,8 @@
 import { useEffect, useRef } from 'react';
 import { MODE_DRAWS } from './engine/registry';
 import { resolvePreset } from './presets';
-import { useReducedMotion, useResolvedDark } from './theme';
+import { useReducedMotion } from '@agent-hub/ui/reduced-motion';
+import { useResolvedDark } from './theme';
 import type { OrbState, ThinkingOrbProps } from './types';
 
 const SIZE = 20;

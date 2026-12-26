@@ -2,17 +2,18 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import type { Role } from "@agent-hub/core";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { MorphText } from "@/components/motion/morph-text";
 import { ArcPicker, type ArcPickerOption } from "@/components/motion/arc-picker";
-import { GLOBAL_NAV, SETUP_SECTIONS, assistantIdFromPath, setupHref } from "@/components/shell/nav";
-import { SETTINGS_HOME, PERSONAL_SETTINGS_HOME } from "@/components/settings/settings-nav";
-import { canManageMembers } from "@/lib/rbac";
+import type { SidebarPreferences } from "@agent-hub/core";
+import { wheelItems } from "@/components/shell/sidebar-preferences";
+import { SETUP_SECTIONS, assistantIdFromPath, setupHref, type NavAccess } from "@/components/shell/nav";
 import { SPRING_REFOLD, SPRING_UNFOLD } from "@/lib/ease";
 
-export default function HomePicker({ role, open, onNavigate, onExitComplete }: {
-  role: Role | null;
+export default function HomePicker({ access, sidebar, open, onNavigate, onExitComplete }: {
+  access: NavAccess;
+  sidebar: SidebarPreferences;
   open: boolean;
   onNavigate: (href: string) => void;
   onExitComplete: () => void;
@@ -20,9 +21,8 @@ export default function HomePicker({ role, open, onNavigate, onExitComplete }: {
   const reduce = useReducedMotion();
   const pathname = usePathname();
   const assistantId = assistantIdFromPath(pathname);
-  const mayManage = canManageMembers(role);
   const destinations: ArcPickerOption[] = [
-    ...GLOBAL_NAV.filter(item => item.id !== "settings" && (!item.adminOnly || mayManage)).flatMap(item => [
+    ...wheelItems(sidebar, access).flatMap(item => [
       { value: item.href, label: item.label },
       ...(item.id === "assistants" ? SETUP_SECTIONS.map(section => ({
         value: setupHref(assistantId, section.slug),
@@ -31,8 +31,6 @@ export default function HomePicker({ role, open, onNavigate, onExitComplete }: {
         nested: true,
       })) : []),
     ]),
-    ...(mayManage ? [{ value: SETTINGS_HOME, label: "Organization settings" }] : []),
-    { value: PERSONAL_SETTINGS_HOME, label: "Personal settings" },
   ];
   // Some top-level entries share routes with their detailed sections.
   const options = destinations.map((item, index) => ({ ...item, value: String(index), href: item.value }));

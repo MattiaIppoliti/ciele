@@ -1,10 +1,11 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { SPRING_CARET } from "@/lib/ease";
-import { textCompletion } from "@/lib/text-completion";
+import { completionCandidates, textCompletion } from "@/lib/text-completion";
 
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 function textField(target: EventTarget | null): TextField | null {
@@ -24,8 +25,9 @@ function completion(field: TextField) {
     : [];
   return textCompletion({
     value: field.value,
-    // A datalist or an explicit suggestion takes precedence over its hint.
-    suggestions: explicit ? [explicit] : options.length ? options : [field.placeholder],
+    // A datalist or an explicit suggestion takes precedence over its hint,
+    // and the hint is offered only after a typed prefix.
+    suggestions: completionCandidates({ value: field.value, explicit, options, placeholder: field.placeholder }),
     start: field.selectionStart ?? (field.value === "" ? 0 : null),
     end: field.selectionEnd ?? (field.value === "" ? 0 : null),
     maxLength: field.maxLength,
@@ -61,7 +63,6 @@ export function TextFieldMotion() {
     let shown = false;
     let frame = 0;
     let lastMeasurement = "";
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const hide = () => {
       active?.removeAttribute("data-smooth-caret-active");
@@ -89,7 +90,7 @@ export function TextFieldMotion() {
       const scaleX = rect.width / field.offsetWidth || 1;
       const scaleY = rect.height / field.offsetHeight || 1;
       const style = getComputedStyle(field);
-      const signature = [field.value, field.selectionStart, field.type, field.scrollLeft, field.scrollTop, rect.x, rect.y, rect.width, rect.height, style.font, style.padding, suggestion, reduce.matches].join("\u0001");
+      const signature = [field.value, field.selectionStart, field.type, field.scrollLeft, field.scrollTop, rect.x, rect.y, rect.width, rect.height, style.font, style.padding, suggestion, prefersReducedMotion()].join("\u0001");
       if (signature === lastMeasurement && shown) return;
       lastMeasurement = signature;
       for (const property of ["font", "letterSpacing", "fontFeatureSettings", "fontVariationSettings", "textIndent", "textAlign", "textTransform", "direction", "tabSize", "padding", "borderWidth", "borderStyle", "boxSizing", "wordBreak", "overflowWrap"] ) {
@@ -139,7 +140,7 @@ export function TextFieldMotion() {
       x.set(localX); y.set(localY); height.set(caretHeight);
       // Focus, line wraps and scroll move straight to the native position.
       // Only movement within a line glides through the shared composer spring.
-      if (!shown || reduce.matches || Math.abs((y.getPrevious() ?? localY) - localY) > caretHeight / 2) { springX.jump(localX); springY.jump(localY); }
+      if (!shown || prefersReducedMotion() || Math.abs((y.getPrevious() ?? localY) - localY) > caretHeight / 2) { springX.jump(localX); springY.jump(localY); }
       opacity.set(1);
       shown = true;
       const suffix = suggestion && field.value ? suggestion.slice(field.value.length) : "";

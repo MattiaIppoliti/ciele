@@ -98,6 +98,17 @@ describe("Application connection handoff", () => {
     expect(page.props.connectionId).toBe("connection-1");
   });
 
+  it("shows an admin's shared provider, and sends form-based providers back to their form", async () => {
+    vi.stubEnv("NOTION_APPLICATION_CLIENT_ID", "ciele-notion-client");
+    vi.stubEnv("NOTION_APPLICATION_CLIENT_SECRET", "ciele-notion-secret");
+    expect(renderToStaticMarkup(await render("notion"))).toContain("api.notion.com");
+    for (const provider of [
+      "zendesk", "dynamics365", "freshservice", "salesforce", "intercom", "zoho_desk", "guru",
+    ]) {
+      await expect(render(provider)).rejects.toThrow("NOT_FOUND");
+    }
+  });
+
   it("rejects an unknown provider", async () => {
     await expect(render("unknown")).rejects.toThrow("NOT_FOUND");
   });

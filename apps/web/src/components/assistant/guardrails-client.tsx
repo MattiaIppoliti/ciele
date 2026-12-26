@@ -34,6 +34,9 @@ import {
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { actionErrorMessage } from "@/lib/action-error";
+import { draftChanged } from "@/lib/inline-draft";
 import { formatCount } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
@@ -194,6 +197,8 @@ function GuardrailForm({
             spellCheck={false}
             className="font-mono"
             placeholder="e.g. \b\d{16}\b"
+            // The hint is not a value: Tab moves on instead of filling it in.
+            data-text-completion="off"
             value={draft.pattern}
             onChange={(e) => setDraft({ ...draft, pattern: e.target.value })}
           />
@@ -268,6 +273,8 @@ function GuardrailForm({
               spellCheck={false}
               className="font-mono"
               placeholder="e.g. <internal>"
+              // The hint is not a value: Tab moves on instead of filling it in.
+              data-text-completion="off"
               value={draft.startMarker}
               onChange={(e) => setDraft({ ...draft, startMarker: e.target.value })}
             />
@@ -280,6 +287,8 @@ function GuardrailForm({
               spellCheck={false}
               className="font-mono"
               placeholder="e.g. </internal>"
+              // The hint is not a value: Tab moves on instead of filling it in.
+              data-text-completion="off"
               value={draft.stopMarker}
               onChange={(e) => setDraft({ ...draft, stopMarker: e.target.value })}
             />
@@ -374,19 +383,31 @@ export function GuardrailsClient({
   const [isPending, startTransition] = useTransition();
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
 
+  // A guardrail typed in its row and not added yet is as easy to lose as any
+  // form: a sidebar click used to drop it without a word.
+  const editingFrom = editing
+    ? guardrails.find((g) => g.id === editing.key) ?? defaultGuardrail(editing.draft.type, editing.draft.id)
+    : null;
+  useUnsavedChanges({
+    dirty: editing !== null && draftChanged(editing.draft, editingFrom),
+    confirmDelete,
+    description: "This guardrail is not saved yet.",
+    saving: isPending,
+  });
+
   const persist = async (next: AssistantGuardrail[]) => {
     const ordered = orderGuardrails(next);
     await updateAssistantAction(assistantId, { guardrails: ordered });
     setGuardrails(ordered);
   };
-  const save = (next: AssistantGuardrail[], ok: string, onDone?: () => void) => {
+  const save = (next: AssistantGuardrail[], ok: string, failed: string, onDone?: () => void) => {
     startTransition(async () => {
       try {
         await persist(next);
         toast.success(ok);
         onDone?.();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Something went wrong");
+        toast.error(actionErrorMessage(error, failed));
       }
     });
   };
@@ -400,7 +421,7 @@ export function GuardrailsClient({
     const a = next.indexOf(guardrail);
     const b = next.indexOf(neighbour);
     [next[a], next[b]] = [next[b], next[a]];
-    save(next, "Order saved");
+    save(next, "Order saved", "Could not save the order");
   };
 
   const form = (key: string, saveLabel: string, onSave: (draft: AssistantGuardrail) => void) =>
@@ -441,7 +462,6 @@ export function GuardrailsClient({
             <Button
               size="sm"
               variant="outline"
-              className="shrink-0"
               disabled={addBlocked !== null || editing !== null}
               onClick={() => setEditing({ key: newKey, draft: defaultGuardrail(type, newId()) })}
             >
@@ -472,6 +492,7 @@ export function GuardrailsClient({
                             save(
                               guardrails.map((g) => (g.id === guardrail.id ? draft : g)),
                               "Guardrail saved",
+                              "Could not save the guardrail",
                               () => setEditing(null)
                             )
                           )}
@@ -503,7 +524,8 @@ export function GuardrailsClient({
                                   onCheckedChange={(enabled) =>
                                     save(
                                       guardrails.map((g) => (g.id === guardrail.id ? { ...g, enabled } : g)),
-                                      enabled ? "Guardrail on" : "Guardrail off"
+                                      enabled ? "Guardrail on" : "Guardrail off",
+                                      enabled ? "Could not turn on the guardrail" : "Could not turn off the guardrail"
                                     )
                                   }
                                 />
@@ -539,8 +561,7 @@ export function GuardrailsClient({
                                 </Button>
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  className="text-destructive"
+                                  variant="destructive"
                                   disabled={isPending}
                                   onClick={() =>
                                     confirmDelete({
@@ -565,7 +586,7 @@ export function GuardrailsClient({
                 )}
 
                 {form(newKey, "Add guardrail", (draft) =>
-                  save([...guardrails, draft], "Guardrail added", () => setEditing(null))
+                  save([...guardrails, draft], "Guardrail added", "Could not add the guardrail", () => setEditing(null))
                 )}
               </Card>
             </TimelineSection>

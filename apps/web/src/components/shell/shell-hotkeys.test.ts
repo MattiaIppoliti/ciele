@@ -151,9 +151,17 @@ describe("the ? dialog (#1071)", () => {
     for (const binding of BINDINGS) {
       for (const press of binding.keys) {
         const event = key(press.key, { metaKey: Boolean(press.mod) });
-        expect(shellHotkey(event, page)).toBe(binding.command);
+        const inSettings = Boolean(binding.needsSettings);
+        expect(shellHotkey(event, { ...page, inSettings })).toBe(binding.command);
       }
     }
+  });
+
+  it("gives `/` to Quick search inside Settings, and leaves F to Find", () => {
+    const inSettings = { ...page, inSettings: true };
+    expect(shellHotkey(key("/"), page)).toBe("find");
+    expect(shellHotkey(key("/"), inSettings)).toBe("settingsSearch");
+    expect(shellHotkey(key("f"), inSettings)).toBe("find");
   });
 
   it("lists every G letter under its page's name", () => {

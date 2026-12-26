@@ -19,6 +19,7 @@ export async function GET(
   const { sourceId } = await params;
   return serveAdminDownload(request, {
     objectKind: "knowledge_original",
+    capability: "knowledge:edit",
     sourceId,
     fallbackPath: `source:${sourceId}`,
     resolve: async (db) => {

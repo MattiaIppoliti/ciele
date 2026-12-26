@@ -1,13 +1,8 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import {
-  type HTMLMotionProps,
-  motion,
-  type Transition,
-  useReducedMotion,
-  type Variants,
-} from "motion/react";
+import { type HTMLMotionProps, motion, type Transition, type Variants } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   createContext,
   type HTMLAttributes,
@@ -32,6 +27,7 @@ import {
 } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 import { RollInText } from "./roll-in-text";
+import { isAriaTrue, REQUIRED_DESCRIPTION, requiredDescriptionId, triggerDescribedBy } from "./select-aria";
 import { optionScrollDelta, selectPopupGeometry } from "./select-geometry";
 
 const INSTANT_TRANSITION: Transition = { duration: 0 };
@@ -297,11 +293,15 @@ export function SelectTrigger({
   onClick,
   onKeyDown,
   disabled = false,
+  // Not attributes a button may carry as they are: see `select-aria.ts`.
+  "aria-required": ariaRequired,
+  "aria-describedby": ariaDescribedBy,
   ...props
 }: SelectTriggerProps) {
   const ctx = useSelectContext("SelectTrigger");
   const setTriggerId = ctx.setTriggerId;
   const actualId = id ?? `${ctx.triggerId}`;
+  const required = isAriaTrue(ariaRequired);
   useLayoutEffect(() => {
     setTriggerId(actualId);
   }, [actualId, setTriggerId]);
@@ -324,6 +324,8 @@ export function SelectTrigger({
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
       aria-controls={ctx.listId}
+      aria-describedby={triggerDescribedBy(actualId, ariaDescribedBy, required)}
+      data-required={required || undefined}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) ctx.setOpen(!ctx.open, event.detail !== 0);
@@ -356,13 +358,16 @@ export function SelectTrigger({
       }}
       className={cn(
         "relative z-10 flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm whitespace-nowrap text-foreground outline-none transition-colors",
-        "hover:border-(--color-border-strong) focus-visible:ring-2 focus-visible:ring-foreground/20",
+        "hover:border-alpha-strong focus-visible:ring-2 focus-visible:ring-foreground/20",
         "disabled:pointer-events-none disabled:opacity-50",
         size === "sm" && "h-9 py-1.5",
         className,
       )}
     >
       {children}
+      {/* Hidden, so it is no part of the button's name, and still read as
+          its description, because the button points at it. */}
+      {required ? <span id={requiredDescriptionId(actualId)} hidden>{REQUIRED_DESCRIPTION}</span> : null}
       <motion.span
         aria-hidden
         animate={{ rotate: ctx.open ? 180 : 0 }}

@@ -7,6 +7,7 @@ import type {
 import {
   DEFAULT_IMPROVEMENTS_URL_STATE,
   emptyLaneRecord,
+  improvementsScopeHref,
   improvementsUrlStateFromSearchParams,
   keepsLinkNavigation,
   laneCountsWithOverrides,
@@ -309,5 +310,28 @@ describe("improvement ownership and project views", () => {
     expect(matchesImprovementFilters(row, filters)).toBe(true);
     expect(matchesImprovementFilters({ ...row, projectId: "project-2" }, filters)).toBe(false);
     expect(matchesImprovementFilters(row, { ...filters, assignee: "member-1" })).toBe(false);
+  });
+});
+
+describe("improvementsScopeHref", () => {
+  const rendered = DEFAULT_IMPROVEMENTS_URL_STATE;
+  const here = { pathname: "/improvements", search: "?open=i1", hash: "" };
+
+  it("sends the router to the address that holds the changed filter", () => {
+    // A write behind the router's back plus a refresh asked for the old
+    // address, so the lanes kept their unfiltered counts.
+    expect(improvementsScopeHref(here, { ...rendered, priority: "high" }, rendered)).toBe(
+      "/improvements?open=i1&priority=high",
+    );
+  });
+
+  it("clears a filter from the address with the same navigation", () => {
+    expect(
+      improvementsScopeHref({ ...here, search: "?priority=high" }, rendered, { ...rendered, priority: "high" }),
+    ).toBe("/improvements");
+  });
+
+  it("stays when only the layout or a trailing space differs", () => {
+    expect(improvementsScopeHref(here, { ...rendered, view: "kanban", q: " " }, rendered)).toBeNull();
   });
 });

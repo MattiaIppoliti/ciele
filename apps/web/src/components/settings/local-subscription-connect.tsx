@@ -6,6 +6,7 @@ import type {
   LocalSubscriptionProvider,
   LocalSubscriptionStatus,
 } from "@agent-hub/agent/client";
+import { actionErrorMessage } from "@/lib/action-error";
 
 export function LocalSubscriptionConnect({
   provider,
@@ -79,7 +80,7 @@ export function LocalSubscriptionConnect({
 
     const handleError = (caught: unknown) => {
       if (!cancelled) {
-        setError(caught instanceof Error ? caught.message : "Login failed.");
+        setError(actionErrorMessage(caught, "Login failed."));
       }
     };
 
@@ -98,7 +99,7 @@ export function LocalSubscriptionConnect({
         <div className="inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-xs font-medium">
           Local test connection
         </div>
-        <h1 className="mt-4 text-xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold mt-4">
           Connect {label}
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">

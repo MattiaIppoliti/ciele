@@ -71,6 +71,24 @@ describe("widgetMessage", () => {
     expect(visible).not.toHaveProperty("authorMemberId");
     expect(visible.authorName).toBe("Dana");
   });
+
+  it("sends the Thinking Steps but no guardrail, pre-flight or masking record", () => {
+    const step = { kind: "tool", label: "Searching", status: "done" } as const;
+    const internal = {
+      terminal: "answer",
+      guardrails: [{ name: "Confidential rule" }],
+      preflight: { observations: [] },
+      piiMasking: { counts: {} },
+    };
+    const message = (steps: unknown[]) =>
+      ({ id: "m1", role: "assistant", trace: { steps, searchCount: 1, ...internal } }) as unknown as StoredMessage;
+    expect(JSON.parse(JSON.stringify(widgetMessage(message([step])).trace))).toEqual({
+      steps: [step],
+      searchCount: 1,
+    });
+    // A blocked message has no steps, so its trace is only what must not leave.
+    expect(widgetMessage(message([])).trace).toBeNull();
+  });
 });
 
 describe("nextLivePollDelay", () => {

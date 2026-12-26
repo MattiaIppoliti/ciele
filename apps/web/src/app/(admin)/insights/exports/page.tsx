@@ -2,18 +2,36 @@ import { listExportSchedulesOp } from "@ciele/ops";
 import { runOperation } from "@/lib/operations";
 import { can } from "@/lib/rbac";
 import { ExportsClient, type ExportRow } from "@/components/insights/exports-client";
-import { requirePageMember } from "@/lib/authz";
+import { requireExportsPageAccess } from "@/lib/insights/export-access";
 import { defaultInsightsFilter } from "@/lib/insights/report";
 
 export const dynamic = "force-dynamic";
 
 export default async function ExportsPage() {
-  const { organizationId, db, reads, role, capabilities } = await requirePageMember();
-  const access = { role, capabilities };
+  // Neither Capability: the console gate shows the permission page, and the
+  // export list is not read, so it is not in the payload either.
+  const access = await requireExportsPageAccess();
+  if (!access) return null;
+  const { organizationId, db, reads } = access.member;
 
-  const [jobs, assistants, schedules, members] = await Promise.all([db.listExportJobs(organizationId), reads.assistants(), runOperation(listExportSchedulesOp, {}), db.listMembers(organizationId)]);
+  const [jobs, insights] = await Promise.all([
+    db.listExportJobs(organizationId),
+    access.insights
+      ? Promise.all([reads.assistants(), runOperation(listExportSchedulesOp, {}), db.listMembers(organizationId)]).then(
+          ([assistants, schedules, members]) => ({
+            assistants: assistants.map((a) => ({ id: a.id, title: a.title })),
+            schedules,
+            members: members.map((member) => ({ userId: member.userId, email: member.email })),
+            canManageSchedules: can(access.member, "exports:schedule"),
+            defaultFilter: defaultInsightsFilter(),
+          }),
+        )
+      : null,
+  ]);
 
-  const rows: ExportRow[] = jobs.map((job) => ({
+  // Only the jobs this Member may download: a row carries the export's name.
+  const listed = jobs.filter((job) => (job.kind === "audit_log" ? access.audit : access.insights));
+  const rows: ExportRow[] = listed.map((job) => ({
     id: job.id,
     name: typeof job.params.name === "string" && job.params.name ? job.params.name : null,
     kind: job.kind,
@@ -31,14 +49,5 @@ export default async function ExportsPage() {
         : null,
   }));
 
-  return (
-    <ExportsClient
-      rows={rows}
-      schedules={schedules}
-      members={members.map(member => ({ userId: member.userId, email: member.email }))}
-      canManageSchedules={can(access, "exports:schedule")}
-      assistants={assistants.map((a) => ({ id: a.id, title: a.title }))}
-      defaultFilter={defaultInsightsFilter()}
-    />
-  );
+  return <ExportsClient rows={rows} insights={insights} refusal={access.refusal} />;
 }

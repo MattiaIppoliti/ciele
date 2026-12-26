@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EscalationChannel, EscalationHelpDesk } from "./escalation-desks";
 import {
   escalationBack,
+  escalationBackStep,
   escalationConfirmed,
   escalationLoaded,
   escalationOpenChannel,
@@ -167,5 +168,18 @@ describe("the single-desk invariant the two rules share", () => {
     const entered = escalationOpenDesk(nav, desk("d1"));
     expect(escalationScreen(entered)).toBe("channels");
     expect(escalationScreen(escalationBack(entered)!)).toBe("desks");
+  });
+});
+
+describe("escalationBackStep", () => {
+  it("does nothing while the request is being sent", () => {
+    const form = twoDesks({ activeDesk: desk("d1"), activeChannel: channel("c1") });
+    expect(escalationBackStep(form, true)).toBe("stay");
+    expect(escalationBackStep(form, false)).toEqual({ ...form, activeChannel: null });
+  });
+
+  it("leaves the surface from its first screen", () => {
+    expect(escalationBackStep(twoDesks(), false)).toBe("leave");
+    expect(escalationBackStep(loadingEscalationNav, false)).toBe("leave");
   });
 });

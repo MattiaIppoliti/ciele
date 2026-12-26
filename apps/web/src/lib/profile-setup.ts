@@ -18,3 +18,12 @@ export function profileSetup(profile: Profile | null, email: string, demo: boole
     next: steps.find((step) => !step.value?.trim())?.label ?? null,
   };
 }
+
+/**
+ * The count in words, for a reader who cannot see the bar: the profile menu
+ * draws the bar as a picture and reads this as the description of the item
+ * that leads to the profile.
+ */
+export function profileSetupSummary(setup: { done: number; total: number }): string {
+  return `Profile setup: ${setup.done} of ${setup.total} completed`;
+}

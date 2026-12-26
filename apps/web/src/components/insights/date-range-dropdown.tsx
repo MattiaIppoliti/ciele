@@ -1,8 +1,9 @@
 "use client";
 
 import { DateRangePicker } from "@/components/ui/date-picker";
-import { formatDay } from "@/lib/format";
+
 import { lastDaysRange } from "@/lib/insights/range";
+import type { Dates } from "@/lib/date-format";
 
 const PRESETS = [
   { label: "Last 7 Days", days: 7 }, { label: "Last 14 Days", days: 14 },
@@ -10,8 +11,8 @@ const PRESETS = [
   { label: "Last 12 Months", days: 365 },
 ];
 
-export function formatRange(from: string, to: string): string {
-  return `${from ? formatDay(from) : "…"} – ${to ? formatDay(to) : "…"}`;
+export function formatRange(from: string, to: string, dates: Dates): string {
+  return `${from ? dates.day(from) : "…"} – ${to ? dates.day(to) : "…"}`;
 }
 
 export function DateRangeDropdown({ from, to, onChange }: {

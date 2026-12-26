@@ -1,58 +1,105 @@
 ---
 title: Paramètres de l’organisation
-description: Gérez les membres, les connexions aux fournisseurs, les clés API, l'utilisation et la facturation.
+description: Gérez les membres, les connexions aux fournisseurs, les clés API, l’utilisation et la facturation.
 ---
 
-Une organisation constitue la limite de tenant pour les données et les
+Une Organisation constitue la limite de tenant pour les données et les
 autorisations de Ciele.
 
-Utilisez **Settings** pour les domaines suivants :
+**Settings** dispose de sa propre liste de pages. Saisissez **Quick search** en
+haut de la liste pour rechercher une page ou un paramètre spécifique.
+Sélectionnez **Back to app** pour revenir à la page d’origine.
 
-- **General** pour les informations relatives à l’organisation.
-- **Business hours** pour les plannings partagés, les jours fériés et le fuseau
-  horaire par défaut.
-- **Members** pour les adhésions, les invitations et les rôles.
+**My settings** contient les paramètres qui modifient la console uniquement pour
+vous :
+
+- **Profile** pour votre nom, votre photo et votre adresse e-mail.
+- **Preferences** pour l’apparence de la console et le format de la date.
+- **Sidebar** pour les pages affichées dans la barre latérale.
+- **Notifications** pour les e-mails que Ciele vous envoie.
+- **Memory** pour ce dont vos collègues se souviennent à votre sujet.
+
+**Admin** contient les paramètres de l’Organisation :
+
+- **General** pour le nom et la fenêtre des traces de raisonnement.
+- **Branding** pour le logo et la couleur. Voir
+  [Branding](/organization/branding).
+- **Members** pour l'adhésion et les invitations, et **Roles** pour les
+  autorisations.
+- **API Keys** pour les identifiants programmatiques.
+- **Audit log** pour les modifications de configuration.
+- **Data retention** pour connaître la durée de conservation de chaque type de
+  données par Ciele.
+- **Usage** pour l'utilisation récente des ressources et les limites.
+- **Billing** pour le forfait géré et le compte de facturation.
+
+**Features** contient les paramètres des fonctionnalités individuelles :
+
 - **AI Provider** pour les connexions aux fournisseurs.
 - **Crawling** pour le crawler de site web de l’Organisation, tel que son propre
   compte Apify.
-- **API Keys** pour les identifiants programmatiques.
-- **Usage** pour l'utilisation récente des ressources et les limites.
-- **Billing** pour le forfait géré et le compte de facturation.
+- **Business hours** pour les plannings partagés, les jours fériés et le fuseau
+  horaire par défaut.
+- **Quick Texts** pour les réponses enregistrées.
+- **Webhooks** et **MCP servers** pour les connexions à d’autres systèmes.
+
+Votre rôle détermine les pages que vous voyez.
 
 L’édition auto-hébergée n’affiche pas de catalogue d’abonnements gérés.
 
 Un Role est un ensemble de capacités. Les membres, les invitations et les clés
-API utilisent les mêmes Roles. Une clé API ne peut pas disposer d’une capacité
-que son créateur n’a pas.
+API utilisent les mêmes Roles. Une clé API ne peut pas disposer d'une capacité
+que son créateur n'a pas.
 
 La zone **AI Provider** contrôle également la
-[mémoire à long terme](/data/long-term-memory). Elle comprend des outils
-permettant d’effacer les mémoires stockées d’un Visitor.
+[mémoire à long terme](/data/long-term-memory). Il comprend des outils
+permettant d’effacer les souvenirs stockés d’un Visitor.
 
 L’onglet **Data retention** définit la durée de conservation des conversations,
 des messages, des améliorations et des enregistrements d’audit. L’onglet
 **General** conserve la fenêtre des traces de raisonnement. Voir
-[Data retention](/organization/data-retention).
+[Conservation des données](/organization/data-retention).
 
 ## Apparence personnelle
 
-Dans la barre latérale, développez **Settings** et sélectionnez **Personal
-settings**, puis **Theme**. Si vous ne voyez pas **Settings**, ouvrez le menu du
-compte et sélectionnez **Profile**, puis **Theme**. Choisissez **Light**,
-**Dark** ou **System**, puis sélectionnez la palette **Midnight** ou **Mist
-Blue**. Ces préférences s’appliquent à votre console et sont enregistrées dans
-ce navigateur. Le widget publié conserve son style Assistant.
+Ouvrez **Settings → Preferences** pour modifier l’apparence de la console pour
+vous. Les modifications s’appliquent immédiatement et sont enregistrées dans ce
+navigateur. Le widget publié conserve son style Assistant.
 
+- **Theme** est **Light**, **Dark** ou **System**.
+- **Theme color** modifie les boutons, les liens, les éléments sélectionnés, le
+  focus et les graphiques.
+- **Surface** modifie la teinte de l’arrière-plan, des panneaux et des cartes.
+- **Interface font** modifie le texte de la console. Le code et les identifiants
+  conservent leur propre police.
+- **Density** est **Comfortable** ou **Compact**. **Compact** affiche davantage
+  de lignes. Cela s’applique avec une souris ou un pavé tactile sur une fenêtre
+  large.
+- **Layout style** est **Modern** ou **Classic**. Les téléphones utilisent
+  toujours **Classic**.
+- **Reduce motion** désactive les effets de glissement et de fondu. Si votre
+  appareil demande déjà moins d’animations, le commutateur ne peut pas les
+  réactiver.
+
+Pour modifier l’apparence depuis n’importe quelle page, ouvrez **Find** et
+sélectionnez **Themes**.
+
+### Format de date
+
+Dans **Settings → Preferences**, utilisez **Date format** pour sélectionner
+l’ordre et les séparateurs de chaque date dans la console. Vous pouvez également
+saisir une date dans ce format dans un sélecteur de date. Les exportations et
+les Assistants publiés conservent leur propre format.
 
 ## Heures d’ouverture et jours fériés
 
 Un membre disposant de la capacité **edit** peut ouvrir **Settings → Business
 hours**. Créez un planning nommé, sélectionnez son fuseau horaire IANA et
 définissez les plages d’ouverture hebdomadaires. Une journée peut comporter
-plusieurs créneaux. Une heure de fermeture antérieure à l’heure d’ouverture se
-prolonge jusqu’au jour suivant. Un planning est défini comme le planning par
-défaut de l'organisation. Vous pouvez modifier la valeur par défaut lorsque vous
-éditez un planning.
+plusieurs plages horaires. Une heure de fermeture antérieure à l’heure
+d’ouverture se prolonge jusqu’au jour suivant. Un planning est défini comme le
+planning par défaut de l’organisation. Vous pouvez modifier la valeur par défaut
+lorsque vous éditez un planning.
 
 Ajoutez des jours fériés nommés sous la forme d’une date unique ou d’une plage
 de dates inclusive. Sélectionnez **Repeat yearly** pour une fermeture annuelle.
@@ -61,8 +108,8 @@ compris les heures qui se prolongent depuis la nuit précédente. Les canaux et
 les conditions de Flow lisent ces paramètres en temps réel. Une modification de
 jour férié s’applique sans qu’il soit nécessaire de republier un Assistant.
 
-Le fuseau horaire par défaut de l’organisation constitue la valeur initiale pour
-les nouveaux plannings, les conditions de disponibilité des canaux et les
+Le fuseau horaire par défaut de l’organisation constitue la valeur de départ
+pour les nouveaux plannings, les conditions de disponibilité des canaux et les
 conditions de planification des flux. Les fuseaux horaires existants et les
 rapports Insights ne changent pas. La suppression est refusée tant qu’un canal,
 un Flow d’éditeur ou un Flow de la dernière Publication utilise le planning. Le
@@ -87,7 +134,7 @@ consulter les modifications de configuration. Chaque ligne affiche **When**,
 - Sélectionnez le contrôle de date pour afficher une seule période.
 - Sélectionnez **When** pour afficher les entrées les plus anciennes en premier.
 
-L’acteur est le membre qui a effectué la modification. Lorsqu’une clé API ou un
+L’actor est le membre qui a effectué la modification. Lorsqu’une clé API ou un
 Teammate a effectué la modification, l’acteur est la clé ou le Teammate. Le
 membre pour lequel il agit s’affiche en dessous. Les modifications qui n’ont été
 effectuées par aucune personne affichent **System**.
@@ -108,12 +155,13 @@ l’échec.
 
 Sélectionnez **Export CSV** pour mettre en file d’attente les filtres actuels
 dans les tâches d’exportation existantes. L’exportation apparaît dans **Insights
-→ Exports** lorsqu’elle est prête. Les exportations d’audit restent réservées
-aux Owners et aux Admins. Les membres ne peuvent pas réécrire ni supprimer les
-entrées d’audit. Le nettoyage de rétention supprime les entrées plus anciennes
-que la période **Audit records** dans l’onglet **Data retention**. La valeur par
-défaut est de 180 jours. La suppression d’une organisation entraîne également la
-suppression de ses entrées d’audit.
+→ Exports** lorsqu’elle est prête. Pour le consulter et le télécharger, un
+Member doit disposer de la capacité **View the audit log**. Les Owners et les
+Admins la possèdent par défaut. Les membres ne peuvent pas réécrire ni supprimer
+les entrées d’audit. Le nettoyage de rétention supprime les entrées plus
+anciennes que la période **Audit records** dans l’onglet **Data retention**. La
+valeur par défaut est de 180 jours. La suppression d’une organisation entraîne
+également la suppression de ses entrées d’audit.
 
 Le journal d’audit est également accessible depuis l’API, la CLI et le serveur
 MCP. Chacun est en lecture seule et nécessite une clé autorisée à gérer les

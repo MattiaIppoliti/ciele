@@ -2,16 +2,17 @@
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { TableCategory, type TableCategoryTone } from "@/components/ui/table-editable-cell";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useMemo, useState, useTransition } from "react";
 import type { Invite, Member, MemberAssistantScope, Role } from "@agent-hub/core";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
-import { ChevronDown, Link2 } from "lucide-react";
+import { ChevronDown, Link2, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { createInvitesAction, updateMemberRoleAction } from "@/app/actions";
+import { createInvitesAction, resendInviteAction, updateMemberRoleAction } from "@/app/actions";
 import { MAX_INVITES_PER_SUBMIT, describeInviteOutcome, parseInviteEmails } from "@/lib/invite-emails";
 
 import { Table, type TableColumn } from "@/components/motion/table";
@@ -20,7 +21,7 @@ import { AssistantScopeDialog } from "@/components/settings/assistant-scope-dial
 import { scopeSummary } from "@/lib/members/assistant-scope";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { formatDay } from "@/lib/format";
+
 import {
   assignableRoleChoices,
   buildMemberRows,
@@ -42,6 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useDates } from "@/components/date-format-provider";
 
 function inviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
@@ -71,10 +73,13 @@ export function MembersClient({
   assistantAccess,
   roles,
   capabilities,
+  now,
 }: {
   members: Member[];
   invites: Invite[];
   currentUserId: string;
+  /** The server's clock at render, ISO-8601: what the expiries are read at. */
+  now: string;
   /** Every Role of the Organization, for the pickers. */
   roles: RoleChoice[];
   /** The signed-in Member's Capabilities: a Role is offered only when they hold all of it. */
@@ -94,6 +99,7 @@ export function MembersClient({
     members: Record<string, { scope: MemberAssistantScope; rows: number }>;
   };
 }) {
+  const dates = useDates();
   const [scopes, setScopes] = useState(assistantAccess?.members ?? {});
   const [scopeFor, setScopeFor] = useState<Member | null>(null);
   const [inviteEmails, setInviteEmails] = useState("");
@@ -119,8 +125,8 @@ export function MembersClient({
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
 
   const rows = useMemo(
-    () => buildMemberRows(members, invites, currentUserId),
-    [members, invites, currentUserId]
+    () => buildMemberRows(members, invites, currentUserId, new Date(now)),
+    [members, invites, currentUserId, now]
   );
   const inviteTokens = useMemo(
     () => new Map(invites.map((i) => [i.id, i.token])),
@@ -137,6 +143,26 @@ export function MembersClient({
     }
   }
 
+  /**
+   * Sends an invitation again: the server gives the same link another 7 days,
+   * and the link goes to the clipboard because passing it on is the next step.
+   */
+  function resendInvite(row: MemberRow) {
+    startTransition(async () => {
+      try {
+        const renewed = await resendInviteAction(row.subjectId);
+        const copied = await copyText(row.subjectId, inviteUrl(renewed.token));
+        toast.success(
+          copied
+            ? "Invitation renewed for 7 days, link copied to clipboard"
+            : "Invitation renewed for 7 days, use Copy invite link to copy it"
+        );
+      } catch (error) {
+        toast.error(actionErrorMessage(error, "Could not send the invitation again"));
+      }
+    });
+  }
+
   function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     if (inviteProblem) return;
@@ -147,7 +173,7 @@ export function MembersClient({
         outcome = await createInvitesAction(inviteRole.id, inviteEmails);
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Could not create the invite",
+          actionErrorMessage(error, "Could not create the invite"),
         );
         return;
       }
@@ -156,11 +182,11 @@ export function MembersClient({
       setInviteEmails(summary.keep);
       const [only] = outcome.created;
       const single =
-        only && outcome.created.length === 1 && !outcome.failed.length &&
+        only && outcome.created.length === 1 && !outcome.failed.length && !outcome.renewed.length &&
         !outcome.alreadyInvited.length && !outcome.alreadyMembers.length;
       if (!single) {
         if (summary.tone === "error") toast.error(summary.message);
-        else if (outcome.created.length > 1) toast.success(`${summary.message}. Copy each link from the list`);
+        else if (outcome.created.length + outcome.renewed.length > 1 || outcome.renewed.length) toast.success(`${summary.message}. Copy each link from the list`);
         else toast.success(summary.message);
         return;
       }
@@ -199,7 +225,7 @@ export function MembersClient({
         await applyRole(row, role);
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Could not update the role",
+          actionErrorMessage(error, "Could not update the role"),
         );
       }
     });
@@ -240,7 +266,7 @@ export function MembersClient({
     },
     {
       key: "status",
-      filterOptions: [{ value: "active", label: "Active" }, { value: "pending", label: "Pending" }],
+      filterOptions: [{ value: "active", label: "Active" }, { value: "pending", label: "Pending" }, { value: "expired", label: "Expired" }],
       filterLabel: "Status",
       filterAnyLabel: "All statuses",
       header: "Status",
@@ -251,7 +277,20 @@ export function MembersClient({
         row.status === "active" ? (
           <StatusPill status="online" primaryText={<RollInText text="Active" />} />
         ) : (
-          <StatusPill status="away" primaryText={<RollInText text="Pending" />} />
+          // An invitation says when it stops working, and says so once it has:
+          // an expired one stays listed so it can be sent again.
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            {row.status === "expired" ? (
+              <StatusPill status="offline" primaryText={<RollInText text="Expired" />} />
+            ) : (
+              <StatusPill status="away" primaryText={<RollInText text="Pending" />} />
+            )}
+            {row.expiry && row.status === "pending" ? (
+              <span className="text-muted-foreground text-xs">
+                <RollInText text={row.expiry} />
+              </span>
+            ) : null}
+          </span>
         ),
     },
     {
@@ -262,7 +301,7 @@ export function MembersClient({
       width: assistantAccess ? "14%" : "18%",
       hideBelowSm: true,
       cell: (row) => (
-        <span className="text-muted-foreground"><RollInText text={formatDay(row.since)} /></span>
+        <span className="text-muted-foreground"><RollInText text={dates.day(row.since)} /></span>
       ),
     },
     {
@@ -337,6 +376,19 @@ export function MembersClient({
               </Button>
             </Hint>
           ) : null}
+          {row.kind === "invite" && canManageRow(row, manageOpts) ? (
+            <Hint label="Send invitation again">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Send the invitation for ${row.name} again`}
+                disabled={isPending}
+                onClick={() => resendInvite(row)}
+              >
+                <RotateCw className="size-4" />
+              </Button>
+            </Hint>
+          ) : null}
           {canManageRow(row, manageOpts) ? (
             <Hint label={row.kind === "invite" ? "Revoke invitation" : "Remove member"}>
               <Button
@@ -366,8 +418,8 @@ export function MembersClient({
         </Badge>
       )}
 
-      <SectionTimeline>
-      <TimelineSection title="Members">
+      <SettingsSections>
+      <SettingsSection title="Members">
       <Table
         title="Members"
         data={rows}
@@ -380,11 +432,12 @@ export function MembersClient({
           title: row.name,
           actions: [
             row.kind === "invite" && canManageRoles && { label: "Copy invite link", icon: Link2, onSelect: () => void copyInvite(row) },
+            row.kind === "invite" && canManageRow(row, manageOpts) && { label: "Send invitation again", icon: RotateCw, onSelect: () => resendInvite(row) },
             canManageRow(row, manageOpts) && { label: row.kind === "invite" ? "Revoke invitation" : "Remove member", icon: Trash2, destructive: true, onSelect: () => setPendingRemoval(row) },
           ],
         })}
       />
-      </TimelineSection>
+      </SettingsSection>
 
       <RemoveMemberModal
         row={pendingRemoval}
@@ -394,12 +447,14 @@ export function MembersClient({
 
       {/* Invite, admins only; editors get a read-only roster. */}
       {canInvite && (
-        <TimelineSection title="Invite people" boxed>
+        <SettingsSection title="Invite people" boxed>
           <p className="text-muted-foreground text-sm">
             Creates a join link for each address. Separate several with commas,
             spaces or new lines. Leave it empty for one link you share yourself.
+            A link works for 7 days, and a link with an address works only for
+            the account with that address.
           </p>
-          <form onSubmit={handleInvite} className="members-invite-form mt-3 flex flex-wrap items-center gap-2">
+          <form onSubmit={handleInvite} className="mt-3 flex flex-wrap items-center gap-2">
             <Input
               value={inviteEmails}
               onChange={(e) => setInviteEmails(e.target.value)}
@@ -411,7 +466,7 @@ export function MembersClient({
               inputMode="email"
               autoComplete="off"
               spellCheck={false}
-              className="h-9 w-full sm:w-80"
+              className="h-10 w-full sm:w-80"
             />
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -419,7 +474,6 @@ export function MembersClient({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9"
                     aria-label={`Invite role: ${inviteRole?.name ?? "none"}`}
                   />
                 }
@@ -438,7 +492,7 @@ export function MembersClient({
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button type="submit" className="h-9" disabled={inviting || inviteProblem !== null}>
+            <Button type="submit" disabled={inviting || inviteProblem !== null}>
               <Plus className="size-4" />
               <RollInText
                 text={
@@ -458,18 +512,18 @@ export function MembersClient({
               {inviteProblem}
             </p>
           )}
-        </TimelineSection>
+        </SettingsSection>
       )}
-      <TimelineSection title="Roles" boxed>
+      <SettingsSection title="Roles" boxed>
         <p className="text-muted-foreground text-sm">
           {roles.length} roles decide what each member can do. Edit the built-in ones or create your own.
         </p>
-        <Button variant="outline" className="mt-3 h-9" render={<Link href="/settings/roles" />}>
+        <Button variant="outline" className="mt-3" render={<Link href="/settings/roles" />}>
           Open Roles
           <ArrowRight className="size-4" />
         </Button>
-      </TimelineSection>
-      </SectionTimeline>
+      </SettingsSection>
+      </SettingsSections>
       {confirmDeleteModal}
       {assistantAccess && scopeFor && (
         <AssistantScopeDialog

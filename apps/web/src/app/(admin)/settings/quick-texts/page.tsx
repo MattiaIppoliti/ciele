@@ -1,7 +1,7 @@
 import { listQuickTextsOp } from "@ciele/ops";
 import { QuickTextsClient } from "@/components/settings/quick-texts-client";
 import { SettingsPanel } from "@/components/settings/settings-panel";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { requirePageMember } from "@/lib/authz";
 import { runOperation } from "@/lib/operations";
 import { can } from "@/lib/rbac";
@@ -21,7 +21,7 @@ export default async function QuickTextsSettingsPage() {
       title="Quick Texts"
       description="Saved replies for the Inbox. Type / in the reply box to insert one. Template variables such as {{user.name}} are filled in from the conversation you answer."
     >
-      <SectionTimeline><TimelineSection title="Saved replies"><QuickTextsClient quickTexts={quickTexts} canEdit={can(access, "quickTexts:edit")} /></TimelineSection></SectionTimeline>
+      <SettingsSections><SettingsSection title="Saved replies"><QuickTextsClient quickTexts={quickTexts} canEdit={can(access, "quickTexts:edit")} /></SettingsSection></SettingsSections>
     </SettingsPanel>
   );
 }

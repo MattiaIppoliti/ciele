@@ -2,10 +2,10 @@
 
 import { RollInText } from "@/components/motion/roll-in-text";
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronsUpDown, PanelLeft, Search, LifeBuoy } from "lucide-react";
 import { Ellipsis } from "lucide-react";
-import type { AnimatedIcon } from "@/components/ui/animated-icon";
+import type { NavIcon } from "@/components/ui/nav-icon";
 import { GeneratedAvatar } from "@/components/ui/generated-avatar";
 import {
   PREVIEW_GLOBAL_NAV,
@@ -26,7 +26,7 @@ import {
   PreviewIconContext,
   PreviewPane,
 } from "@/components/home/preview-panes";
-import { AmbientActiveContext } from "@/components/home/use-in-viewport";
+import { useAmbientActive } from "@/components/home/use-in-viewport";
 
 /* Live replica of the admin dashboard for the marketing hero's tilted
    plane, real DOM instead of a scaled screenshot (crisp at any angle),
@@ -41,7 +41,7 @@ import { AmbientActiveContext } from "@/components/home/use-in-viewport";
    preview-model.ts (pure, node-tested); the pane components live in
    preview-panes.tsx. This file owns only the interactive shell. */
 
-type AnimatedIconRenderer = typeof AnimatedIcon;
+type AnimatedIconRenderer = typeof NavIcon;
 
 export function HomeAppPreview({ compact = false }: { compact?: boolean }) {
   const [view, setView] = useState<View>({
@@ -66,8 +66,8 @@ export function HomeAppPreview({ compact = false }: { compact?: boolean }) {
   const loadAnimatedIcons = () => {
     if (iconsRequested.current) return;
     iconsRequested.current = true;
-    void import("@/components/ui/animated-icon").then((module) => {
-      setAnimatedIcon(() => module.AnimatedIcon);
+    void import("@/components/ui/nav-icon").then((module) => {
+      setAnimatedIcon(() => module.NavIcon);
     });
   };
 
@@ -77,7 +77,7 @@ export function HomeAppPreview({ compact = false }: { compact?: boolean }) {
   // own visibility through the hero's 3D transform) and passes it down here;
   // the CSS-hidden instance the hero mounts for the other breakpoint reports
   // not-visible, so it stays paused. Null = no stage → treat as active.
-  const active = useContext(AmbientActiveContext) ?? true;
+  const active = useAmbientActive();
 
   useEffect(() => {
     if (hovered || !active) return;

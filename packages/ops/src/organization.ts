@@ -1,10 +1,14 @@
 import { deferAuditCommit, describeAuditChange } from "./audit";
-import type { AuditFieldChange, Member, Organization, OrganizationPatch, Role } from "@agent-hub/core";
+import type { AuditFieldChange, Member, Organization, OrganizationBranding, OrganizationPatch, Role } from "@agent-hub/core";
 import {
+  DEFAULT_BRANDING,
   apiKeySecretHint,
   generateApiKeySecret,
   ROLES,
   hashApiKeySecret,
+  isBrandColor,
+  isBrandingPath,
+  parseBranding,
   roleLabel,
   RETENTION_BOUNDS_MESSAGE,
   RETENTION_MAX_DAYS,
@@ -103,16 +107,30 @@ const retentionWindow = z
   .min(RETENTION_MIN_DAYS, RETENTION_BOUNDS_MESSAGE)
   .max(RETENTION_MAX_DAYS, RETENTION_BOUNDS_MESSAGE);
 
+const brandingImage = z.string().max(300).nullable().optional();
+
+/** A partial change; the operation merges it over what is stored. */
+const brandingPatchSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    wideLogoPath: brandingImage,
+    socialImagePath: brandingImage,
+    color: z.string().refine(isBrandColor, "The brand color must be six hex digits, such as #1D4ED8.").nullable().optional(),
+    fallback: z.enum(["initial", "avatar"]).optional(),
+  })
+  .strict();
+
 export const organizationPatchSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   logoUrl: z.string().max(2_000).nullable().optional(),
+  branding: brandingPatchSchema.optional(),
   traceRetentionDays: z.number().int().positive().nullable().optional(),
   transcriptRetentionDays: retentionWindow.nullable().optional(),
   messageRetentionDays: retentionWindow.nullable().optional(),
   improvementRetentionDays: retentionWindow.nullable().optional(),
   // Always enforced: there is no keep-forever setting for the audit log.
   auditRetentionDays: retentionWindow.optional(),
-}) satisfies z.ZodType<OrganizationPatch>;
+}) satisfies z.ZodType<Omit<OrganizationPatch, "branding"> & { branding?: Partial<OrganizationBranding> }>;
 
 export const getOrganizationOp = defineOperation({
   name: "organization.get",
@@ -140,20 +158,37 @@ function retentionPolicy(organization: Organization) {
   };
 }
 
+/** The stored branding with a partial change over it; images only from this Organization's uploads. */
+function mergeBranding(before: Organization, patch: Partial<OrganizationBranding>): OrganizationBranding {
+  for (const [path, kind] of [[patch.wideLogoPath, "wide"], [patch.socialImagePath, "social"]] as const) {
+    if (path && !isBrandingPath(path, before.id, kind)) {
+      throw new OperationError("invalid_input", "Branding images must be uploaded in Settings, Branding.");
+    }
+  }
+  return parseBranding({ ...(before.branding ?? DEFAULT_BRANDING), ...patch }, before.id);
+}
+
 export const updateOrganizationOp = defineOperation({
   name: "organization.update",
   capability: "organization:edit",
   effect: "consequential",
   input: organizationPatchSchema,
   entities: () => [{ kind: "organization" as const }],
-  run: async (ctx, patch) => {
+  run: async (ctx, { branding, ...patch }) => {
     const before = (await ctx.db.listOrganizations()).find((item) => item.id === ctx.organizationId);
-    const after = await ctx.db.updateOrganization(ctx.organizationId, patch);
+    if (branding && !before) throw new OperationError("not_found", "Organization not found");
+    const after = await ctx.db.updateOrganization(ctx.organizationId, {
+      ...patch,
+      ...(branding && before ? { branding: mergeBranding(before, branding) } : {}),
+    });
     if (before) {
       const changes: Record<string, AuditFieldChange> = {};
       if (before.name !== after.name) changes.Name = { before: before.name, after: after.name };
       if ((before.logoUrl ?? null) !== (after.logoUrl ?? null)) {
         changes.Logo = { before: before.logoUrl ?? null, after: after.logoUrl ?? null };
+      }
+      if (branding && JSON.stringify(before.branding ?? DEFAULT_BRANDING) !== JSON.stringify(after.branding)) {
+        changes.Branding = { before: { ...(before.branding ?? DEFAULT_BRANDING) }, after: { ...after.branding } };
       }
       const policyBefore = retentionPolicy(before);
       const policyAfter = retentionPolicy(after);
@@ -310,6 +345,43 @@ export const revokeInviteOp = defineOperation({
     describeAuditChange({
       target: { label: invite.email ?? "Invitation link", detail: `${invite.roleName ?? roleLabel(invite.role)} role` },
     });
+  },
+});
+
+/**
+ * Sends a pending invitation again: a new 7-day window on the same link
+ * (`renew_invite`, migration 20261226140050). It moves the expiry and nothing
+ * else, and only for someone who could have created the invitation, so a
+ * renewal never gives more than the invitation already gave. Console-only:
+ * the link it renews is copied from Settings, Members.
+ */
+export const resendInviteOp = defineOperation({
+  name: "invites.resend",
+  capability: "members:manage",
+  effect: "consequential",
+  input: z.object({ id: idSchema }),
+  entities: () => [{ kind: "members" as const }],
+  run: async (ctx, { id }) => {
+    const invite = (await ctx.db.listInvites(ctx.organizationId)).find(
+      (item) => item.id === id
+    );
+    if (!invite) throw new OperationError("not_found", "Invite not found");
+    if (invite.role === "owner" && ctx.role !== "owner") {
+      throw new OperationError("invalid_input", "Only owners can invite another owner");
+    }
+    if (invite.roleId) {
+      const role = (await ctx.db.listOrgRoles(ctx.organizationId)).find((item) => item.id === invite.roleId);
+      if (role) assertMayHandOn(ctx, role);
+    }
+    const renewed = await ctx.db.renewInvite(id);
+    if (!renewed) throw new OperationError("not_found", "Invite not found");
+    describeAuditChange({
+      target: { label: invite.email || "Invitation link", detail: `${invite.roleName ?? roleLabel(invite.role)} role` },
+      ...(invite.expiresAt && renewed.expiresAt
+        ? { changes: { Expires: { before: invite.expiresAt, after: renewed.expiresAt } } }
+        : {}),
+    });
+    return renewed;
   },
 });
 

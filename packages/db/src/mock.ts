@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { exportScheduleDue, exportScheduleSlot, exportScheduleWindow, type ExportSchedule } from "@agent-hub/core";
+import { toOrganizationBrand } from "@agent-hub/core";
 import { AUDIT_SYSTEM_ACTOR, trustTier, sourceUsage, documentReview, documentEditFrontmatter } from "@agent-hub/core";
+import { inviteExpiry, inviteRefusal, isInviteExpired } from "@agent-hub/core";
 import type { ImprovementValidation, MemberGrant, OrgRole } from "@agent-hub/core";
 import {
   BUILTIN_ROLE_KEYS,
@@ -180,6 +182,7 @@ import {
 import type { Db } from "./types";
 import { resolveApplicationConnectionOwner } from "./application-connections";
 import { MemoryDocumentConflictError } from "./memory-conflict";
+import { isPublicDemoStore, seedPublicDemo } from "./public-demo-seed";
 
 /** Link row: an improvement associated with an assistant message. */
 interface ImprovementMessageRow {
@@ -191,7 +194,7 @@ interface ImprovementMessageRow {
 
 export const DEMO_ORG: Organization = {
   id: "demo-org",
-  name: "Acme Corp (demo)",
+  name: isPublicDemoStore() ? "Acme" : "Acme Corp (demo)",
   logoUrl: null,
   createdAt: "2026-01-01T00:00:00.000Z",
 };
@@ -209,14 +212,14 @@ export const DEMO_MEMBER: Member = {
 
 /** A handful of extra teammates so pickers (e.g. Improvement assignee) look real. */
 const DEMO_TEAMMATES: Member[] = [
-  { userId: "u-marco", email: "marco.iecher@example.com", role: "admin", username: "marco.iecher", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-02T00:00:00.000Z" },
-  { userId: "u-martina", email: "martina.binacci@example.com", role: "editor", username: "martina.binacci", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-03T00:00:00.000Z" },
-  { userId: "u-valeria", email: "valeria.agnello@example.com", role: "editor", username: "valeria.agnello", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-04T00:00:00.000Z" },
-  { userId: "u-marianna", email: "marianna.nobile@example.com", role: "viewer", username: "marianna.nobile", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-05T00:00:00.000Z" },
-  { userId: "u-andrea", email: "andrea.bicciolo@example.com", role: "editor", username: "andrea.bicciolo", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-06T00:00:00.000Z" },
+  { userId: "u-marco", email: "marco.ashford@example.com", role: "admin", username: "marco.ashford", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-02T00:00:00.000Z" },
+  { userId: "u-martina", email: "martina.bergman@example.com", role: "editor", username: "martina.bergman", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-03T00:00:00.000Z" },
+  { userId: "u-valeria", email: "valeria.ashby@example.com", role: "editor", username: "valeria.ashby", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-04T00:00:00.000Z" },
+  { userId: "u-marianna", email: "marianna.norris@example.com", role: "viewer", username: "marianna.norris", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-05T00:00:00.000Z" },
+  { userId: "u-andrea", email: "andrea.bell@example.com", role: "editor", username: "andrea.bell", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-06T00:00:00.000Z" },
 ];
 
-interface MockStore {
+export interface MockStore {
   organization: Organization;
   profiles: Map<string, Profile>;
   availabilityChecks: Map<string, AssistantAvailabilityCheck>;
@@ -827,7 +830,9 @@ function seedDashboardHistory(store: MockStore): void {
   const spend = (row: Omit<(typeof store.aiUsage)[number], "organizationId" | "credentialKind">) =>
     store.aiUsage.push({ organizationId: DEMO_ORG.id, credentialKind: "platform", ...row });
   const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
-  const DAYS = 35;
+  // The public demo also fills the period before the last month, so the
+  // Dashboard's change against it reads as growth and not as a cold start.
+  const DAYS = isPublicDemoStore() ? 62 : 35;
 
   for (let back = DAYS; back >= 1; back -= 1) {
     const dayMs = todayMs - back * 86_400_000;
@@ -843,7 +848,7 @@ function seedDashboardHistory(store: MockStore): void {
       ["Search knowledge", 30] as const,
       ["Basic Interaction", 22] as const,
       ["Assistant Information", 18 - 12 * drift] as const,
-      ["Socratic flow", 4 + 20 * drift] as const,
+      [isPublicDemoStore() ? "Delivery status" : "Socratic flow", 4 + 20 * drift] as const,
       ["Human Help Needed", 7 + 3 * Math.sin(back / 3)] as const,
       ["Default behavior", 9] as const,
     ];
@@ -944,6 +949,13 @@ function seedDashboardHistory(store: MockStore): void {
 function createStore(): MockStore {
   const store = emptyStore();
   seedDashboardHistory(store);
+  if (isPublicDemoStore()) {
+    seedWorkDemo(store);
+    seedPublicDemo(store, DEMO_ORG.id, DEMO_MEMBER.userId);
+    seedExportsDemo(store);
+    seedPublications(store);
+    return store;
+  }
 
   seedAssistant(store, {
     id: "Vrp47KxooVPk",
@@ -2016,9 +2028,9 @@ function seedInboxDemo(store: MockStore) {
     collectionId: "col-onboarding",
     title: "Find onboarding checklist",
     metadata: {
-      userName: "Claudio Stanzione",
+      userName: "Claudio Sterling",
       userRole: "Customer",
-      userEmail: "claudio.stanzione@example.com",
+      userEmail: "claudio.sterling@example.com",
       launchUrl: "https://widget.example.com/assistants/Vrp47KxooVPk",
       ip: "93.44.12.10",
       os: "Windows",
@@ -2130,7 +2142,11 @@ function seedInboxDemo(store: MockStore) {
 }
 
 // Survive Next.js dev-server HMR by stashing the store on globalThis.
-const globalForMock = globalThis as unknown as { __agentHubMock?: MockStore };
+const globalForMock = globalThis as unknown as { __agentHubMock?: MockStore; __agentHubMockBuiltAt?: number };
+
+/** The public demo's dates are relative to the day its store was built, so a
+ * process that lives for days builds it again. Nothing is lost: it is read-only. */
+const PUBLIC_DEMO_STORE_MAX_AGE_MS = 12 * 3_600_000;
 
 /** Every field the store shape declares. Read once off `emptyStore` so a field
  * added to `MockStore` is backfilled below without anyone remembering to. */
@@ -2147,6 +2163,10 @@ export function resetMockStore(): void {
 }
 
 function getStore(): MockStore {
+  if (isPublicDemoStore() && Date.now() - (globalForMock.__agentHubMockBuiltAt ?? 0) > PUBLIC_DEMO_STORE_MAX_AGE_MS) {
+    globalForMock.__agentHubMockBuiltAt = Date.now();
+    globalForMock.__agentHubMock = createStore();
+  }
   globalForMock.__agentHubMock ??= createStore();
   const store = globalForMock.__agentHubMock;
   // A field added to `MockStore` after a dev-server store was stashed is absent
@@ -3230,6 +3250,16 @@ export const mockDb: Db = {
     return [getStore().organization];
   },
 
+  async getOrganizationBrand(organizationId) {
+    const { organization } = getStore();
+    return organization.id === organizationId ? toOrganizationBrand(organization) : null;
+  },
+
+  async getInviteBrand(token) {
+    const invite = [...getStore().invites.values()].find((item) => item.token === token);
+    return invite ? mockDb.getOrganizationBrand(invite.organizationId) : null;
+  },
+
   async createOrganization() {
     return DEMO_ORG.id;
   },
@@ -3240,6 +3270,7 @@ export const mockDb: Db = {
       ...store.organization,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.logoUrl !== undefined ? { logoUrl: patch.logoUrl } : {}),
+      ...(patch.branding !== undefined ? { branding: patch.branding } : {}),
       ...(patch.traceRetentionDays !== undefined
         ? { traceRetentionDays: patch.traceRetentionDays }
         : {}),
@@ -3279,6 +3310,7 @@ export const mockDb: Db = {
       ...(patch.firstName !== undefined ? { firstName: patch.firstName } : {}),
       ...(patch.lastName !== undefined ? { lastName: patch.lastName } : {}),
       ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),
+      ...(patch.sidebarPreferences !== undefined ? { sidebarPreferences: patch.sidebarPreferences } : {}),
     };
     store.profiles.set(DEMO_MEMBER.userId, updated);
     const member = store.members.get(DEMO_MEMBER.userId);
@@ -3294,8 +3326,31 @@ export const mockDb: Db = {
     return updated;
   },
 
-  async acceptInvite() {
-    return DEMO_ORG.id;
+  async acceptInvite(token) {
+    // The same refusals `accept_invite` raises, in the same order.
+    const store = getStore();
+    const invite = [...store.invites.values()].find((item) => item.token === token);
+    if (!invite) throw new Error("This invitation is not valid or was already used");
+    const refusal = inviteRefusal(invite, DEMO_MEMBER.email, new Date());
+    if (refusal === "expired") {
+      throw new Error("This invitation has expired. Ask an admin of the organization to send it again");
+    }
+    if (refusal === "wrong_email") throw new Error("This invitation is for another email address");
+    store.invites.delete(invite.id);
+    return invite.organizationId;
+  },
+
+  async previewInvite(token) {
+    const invite = [...getStore().invites.values()].find((item) => item.token === token);
+    if (!invite) return null;
+    const expiresAt = invite.expiresAt ?? inviteExpiry(new Date(invite.createdAt)).toISOString();
+    return {
+      organizationName: DEMO_ORG.name,
+      email: invite.email,
+      roleName: invite.roleName ?? roleLabel(invite.role),
+      expiresAt,
+      expired: isInviteExpired({ expiresAt }, new Date()),
+    };
   },
 
   async listMembers() {
@@ -3495,6 +3550,7 @@ export const mockDb: Db = {
       roleName: role.name,
       token: shortId() + shortId(),
       createdAt: new Date().toISOString(),
+      expiresAt: inviteExpiry(new Date()).toISOString(),
     };
     getStore().invites.set(invite.id, invite);
     return invite;
@@ -3502,6 +3558,13 @@ export const mockDb: Db = {
 
   async revokeInvite(inviteId) {
     getStore().invites.delete(inviteId);
+  },
+
+  async renewInvite(inviteId) {
+    const invite = getStore().invites.get(inviteId);
+    if (!invite) return null;
+    invite.expiresAt = inviteExpiry(new Date()).toISOString();
+    return { ...invite };
   },
 
   // --- Organization API keys (#618) --------------------------------------
@@ -3607,7 +3670,7 @@ export const mockDb: Db = {
       chatLauncherEnabled: true,
       modelProvider: "google",
       modelId: "gemini-3.5-flash",
-      style: {},
+      style: input.style ?? {},
       allowedDomains: [],
       helpDeskSettings: {},
       tools: {},

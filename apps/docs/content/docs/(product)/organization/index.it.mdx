@@ -6,18 +6,42 @@ description: Gestisci i membri, le connessioni ai provider, le chiavi API, l'uti
 Un'Organization è il perimetro del tenant per i dati e le autorizzazioni di
 Ciele.
 
-Usa **Settings** per queste aree attuali:
+**Settings** ha un proprio elenco di pagine. Digita **Quick search** nella parte
+superiore dell'elenco per trovare una pagina o una singola impostazione.
+Seleziona **Back to app** per tornare alla pagina da cui provieni.
 
-- **General** per le informazioni sull'organizzazione.
-- **Business hours** per i calendari condivisi, i giorni festivi e il fuso
-  orario predefinito.
-- **Members** per l'appartenenza, gli inviti e i Roles.
+**My settings** contiene le impostazioni che modificano la console solo per te:
+
+- **Profile** per il tuo nome, la tua foto e il tuo indirizzo email.
+- **Preferences** per l'aspetto della console e il formato della data.
+- **Sidebar** per le pagine visualizzate nella barra laterale.
+- **Notifications** per le email che Ciele ti invia.
+- **Memory** per ciò che i tuoi Teammates ricordano di te.
+
+**Admin** contiene le impostazioni dell'Organization:
+
+- **General** per il nome e per la finestra delle tracce di ragionamento.
+- **Branding** per il logo e il colore. Consulta
+  [Branding](/organization/branding).
+- **Members** per le iscrizioni e gli inviti, e **Roles** per le autorizzazioni.
+- **API Keys** per le credenziali programmatiche.
+- **Audit log** per le modifiche alla configurazione.
+- **Data retention** per sapere per quanto tempo Ciele conserva ciascun tipo di
+  dato.
+- **Usage** per l'utilizzo recente delle risorse e i relativi limiti.
+- **Billing** per il piano gestito e l'account di fatturazione.
+
+**Features** contiene le impostazioni delle singole funzionalità:
+
 - **AI Provider** per le connessioni ai provider.
 - **Crawling** per il crawler del sito web dell'Organizzazione, ad esempio il
   suo account Apify.
-- **API Keys** per le credenziali programmatiche.
-- **Usage** per l'utilizzo recente delle risorse e i relativi limiti.
-- **Billing** per il piano gestito e l'account di fatturazione.
+- **Business hours** per i programmi condivisi, i giorni festivi e il fuso
+  orario predefinito.
+- **Quick Texts** per le risposte salvate.
+- **Webhooks** e **MCP servers** per le connessioni ad altri sistemi.
+
+Il tuo Role determina quali pagine visualizzi.
 
 L'edizione self-hosted non mostra un catalogo di abbonamenti gestiti.
 
@@ -26,48 +50,68 @@ gli stessi Roles. Una chiave API non può avere una capability che il suo
 creatore non possiede.
 
 L'area **AI Provider** controlla anche la
-[memoria a lungo termine](/data/long-term-memory). Include strumenti per
-cancellare le memorie memorizzate di un Visitor.
+[long-term memory](/data/long-term-memory). Include strumenti per cancellare le
+memorie memorizzate di un Visitor.
 
-La scheda **Data retention** imposta per quanto tempo vengono conservate
-conversazioni, messaggi, miglioramenti e registrazioni di audit. La scheda
-**General** mantiene aperta la finestra per le tracce di ragionamento. Consulta
+La scheda **Data retention** imposta per quanto tempo vengono conservate le
+conversazioni, i messaggi, i miglioramenti e i registri di audit. La scheda
+**General** mantiene la finestra per le tracce di ragionamento. Consulta
 [Data retention](/organization/data-retention).
 
-## Aspetto personale
+## Aspetto personalizzato
 
-Nella barra laterale, espandi **Settings** e seleziona **Personal settings**,
-quindi **Theme**. Se non visualizzi **Settings**, apri il menu dell'account e
-seleziona **Profile**, quindi **Theme**. Scegli **Light**, **Dark** o **System**
-e seleziona la tavolozza **Midnight** o **Mist Blue**. Queste preferenze
-influiscono sulla tua console e vengono salvate in questo browser. Il widget
-pubblicato mantiene il suo stile Assistant.
+Apri **Settings → Preferences** per modificare l'aspetto della console per te.
+Le modifiche vengono applicate immediatamente e salvate in questo browser. Il
+widget pubblicato mantiene il suo stile Assistant.
 
+- **Theme** è **Light**, **Dark** o **System**.
+- **Theme color** modifica i pulsanti, i link, gli elementi selezionati, lo
+  stato di focus e i grafici.
+- **Surface** modifica la tonalità dello sfondo, dei pannelli e delle schede.
+- **Interface font** modifica il testo della console. Code e ID mantengono il
+  proprio font.
+- **Density** è **Comfortable** o **Compact**. **Compact** mostra più righe. Si
+  applica con il mouse o il trackpad su una finestra ampia.
+- **Layout style** è **Modern** oppure **Classic**. I telefoni usano sempre
+  **Classic**.
+- **Reduce motion** disattiva gli effetti di scorrimento e dissolvenza. Se il
+  tuo dispositivo richiede già meno animazioni, l'interruttore non può
+  riattivarle.
+
+Per modificare l'aspetto da qualsiasi pagina, apri **Find** e seleziona
+**Themes**.
+
+### Formato della data
+
+In **Settings → Preferences**, utilizza **Date format** per selezionare l'ordine
+e i separatori di ogni data nella console. Puoi anche digitare una data in
+questo formato in un date picker. Le esportazioni e gli Assistenti pubblicati
+mantengono il proprio formato.
 
 ## Orari di apertura e giorni festivi
 
 Un Member con la capability **edit** può aprire **Settings → Business hours**.
-Crea un programma con nome, seleziona il relativo fuso orario IANA e imposta le
-finestre di apertura settimanali. Un giorno può avere più finestre. Un orario di
-chiusura precedente all'orario di apertura prosegue fino al giorno successivo.
-Un programma è quello predefinito dell'organizzazione. Puoi modificare
-l'impostazione predefinita quando modifichi un programma.
+Crea una pianificazione con nome, seleziona il relativo fuso orario IANA e
+imposta le finestre di apertura settimanali. Un giorno può avere più finestre.
+Un orario di chiusura precedente all'orario di apertura prosegue fino al giorno
+successivo. Un programma è quello predefinito dell'organizzazione. Puoi
+modificare l'impostazione predefinita quando modifichi un programma.
 
 Aggiungi le festività con nome come una singola data oppure come un intervallo
 di date inclusivo. Seleziona **Repeat yearly** per una chiusura annuale. Un
 giorno festivo comporta la chiusura dell'intera giornata locale, comprese le ore
-che proseguono dalla notte precedente. I canali e le condizioni dei flussi
-leggono queste impostazioni in tempo reale. Una modifica relativa ai giorni
-festivi viene applicata senza dover ripubblicare un Assistente.
+che proseguono dalla notte precedente. I canali e le condizioni di Flow leggono
+queste impostazioni in tempo reale. Una modifica relativa ai giorni festivi
+viene applicata senza dover ripubblicare un Assistente.
 
 Il fuso orario predefinito dell'organizzazione è il valore iniziale per i nuovi
 orari, le condizioni di Availability del canale e le condizioni di Flow
 Schedule. I fusi orari esistenti e i report di Insights non subiscono modifiche.
-La cancellazione viene rifiutata se un canale, un Flow dell'editor o un Flow
-nella Publication più recente utilizza il programma. Il rifiuto indica i nomi di
-quei canali e di quei Flow.
+La cancellazione viene rifiutata se un canale, un editor Flow o un Flow nella
+Publication più recente utilizza il programma. Il rifiuto indica i nomi di quei
+canali e di quei Flow.
 
-Il Developer Panel in questa pagina mostra il **Business hours API**. Utilizza
+Il Developer Panel in questa pagina mostra il **Business hours API**. Usa
 `/api/v1/business-hours`, `ciele business-hours` o `manage_configuration` in MCP
 per gestire le stesse impostazioni. Imposta il fuso orario predefinito con
 `PATCH /api/v1/business-hours/timezone` o
@@ -83,7 +127,7 @@ visualizzare le modifiche alla configurazione. Ogni riga mostra **When**,
 - Seleziona **Filter by action** per visualizzare una o più azioni.
 - Seleziona **Filter by actor** per visualizzare le modifiche di un membro o di
   **System**.
-- Seleziona il controllo della data per visualizzare un solo periodo.
+- Seleziona il controllo della data per visualizzare un singolo periodo.
 - Seleziona **When** per visualizzare prima le voci più vecchie.
 
 L'actor è il membro che ha apportato la modifica. Quando una chiave API o un
@@ -95,22 +139,22 @@ Seleziona l'icona a forma di occhio su una riga per aprire **Entry details**. Il
 pannello mostra l'actor, il target, la surface, l'outcome e le affected
 entities. I link aprono le entità che esistono ancora. Alcune modifiche mostrano
 anche **Changes**: roles, invitations, API keys, assistant access e Organization
-settings. Ogni campo mostra il suo valore prima e dopo.
+settings. Ogni campo mostra il proprio valore prima e dopo.
 
 Il log registra le operazioni di scrittura e quelle conseguenti, compresi gli
-esecuzioni non riusciti. Un'operazione composita crea una voce per la sua
+esecuzioni non riusciti. Un'operazione composta crea una voce per la sua
 chiamata esterna. Non registra input delle operazioni, credenziali, testo dei
 Visitor né operazioni di lettura. Un errore di registrazione non interrompe
 l'operazione. La diagnostica segnala l'errore.
 
 Seleziona **Export CSV** per accodare i filtri correnti nei job di esportazione
 esistenti. L'esportazione viene visualizzata in **Insights → Exports** quando è
-pronta. Le esportazioni di audit rimangono riservate a Owners e Admins. I membri
-non possono riscrivere né eliminare le voci di audit. Il processo di pulizia
-della conservazione elimina le voci più vecchie del periodo **Audit records**
-nella scheda **Data retention**. Il valore predefinito è 180 giorni.
-L'eliminazione di un'Organization comporta anche la rimozione delle relative
-voci di audit.
+pronta. Per visualizzarlo e scaricarlo, un Member deve disporre della capability
+**View the audit log**. Gli Owners e gli Admins la possiedono per impostazione
+predefinita. I Members non possono riscrivere né eliminare le voci di audit. Il
+retention sweep elimina le voci più vecchie del periodo **Audit records** nella
+scheda **Data retention**. Il valore predefinito è 180 giorni. L'eliminazione di
+un'organizzazione comporta anche la rimozione delle relative voci di audit.
 
 Il registro di audit è disponibile anche tramite l'API, la CLI e il server MCP.
 Ciascuno è di sola lettura e richiede una chiave che possa gestire i membri.

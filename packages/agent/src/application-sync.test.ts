@@ -1,10 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_ORG, getMockDb, resetMockDb, type Db } from "@agent-hub/db";
+import { openSecret, sealSecret } from "@agent-hub/core";
 import type { ApplicationConnector } from "./application-connectors";
+import { ApplicationAuthorizationError } from "./application-provider-http";
 import { syncApplicationImport } from "./application-sync";
 import { enqueueApplicationSyncJob, runDueJobs } from "./jobs";
 
 let db: Db;
+
+afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   resetMockDb();
@@ -383,6 +387,121 @@ describe("Application Import synchronization", () => {
         (mapping) => mapping.sourceId
       )
     ).toHaveLength(2);
+  });
+
+  it("keeps what the final claim of a later full scan saw", async () => {
+    const { applicationImport } = await configuredImport();
+    const article = (remoteId: string, revision: string) => ({
+      remoteId,
+      title: remoteId,
+      text: `${remoteId} ${revision}`,
+      canonicalUrl: null,
+      revision,
+      updatedAt: null,
+      metadata: {},
+    });
+    let day = 1;
+    const connector: ApplicationConnector = {
+      provider: "salesforce",
+      async discoverScopes() {
+        return { scopes: [] };
+      },
+      async synchronize({ syncStartedAt }) {
+        return {
+          artifacts:
+            day === 1
+              ? ["same", "edited", "gone"].map((id) => article(id, "1"))
+              : [article("edited", "2")],
+          unchangedRemoteIds: day === 1 ? [] : ["same"],
+          checkpoint: {},
+          completeSnapshotStartedAt: syncStartedAt,
+        };
+      },
+    };
+    const run = () =>
+      syncApplicationImport({
+        db,
+        organizationId: DEMO_ORG.id,
+        importId: applicationImport.id,
+        connectors: { salesforce: connector },
+        now: new Date(`2026-08-2${day}T10:00:00.000Z`),
+      });
+    await run();
+    day = 2;
+    expect(await run()).toMatchObject({ upserted: 1, unchanged: 1, deleted: 1 });
+    expect(
+      (await db.listApplicationSources(applicationImport.id))
+        .filter((mapping) => mapping.sourceId)
+        .map((mapping) => mapping.remoteId)
+        .sort()
+    ).toEqual(["edited", "same"]);
+  });
+
+  it("retries with credentials another run renewed before asking to reconnect", async () => {
+    const { applicationImport } = await configuredImport();
+    const renewed = "sealed-by-the-other-run";
+    const seen: string[] = [];
+    const connector: ApplicationConnector = {
+      provider: "salesforce",
+      async discoverScopes() {
+        return { scopes: [] };
+      },
+      async synchronize({ connection }) {
+        seen.push(connection.sealedCredentials);
+        if (connection.sealedCredentials !== renewed) {
+          await db.updateApplicationConnection(connection.id, { sealedCredentials: renewed });
+          throw new ApplicationAuthorizationError("Token refresh failed");
+        }
+        return { artifacts: [], checkpoint: {} };
+      },
+    };
+    await syncApplicationImport({
+      db,
+      organizationId: DEMO_ORG.id,
+      importId: applicationImport.id,
+      connectors: { salesforce: connector },
+      credentialRaceDelayMs: 0,
+    });
+    expect(seen).toEqual(["sealed-for-test", renewed]);
+    expect(
+      (await db.getApplicationConnection(applicationImport.connectionId))?.status
+    ).toBe("connected");
+  });
+
+  it("renews a token that expired during the claim, once", async () => {
+    vi.stubEnv("APP_ENCRYPTION_KEY", "application-sync-test-key");
+    const { applicationImport } = await configuredImport();
+    await db.updateApplicationConnection(applicationImport.connectionId, {
+      sealedCredentials: sealSecret(
+        JSON.stringify({ accessToken: "old", refreshToken: "r", expiresAt: "2999-01-01T00:00:00Z" })
+      ),
+    });
+    const expiries: Array<string | undefined> = [];
+    const run = (works: boolean) =>
+      syncApplicationImport({
+        db,
+        organizationId: DEMO_ORG.id,
+        importId: applicationImport.id,
+        connectors: {
+          salesforce: {
+            provider: "salesforce",
+            async discoverScopes() {
+              return { scopes: [] };
+            },
+            async synchronize({ connection }) {
+              const { expiresAt } = JSON.parse(openSecret(connection.sealedCredentials));
+              expiries.push(expiresAt);
+              if (!works || !expiresAt.startsWith("1970")) throw new ApplicationAuthorizationError();
+              return { artifacts: [], checkpoint: {} };
+            },
+          },
+        },
+        credentialRaceDelayMs: 0,
+      });
+    await run(true);
+    expect(expiries).toEqual(["2999-01-01T00:00:00Z", "1970-01-01T00:00:00.000Z"]);
+    await expect(run(false)).rejects.toThrow(ApplicationAuthorizationError);
+    expect(expiries).toHaveLength(4);
   });
 
   it("does not call a provider for a paused Import", async () => {

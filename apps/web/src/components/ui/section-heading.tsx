@@ -31,17 +31,17 @@ export function SectionHeading({
   const Heading = headingLevel === 1 ? "h1" : headingLevel === 2 ? "h2" : "h3";
 
   if (!marketing && !mock) {
-    // The console heading: the page title at display size, the description
+    // The console heading: the page title (`text-display`), the description
     // under it. An entity's own icon (a Project's), when passed, is scaled to
-    // the title's first line (sized in em, so it follows the clamp).
+    // the title's first line (sized in em, so it follows the title).
     return (
-      <div className={cn("mb-8 min-w-0 text-left", className)}>
+      <div className={cn("mb-6 min-w-0 text-left", className)}>
         {eyebrow && <p className="text-muted-foreground mb-2 text-sm font-medium">{eyebrow}</p>}
-        <div className="text-display flex items-start gap-[0.25em]">
-          {Icon && <Icon aria-hidden strokeWidth={1.75} className="text-muted-foreground mt-[0.2em] size-[0.6em] shrink-0" />}
+        <div className="text-display flex items-start gap-[0.4em]">
+          {Icon && <Icon aria-hidden strokeWidth={1.75} className="text-muted-foreground mt-[0.2em] size-[0.85em] shrink-0" />}
           <Heading className="min-w-0">{title}</Heading>
         </div>
-        {description && <p className="text-muted-foreground mt-3 max-w-[65ch] text-base leading-relaxed">{description}</p>}
+        {description && <p className="text-muted-foreground mt-1 max-w-[65ch] text-sm leading-relaxed">{description}</p>}
       </div>
     );
   }
@@ -98,7 +98,7 @@ export function SectionHeading({
           <p
             className={cn(
               "text-muted-foreground font-mono font-medium uppercase tracking-wider",
-              marketing ? "mb-2 text-xs" : "mb-1 text-2xs"
+              marketing ? "max-md:dark:text-foreground mb-2 text-xs" : "mb-1 text-2xs"
             )}
           >
             {eyebrow}

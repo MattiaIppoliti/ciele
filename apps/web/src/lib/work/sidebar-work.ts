@@ -1,7 +1,8 @@
 import { isOverdue } from "@agent-hub/core";
-import { countUnreadNotificationsOp, todayUtc, workDirectoryOp } from "@ciele/ops";
+import { todayUtc, workDirectoryOp } from "@ciele/ops";
 import { runOperation } from "@/lib/operations";
 import { requirePageMember } from "@/lib/authz";
+import { unreadNotificationCount } from "@/lib/sidebar-counts";
 
 /** What the sidebar's Work group shows (#1053): the My Tasks badge and the starred Projects. */
 export interface SidebarWork {
@@ -26,7 +27,7 @@ export async function sidebarWork(): Promise<SidebarWork> {
     const today = todayUtc();
     const [directory, unreadNotifications] = await Promise.all([
       runOperation(workDirectoryOp, {}),
-      runOperation(countUnreadNotificationsOp, {}).catch(() => 0),
+      unreadNotificationCount().catch(() => 0),
     ]);
     const visible = new Set(directory.projects.map((p) => p.id));
     const mine = await db.table("tasks").list({ assigneeMemberId: session.userId, archivedAt: null });

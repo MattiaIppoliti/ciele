@@ -54,6 +54,17 @@ pub fn not_found(cors: &Cors) -> Response {
     text(StatusCode::NOT_FOUND, cors, "Not found")
 }
 
+/// `requireWidgetGate`'s refusal: the Assistant requires sign in and the
+/// request holds no valid gate (`subject::sign_in_missing`).
+pub fn sign_in_required(cors: &Cors) -> Response {
+    json(
+        StatusCode::UNAUTHORIZED,
+        cors,
+        &[],
+        &serde_json::json!({ "error": "sign_in_required" }),
+    )
+}
+
 /// `new Response(null, { status, headers })`.
 pub fn empty(status: StatusCode, cors: &Cors) -> Response {
     build(status, cors, &[], Body::empty())

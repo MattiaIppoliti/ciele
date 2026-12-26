@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe("Application OAuth", () => {
-  it("registers every v1 provider", () => {
+  it("registers every provider with a consent screen", () => {
     expect(APPLICATION_OAUTH_PROVIDERS).toEqual([
       "salesforce",
       "servicenow",
@@ -24,7 +24,39 @@ describe("Application OAuth", () => {
       "onedrive",
       "google_drive",
       "microsoft_mail",
+      "sharepoint",
+      "confluence",
+      "notion",
+      "zendesk",
+      "microsoft_teams",
+      "box",
+      "dropbox",
+      "jira",
+      "dynamics365",
+      "hubspot",
+      "intercom",
+      "zoho_desk",
+      "github",
+      "gitlab",
     ]);
+  });
+
+  it("separates Zoho scopes with commas, and keeps the ones a re-consent adds", () => {
+    vi.stubEnv("ZOHO_APPLICATION_CLIENT_ID", "client");
+    vi.stubEnv("ZOHO_APPLICATION_CLIENT_SECRET", "secret");
+    const transaction = newApplicationOAuthTransaction({
+      provider: "zoho_desk",
+      organizationId: "org-1",
+      memberId: "member-1",
+      returnTo: "/library/applications",
+      redirectUri: "https://ciele.example/callback",
+      providerSettings: { baseUrl: "https://desk.zoho.eu" },
+      scopes: ["Desk.settings.READ"],
+    });
+    const url = new URL(applicationAuthorizationUrl({ transaction }));
+    expect(url.searchParams.get("scope")).toBe(
+      "Desk.articles.READ,Desk.basic.READ,Desk.settings.READ"
+    );
   });
 
   it("binds a sealed, expiring transaction to member, org, redirect, and PKCE", () => {
@@ -100,12 +132,34 @@ describe("Application OAuth", () => {
    */
   describe("PKCE coverage", () => {
     beforeEach(() => {
-      // The three shared-client providers read deployment credentials.
-      for (const prefix of ["SLACK", "MICROSOFT", "GOOGLE"]) {
+      // The shared-client providers read deployment credentials.
+      for (const prefix of [
+        "SLACK",
+        "MICROSOFT",
+        "GOOGLE",
+        "CONFLUENCE",
+        "JIRA",
+        "NOTION",
+        "BOX",
+        "DROPBOX",
+        "HUBSPOT",
+        "INTERCOM",
+        "ZOHO",
+        "GITHUB",
+        "GITLAB",
+      ]) {
         vi.stubEnv(`${prefix}_APPLICATION_CLIENT_ID`, "deployment-client");
         vi.stubEnv(`${prefix}_APPLICATION_CLIENT_SECRET`, "deployment-secret");
       }
     });
+
+    const SITES: Partial<Record<(typeof APPLICATION_OAUTH_PROVIDERS)[number], string>> = {
+      servicenow: "https://acme.service-now.com",
+      zendesk: "https://acme.zendesk.com",
+      dynamics365: "https://acme.crm4.dynamics.com",
+      intercom: "https://app.eu.intercom.com",
+      zoho_desk: "https://desk.zoho.eu",
+    };
 
     const transactionFor = (provider: (typeof APPLICATION_OAUTH_PROVIDERS)[number]) =>
       newApplicationOAuthTransaction({
@@ -116,13 +170,13 @@ describe("Application OAuth", () => {
         redirectUri: `https://ciele.example/${provider}/callback`,
         providerSettings: {
           loginUrl: "https://login.salesforce.com",
-          baseUrl: "https://acme.service-now.com",
+          baseUrl: SITES[provider],
           clientId: "client",
           clientSecret: "secret",
         },
       });
 
-    it("declares S256 everywhere except the one provider that cannot", () => {
+    it("declares S256 everywhere except the providers that cannot", () => {
       expect(APPLICATION_OAUTH_PKCE).toEqual({
         salesforce: "s256",
         servicenow: "s256",
@@ -130,6 +184,20 @@ describe("Application OAuth", () => {
         onedrive: "s256",
         google_drive: "s256",
         microsoft_mail: "s256",
+        sharepoint: "s256",
+        confluence: "s256",
+        notion: "unsupported",
+        zendesk: "s256",
+        microsoft_teams: "s256",
+        box: "unsupported",
+        dropbox: "s256",
+        jira: "s256",
+        dynamics365: "s256",
+        hubspot: "unsupported",
+        intercom: "unsupported",
+        zoho_desk: "s256",
+        github: "s256",
+        gitlab: "s256",
       });
     });
 
@@ -153,7 +221,10 @@ describe("Application OAuth", () => {
         // profile or probe call that carries no form at all.
         let sent: URLSearchParams | undefined;
         const fetcher = (async (_url: string, init: RequestInit) => {
-          if (!sent && init?.body) sent = new URLSearchParams(String(init.body));
+          if (!sent && init?.body) {
+            const body = String(init.body);
+            sent = new URLSearchParams(body.startsWith("{") ? JSON.parse(body) : body);
+          }
           return new Response(
             JSON.stringify({
               access_token: "token",
@@ -166,7 +237,9 @@ describe("Application OAuth", () => {
           );
         }) as unknown as typeof fetch;
 
-        await exchangeApplicationOAuthCode({ transaction, code: "code", fetcher });
+        // Some providers then refuse this generic profile answer; the token
+        // request has already been captured.
+        await exchangeApplicationOAuthCode({ transaction, code: "code", fetcher }).catch(() => {});
 
         const wanted = APPLICATION_OAUTH_PKCE[provider] === "s256";
         expect(sent?.has("code_verifier")).toBe(wanted);
@@ -234,7 +307,7 @@ describe("Application OAuth", () => {
     vi.stubEnv("SALESFORCE_APPLICATION_CLIENT_SECRET", "");
     expect(applicationOAuthAvailability().salesforce).toEqual({
       configured: true,
-      guidance: "Enter the OAuth registration for your Salesforce Organization.",
+      guidance: "Enter your Organization's OAuth registration.",
     });
   });
 

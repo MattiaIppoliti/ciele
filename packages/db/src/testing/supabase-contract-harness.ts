@@ -192,12 +192,14 @@ export async function createSupabaseContractContext(): Promise<DbContractContext
     missingOrganizationId: randomUUID(),
     foreignOrganizationId,
     foreignAssistantId: foreignAssistant.id,
+    // PGlite's clock ticks in whole milliseconds, so two inserts can share a
+    // `created_at`. `ctid` breaks the tie by insert order; the id is random.
     listRuntimeEventTimings: async (id) =>
       (
         await pg.query<{ timings: unknown }>(
           `select timings from public.runtime_events
             where organization_id = $1 and timings is not null
-            order by created_at, id`,
+            order by created_at, ctid`,
           [id]
         )
       ).rows.map((row) => row.timings),

@@ -267,7 +267,7 @@ export function PlanUpgradeCard({
                 </PendingSubmitButton>
               </form>
             ) : (
-              <Button variant="outline" render={<Link href="/contact/sales" />}>
+              <Button variant="outline" nativeButton={false} render={<Link href="/contact/sales" />}>
                 Talk about {tier.name}
               </Button>
             )}

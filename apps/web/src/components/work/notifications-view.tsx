@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { AlarmClock, Archive, ArrowLeft, AtSign, CheckCheck, Circle, CircleDot, ExternalLink, MessageSquare, Trash2, UserPlus, type LucideIcon } from "lucide-react";
-import { Button, Skeleton } from "@agent-hub/ui";
+import { AlarmClock, Archive, ArrowLeft, AtSign, CheckCheck, Circle, CircleDot, ExternalLink, MessageSquare, SlidersHorizontal, Trash2, UserPlus, type LucideIcon } from "lucide-react";
+import { Button, Hint, Skeleton } from "@agent-hub/ui";
 import type { MemberNotificationKind, Task } from "@agent-hub/core";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@agent-hub/core";
 import type { NotificationItem, WorkNotificationItem } from "@ciele/ops";
-import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { toast } from "@/lib/toast";
 import { replaceFilterParams } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
@@ -36,19 +35,20 @@ import { SwipeActions, SwipeActionsRow, type SwipeAction } from "@/components/mo
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TableRowMenu } from "@/components/ui/table-menu";
 import { RollingNumber } from "@/components/motion/rolling-number";
-import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { isRedirectError, useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import type { WorkResult } from "@/app/work-actions";
 import type { LoadedTask } from "./task-detail";
 import { CommentBody, CommentComposer } from "./task-comments";
 import { AssigneePicker, DatePickerPopover, PriorityPicker, StatusPicker } from "./task-pickers";
 import { PriorityIcon, ProjectGlyph, TaskStatusIcon } from "./work-icons";
 import { useWorkDirectory } from "./work-directory";
-import { PillButton, WorkAvatar } from "./work-ui";
+import { PillButton, Segmented, WorkAvatar } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * Notifications (#1048, #1067): a Member's own rows, read and acted on in one
- * place. The list on the left (tabs, an Unread switch, Mark all as read, rows
- * grouped by age); the selected row's Task on the right, with its pickers, its
+ * place. All or Unread, Mark all as read and the settings link sit in the top
+ * bar; the list on the left (tabs, rows grouped by age); the selected row's Task on the right, with its pickers, its
  * latest comments and a reply box, so most notifications are answered without
  * leaving the page. Opening a row marks it read. Below the container's medium
  * width the preview opens over the list. The list is 420px wide, and an unread
@@ -61,6 +61,16 @@ const KIND_ICON: Record<MemberNotificationKind, LucideIcon> = {
   mentioned: AtSign,
   commented: MessageSquare,
   status_changed: CircleDot,
+};
+
+/**
+ * What a rejected request reads as: the same shape as a refusal, so one branch
+ * handles both. A redirect (the session ended) is not a failure and goes on to
+ * the router.
+ */
+const unreachable = (error: unknown, message = "Could not update the notification") => {
+  if (isRedirectError(error)) throw error;
+  return { ok: false as const, error: message };
 };
 
 export function NotificationsView({ items: initial, initialId }: { items: NotificationItem[]; initialId: string | null }) {
@@ -97,7 +107,9 @@ export function NotificationsView({ items: initial, initialId }: { items: Notifi
     const at = new Date().toISOString();
     setItems((current) => current.map((item) => (ids.includes(item.id) ? { ...item, readAt: read ? (item.readAt ?? at) : null } : item)));
     startTransition(async () => {
-      const result = await markNotificationsAction({ ids, read });
+      // A request that never reached the server rejects instead of returning a
+      // refusal; left uncaught it takes the whole page to the error boundary.
+      const result = await markNotificationsAction({ ids, read }).catch(unreachable);
       if (!result.ok) {
         setItems((current) =>
           current.map((item) => (previous.has(item.id) ? { ...item, readAt: previous.get(item.id) ?? null } : item))
@@ -132,7 +144,7 @@ export function NotificationsView({ items: initial, initialId }: { items: Notifi
     );
   const settle = (item: NotificationItem, run: () => Promise<WorkResult<number>>, done: () => void) =>
     startTransition(async () => {
-      const result = await run();
+      const result = await run().catch(unreachable);
       if (!result.ok) {
         putBack(item);
         toast.error(result.error ?? "Could not update the notification");
@@ -185,25 +197,50 @@ export function NotificationsView({ items: initial, initialId }: { items: Notifi
     toast.success(`Marked ${ids.length} as read`);
   };
 
+  // One set of controls, drawn in the top bar or, on a phone, over the list.
+  const controls = (
+    <>
+      <Segmented
+        label="Show"
+        className="h-8"
+        value={unreadOnly ? "unread" : "all"}
+        options={[
+          { value: "all", label: "All" },
+          { value: "unread", label: "Unread" },
+        ]}
+        onChange={(value) => setUnreadOnly(value === "unread")}
+      />
+      <Button size="sm" variant="outline" onClick={markAll} disabled={!unread(tab)}>
+        <CheckCheck className="size-4" />
+        Mark all as read
+      </Button>
+      <Hint label="Notification settings">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Notification settings"
+          render={<Link href="/settings/notifications" />}
+          nativeButton={false}
+        >
+          <SlidersHorizontal className="size-4" />
+        </Button>
+      </Hint>
+    </>
+  );
+
   return (
     <div className="@container flex h-full min-h-0 flex-col">
+      {/* As in the Inbox: the breadcrumb is the visible title, and the controls
+          sit beside it in the top bar. */}
+      <h1 className="sr-only">Notifications</h1>
+      <SlotPortal id={TOP_BAR_SLOT}>
+        <div className="hidden items-center gap-2 sm:flex">{controls}</div>
+      </SlotPortal>
       <div className="grid min-h-0 flex-1 grid-cols-1 @3xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         {/* The list */}
         <section aria-label="Notifications" className={cn("border-alpha-medium flex min-h-0 flex-col @3xl:border-r", selected && "hidden @3xl:flex")}>
-          {/* Its own container: the display-size title sizes on this 420px column, not the page, and the controls wrap under it when they no longer fit beside it. */}
-          <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-3 px-6 pt-5 pb-2 [container-type:inline-size]">
-            <SectionHeading title="Notifications" className="mb-0" />
-            <div className="ml-auto flex items-center gap-2">
-              <label className="text-muted-foreground flex items-center gap-2 text-xs">
-                Unread
-                <Switch checked={unreadOnly} onCheckedChange={setUnreadOnly} aria-label="Show unread only" />
-              </label>
-              <PillButton className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs font-medium" onClick={markAll} disabled={!unread(tab)}>
-                <CheckCheck className="size-3.5" /> Mark all as read
-              </PillButton>
-            </div>
-          </header>
-          <nav aria-label="Notification types" className="border-alpha-medium shrink-0 border-b px-6 pb-2">
+          <div className="flex flex-wrap items-center gap-2 px-6 pt-3 sm:hidden">{controls}</div>
+          <nav aria-label="Notification types" className="border-alpha-medium shrink-0 border-b px-6 py-2">
             <Tabs value={tab} onValueChange={(value) => setTab(value as NotificationTab)}>
               <TabsList aria-label="Notification types">
                 {NOTIFICATION_TABS.map((t) => (
@@ -227,7 +264,7 @@ export function NotificationsView({ items: initial, initialId }: { items: Notifi
             ) : (
               groups.map((group) => (
                 <section key={group.title} aria-label={group.title}>
-                  <h2 className="text-muted-foreground px-6 pt-4 pb-1.5 text-xs font-semibold">{group.title}</h2>
+                  <h2 className="text-xs font-medium text-muted-foreground px-6 pt-4 pb-1.5">{group.title}</h2>
                   <SwipeActions label={`${group.title} notifications`}>
                     {group.items.map((item) => (
                       <SwipeActionsRow
@@ -315,6 +352,7 @@ function formatSnooze(until: Date): string {
 
 /** A row's face; the swipe row around it owns the actions, so it carries the tints on its own surface. */
 function NotificationRow({ item, selected, onOpen }: { item: NotificationItem; selected: boolean; onOpen: () => void }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const Icon = KIND_ICON[item.kind];
   const unread = !item.readAt;
@@ -337,7 +375,7 @@ function NotificationRow({ item, selected, onOpen }: { item: NotificationItem; s
             {item.project && <ProjectGlyph icon={item.project.icon} color={item.project.color} className="size-3" />}
             <span className="truncate">{item.project?.name ?? "Inbox"}</span>
             <span aria-hidden>·</span>
-            <time dateTime={item.createdAt}>{agoText(item.createdAt)}</time>
+            <time dateTime={item.createdAt}>{agoText(item.createdAt, dates)}</time>
           </span>
         </span>
       </button>
@@ -348,9 +386,10 @@ function NotificationRow({ item, selected, onOpen }: { item: NotificationItem; s
 /** The selected notification's Task: pickers, the latest comments and a reply. */
 function NotificationPreview({ item, onBack }: { item: NotificationItem; onBack: () => void }) {
   if (item.kind !== "conversation_assigned") return <TaskNotificationPreview item={item} onBack={onBack} />;
-  return <div className="space-y-4 p-4"><Button variant="ghost" onClick={onBack}>Back</Button><h2 className="text-lg font-medium">A Visitor is waiting for you</h2><p><RollInText text={item.conversation.title} /></p><Button nativeButton={false} render={<Link href={`/inbox?conversation=${encodeURIComponent(item.conversationId)}`} />}>Open Conversation</Button></div>;
+  return <div className="space-y-4 p-4"><Button variant="ghost" onClick={onBack}>Back</Button><h2 className="text-base font-semibold">A Visitor is waiting for you</h2><p><RollInText text={item.conversation.title} /></p><Button nativeButton={false} render={<Link href={`/inbox?conversation=${encodeURIComponent(item.conversationId)}`} />}>Open Conversation</Button></div>;
 }
 function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem; onBack: () => void }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [detail, setDetail] = useState<LoadedTask | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -359,13 +398,15 @@ function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem;
 
   useEffect(() => {
     let cancelled = false;
-    void getTaskAction(item.taskId).then((result) => {
-      if (cancelled) return;
-      if (result.ok) {
-        setDetail(result.value);
-        setError(null);
-      } else setError(result.error);
-    });
+    void getTaskAction(item.taskId)
+      .catch((error: unknown) => unreachable(error, "Could not load the task"))
+      .then((result) => {
+        if (cancelled) return;
+        if (result.ok) {
+          setDetail(result.value);
+          setError(null);
+        } else setError(result.error);
+      });
     return () => {
       cancelled = true;
     };
@@ -381,12 +422,12 @@ function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem;
     });
   const recent = useMemo(() => [...(detail?.comments ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-3), [detail]);
   const assignee = dir.person(task.assigneeMemberId);
-  const due = task.dueDate ? dueLabel(task.dueDate, dir.today, task.status) : null;
+  const due = task.dueDate ? dueLabel(task.dueDate, dir.today, dates, task.status) : null;
 
   return (
     <article className="mx-auto flex w-full max-w-180 flex-col gap-5 px-7 py-6">
       <div className="flex items-center gap-2">
-        <Button size="sm" variant="ghost" className="-ml-2 h-7 @3xl:hidden" onClick={onBack}>
+        <Button size="sm" variant="ghost" className="-ml-2 @3xl:hidden" onClick={onBack}>
           <ArrowLeft className="size-4" /> Back
         </Button>
         <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -396,13 +437,13 @@ function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem;
           <span className="font-mono">{notificationKey(item)}</span>
         </span>
         <span className="flex-1" />
-        <Button size="sm" variant="secondary" className="h-7" nativeButton={false} render={<Link href={`/tasks/${item.taskId}`} />}>
+        <Button size="sm" variant="secondary" nativeButton={false} render={<Link href={`/tasks/${item.taskId}`} />}>
           <ExternalLink className="size-3.5" /> Open task
         </Button>
       </div>
       <div>
         <p className="text-muted-foreground text-sm">{notificationText(item)}</p>
-        <h2 className="mt-1 text-xl font-semibold tracking-tight">{task.title}</h2>
+        <h2 className="text-2xl font-semibold mt-1">{task.title}</h2>
       </div>
       {error ? (
         <p className="text-muted-foreground text-sm">{error}</p>
@@ -447,13 +488,13 @@ function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem;
               onChange={(dueDate) => save({ dueDate })}
               trigger={
                 <PillButton className={cn("border-alpha-medium border text-xs tabular-nums", due?.tone === "overdue" && "text-destructive")} muted={!due}>
-                  {task.dueDate ? formatWorkDay(task.dueDate, dir.today) : "No due date"}
+                  {task.dueDate ? formatWorkDay(task.dueDate, dir.today, dates) : "No due date"}
                 </PillButton>
               }
             />
           </div>
           <section aria-label="Latest comments" className="flex flex-col gap-3">
-            <h3 className="text-muted-foreground text-xs font-semibold">
+            <h3 className="text-xs font-medium text-muted-foreground">
               {detail ? (detail.comments.length ? `Comments (${detail.comments.length})` : "No comments yet") : "Comments"}
             </h3>
             {!detail ? (
@@ -473,7 +514,7 @@ function TaskNotificationPreview({ item, onBack }: { item: WorkNotificationItem;
                         <p className="text-sm">
                           <span className="font-medium">{author?.name ?? "Someone"}</span>{" "}
                           <time dateTime={comment.createdAt} className="text-muted-foreground text-xs">
-                            {agoText(comment.createdAt)}
+                            {agoText(comment.createdAt, dates)}
                           </time>
                         </p>
                         <CommentBody body={comment.body} />

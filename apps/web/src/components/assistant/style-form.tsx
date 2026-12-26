@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { MessageCircle, RotateCcw, X } from "lucide-react";
-import { Pencil, UploadCloud } from "lucide-react";
+import { MessageCircle, X } from "lucide-react";
+import { UploadCloud } from "lucide-react";
 import type { Assistant, WidgetCorner, WidgetStyle } from "@agent-hub/core";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { onRadioKeyDown } from "@/lib/radio-keys";
 import { updateAssistantAction } from "@/app/actions";
@@ -13,11 +14,6 @@ import {
   TimelineSection,
 } from "@/components/settings/section-timeline";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@agent-hub/ui";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -25,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/motion-switch";
-import { ColorPicker } from "@/components/ui/color-picker";
+import { ColorField } from "@/components/assistant/color-field";
 import {
   WIDGET_STYLE_DEFAULTS,
   WIDGET_STYLE_LIMITS,
@@ -34,6 +30,7 @@ import {
 } from "@/lib/widget-style";
 import { cn } from "@/lib/utils";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useTopBarFormActions } from "@/components/settings/form-actions";
 
 /**
@@ -103,9 +100,11 @@ export function StyleForm({
   });
   const resolved = resolveWidgetStyle(draft);
 
-  // A reload or closed tab would drop the unsaved style; the browser's own
-  // "Leave site?" prompt is the guard. In-app navigation is not covered.
-  useUnsavedChanges({ dirty });
+  // A reload or closed tab would drop the unsaved style, and so would a link
+  // out of the section: the browser prompts for the first two, the hook asks
+  // before the links.
+  const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
+  useUnsavedChanges({ dirty: canEdit && dirty, saving: isPending, confirmDelete });
 
   const patch = (next: Partial<WidgetStyle>) =>
     setDraft((current) => {
@@ -124,7 +123,7 @@ export function StyleForm({
         await updateAssistantAction(assistant.id, { style: draft });
         toast.success("Widget style saved, publish to make it live");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save the widget style");
+        toast.error(actionErrorMessage(error, "Could not save the widget style"));
       }
     });
   }
@@ -143,6 +142,7 @@ export function StyleForm({
   return (
     <div className="flex flex-col">
       {fontHref ? <link rel="stylesheet" href={fontHref} /> : null}
+      {confirmDeleteModal}
 
       <SectionTimeline>
 
@@ -365,7 +365,8 @@ export function StyleForm({
             <Label>Preview</Label>
             <Card
               size="sm"
-              className="gap-1 p-4"
+              data-widget-look
+              className="gap-1 p-4 font-sans"
               style={{
                 fontFamily: draft.fontFamily
                   ? `"${draft.fontFamily}", sans-serif`
@@ -443,112 +444,14 @@ export function StyleForm({
   );
 }
 
-/**
- * One color row in the reference's shape: `#` prefix + hex text + swatch,
- * an edit button opening the full picker, and a reset that clears the
- * override back to its fallback.
- */
-function ColorCard({
-  label,
-  description,
-  value,
-  fallback,
-  canEdit,
-  onChange,
-  onReset,
-}: {
-  label: string;
-  description?: string;
-  /** The stored override; empty = fallback in effect. */
-  value: string;
-  fallback: string;
-  canEdit: boolean;
-  onChange: (hex: string) => void;
-  onReset: () => void;
-}) {
-  const effective = value || fallback;
-  // Controlled so the swatch inside the hex box can open the same picker the
-  // pencil does (one Popover, two ways in).
-  const [pickerOpen, setPickerOpen] = React.useState(false);
-  const [hexDraft, setHexDraft] = React.useState(
-    effective.replace(/^#/, "").toUpperCase()
-  );
-  const [lastEffective, setLastEffective] = React.useState(effective);
-  const hexValid = /^[0-9a-fA-F]{6}$/.test(hexDraft.trim());
-  if (effective !== lastEffective) {
-    setLastEffective(effective);
-    setHexDraft(effective.replace(/^#/, "").toUpperCase());
-  }
-
+function ColorCard({ description, ...field }: React.ComponentProps<typeof ColorField> & { description?: string }) {
   return (
     <Card size="sm" className="gap-3 p-4">
       <div>
-        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm font-medium">{field.label}</p>
         {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
       </div>
-      <div className="flex items-center gap-2">
-        <div className="flex h-9 flex-1 items-center overflow-hidden rounded-md border">
-          <span className="text-muted-foreground bg-muted/60 flex h-full items-center border-r px-2.5 text-sm">
-            #
-          </span>
-          <Input
-            aria-label={`${label} color`}
-            value={hexDraft}
-            disabled={!canEdit}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={hexValid ? undefined : true}
-            className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent font-mono text-xs uppercase shadow-none focus-visible:ring-0"
-            onChange={(e) => {
-              const raw = e.target.value;
-              setHexDraft(raw.toUpperCase());
-              if (/^[0-9a-fA-F]{6}$/.test(raw.trim())) {
-                onChange(`#${raw.trim().toUpperCase()}`);
-              }
-            }}
-            onBlur={() => setHexDraft(effective.replace(/^#/, "").toUpperCase())}
-          />
-          {/* A pointer shortcut to the pencil's picker. Out of the tab order
-              and the accessibility tree, or keyboard and screen-reader users
-              meet "Edit color" twice in a row. */}
-          <button
-            type="button"
-            disabled={!canEdit}
-            tabIndex={-1}
-            aria-hidden
-            onClick={() => setPickerOpen(true)}
-            className="mx-2 shrink-0 self-center rounded-full disabled:cursor-not-allowed"
-          >
-            <span
-              className="border-border/60 block size-4 rounded-full border transition-transform hover:scale-110"
-              style={{ backgroundColor: effective }}
-              aria-hidden
-            />
-          </button>
-        </div>
-        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-          <PopoverTrigger
-            disabled={!canEdit}
-            aria-label={`Edit ${label} color`}
-            className="hover:bg-muted flex size-9 shrink-0 items-center justify-center rounded-md border disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Pencil className="size-4" />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-auto p-3">
-            <ColorPicker value={effective} onChange={onChange} />
-          </PopoverContent>
-        </Popover>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-lg"
-          aria-label={`Reset ${label} color`}
-          disabled={!canEdit || !value}
-          onClick={onReset}
-        >
-          <RotateCcw className="size-4" />
-        </Button>
-      </div>
+      <ColorField {...field} />
     </Card>
   );
 }
@@ -702,7 +605,7 @@ function IconUploadCard({
         <Button
           type="button"
           variant="outline"
-          size="icon-lg"
+          size="icon"
           aria-label="Upload icon"
           disabled={!canEdit}
           onClick={() => inputRef.current?.click()}
@@ -710,11 +613,12 @@ function IconUploadCard({
           <UploadCloud className="size-4" />
         </Button>
         <p className="text-sm">
-          <Button variant="secondary" size="sm"
+          <Button
+            variant="secondary"
+            size="sm"
             type="button"
             disabled={!canEdit}
             onClick={() => inputRef.current?.click()}
-            className="text-primary font-medium underline-offset-2 hover:underline disabled:cursor-not-allowed"
           >
             Click to upload
           </Button>{" "}
@@ -728,7 +632,7 @@ function IconUploadCard({
           <Button
             type="button"
             variant="ghost"
-            size="xs"
+            size="sm"
             disabled={!canEdit}
             onClick={() => onChange(null)}
           >

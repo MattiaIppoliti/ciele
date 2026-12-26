@@ -13,6 +13,7 @@ import {
   isSupabaseServiceConfigured,
 } from "@/lib/supabase/service";
 import {
+  requireWidgetGate,
   resolveWidgetContext,
   widgetOptions,
   widgetSubject,
@@ -35,7 +36,7 @@ const downloadLimiter = createRateLimiter({ limit: 30, windowMs: 10 * 60 * 1000 
  * Direct access (PRD #726): hands a chat visitor the original of a cited file
  * Source: but only when the published assistant's link row carries the flag.
  * Every refusal is a uniform 404 so a probing visitor can never learn WHICH
- * leg failed (unpublished / unlinked / flag off / no original).
+ * leg failed (unpublished / not signed in / unlinked / flag off / no original).
  *
  * The bytes are streamed through this route rather than handed over as a
  * signed-URL redirect (#801, CYB-05). A redirect leaves no evidence: the URL
@@ -60,13 +61,19 @@ export async function GET(
   const source = await db.getSource(sourceId);
   const links = source ? await db.listSourceAssistantLinks(source.id) : [];
   const link = links.find((l) => l.assistantId === assistantId) ?? null;
-  const allowed = canServeOriginal({
-    // resolveWidgetContext already refused assistants with no live
-    // Publication, so reaching here means published.
-    published: true,
-    linkDirectAccess: link ? link.directAccess : null,
-    source,
-  });
+  // An Assistant that requires sign-in gives its originals to signed-in
+  // Visitors only: a forwarded citation link must not outlive the gate. The
+  // refusal stays the uniform 404, recorded like the others.
+  const signedIn = requireWidgetGate(ctx, request) === null;
+  const allowed =
+    signedIn &&
+    canServeOriginal({
+      // resolveWidgetContext already refused assistants with no live
+      // Publication, so reaching here means published.
+      published: true,
+      linkDirectAccess: link ? link.directAccess : null,
+      source,
+    });
 
   const serviceConfigured = isSupabaseConfigured() && isSupabaseServiceConfigured();
   // The signed-in subject when the widget carries an SSO gate cookie, which is

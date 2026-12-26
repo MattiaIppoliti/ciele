@@ -75,6 +75,36 @@ export function parseFaqCsv(text: string): FaqCsvResult {
   return { rows, skipped };
 }
 
+/**
+ * The one line an import reports, and whether anything was imported. Both
+ * import dialogs read it, so "0 imported" can never be announced as a success
+ * by one of them: a file with no usable row is a failure with a reason, the
+ * first skipped row's.
+ */
+export function faqImportOutcome(result: {
+  imported: number;
+  skipped: string[];
+}): { ok: boolean; message: string } {
+  const { imported, skipped } = result;
+  if (imported === 0) {
+    return {
+      ok: false,
+      message:
+        skipped.length > 0
+          ? `Nothing imported, ${skipped[0]}`
+          : "Nothing imported, the file has no valid rows",
+    };
+  }
+  return {
+    ok: true,
+    message:
+      `Imported ${imported} FAQ${imported === 1 ? "" : "s"}` +
+      (skipped.length > 0
+        ? ` · ${skipped.length} row${skipped.length === 1 ? "" : "s"} skipped`
+        : ""),
+  };
+}
+
 /** Serializes FAQs for the Export button, same two-column shape Import expects. */
 export function serializeFaqCsv(rows: FaqRow[]): string {
   const lines = ["question,answer"];

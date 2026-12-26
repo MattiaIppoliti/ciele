@@ -1,3 +1,9 @@
+"use client";
+
+// A client component so each static page carries a reference to this skeleton.
+// Next repeats a loading boundary at every nested segment, and as server output
+// the markup was written three times into each component document.
+
 import { Skeleton } from "@agent-hub/ui";
 
 export function CatalogLoading() {

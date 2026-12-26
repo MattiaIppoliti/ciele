@@ -13,7 +13,7 @@ Datensätze ausgewählter Conversations.
 2. Wählen Sie **Exports** aus.
 3. Wählen Sie **New export** aus.
 4. Geben Sie einen Namen in **Export name** ein.
-5. Legen Sie die Filter für den Bericht fest: den Zeitraum, den Assistant,
+5. Legen Sie die Filter für den Bericht fest: den Datumsbereich, den Assistant,
    **Aggregated**, **Feedback** und **Escalated**.
 6. Wählen Sie den Exporttyp aus.
 7. Wählen Sie den Dateityp aus: **CSV**, **JSON** oder **XLSX**.
@@ -23,8 +23,8 @@ Ciele erstellt die Datei als Hintergrund-Job. Der Export wird in der Liste mit
 seinem Namen, seinem Typ und seinem Dateityp angezeigt. Wenn der Status
 **Ready** lautet, wählen Sie **Download** aus.
 
-Die Filter sind dieselben wie auf der Seite „Insights“. Ein Export und die Seite
-„Insights“ zeigen für dieselben Filter die gleichen Zahlen an.
+Die Filter sind dieselben wie auf der Seite „Insights“. Ein Export und die
+Insights-Seite zeigen für dieselben Filter die gleichen Zahlen an.
 
 ## Exporttypen für Insights
 
@@ -33,7 +33,7 @@ Die Filter sind dieselben wie auf der Seite „Insights“. Ein Export und die S
 - **Datapoints**: die wichtigsten Kennzahlen für den Zeitraum, mit einer Zeile
   für jede Kennzahl. Eine Kennzahl ohne Daten für den Zeitraum weist eine leere
   Zelle auf.
-- **Languages**: die Anzahl der Conversations für jede Sprache, in der Visitors
+- **Languages**: die Anzahl der Conversations für jede Sprache, in der Besucher
   geschrieben haben.
 
 **Shortcut button clicks** wird in der Liste angezeigt, kann aber nicht
@@ -44,6 +44,21 @@ ausgewählt werden. Ciele erfasst diese Klicks derzeit noch nicht.
 Ciele überprüft Ihren Zugriff bei jedem Herunterladen einer Datei. Ciele
 protokolliert außerdem jeden Download.
 
+Um einen Insights-Export zu erstellen, erneut zu versuchen oder herunterzuladen,
+benötigt ein Member die Berechtigung **View Insights**. Alle integrierten Roles
+verfügen standardmäßig darüber.
+
+Ein Insights-Export umfasst alle Assistants in der Organisation. Ein Mitglied,
+das auf bestimmte Assistants beschränkt ist, kann Insights-Exporte weder
+anzeigen, erstellen, planen, erneut versuchen noch herunterladen. Für dieses
+Mitglied wird auf der Seite **Exports** der Grund angezeigt. Für einen Owner
+gilt eine solche Einschränkung nicht.
+
+Exporte des Audit-Protokolls werden in derselben Liste angezeigt. Um sie
+anzuzeigen, erneut zu versuchen oder herunterzuladen, benötigt ein Member die
+Berechtigung **View the audit log**. Das Member benötigt **View Insights**
+nicht.
+
 ## Inhalt des Konversationsexports
 
 Jeder Conversation-Datensatz verwendet das aktuelle Exportformat mit 29 Feldern.
@@ -51,7 +66,7 @@ Der Datensatz enthält Informationen zu Conversation, Assistant, Visitor, Sessio
 und Outcome.
 
 Die Details zur Begründung hängen vom API-Schlüssel oder von der Member-Rolle
-ab. Eine niedrigere Role kann über eine Exportoption keine verborgenen
+ab. Eine niedrigere Role kann über eine Exportoption keine ausgeblendeten
 Reasoning-Details anfordern.
 
 ## API- und CLI-Zugriff
@@ -59,35 +74,35 @@ Reasoning-Details anfordern.
 Die API akzeptiert ausgewählte Conversation IDs unter
 `POST /api/v1/conversations/export`.
 
-Die CLI kann dasselbe Record-Format in eine Datei schreiben:
+Die CLI kann dasselbe Datensatzformat in eine Datei schreiben:
 
 ```bash
 ciele conversations export <conversation-id> --out export.json
 ```
 
 Das MCP-Tool `read_inbox` kann ebenfalls einen Export anfordern. Die
-Exportaktion bleibt auch im schreibgeschützten MCP-Modus verfügbar.
+Export-Aktion bleibt im MCP-Schreibschutzmodus verfügbar.
 
 ## Einen Insights-Export planen
 
 Aktivieren Sie in **New export** die Planung, nachdem Sie den Report-Namen, die
-Filter, den Export-Typ und den Dateityp ausgewählt haben.
+Filter, den Exporttyp und den Dateityp ausgewählt haben.
 
 Wählen Sie einen Wochentag für wöchentliche Berichte oder einen Tag im Monat für
 monatliche Berichte, eine Uhrzeit in UTC sowie Empfänger aus den Mitgliedern der
-Organisation aus. Die Benutzeroberfläche zeigt auch Ihre Ortszeit an.
+Organisation aus. Die Benutzeroberfläche zeigt außerdem Ihre Ortszeit an.
 
 Wöchentliche Berichte umfassen die letzten sieben vollständigen UTC-Tage.
-Monatsberichte beziehen sich auf den vorangegangenen Kalendermonat. Day 31
-verwendet bei Bedarf den letzten Tag des Monats.
+Monatsberichte beziehen sich auf den jeweils vorangegangenen Kalendermonat. Day
+31 verwendet bei Bedarf den letzten Tag des Monats.
 
 **Exports** listet Zeitpläne und deren Empfänger auf. Editors können einen
 Schedule pausieren, fortsetzen oder löschen. Beim Löschen eines Zeitplans
 bleiben zuvor generierte Dateien erhalten.
 
-Jeder fällige Slot erzeugt einen normalen Exportjob. Nach einer Ausfallzeit
-erstellt der Worker nur den zuletzt verpassten Bericht. Es werden nicht alle
-verpassten Slots erneut ausgeführt.
+Jeder fällige Slot erstellt einen normalen Exportjob. Nach einer Ausfallzeit
+erstellt der Worker nur den zuletzt verpassten Bericht. Es wird nicht jeder
+verpasste Slot erneut ausgeführt.
 
 Empfänger erhalten eine E-Mail, sobald die Datei bereit ist. Die E-Mail enthält
 einen Link zur Konsole und erfordert eine Anmeldung. Sie enthält keine
@@ -96,9 +111,9 @@ Berichtsdaten und keinen Anhang.
 Mitglieder, die die Organisation verlassen, werden aus den Empfängerlisten
 entfernt. Ein Zeitplan ohne verbleibende Empfänger wird automatisch pausiert.
 
-Ein fehlgeschlagener geplanter Export löst einen betrieblichen Alert aus. Der
-nächste erfolgreiche Lauf behebt das Problem. E-Mail-Fehler lösen einen
-separaten Alert aus.
+Ein fehlgeschlagener geplanter Export löst einen operativen Alert aus. Der
+nächste erfolgreiche Lauf behebt das Problem. Fehlgeschlagene
+E-Mail-Zustellungen lösen einen separaten Alert aus.
 
 Der authentifizierte Worker muss mindestens alle fünf Minuten Exports abholen.
 Der externe Docker-Worker unterstützt diesen Zeitplan auf Vercel Hobby.

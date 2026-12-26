@@ -14,8 +14,7 @@ import {
   SearchDialogList,
   SearchDialogOverlay,
 } from "fumadocs-ui/components/dialog/search";
-import { useDocsSearch } from "fumadocs-core/search/client";
-import { fetchClient } from "fumadocs-core/search/client/fetch";
+import { useFetchSearch } from "fumadocs-core/search/client";
 
 /** Preserve the docs search engine and keyboard navigation inside Ciele's tray. */
 export function DocsSearchDialog({
@@ -27,11 +26,10 @@ export function DocsSearchDialog({
   footer,
 }: DefaultSearchDialogProps) {
   const { locale } = useI18n();
-  const { search, setSearch, query } = useDocsSearch({
-    client: fetchClient({ api, locale }),
-    delayMs,
-  });
-  const defaults = useMemo<ComponentProps<typeof SearchDialogList>["items"]>(
+  // Spread whole into the dialog: it also carries the failed state, which the
+  // list shows as "Search failed" instead of an empty result.
+  const search = useFetchSearch({ api, locale, delayMs });
+  const defaults = useMemo<ComponentProps<typeof SearchDialogList>["defaultItems"]>(
     () =>
       links.length
         ? links.map(([content, url]) => ({
@@ -46,11 +44,9 @@ export function DocsSearchDialog({
 
   return (
     <SearchDialog
+      {...search}
       open={open}
       onOpenChange={onOpenChange}
-      search={search}
-      onSearchChange={setSearch}
-      isLoading={query.isLoading}
     >
       <SearchDialogOverlay className="ui-modal-overlay ui-modal-instant" />
       <SearchDialogContent
@@ -70,9 +66,7 @@ export function DocsSearchDialog({
           </Button>
         </SearchDialogHeader>
         <div className="ui-modal-body" data-modal-padding="none">
-          <SearchDialogList
-            items={query.data !== "empty" ? query.data : defaults}
-          />
+          <SearchDialogList defaultItems={defaults} />
         </div>
         {footer && (
           <SearchDialogFooter className="ui-modal-footer">

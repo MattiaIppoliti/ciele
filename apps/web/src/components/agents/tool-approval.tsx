@@ -4,10 +4,12 @@
 // "View details" disclosure, "Always allow" and the running/complete/error
 // states were dropped with no caller left for them.
 
-import { Check, LoaderCircle, ShieldCheck, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { IconPermission } from "@pixilui/icons/react/permission";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import type { ReactNode } from "react";
 import { Button } from "@agent-hub/ui";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,13 @@ const STATUS_BADGE: Record<ToolApprovalStatus, string> = {
   denied: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
 };
 
+const ICON_STATE: Record<ToolApprovalStatus, IconState> = {
+  pending: "waiting",
+  approving: "working",
+  approved: "done",
+  denied: "failed",
+};
+
 export function ToolApproval({
   tool,
   title = "Allow this tool to run?",
@@ -64,15 +73,7 @@ export function ToolApproval({
           aria-hidden="true"
           className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl border border-border/60 bg-background text-muted-foreground"
         >
-          {busy ? (
-            <LoaderCircle className={cn("size-4", !reduce && "animate-spin")} />
-          ) : status === "denied" ? (
-            <X className="size-4" />
-          ) : status === "approved" ? (
-            <Check className="size-4" />
-          ) : (
-            <ShieldCheck className="size-4" />
-          )}
+          <StateIcon icon={IconPermission} state={ICON_STATE[status]} />
         </span>
 
         <div className="min-w-0 flex-1">

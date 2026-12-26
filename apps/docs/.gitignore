@@ -1,9 +1,6 @@
 # dependencies
 /node_modules
 
-# fumadocs mdx generated source
-/.source
-
 # next.js
 /.next/
 /out/

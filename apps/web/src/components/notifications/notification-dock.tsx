@@ -33,7 +33,12 @@ import { RIGHT_RAIL_TRANSITION_VAR } from "@/components/shell/right-rail";
  *
  * `right-3`/`sm:right-6` leaves room for the banner's dismiss control, which
  * floats past its own right edge. The bottom inset adds the safe area, so a
- * phone's home indicator never sits on the banner.
+ * phone's home indicator never sits on the banner, and `--bottom-bar-inset`,
+ * so a page's sticky save bar stays clickable under it (`shell/bottom-bar.ts`).
+ *
+ * Below `sm` the banner rests as its count alone and opens on a tap (see
+ * `motion/notification-stack-compact.ts`). That is the banner's own resting
+ * size; the insets above are the same at every width.
  */
 export function NotificationDock({
   alerts,
@@ -54,7 +59,7 @@ export function NotificationDock({
     <div
       style={{ transition: `var(${RIGHT_RAIL_TRANSITION_VAR})` }}
       data-slot="notification-dock"
-      className="pointer-events-none fixed right-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:right-6 sm:bottom-[calc(1rem_+_env(safe-area-inset-bottom))] sm:max-w-[calc(100vw-3rem)] md:[transform:translateX(calc(var(--right-rail-width)*-1))] md:max-w-[calc(100vw_-_var(--right-rail-width)_-_3rem)]"
+      className="pointer-events-none fixed right-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom)_+_var(--bottom-bar-inset))] z-40 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:right-6 sm:bottom-[calc(1rem_+_env(safe-area-inset-bottom)_+_var(--bottom-bar-inset))] sm:max-w-[calc(100vw-3rem)] md:[transform:translateX(calc(var(--right-rail-width)*-1))] md:max-w-[calc(100vw_-_var(--right-rail-width)_-_3rem)]"
     >
       <NotificationCenter
         alerts={alerts}

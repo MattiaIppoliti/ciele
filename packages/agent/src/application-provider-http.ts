@@ -1,4 +1,4 @@
-import { openSecret } from "@agent-hub/core";
+import { openSecret, type SelectedApplicationScope } from "@agent-hub/core";
 import { egressFetch } from "./egress";
 import { htmlToText } from "./extract";
 import type {
@@ -8,6 +8,16 @@ import type {
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const JSON_MAX_BYTES = 10 * 1024 * 1024;
+/** Provider list pages consumed by one leased durable claim. */
+/**
+ * Whether an expired cursor may send a scan back to its start. A failed run
+ * keeps its checkpoint, so refusing for good would strand the Import; without
+ * any limit a cursor the provider never accepts would scan forever.
+ */
+export const mayRestartScan = (restartedAt: string | null) =>
+  !restartedAt || Date.now() - Date.parse(restartedAt) > 3_600_000;
+
+export const PROVIDER_PAGE_BUDGET = 5;
 
 export interface ApplicationHttpResponse {
   status: number;
@@ -25,6 +35,8 @@ export type ApplicationHttpClient = (
     body?: string;
     maxResponseBytes?: number;
     maxRedirects?: number;
+    /** `manual` returns the 3xx so the caller can vet the Location itself. */
+    redirect?: "manual";
   }
 ) => Promise<ApplicationHttpResponse>;
 
@@ -59,6 +71,7 @@ export const defaultApplicationHttpClient: ApplicationHttpClient = async (
     timeoutMs: REQUEST_TIMEOUT_MS,
     maxResponseBytes: options.maxResponseBytes ?? JSON_MAX_BYTES,
     maxRedirects: options.maxRedirects ?? 0,
+    redirect: options.redirect,
     allowHttp: false,
   });
   return response;
@@ -73,6 +86,18 @@ export class ApplicationAuthorizationError extends Error {
   }
 }
 
+/**
+ * HTTP 403: the token is valid, the item is not readable with it. Left
+ * uncaught it still asks for reauthorization; a Connector that reads many
+ * items catches it to skip just the one.
+ */
+export class ApplicationAccessDeniedError extends ApplicationAuthorizationError {
+  constructor(message = "The provider refused access to this item") {
+    super(message);
+    this.name = "ApplicationAccessDeniedError";
+  }
+}
+
 export class ApplicationRateLimitError extends Error {
   constructor(
     public readonly retryAfterMs: number,
@@ -83,10 +108,27 @@ export class ApplicationRateLimitError extends Error {
   }
 }
 
+/** Any other refusal, with its status for the Connector that can act on it. */
+export class ApplicationHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    code: string | null = null
+  ) {
+    super(`Provider returned HTTP ${status}${code ? ` (${code})` : ""}`);
+    this.name = "ApplicationHttpError";
+  }
+}
+
+export function isApplicationHttpStatus(error: unknown, status: number): boolean {
+  return error instanceof ApplicationHttpError && error.status === status;
+}
+
 export class ApplicationArtifactSkipError extends Error {}
 
 export function applicationRetryAfterMs(headers: Headers): number {
-  const raw = headers.get("retry-after")?.trim() ?? "";
+  const raw = headers.get("retry-after")?.trim();
+  // `Number("")` is 0: without the header, wait, or every retry is spent at once.
+  if (!raw) return 60_000;
   const seconds = Number(raw);
   if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
   const date = Date.parse(raw);
@@ -156,26 +198,24 @@ export async function applicationJsonRequest<T>(
   url: string,
   accessToken: string,
   allowedHosts: string[],
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  request: { method?: string; body?: string } = {}
 ): Promise<T> {
   const response = await client(trustedUrl(url, allowedHosts), {
+    ...request,
     headers: {
       accept: "application/json",
       authorization: `Bearer ${accessToken}`,
       ...headers,
     },
   });
-  if (response.status === 401 || response.status === 403) {
-    throw new ApplicationAuthorizationError();
-  }
+  if (response.status === 401) throw new ApplicationAuthorizationError();
+  if (response.status === 403) throw new ApplicationAccessDeniedError();
   if (response.status === 429) {
     throw new ApplicationRateLimitError(applicationRetryAfterMs(response.headers));
   }
   if (!response.ok) {
-    const code = providerErrorCode(response.text);
-    throw new Error(
-      `Provider returned HTTP ${response.status}${code ? ` (${code})` : ""}`
-    );
+    throw new ApplicationHttpError(response.status, providerErrorCode(response.text));
   }
   try {
     return JSON.parse(response.text) as T;
@@ -191,10 +231,59 @@ export async function applicationJsonRequest<T>(
  */
 const UNKNOWN_TOKEN_LIFETIME_S = 15 * 60;
 
+/** How one provider renews an access token. */
+export interface ApplicationTokenRefresh {
+  tokenUrl: string | ((current: ApplicationCredentials) => string);
+  /** Hosts the token request may go to, matched like `trustedUrl`. */
+  allowedHosts: string[] | ((current: ApplicationCredentials) => string[]);
+  /** Request body encoding; RFC 6749 form encoding unless the provider wants JSON. */
+  format?: "form" | "json";
+  /** Where the client secret travels; the body unless the provider wants Basic. */
+  clientAuth?: "body" | "basic";
+}
+
+function legacyTokenRefresh(
+  provider: ApplicationConnector["provider"]
+): ApplicationTokenRefresh {
+  switch (provider) {
+    case "google_drive":
+      return {
+        tokenUrl: "https://oauth2.googleapis.com/token",
+        allowedHosts: ["oauth2.googleapis.com"],
+      };
+    case "onedrive":
+    case "microsoft_mail":
+      return MICROSOFT_TOKEN_REFRESH;
+    case "slack":
+      return {
+        tokenUrl: "https://slack.com/api/oauth.v2.access",
+        allowedHosts: ["slack.com"],
+      };
+    case "salesforce":
+      return {
+        tokenUrl: "https://login.salesforce.com/services/oauth2/token",
+        allowedHosts: ["salesforce.com"],
+      };
+    default:
+      return {
+        tokenUrl: (current) => `${current.baseUrl?.replace(/\/$/, "")}/oauth_token.do`,
+        allowedHosts: (current) => [new URL(current.baseUrl!).hostname],
+      };
+  }
+}
+
+/** Shared by every provider behind the Entra app registration. */
+export const MICROSOFT_TOKEN_REFRESH: ApplicationTokenRefresh = {
+  tokenUrl: (current) =>
+    `https://login.microsoftonline.com/${current.tenantId ?? "organizations"}/oauth2/v2.0/token`,
+  allowedHosts: ["login.microsoftonline.com"],
+};
+
 export async function refreshApplicationCredentials(
   provider: ApplicationConnector["provider"],
   current: ApplicationCredentials,
-  client: ApplicationHttpClient
+  client: ApplicationHttpClient,
+  refresh: ApplicationTokenRefresh = legacyTokenRefresh(provider)
 ): Promise<{
   active: ApplicationCredentials;
   refreshed?: ApplicationCredentials;
@@ -215,41 +304,42 @@ export async function refreshApplicationCredentials(
   }
   const tokenUrl =
     current.tokenUrl ??
-    (provider === "google_drive"
-      ? "https://oauth2.googleapis.com/token"
-      : provider === "onedrive" || provider === "microsoft_mail"
-        ? `https://login.microsoftonline.com/${current.tenantId ?? "organizations"}/oauth2/v2.0/token`
-        : provider === "slack"
-          ? "https://slack.com/api/oauth.v2.access"
-          : provider === "salesforce"
-            ? "https://login.salesforce.com/services/oauth2/token"
-            : `${current.baseUrl?.replace(/\/$/, "")}/oauth_token.do`);
+    (typeof refresh.tokenUrl === "function"
+      ? refresh.tokenUrl(current)
+      : refresh.tokenUrl);
   const allowedHosts =
-    provider === "google_drive"
-      ? ["oauth2.googleapis.com"]
-      : provider === "onedrive" || provider === "microsoft_mail"
-        ? ["login.microsoftonline.com"]
-        : provider === "slack"
-          ? ["slack.com"]
-          : provider === "salesforce"
-            ? ["salesforce.com"]
-            : [new URL(current.baseUrl!).hostname];
-  const form = new URLSearchParams({
+    typeof refresh.allowedHosts === "function"
+      ? refresh.allowedHosts(current)
+      : refresh.allowedHosts;
+  const json = refresh.format === "json";
+  const basic = refresh.clientAuth === "basic";
+  const fields: Record<string, string> = {
     grant_type: "refresh_token",
-    client_id: current.clientId,
-  });
-  form.set("refresh_token", current.refreshToken);
-  if (current.clientSecret) form.set("client_secret", current.clientSecret);
+    refresh_token: current.refreshToken,
+    ...(basic ? {} : { client_id: current.clientId }),
+    ...(!basic && current.clientSecret ? { client_secret: current.clientSecret } : {}),
+  };
   const response = await client(trustedUrl(tokenUrl, allowedHosts), {
     method: "POST",
     headers: {
       accept: "application/json",
-      "content-type": "application/x-www-form-urlencoded",
+      "content-type": json ? "application/json" : "application/x-www-form-urlencoded",
+      ...(basic
+        ? {
+            authorization: `Basic ${Buffer.from(
+              `${current.clientId}:${current.clientSecret ?? ""}`
+            ).toString("base64")}`,
+          }
+        : {}),
     },
-    body: form.toString(),
+    body: json ? JSON.stringify(fields) : new URLSearchParams(fields).toString(),
   });
   if (response.status === 429) {
     throw new ApplicationRateLimitError(applicationRetryAfterMs(response.headers));
+  }
+  // An outage at the token endpoint says nothing about the grant.
+  if (response.status >= 500) {
+    throw new Error(`Token refresh returned HTTP ${response.status}`);
   }
   if (!response.ok) {
     throw new ApplicationAuthorizationError("Token refresh failed");
@@ -275,6 +365,24 @@ export async function refreshApplicationCredentials(
   return { active: refreshed, refreshed };
 }
 
+/** The connection's credentials, refreshed when due; a refresh is persisted first. */
+export async function openApplicationToken(
+  provider: ApplicationConnector["provider"],
+  connection: { sealedCredentials: string },
+  client: ApplicationHttpClient,
+  onRefreshed?: (credentials: ApplicationCredentials) => Promise<void>,
+  refresh?: ApplicationTokenRefresh
+): Promise<{ active: ApplicationCredentials; refreshed?: ApplicationCredentials }> {
+  const token = await refreshApplicationCredentials(
+    provider,
+    applicationCredentials(connection),
+    client,
+    refresh
+  );
+  if (token.refreshed) await onRefreshed?.(token.refreshed);
+  return token;
+}
+
 export async function normalizedApplicationText(value: string): Promise<string> {
   if (!/[<>]/.test(value)) return value.trim();
   return (await htmlToText(`<body>${value}</body>`)).text;
@@ -293,6 +401,17 @@ export function applicationContentStrings(value: unknown, key = ""): string[] {
   return Object.entries(value as Record<string, unknown>).flatMap(
     ([childKey, item]) => applicationContentStrings(item, childKey)
   );
+}
+
+/** The scopes an Import reads, for providers configured by `scopeIds`. */
+export function selectedApplicationScopes(applicationImport: {
+  config: Record<string, unknown>;
+}): SelectedApplicationScope[] {
+  const scopes = applicationImport.config.selectedScopes as
+    | SelectedApplicationScope[]
+    | undefined;
+  if (!scopes?.length) throw new Error("Select at least one item to import");
+  return scopes;
 }
 
 export function applicationValueArray(

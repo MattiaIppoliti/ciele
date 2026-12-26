@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { moveColumn, readColumnLayout, readColumnWidths, writeColumnLayout, writeColumnWidths } from "./table-layout";
+import {
+  MAX_TABLE_COLUMN_WIDTH,
+  MIN_TABLE_COLUMN_WIDTH,
+  moveColumn,
+  readColumnLayout,
+  readColumnWidths,
+  stepColumnWidth,
+  writeColumnLayout,
+  writeColumnWidths,
+} from "./table-layout";
 
 const columns = ["status", "priority", "due", "start"] as const;
 
@@ -43,5 +52,22 @@ describe("column widths", () => {
       priority: 120,
     });
     expect(writeColumnWidths({ status: 140.2 })).toEqual(["status=140"]);
+  });
+});
+
+describe("resizing a column from the keyboard", () => {
+  it("narrows on Left, widens on Right, and ignores every other key", () => {
+    expect(stepColumnWidth(140, "ArrowRight")).toBe(156);
+    expect(stepColumnWidth(140, "ArrowLeft")).toBe(124);
+    expect(stepColumnWidth(140, "Enter")).toBeNull();
+    expect(stepColumnWidth(140, "ArrowUp")).toBeNull();
+  });
+
+  it("stays inside the widths a stored value may have", () => {
+    expect(stepColumnWidth(MIN_TABLE_COLUMN_WIDTH + 4, "ArrowLeft")).toBe(MIN_TABLE_COLUMN_WIDTH);
+    expect(stepColumnWidth(MAX_TABLE_COLUMN_WIDTH - 4, "ArrowRight")).toBe(MAX_TABLE_COLUMN_WIDTH);
+    // What it returns is a width `readColumnWidths` reads back.
+    const next = stepColumnWidth(MAX_TABLE_COLUMN_WIDTH, "ArrowRight")!;
+    expect(readColumnWidths(writeColumnWidths({ status: next }), ["status"])).toEqual({ status: next });
   });
 });

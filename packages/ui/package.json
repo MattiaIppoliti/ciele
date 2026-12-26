@@ -11,17 +11,19 @@
     "./button.css": "./src/button.css",
     "./calendar": "./src/calendar.tsx",
     "./use-resizable-width": "./src/use-resizable-width.ts",
+    "./reduced-motion": "./src/reduced-motion.ts",
     "./resize-geometry": "./src/resize-geometry.ts",
+    "./clipboard": "./src/clipboard.ts",
     "./feedback": "./src/feedback/index.ts",
     "./dialog.css": "./src/dialog.css"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
     "@foleyjs/core": "2.8.1",
+    "@pixilui/icons": "1.0.0",
     "@web-kits/audio": "^0.2.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.23.0",
-    "morphicons": "^1.4.1",
     "react-day-picker": "^9.11.1",
     "tailwind-merge": "^3.6.0",
     "web-haptics": "0.0.6"

@@ -3,10 +3,11 @@
 import dynamic from "next/dynamic";
 import type { UsageDashboard, DashboardSurface } from "@agent-hub/core";
 const CostModelsTable = dynamic(() => import("./cost-models-table"));
-import { formatCount, formatPercent, formatShortDay } from "@/lib/format";
+import { formatCount, formatPercent } from "@/lib/format";
 import { formatCompact, formatDuration, formatEur, tokenHighlights } from "@/lib/insights/dashboard-view";
 import { Section, SpendBars, StageBars, SurfaceComposition, TokenHeatCalendar, ModelSpendTree, LatencyHistogram, LatencyTrend, RateComparison, FlowBumpChart } from "./dashboard-kit";
 import { SURFACE_COLORS, SURFACE_LABELS } from "./palette";
+import { useDates } from "@/components/date-format-provider";
 
 const UsageGauge = dynamic(() => import("@/components/usage-gauge").then((module) => module.UsageGauge), {
   ssr: false,
@@ -18,6 +19,7 @@ export function SpendTrendCard({ daily, surface = "" }: { daily: UsageDashboard[
 }
 
 export function TokenActivityCard({ daily, totals }: { daily: UsageDashboard["daily"]; totals: Pick<UsageDashboard["totals"], "inputTokens" | "outputTokens"> }) {
+  const dates = useDates();
   const highlights = tokenHighlights(daily);
   const totalTokens = totals.inputTokens + totals.outputTokens;
   return <Section title="Token usage" description="Input and output tokens per UTC day. Hover or use arrow keys to inspect a day.">
@@ -31,7 +33,7 @@ export function TokenActivityCard({ daily, totals }: { daily: UsageDashboard["da
     </div>
     <div className="overflow-x-auto"><TokenHeatCalendar daily={daily} /></div>
     <dl className="mt-6 grid grid-cols-3 gap-4 border-t pt-4 text-sm">
-      <div><dt className="text-xs text-muted-foreground">Busiest day</dt><dd className="font-medium tabular-nums">{highlights.peakDay ? `${formatShortDay(highlights.peakDay)} · ${formatCompact(highlights.peakTokens)}` : "—"}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Busiest day</dt><dd className="font-medium tabular-nums">{highlights.peakDay ? `${dates.shortDay(highlights.peakDay)} · ${formatCompact(highlights.peakTokens)}` : "—"}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Daily average</dt><dd className="font-medium tabular-nums">{formatCompact(highlights.averageTokens)}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Busiest weekday</dt><dd className="font-medium">{highlights.busiestWeekday ?? "—"}</dd></div>
     </dl>

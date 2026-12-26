@@ -7,10 +7,10 @@ import {
   motion,
   type MotionValue,
   useMotionValue,
-  useReducedMotion,
   useSpring,
   useTransform,
 } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type ComponentProps,
   type KeyboardEvent,

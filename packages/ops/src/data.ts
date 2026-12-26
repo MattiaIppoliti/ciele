@@ -78,11 +78,24 @@ export const setMemorySettingsOp = defineOperation({
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { enabled }) => { await ctx.db.setMemoryEnabled(ctx.organizationId, enabled); return { enabled }; },
 });
+/**
+ * A page's cursor is `[lastMemoryAt, subjectId]` as JSON, as the Db writes it.
+ * Anything else is refused here as invalid input: the Db throws on it, and a
+ * throw from the Db is a 500 to an API caller who only mistyped a cursor.
+ */
+const memorySubjectCursor = z.string().min(1).refine((cursor) => {
+  try {
+    const decoded: unknown = JSON.parse(cursor);
+    return Array.isArray(decoded) && typeof decoded[0] === "string" && typeof decoded[1] === "string";
+  } catch {
+    return false;
+  }
+}, "Invalid cursor");
 export const listMemorySubjectsPageOp = defineOperation({
   name: "memories.subjects.listPage", capability: "memories:view", effect: "read",
   input: z.object({
     limit: z.number().int().min(1).max(100),
-    cursor: z.string().min(1).nullable().optional(),
+    cursor: memorySubjectCursor.nullable().optional(),
   }),
   entities: () => [],
   run: (ctx, input) => ctx.db.listMemorySubjectsPage(ctx.organizationId, input),

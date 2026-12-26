@@ -169,7 +169,7 @@ export function DocumentView({
             {tab === "content" && (
               <div className="space-y-3">
                 {source.originalObjectPath && (
-                  <CieleButton variant="secondary" size="sm" render={<a href={`/api/knowledge/originals/${encodeURIComponent(source.id)}`} target="_blank" rel="noreferrer" />}
+                  <CieleButton variant="secondary" size="sm" nativeButton={false} render={<a href={`/api/knowledge/originals/${encodeURIComponent(source.id)}`} target="_blank" rel="noreferrer" />}
 
                     className="hover:bg-accent press inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm"
                   >
@@ -270,7 +270,7 @@ export function DocumentView({
                     <span className="font-mono text-xs break-all">
                       {document.id}
                     </span>
-                    <CopyIdButton id={document.id} />
+                    <CopyIdButton id={document.id} noun="document" />
                   </span>
                 </DetailRow>
                 <DetailRow label="Path">
@@ -344,7 +344,7 @@ function DetailGroup({
 }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+      <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {label}
       </h2>
       <div className="space-y-2">{children}</div>

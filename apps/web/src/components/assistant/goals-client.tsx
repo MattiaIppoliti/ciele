@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { useId, useState, useTransition } from "react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import type { AssistantGoal, GoalExpectations } from "@agent-hub/core";
 import {
@@ -18,13 +19,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@agent-hub/ui";
 import { Label } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { Plus } from "lucide-react";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
+import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { draftChanged } from "@/lib/inline-draft";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * Standing goals authoring (spec: scheduled golden-question checks). Admins
@@ -88,6 +92,8 @@ function GoalForm({
           name="question"
           rows={2}
           placeholder="e.g. What does shipping cost?"
+          // The hint is not a value: Tab moves on instead of filling it in.
+          data-text-completion="off"
           value={draft.question}
           onChange={(e) => setDraft({ ...draft, question: e.target.value })}
         />
@@ -101,6 +107,8 @@ function GoalForm({
             autoComplete="off"
             spellCheck={false}
             placeholder="e.g. /shipping"
+            // The hint is not a value: Tab moves on instead of filling it in.
+            data-text-completion="off"
             value={draft.expectedSourceUrl}
             onChange={(e) =>
               setDraft({ ...draft, expectedSourceUrl: e.target.value })
@@ -114,6 +122,8 @@ function GoalForm({
             name="mustContain"
             autoComplete="off"
             placeholder="e.g. free, 3-5 days"
+            // The hint is not a value: Tab moves on instead of filling it in.
+            data-text-completion="off"
             value={draft.mustContain}
             onChange={(e) => setDraft({ ...draft, mustContain: e.target.value })}
           />
@@ -153,6 +163,7 @@ export function GoalsClient({
   cap: number;
   canEdit: boolean;
 }) {
+  const dates = useDates();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<GoalDraft>(EMPTY_DRAFT);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -164,10 +175,24 @@ export function GoalsClient({
   const busy = (key: string) => isPending && pendingKey === key;
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
 
+  // A goal typed in its row and not added yet is as easy to lose as any form:
+  // a sidebar click used to drop it without a word.
+  const editingGoal = editingId ? goals.find((goal) => goal.id === editingId) : undefined;
+  useUnsavedChanges({
+    dirty:
+      (adding && draftChanged(draft, EMPTY_DRAFT)) ||
+      (editingGoal !== undefined && draftChanged(editDraft, draftFromGoal(editingGoal))),
+    confirmDelete,
+    description: "This goal is not saved yet.",
+    // Only a draft's own save, not another goal's quarantine or check.
+    saving: isPending && (pendingKey === "new" || pendingKey === editingId),
+  });
+
   const run = (
     key: string,
     work: () => Promise<void>,
     ok: string,
+    failed: string,
     onDone?: () => void
   ) => {
     setPendingKey(key);
@@ -177,7 +202,7 @@ export function GoalsClient({
         toast.success(ok);
         onDone?.();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Something went wrong");
+        toast.error(actionErrorMessage(error, failed));
       }
     });
   };
@@ -205,7 +230,7 @@ export function GoalsClient({
               {canEdit && !adding && (
                 <SlotPortal id={TOP_BAR_SLOT}>
                   <Button
-                    className="h-8 rounded-lg px-3 font-semibold"
+                    size="sm"
                     disabled={full}
                     title={full ? `An Assistant can have ${formatCount(cap)} goals.` : undefined}
                     onClick={() => setAdding(true)}
@@ -240,6 +265,7 @@ export function GoalsClient({
                                 expectations: expectationsFromDraft(editDraft),
                               }),
                             "Goal saved",
+                            "Could not save the goal",
                             () => setEditingId(null)
                           )
                         }
@@ -270,7 +296,7 @@ export function GoalsClient({
                           ]
                             .filter(Boolean)
                             .join(" · ") || "no extra expectations"}
-                          {goal.lastRunAt && ` · last run ${formatDateTime(goal.lastRunAt)}`}
+                          {goal.lastRunAt && ` · last run ${dates.dateTime(goal.lastRunAt)}`}
                           {goal.lastResult === "fail" && goal.lastDetail ? ` · ${goal.lastDetail}` : ""}
                         </p>
                       </div>
@@ -297,7 +323,8 @@ export function GoalsClient({
                                   updateGoalAction(assistantId, goal.id, {
                                     status: goal.status === "active" ? "quarantined" : "active",
                                   }),
-                                goal.status === "active" ? "Goal paused" : "Goal resumed"
+                                goal.status === "active" ? "Goal paused" : "Goal resumed",
+                                goal.status === "active" ? "Could not pause the goal" : "Could not resume the goal"
                               )
                             }
                           >
@@ -305,8 +332,7 @@ export function GoalsClient({
                           </Button>
                           <Button
                             size="sm"
-                            variant="ghost"
-                            className="text-destructive"
+                            variant="destructive"
                             disabled={busy(goal.id)}
                             onClick={() =>
                               confirmDelete({
@@ -345,6 +371,7 @@ export function GoalsClient({
                         expectations: expectationsFromDraft(draft),
                       }),
                     "Goal added",
+                    "Could not add the goal",
                     () => {
                       setAdding(false);
                       setDraft(EMPTY_DRAFT);

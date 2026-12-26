@@ -1,3 +1,4 @@
+import { serverDates } from "@/lib/server-dates";
 import type {
   UsageResource,
   UsageSpenderRow,
@@ -11,7 +12,7 @@ import {
   CardTitle,
 } from "@agent-hub/ui";
 import { DailyUsageTable, UsageOperationsTable } from "@/components/settings/usage-tables";
-import { requireSettingsTab } from "@/lib/settings/require-tab";
+import { settingsTabPage } from "@/lib/settings/require-tab";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
 import { formatCredits, summarizeUsage } from "@/lib/usage-summary";
 import { formatCount } from "@/lib/format";
@@ -21,7 +22,7 @@ import {
   UnmeteredNotice,
   UsageLimitsBlock,
 } from "@/components/settings/usage-limits";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { UsagePies } from "@/components/settings/usage-pies";
 import { UsageSpendersBlock } from "@/components/settings/usage-spenders";
@@ -105,8 +106,7 @@ async function resolveSpenderLabels(
   };
 }
 
-export default async function UsageSettingsPage() {
-  const { session, organizationId, db } = await requireSettingsTab("usage");
+export default settingsTabPage("usage", async function UsageSettingsPage({ session, organizationId, db }) {
   // Usage is org-wide operational data, admins and owners only, like the
   // provider/budget settings it complements.
 
@@ -140,7 +140,7 @@ export default async function UsageSettingsPage() {
   const spenderLabels = await resolveSpenderLabels(db, organizationId, spenderRows);
   const spenderSections = spenderBreakdownView(spenderRows, spenderLabels);
   const summary = summarizeUsage(rows);
-  const view = limits ? usageLimitsView(limits, new Date().toISOString()) : null;
+  const view = limits ? usageLimitsView(limits, new Date().toISOString(), await serverDates()) : null;
   // A plan whose every meter is uncapped (a staff exemption, or billing data too
   // stale to enforce against) is not a capped state: gauges of zero under
   // "each meter is capped" copy would misdescribe it.
@@ -154,11 +154,12 @@ export default async function UsageSettingsPage() {
 
   return (
     <SettingsPanel
+      wide
       title="Usage"
       description={<>{session.organization.name}&apos;s last {USAGE_WINDOW_DAYS} days. 1 credit = 1 cent of estimated cost.</>}
     >
-      <SectionTimeline>
-      <TimelineSection title="Overview">
+      <SettingsSections>
+      <SettingsSection title="Overview">
         <UsagePies
           byResource={METERS.map((meter) => ({
             key: meter.resource,
@@ -190,11 +191,11 @@ export default async function UsageSettingsPage() {
           </>
         )}
 
-      </TimelineSection>
-      <TimelineSection title="Top spenders">
+      </SettingsSection>
+      <SettingsSection title="Top spenders">
         <UsageSpendersBlock sections={spenderSections} />
-      </TimelineSection>
-      <TimelineSection title="Breakdown">
+      </SettingsSection>
+      <SettingsSection title="Breakdown">
 
         {operationRows.length > 0 ? (
           <Card className="mt-6">
@@ -210,7 +211,7 @@ export default async function UsageSettingsPage() {
           </Card>
         ) : null}
 
-        <h2 className="mt-8 text-lg font-semibold tracking-tight">
+        <h2 className="text-base font-semibold mt-8">
           Last {USAGE_WINDOW_DAYS} days
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -283,8 +284,8 @@ export default async function UsageSettingsPage() {
             <DailyUsageTable rows={rows} />
           </CardContent>
         </Card>
-      </TimelineSection>
-      </SectionTimeline>
+      </SettingsSection>
+      </SettingsSections>
     </SettingsPanel>
   );
-}
+});

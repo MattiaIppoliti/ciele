@@ -242,3 +242,22 @@ describe("widget chat route, per-caller budget", () => {
     expect(other.status).toBe(200);
   });
 });
+
+describe("widget chat route, message length", () => {
+  beforeEach(() => {
+    mocks.resolveWidgetContext.mockReset();
+    mocks.streamConversationTurn.mockReset();
+    resetWidgetTurnAllowance();
+  });
+
+  it("413s a message over 20,000 characters before any read, and takes one at the limit", async () => {
+    const context = contextWith(false);
+    mocks.resolveWidgetContext.mockResolvedValue(context);
+    mocks.streamConversationTurn.mockResolvedValue(new ReadableStream());
+    const refused = await post(undefined, { visitorId: "v1", message: "a".repeat(20_001) });
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toEqual({ error: "message_too_long", maxLength: 20_000 });
+    expect(context.db.listProviderConnections).not.toHaveBeenCalled();
+    expect((await post(undefined, { visitorId: "v1", message: "a".repeat(20_000) })).status).toBe(200);
+  });
+});

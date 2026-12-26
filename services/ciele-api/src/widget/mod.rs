@@ -32,6 +32,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -115,11 +116,15 @@ pub fn router(state: WidgetState) -> Router {
         )
         .route(
             "/api/widget/{assistant_id}/feedback",
-            post(feedback::rate_message).options(options),
+            post(feedback::rate_message)
+                .options(options)
+                .layer(DefaultBodyLimit::max(feedback::BODY_MAX_BYTES)),
         )
         .route(
             "/api/widget/{assistant_id}/conversation-feedback",
-            post(feedback::rate_conversation).options(options),
+            post(feedback::rate_conversation)
+                .options(options)
+                .layer(DefaultBodyLimit::max(feedback::BODY_MAX_BYTES)),
         )
         .route(
             "/api/widget/{assistant_id}/conversations",

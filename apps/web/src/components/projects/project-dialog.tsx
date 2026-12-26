@@ -16,6 +16,7 @@ import { FoldersIcon } from "@/components/ui/icons/folders";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { MemoryHistory } from "@/components/teammates/memory-history";
 import {
@@ -134,15 +135,13 @@ export function ProjectDialog({
   });
   const requestClose = () => leave(onClose);
 
-  function run(work: () => Promise<unknown>, done: string) {
+  function run(work: () => Promise<unknown>, done: string, failed: string) {
     startTransition(async () => {
       try {
         await work();
         toast.success(done);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Something went wrong"
-        );
+        toast.error(actionErrorMessage(error, failed));
       }
     });
   }
@@ -163,7 +162,7 @@ export function ProjectDialog({
       if (body.trim()) await writeProjectDocumentAction(project.id, body);
       onCreated?.({ id: project.id, name: project.name });
       onClose();
-    }, "Project created");
+    }, "Project created", "Could not create the project");
   }
 
   function save() {
@@ -180,7 +179,7 @@ export function ProjectDialog({
         await writeProjectDocumentAction(projectId, body, "", saved.updatedAt);
       }
       onClose();
-    }, "Saved, attached teammates read it from the next message");
+    }, "Saved, attached teammates read it from the next message", "Could not save the project");
   }
 
   // Against the saved body, not the textarea: history describes writes that
@@ -203,7 +202,7 @@ export function ProjectDialog({
               </span>
               <span>Projects</span>
               <ChevronRight className="size-3.5" />
-              <DialogTitle className="text-foreground truncate text-sm font-medium">
+              <DialogTitle className="text-foreground truncate">
                 {creating ? "New project" : name || "Project"}
               </DialogTitle>
               {archived && (
@@ -297,7 +296,7 @@ export function ProjectDialog({
                 {!creating && projectId && (
                   <Button
                     variant="ghost"
-                    className="mt-2 px-0 underline underline-offset-4"
+                    className="mt-2"
                     onClick={() =>
                       leave(() =>
                         router.push(`/improvements?project=${encodeURIComponent(projectId)}`),
@@ -360,11 +359,7 @@ export function ProjectDialog({
                             : "Restored",
                         );
                       } catch (error) {
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : "Something went wrong",
-                        );
+                        toast.error(actionErrorMessage(error, next ? "Could not archive the project" : "Could not restore the project"));
                       }
                     })
                   }
@@ -378,8 +373,7 @@ export function ProjectDialog({
                 </Button>
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="text-destructive"
+                  size="icon-sm"
                   disabled={busy}
                   aria-label="Delete project"
                   onClick={() => {
@@ -402,7 +396,7 @@ export function ProjectDialog({
               </>
             )}
             <Button
-              variant="outline"
+              variant="ghost"
               className="ml-auto"
               onClick={requestClose}
             >

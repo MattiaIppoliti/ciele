@@ -19,7 +19,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 
 export type SlidingPanelDirection = -1 | 1;
 type PanelMotionState = {
@@ -131,7 +131,7 @@ export function SlidingPanel({
   sizing = "fill",
   ...props
 }: SlidingPanelProps) {
-  const reduce = usePrefersReducedMotion();
+  const reduce = useReducedMotion();
   const state: PanelMotionState = {
     direction,
     mode: !motionEnabled ? "instant" : reduce ? "fade" : "slide",
@@ -172,7 +172,7 @@ export function SlidingTabPanel({
   active: boolean;
   direction: SlidingPanelDirection;
 }) {
-  const reduce = usePrefersReducedMotion();
+  const reduce = useReducedMotion();
   const controls = useAnimationControls();
   const [phase, setPhase] = useState({ active, visible: active });
   if (phase.active !== active) setPhase({ active, visible: true });

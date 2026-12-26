@@ -5,6 +5,8 @@ import {
   type UsageMeterSnapshot,
   type UsageWindowName,
 } from "@agent-hub/agent";
+import type { Dates } from "@/lib/date-format";
+import { formatTime } from "@/lib/format";
 import { countLabel } from "@/lib/pagination";
 
 /**
@@ -158,16 +160,10 @@ const percentLabel = (fraction: number): string =>
  * window in the product is measured in UTC, a local time here would be a
  * different number from the one in the Alert.
  */
-export function resetLabel(to: string, now: string): string {
+export function resetLabel(to: string, now: string, dates: Dates): string {
   const ms = Date.parse(to) - Date.parse(now);
-  const stamp = new Date(Date.parse(to)).toLocaleString("en-GB", {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const weekday = new Date(Date.parse(to)).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short" });
+  const stamp = `${weekday} ${dates.shortDay(to)}, ${formatTime(to)}`;
   // A window whose end has passed rolls over on the next request; a negative
   // countdown would read as a bug rather than as "any moment now".
   if (ms <= 0) return "Resets now";
@@ -181,7 +177,7 @@ export function resetLabel(to: string, now: string): string {
   return plural(Math.floor(ms / 86_400_000), "day");
 }
 
-function ringView(meter: UsageMeterSnapshot, now: string): MeterRingView {
+function ringView(meter: UsageMeterSnapshot, now: string, dates: Dates): MeterRingView {
   const uncapped = meter.cap === null;
   const fraction = fractionOf(meter.cap, meter.usedCredits);
   return {
@@ -192,7 +188,7 @@ function ringView(meter: UsageMeterSnapshot, now: string): MeterRingView {
     tone: toneOf(fraction, uncapped),
     usedLabel: formatNumber(meter.usedCredits),
     capLabel: uncapped ? NO_LIMIT : formatNumber(meter.cap ?? 0),
-    resetLabel: resetLabel(meter.window.to, now),
+    resetLabel: resetLabel(meter.window.to, now, dates),
     uncapped,
   };
 }
@@ -200,14 +196,15 @@ function ringView(meter: UsageMeterSnapshot, now: string): MeterRingView {
 /** The view model for the whole limits block. */
 export function usageLimitsView(
   snapshot: UsageLimitsSnapshot,
-  now: string
+  now: string,
+  dates: Dates
 ): UsageLimitsView {
   const cards = USAGE_RESOURCES.map((resource) => {
     const rings = WINDOW_ORDER.flatMap((window) => {
       const meter = snapshot.meters.find(
         (m) => m.resource === resource && m.window.name === window
       );
-      return meter ? [ringView(meter, now)] : [];
+      return meter ? [ringView(meter, now, dates)] : [];
     });
     const lead = leadRing(rings);
     return {

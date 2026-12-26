@@ -2,26 +2,19 @@ import type { BaseLayoutProps, LinkItemType } from 'fumadocs-ui/layouts/shared';
 import { House } from 'lucide-react';
 import { GhostMark } from '@/components/ghost-mark';
 import { GitHubIcon } from '@/components/github-icon';
+import { homeUrl } from '@/lib/i18n';
 import { DOCS_REPO_URL, SITE_URL } from '@/lib/repo';
 
-/**
- * `aria-label`s of the two footer buttons. They are also the CSS hooks for the
- * rules in global.css that draw the divider after the repository button and size
- * both glyphs, keep the two in step.
- */
 const HOME_BUTTON_LABEL = 'Back to ciele.app';
 const REPO_BUTTON_LABEL = 'Ciele on GitHub';
 
 /**
  * Shared layout options for Ciele documentation (ciele.app/docs).
  */
-export function baseOptions(): BaseLayoutProps {
-  // Icon links render as a row in the sidebar footer, with the theme toggle
-  // pushed to its far end (fumadocs' docs sidebar reserves that row for
-  // `type: 'icon'` items). Home first, then the repo: leaving the docs is the
-  // more common intent of the two. The repository button is declared here
-  // rather than through the `githubUrl` shortcut so this app owns its label,
-  // which is what global.css hangs the trailing divider on.
+export function baseOptions(lang: string): BaseLayoutProps {
+  // Icon links sit at the top right of the reading panel, and at the top of the
+  // drawer on a phone. Home first, then the repo: leaving the docs is the more
+  // common intent of the two.
   const links: LinkItemType[] = [
     {
       type: 'icon',
@@ -34,8 +27,7 @@ export function baseOptions(): BaseLayoutProps {
   ];
 
   // Only when this deployment declares its repository (see lib/repo.ts), there
-  // is no default slug to fall back on. Without it the row is just the home
-  // button, and global.css's divider rule simply matches nothing.
+  // is no default slug to fall back on.
   if (DOCS_REPO_URL) {
     links.push({
       type: 'icon',
@@ -49,6 +41,7 @@ export function baseOptions(): BaseLayoutProps {
 
   return {
     nav: {
+      url: homeUrl(lang),
       title: (
         <span className="inline-flex items-center gap-2 font-medium">
           <GhostMark className="size-6" />

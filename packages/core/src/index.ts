@@ -33,12 +33,22 @@ export {
   feedbackReactionScore,
   isFeedbackReactionId,
 } from "./feedback-reactions";
+// Organization branding (emails, invitations, link previews): parsing and contrast.
+export * from "./branding";
+export { escapeMarkup } from "./markup";
 // The billing / plan / usage-cap vocabulary (pure types + the one shared
 // warn threshold). The runtime's enterprise registry re-exports these; new
 // code should import them from here.
 export * from "./billing";
 export type { PlatformInsightsRange, PlatformOrganizationInsights, PlatformInsightsReport } from "./platform-insights";
-export { applicationConnectionOwnerType } from "./application-connections";
+export {
+  MAX_SELECTED_SCOPES,
+  SELECTED_SCOPE_PROVIDERS,
+  applicationConnectionOwnerType,
+  isSelectedScopeProvider,
+  type SelectedApplicationScope,
+  type SelectedScopeProvider,
+} from "./application-connections";
 
 // Open Knowledge Format v0.2: the Concept frontmatter vocabulary and the
 // read-time derivations over it (trust tier, lifecycle status, staleness).
@@ -103,6 +113,21 @@ export type { FlowConditionDefect, FlowRoutingContext } from "./flow-conditions"
 // `show_button` action and the quick-reply editor (the widget opens the latter
 // with `window.open`, which has no sanitiser in front of it).
 export { externalLinkUrl } from "./external-link";
+
+// An Assistant's allowed domains: one normaliser for every writer (the Publish
+// form, `assistants.update`) and one matcher for every enforcer (the Widget
+// page's frame policy, the Widget routes' origin check).
+export {
+  FRAME_ANCESTORS_MAX_CHARS,
+  allowedDomainHost,
+  allowsEveryWebsite,
+  hostAllowed,
+  normalizeAllowedDomains,
+  originAllowed,
+  parseAllowedDomains,
+  widgetFrameAncestors,
+} from "./allowed-domains";
+export type { AllowedDomains } from "./allowed-domains";
 
 // A Flow's `api_request` credentials live in plain jsonb, so every read surface
 // projects them out and every write puts the stored value back (#758).
@@ -504,6 +529,7 @@ export {
   DEFAULT_WELCOME_MESSAGE,
   defaultChannelAvailability,
   defaultChannelConversationData,
+  MAX_CHANNEL_FORM_FIELDS,
   normalizeChannelAvailability,
   sortFlows,
 } from "./defaults";
@@ -567,7 +593,7 @@ export { rankSpenders, spenderDimensions } from "./usage-spenders";
 export type { SpenderTotal, UsageSpenderDimension } from "./usage-spenders";
 
 // Short opaque ids for domain objects.
-export { monotonicNow, shortId } from "./id";
+export { monotonicNow, openedConversationId, shortId } from "./id";
 
 // Who paid for a model call. Exhaustive over `AiCredentialKind` by construction,
 // so adding a credential kind without attributing it is a compile error.
@@ -784,6 +810,16 @@ export {
 export type { RetentionDataType, RetentionPeriod, RetentionUnit } from "./retention";
 
 // The audit log's action labels (Settings > Audit log).
+export {
+  INVITE_LIFETIME_DAYS,
+  inviteDaysLeft,
+  inviteExpiry,
+  inviteExpiryLabel,
+  inviteMatchesEmail,
+  inviteRefusal,
+  isInviteExpired,
+} from "./invites";
+export type { InviteRefusal } from "./invites";
 export { AUDIT_ACTIONS, AUDIT_SYSTEM_ACTOR, auditActionInfo } from "./audit-log";
 export type { AuditActionInfo, AuditActionTone } from "./audit-log";
 

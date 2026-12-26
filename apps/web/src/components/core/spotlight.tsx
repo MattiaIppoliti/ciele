@@ -3,13 +3,8 @@
 // its parent element (classic use: behind an inset card for a glowing
 // border). https://motion-primitives.com
 
-import {
-  motion,
-  useSpring,
-  useTransform,
-  useReducedMotion,
-  type SpringOptions,
-} from "motion/react";
+import { motion, useSpring, useTransform, type SpringOptions } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import React, { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 

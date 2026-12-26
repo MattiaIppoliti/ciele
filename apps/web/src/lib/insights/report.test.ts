@@ -6,9 +6,11 @@ const {
   createDbMock,
   rlsContextMock,
   rlsClientMock,
+  visibleMock,
   cache,
   cacheKeys,
 } = vi.hoisted(() => ({
+  visibleMock: vi.fn(),
   configuredMock: vi.fn(),
   overviewMock: vi.fn(),
   createDbMock: vi.fn(),
@@ -22,7 +24,9 @@ vi.mock("@agent-hub/db", () => ({
   createDb: createDbMock,
   isSupabaseConfigured: configuredMock,
 }));
-vi.mock("@/lib/data", () => ({ getDb: vi.fn() }));
+vi.mock("@/lib/data", () => ({
+  getDb: async () => ({ listAssistantShellSummaries: visibleMock }),
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseRlsClient: rlsClientMock,
   getSupabaseSessionRlsContext: rlsContextMock,
@@ -52,6 +56,8 @@ beforeEach(() => {
   createDbMock.mockReset();
   rlsContextMock.mockReset();
   rlsClientMock.mockReset();
+  visibleMock.mockReset();
+  visibleMock.mockResolvedValue([{ id: "assistant-1" }, { id: "assistant-2" }]);
   rlsContextMock.mockResolvedValue({
     accessToken: "member-access-token",
     memberId: "member-a",
@@ -61,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("getInsightsOverviewCached", () => {
-  it("shares one cached overview across the Organization's Members", async () => {
+  it("shares one cached overview across Members who see the same Assistants", async () => {
     configuredMock.mockReturnValue(true);
     rlsContextMock
       .mockResolvedValueOnce({
@@ -78,8 +84,8 @@ describe("getInsightsOverviewCached", () => {
     const first = await getInsightsOverviewCached("org-1", filters);
     const second = await getInsightsOverviewCached("org-1", filters);
 
-    // The RLS policies are Organization-wide, so both Members read the same
-    // numbers: one cold scan, run as the Member who missed, then a hit.
+    // Both Members read every Assistant, so they compute the same numbers:
+    // one cold scan, run as the Member who missed, then a hit.
     expect(first).toEqual({ answerCount: 7 });
     expect(second).toEqual({ answerCount: 7 });
     expect(overviewMock).toHaveBeenCalledTimes(1);
@@ -87,6 +93,35 @@ describe("getInsightsOverviewCached", () => {
     expect(cacheKeys.join("\n")).not.toContain("access-token");
     expect(cacheKeys.join("\n")).not.toContain("member-a");
     expect(cacheKeys.join("\n")).toContain("org-1");
+  });
+
+  it("never serves a Member an overview read with another view of the Assistants", async () => {
+    configuredMock.mockReturnValue(true);
+    const filters = defaultInsightsFilter(new Date("2026-08-30T12:00:00Z"));
+    // An Owner reads first, then a Member limited to one Assistant, then the
+    // Owner again: neither may be handed the other's numbers.
+    visibleMock
+      .mockResolvedValueOnce([{ id: "assistant-1" }, { id: "assistant-2" }])
+      .mockResolvedValueOnce([{ id: "assistant-2" }])
+      .mockResolvedValueOnce([{ id: "assistant-2" }, { id: "assistant-1" }]);
+    overviewMock
+      .mockResolvedValueOnce({ answerCount: 40 })
+      .mockResolvedValueOnce({ answerCount: 3 });
+
+    expect(await getInsightsOverviewCached("org-1", filters)).toEqual({ answerCount: 40 });
+    expect(await getInsightsOverviewCached("org-1", filters)).toEqual({ answerCount: 3 });
+    expect(await getInsightsOverviewCached("org-1", filters)).toEqual({ answerCount: 40 });
+    expect(overviewMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the Assistants a page already read instead of reading them again", async () => {
+    configuredMock.mockReturnValue(true);
+    overviewMock.mockResolvedValue({ answerCount: 1 });
+    const filters = defaultInsightsFilter(new Date("2026-08-30T12:00:00Z"));
+
+    await getInsightsOverviewCached("org-1", filters, Promise.resolve([{ id: "assistant-1" }]));
+
+    expect(visibleMock).not.toHaveBeenCalled();
   });
 
   it("keeps Organizations and filters apart in the key", async () => {

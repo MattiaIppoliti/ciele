@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Assistant } from "@agent-hub/core";
 import { RollRow } from "@/components/motion/roll-in-text";
-import { Clock, GalleryVerticalEnd, LayoutGrid, Search } from "lucide-react";
+import { Clock, GalleryVerticalEnd, LayoutGrid } from "lucide-react";
 import { ArrowDownAZ, ListFilter } from "lucide-react";
 import { Button } from "@agent-hub/ui";
 import {
@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@agent-hub/ui";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AssistantCard } from "./assistant-card";
@@ -23,6 +22,8 @@ import {
   DEFAULT_ASSISTANTS_URL_STATE,
   type AssistantsUrlState,
 } from "./assistants-url-state";
+import { SearchField } from "@/components/ui/search-field";
+import { ViewToggle } from "@/components/ui/view-toggle";
 
 type SortKey = AssistantsUrlState["sort"];
 type ViewMode = AssistantsUrlState["view"];
@@ -66,29 +67,26 @@ export function AssistantsPageClient({
 
   return (
     <div className="touch-scroll-clearance h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-6 py-6">
+      <div className="px-4 py-5 sm:px-6">
+        <h1 className="sr-only">Assistants</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-64 flex-1">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              name="q"
-              placeholder="Search Assistants…"
-              aria-label="Search assistants"
-              type="search"
-              autoComplete="off"
-              data-testid="assistants-search"
-              className="h-12 pl-9"
-            />
-          </div>
+          <SearchField
+            size="md"
+            className="min-w-64 flex-1"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            name="q"
+            placeholder="Search Assistants…"
+            aria-label="Search assistants"
+            data-testid="assistants-search"
+          />
 
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
                   variant="outline"
-                  size="icon-lg"
+                  size="icon"
                   aria-label="Sort assistants"
                 />
               }
@@ -117,30 +115,14 @@ export function AssistantsPageClient({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <div className="border-input flex h-12 items-center rounded-lg border p-0.5">
-            {(
-              [
-                { mode: "grid", icon: LayoutGrid, label: "Grid view" },
-                { mode: "list", icon: GalleryVerticalEnd, label: "List view" },
-              ] as const
-            ).map(({ mode, icon: Icon, label }) => (
-              <Button variant="ghost" size="icon-lg"
-                key={mode}
-                type="button"
-                aria-label={label}
-                aria-pressed={view === mode}
-                style={{ height: "100%", width: "2.75rem" }}
-                onClick={() => setView(mode)}
-                className={`focus-visible:ring-ring/50 flex h-full w-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 ${
-                  view === mode
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <AnimatedIcon icon={Icon} size={16} />
-              </Button>
-            ))}
-          </div>
+          <ViewToggle
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "grid", icon: LayoutGrid, label: "Grid view" },
+              { value: "list", icon: GalleryVerticalEnd, label: "List view" },
+            ]}
+          />
 
           {canCreate && <CreateAssistantDialog triggerLabel="New assistant" />}
         </div>

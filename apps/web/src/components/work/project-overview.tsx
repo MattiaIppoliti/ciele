@@ -16,6 +16,7 @@ import { setMilestonesAction } from "@/app/work-actions";
 import { TaskStatusIcon } from "./work-icons";
 import { useWorkDirectory } from "./work-directory";
 import { WorkActivityList } from "./work-activity-list";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * A Project's Overview (#1046): about, progress, details, editable milestones,
@@ -31,6 +32,7 @@ export function ProjectOverview({
   onOpenTask: (id: string) => void;
   onEdit: () => void;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const { project, tasks, progress } = workspace;
   const top = tasks.filter((t) => !t.parentId);
@@ -137,9 +139,9 @@ export function ProjectOverview({
                 )}
               </dd>
               <dt className="text-muted-foreground">Start</dt>
-              <dd>{project.startDate ? formatWorkDay(project.startDate, dir.today) : "—"}</dd>
+              <dd>{project.startDate ? formatWorkDay(project.startDate, dir.today, dates) : "—"}</dd>
               <dt className="text-muted-foreground">Target</dt>
-              <dd>{project.dueDate ? formatWorkDay(project.dueDate, dir.today) : "—"}</dd>
+              <dd>{project.dueDate ? formatWorkDay(project.dueDate, dir.today, dates) : "—"}</dd>
               <dt className="text-muted-foreground">Access</dt>
               <dd>{project.visibility === "private" ? `Private, ${workspace.memberIds.length} people` : "Everyone"}</dd>
             </dl>
@@ -162,6 +164,7 @@ export function ProjectOverview({
 }
 
 function ComingUpRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const assignee = dir.person(task.assigneeMemberId);
   return (
@@ -170,13 +173,14 @@ function ComingUpRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
         <TaskStatusIcon status={task.status} />
         <span className="min-w-0 flex-1 truncate">{task.title}</span>
         {assignee && <UserAvatar userId={assignee.userId} email={assignee.email} avatarUrl={assignee.avatarUrl} size="size-5" />}
-        <span className="text-muted-foreground w-16 text-right text-xs">{dueLabel(task.dueDate!, dir.today).text}</span>
+        <span className="text-muted-foreground w-16 text-right text-xs">{dueLabel(task.dueDate!, dir.today, dates).text}</span>
       </button>
     </li>
   );
 }
 
 function Milestones({ projectId, milestones }: { projectId: string; milestones: ProjectMilestone[] }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const [editing, setEditing] = useState(false);
   const [rows, setRows] = useState(milestones.map((m) => ({ id: m.id as string | undefined, name: m.name, date: m.date })));
@@ -238,7 +242,7 @@ function Milestones({ projectId, milestones }: { projectId: string; milestones: 
                   <Diamond aria-hidden className={cn("size-3.5", past ? "text-tone-green-ink" : "text-foreground")} />
                   <span className="min-w-0 flex-1 truncate">{m.name}</span>
                   <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                    <CalendarDays className="size-3" /> {formatWorkDay(m.date, dir.today)}
+                    <CalendarDays className="size-3" /> {formatWorkDay(m.date, dir.today, dates)}
                   </span>
                 </li>
               );

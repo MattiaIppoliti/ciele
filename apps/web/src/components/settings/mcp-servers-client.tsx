@@ -20,7 +20,7 @@ export function McpServersClient({ servers, available }: { servers: McpServerCon
   const fieldId = useId();
   const close = () => { if (!pending) leave(() => { setOpen(false); setDraft({ name: "", url: "", token: "" }); }); };
   return <div className="space-y-4">
-    <Button disabled={!available || pending} onClick={() => { setError(null); setOpen(true); }}>Add server</Button>
+    <Button size="sm" disabled={!available || pending} onClick={() => { setError(null); setOpen(true); }}>Add server</Button>
     {!available && <p className="text-muted-foreground text-sm">MCP servers aren&apos;t available yet. Try again in a few minutes.</p>}
     {available && !servers.length && <EmptyState size="sm" title="No MCP servers yet" />}
     {servers.map((server, index) => <RollRow key={server.id} index={index}><Card size="sm" className="p-4">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { grabOffsetFor } from "@agent-hub/ui/resize-geometry";
 import { haptic, playFeedback } from "@agent-hub/ui/feedback";
 import { ResizeHandle, SHELL_GAP } from "@/components/ui/resizable-panel";
@@ -261,7 +262,7 @@ export function SidebarFrame(props: SidebarFrameProps) {
             // sitting there: the in-between frames should point at what
             // release will do, so "let go now and it closes" is legible
             // before it does.
-            className={`${props.desktopClassName ?? ""} relative hidden h-full shrink-0 flex-col md:flex ${
+            className={`${props.desktopClassName ?? ""} shell-edge hidden h-full shrink-0 flex-col md:flex ${
               armedToHide ? "opacity-45" : "opacity-100"
             }`}
           >
@@ -287,9 +288,9 @@ export function SidebarFrame(props: SidebarFrameProps) {
             <ResizeHandle
               side="right"
               gap={SHELL_GAP}
-              // The workspace panel's own extent (the layout's `md:p-2`), so
-              // the lit line bends round its rounded corners.
-              span="inset-y-2"
+              // The workspace panel's own extent, so the lit line bends round
+              // its corners where the layout style rounds them.
+              span="inset-y-(--shell-gap)"
               cornered="right"
               label="Resize sidebar"
               resizing={dragging}
@@ -370,10 +371,10 @@ function UndockedSidebar({
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16 }}
             transition={SPRING_PANEL}
             // Exactly on the workspace panel's own inset and radius (the
-            // layout's `md:p-2`, `rounded-xl`), so its top, left and bottom
+            // layout style's `--shell-*`), so its top, left and bottom
             // edges and its corners land on the panel's: one box, not a
             // second one offset a few pixels inside the first.
-            className={`${desktopClassName ?? ""} bg-background fixed top-2 bottom-2 left-2 z-50 hidden w-64 flex-col overflow-hidden rounded-xl border shadow-strong md:flex`}
+            className={`${desktopClassName ?? ""} bg-background fixed inset-y-(--shell-gap) left-(--shell-gap) z-50 hidden w-64 flex-col overflow-hidden rounded-(--shell-radius) border-y-(length:--shell-border) border-r border-l-(length:--shell-border) shadow-strong md:flex`}
           >
             {renderContent({
               collapsed: false,

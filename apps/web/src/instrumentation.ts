@@ -37,6 +37,13 @@ export async function register() {
   if (insecure) throw new Error(insecure);
 
   const { isSupabaseConfigured } = await import("@agent-hub/db");
+  if (process.env.NEXT_PUBLIC_CIELE_DEMO === "1" && isSupabaseConfigured()) {
+    // The demo signs every visitor in as one Member. Beside a database that is
+    // somebody's console open to the internet, so the two never start together.
+    throw new Error(
+      "NEXT_PUBLIC_CIELE_DEMO=1 is set on a deployment that has a database. The public demo runs without one: remove the Supabase variables, or remove NEXT_PUBLIC_CIELE_DEMO."
+    );
+  }
   if (!isSupabaseConfigured() && !process.env.APP_ENCRYPTION_KEY) {
     // Demo mode: the mock store is per-process memory, so a per-process key
     // is exactly as durable as what it seals. This keeps `sealSecret`

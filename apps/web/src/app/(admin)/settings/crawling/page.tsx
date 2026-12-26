@@ -1,13 +1,12 @@
 import { CrawlerConnectionCard } from "@/components/settings/crawler-connection-card";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
+import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
-import { requireSettingsTab } from "@/lib/settings/require-tab";
+import { settingsTabPage } from "@/lib/settings/require-tab";
 import { websiteCrawlerCapabilities } from "@agent-hub/agent";
 
 export const dynamic = "force-dynamic";
 
-export default async function CrawlingSettingsPage() {
-  const { session, organizationId, db } = await requireSettingsTab("crawling");
+export default settingsTabPage("crawling", async function CrawlingSettingsPage({ session, organizationId, db }) {
   // Crawler accounts are org-wide credentials, admins and owners only.
 
   const connection = await db
@@ -19,8 +18,8 @@ export default async function CrawlingSettingsPage() {
       title="Crawling"
       description={`Connect ${session.organization.name}'s own crawler account. Website Sources that run on Apify then use your token and bill your Apify account.`}
     >
-      <SectionTimeline>
-      <TimelineSection title="Apify connection">
+      <SettingsSections>
+      <SettingsSection title="Apify connection">
       <CrawlerConnectionCard
         connection={
           connection
@@ -33,8 +32,8 @@ export default async function CrawlingSettingsPage() {
         }
         platformFallback={websiteCrawlerCapabilities().apifyConfigured}
       />
-      </TimelineSection>
-      </SectionTimeline>
+      </SettingsSection>
+      </SettingsSections>
     </SettingsPanel>
   );
-}
+});

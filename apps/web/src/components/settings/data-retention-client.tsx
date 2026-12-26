@@ -11,9 +11,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Organization, RetentionDataType, RetentionUnit } from "@agent-hub/core";
-import { Badge, Button } from "@agent-hub/ui";
+import { Badge } from "@agent-hub/ui";
 import { updateOrganizationAction } from "@/app/actions";
-import { RollInText } from "@/components/motion/roll-in-text";
+import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import {
@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { actionErrorMessage } from "@/lib/action-error";
 import {
   describeDays,
   initialRetentionState,
@@ -86,11 +87,7 @@ export function DataRetentionClient({
           await updateOrganizationAction(submission.patch);
           toast.success("Retention policy saved");
         } catch (error) {
-          toast.error(
-            error instanceof Error && error.message
-              ? error.message
-              : "Could not save the retention policy"
-          );
+          toast.error(actionErrorMessage(error, "Could not save the retention policy"));
         }
       });
     if (submission.deletes.length === 0) {
@@ -109,7 +106,7 @@ export function DataRetentionClient({
   }
 
   return (
-    <div className="space-y-6 pt-6 pb-24">
+    <div className="space-y-6 pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {demo ? (
           <Badge variant="secondary" className="text-muted-foreground">
@@ -125,13 +122,16 @@ export function DataRetentionClient({
       </div>
 
       <div className="overflow-hidden rounded-xl border">
+        {/* Captions for the eye only: the rows are not table rows and every
+            control below names itself, so a lone `row` with no table around
+            it was an ARIA error rather than structure. */}
         <div
-          role="row"
-          className="text-muted-foreground bg-muted/40 hidden grid-cols-[minmax(0,1fr)_15rem_9rem] gap-4 border-b px-4 py-3 text-xs font-semibold tracking-wide uppercase sm:grid"
+          aria-hidden
+          className="text-muted-foreground bg-muted/40 hidden grid-cols-[minmax(0,1fr)_15rem_9rem] gap-4 border-b px-4 py-3 text-xs font-medium tracking-wide uppercase sm:grid"
         >
-          <span role="columnheader">Data type</span>
-          <span role="columnheader">Keep for</span>
-          <span role="columnheader">Auto-delete</span>
+          <span>Data type</span>
+          <span>Keep for</span>
+          <span>Auto-delete</span>
         </div>
         <div className="divide-y">
           {RETENTION_ROWS.map((spec) => (
@@ -148,25 +148,13 @@ export function DataRetentionClient({
 
       <HowItWorks />
 
-      <div className="bg-content/95 sticky bottom-0 -mx-2 flex items-center justify-end gap-3 border-t px-2 py-4 backdrop-blur">
-        <span role="status" aria-live="polite" className="text-muted-foreground mr-auto text-sm">
-          {dirty && <RollInText text="Unsaved changes" />}
-        </span>
-        <Button
-          variant="ghost"
-          disabled={!dirty || isPending}
-          onClick={() => setState(initialRetentionState(organization))}
-        >
-          Cancel
-        </Button>
-        <Button
-          onClick={save}
-          disabled={isPending || !dirty || !submission}
-          className="px-6 font-semibold"
-        >
-          <RollInText text={isPending ? "Saving…" : "Save changes"} />
-        </Button>
-      </div>
+      <SettingsSaveBar
+        dirty={dirty}
+        saving={isPending}
+        saveDisabled={!submission}
+        onSave={save}
+        onDiscard={() => setState(initialRetentionState(organization))}
+      />
       {confirmDeleteModal}
     </div>
   );

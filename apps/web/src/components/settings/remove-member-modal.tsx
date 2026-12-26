@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { TriangleAlert } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { removeMemberAction, revokeInviteAction } from "@/app/actions";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 import { isRedirectError } from "@/components/ui/confirm-delete-modal";
+import { ModalHeader } from "@/components/ui/modal-header";
 import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 import type { MemberRow } from "@/lib/member-rows";
 import { DialogBody, DialogFooter, Button } from "@agent-hub/ui";
@@ -56,11 +57,10 @@ export function RemoveMemberModal({
       setBusy(false);
       if (isRedirectError(error)) throw error;
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isInvite
-            ? "The invitation was not revoked"
-            : "The member was not removed",
+        actionErrorMessage(
+          error,
+          isInvite ? "The invitation was not revoked" : "The member was not removed",
+        ),
       );
       throw error;
     }
@@ -81,16 +81,7 @@ export function RemoveMemberModal({
     >
       {view === "warning" ? (
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-destructive/10 text-destructive rounded-full p-2">
-              <AnimatedIcon icon={TriangleAlert} size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">
-                {isInvite ? "Revoke" : "Remove"} &ldquo;{subject}&rdquo;?
-              </h3>
-            </div>
-          </div>
+          <ModalHeader icon={TriangleAlert}>{isInvite ? "Revoke" : "Remove"} &ldquo;{subject}&rdquo;?</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
               {isInvite
@@ -109,16 +100,7 @@ export function RemoveMemberModal({
         </div>
       ) : (
         <div className="ui-modal-stack">
-          <div className="ui-modal-header flex items-start gap-3">
-            <div className="bg-destructive/10 text-destructive rounded-full p-2">
-              <AnimatedIcon icon={Trash2} size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">
-                Confirm {isInvite ? "revocation" : "removal"}
-              </h3>
-            </div>
-          </div>
+          <ModalHeader icon={Trash2}>Confirm {isInvite ? "revocation" : "removal"}</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
               Slide to permanently {isInvite ? "revoke" : "remove"} &ldquo;

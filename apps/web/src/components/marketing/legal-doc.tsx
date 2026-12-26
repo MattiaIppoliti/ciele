@@ -145,7 +145,7 @@ export function LegalDoc({
                     href={`#${section.id}`}
                     className="press-text text-muted-foreground hover:text-foreground flex gap-2 transition-colors"
                   >
-                    <span className="text-muted-foreground/60 tabular-nums">
+                    <span className="text-muted-foreground tabular-nums">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <span>{section.navLabel ?? section.title}</span>
@@ -164,7 +164,7 @@ export function LegalDoc({
                 className="scroll-mt-28 border-border/60 border-t py-10 first:border-t-0 first:pt-0"
               >
                 <h2 className="text-foreground flex items-baseline gap-3 text-xl font-semibold tracking-tight">
-                  <span className="text-muted-foreground/60 font-mono text-sm">
+                  <span className="text-muted-foreground font-mono text-sm">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   {section.title}

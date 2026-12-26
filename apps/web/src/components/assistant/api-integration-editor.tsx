@@ -11,6 +11,7 @@ import {
   type ApiIntegrationAuthType,
 } from "@agent-hub/core";
 import { Plus, Trash2 } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
   deleteApiIntegrationAction,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { apiIntegrationProblem } from "./api-integration-problem";
 
 /**
  * The API integration editor (spec #559): one base URL, one credential, and the
@@ -232,8 +234,9 @@ export function ApiIntegrationEditor({
   const [saved, setSaved] = useState(current);
   const dirty = credential !== null || current !== saved;
 
-  // A reload would drop a described catalogue nobody saved.
-  useUnsavedChanges({ dirty });
+  // A reload, or a link out of the section, would drop a described catalogue
+  // nobody saved.
+  useUnsavedChanges({ dirty, saving: pending, confirmDelete });
 
   function patchEndpoint(key: string, patch: Partial<EndpointDraft>) {
     setEndpoints((prev) =>
@@ -242,6 +245,11 @@ export function ApiIntegrationEditor({
   }
 
   function save() {
+    const problem = apiIntegrationProblem({ baseUrl, endpoints });
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     startTransition(async () => {
       try {
         const result = await setApiIntegrationAction(assistantId, {
@@ -259,9 +267,7 @@ export function ApiIntegrationEditor({
         setSaved(current);
         toast.success("API integration saved");
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not save the integration"
-        );
+        toast.error(actionErrorMessage(error, "Could not save the integration"));
       }
     });
   }

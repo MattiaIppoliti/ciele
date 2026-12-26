@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as engine from "./engine";
 import { ACTION_HANDLERS } from "./actions";
 import type { Assistant, Flow, RuntimeEventInput, TurnTimings } from "@agent-hub/core";
-import { defaultChannelAvailability, buildPublicationConfig } from "@agent-hub/core";
+import { defaultChannelAvailability, buildPublicationConfig, openedConversationId } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import { DEMO_ORG, getMockDb } from "@agent-hub/db";
 
@@ -236,12 +236,40 @@ describe("streamConversationTurn", () => {
     });
     expect(doneEvent(replay).messageId).toBe(doneEvent(first).messageId);
     expect(doneEvent(first).outcome).toBe("answered");
+    // The Widget derives this id before the answer names it, and stores it.
+    expect(doneEvent(first).conversationId).toBe(openedConversationId(assistant.id, turnId));
     // The stored reply is re-emitted; why the original ended is not re-derived.
     expect(doneEvent(replay).outcome).toBe("replayed");
     expect(await db.listMessages(doneEvent(first).conversationId)).toHaveLength(2);
     expect(await db.listImprovements(DEMO_ORG.id)).toHaveLength(
       before.length + 1
     );
+  });
+
+  it("answers a turn the Visitor left mid-answer when it is sent again under its stored id", async () => {
+    const { assistant, flows } = await fixture();
+    const leaving = new AbortController();
+    const spy = vi.spyOn(engine, "runAssistantChat").mockImplementationOnce(async () => {
+      // The page changed while the answer was being written.
+      leaving.abort();
+      throw new DOMException("aborted", "AbortError");
+    });
+    try {
+      const turnId = "00000000-0000-4000-8000-000000000302";
+      const cut = await runTurn({ assistant, flows, message: "where is the library?", turnId, signal: leaving.signal });
+      const started = cut.find((event) => event.type === "turn");
+      const conversationId = started?.type === "turn" ? started.conversationId : "";
+      const [question, ...rest] = await db.listMessages(conversationId);
+      expect(question).toMatchObject({ role: "user", requestId: turnId });
+      expect(rest).toEqual([]);
+
+      // What the Widget sends from the reopened transcript.
+      const again = await runTurn({ assistant, flows, conversationId, message: "where is the library?", turnId: question.requestId! });
+      expect(doneEvent(again).conversationId).toBe(conversationId);
+      expect((await db.listMessages(conversationId)).map((message) => message.role)).toEqual(["user", "assistant"]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("streams three ordinary turns without repeating earlier answers or saved history", async () => {
@@ -1134,6 +1162,20 @@ describe("streamConversationTurn (proactive triggers)", () => {
       flowId: flows[0].id,
       flowName: "Welcome nudge",
     });
+  });
+
+  it("never writes into another kind of subject's Conversation that shares the id", async () => {
+    const { assistant, flows } = await proactiveFixture();
+    const signedIn = await db.createConversation({
+      assistantId: assistant.id,
+      subjectType: "sso",
+      subjectId: "same-id",
+    });
+    const done = doneEvent(
+      await runProactive({ assistant, flows, subjectId: "same-id", conversationId: signedIn.id }),
+    );
+    expect(done.conversationId).not.toBe(signedIn.id);
+    expect(await db.listMessages(signedIn.id)).toEqual([]);
   });
 
   it("delivers nothing and creates no conversation when no flow has the trigger", async () => {

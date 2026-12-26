@@ -1,0 +1,57 @@
+---
+title: Identidad de marca
+description: Muestra el logotipo y el color de tu organización en correos electrónicos, invitaciones y enlaces compartidos.
+---
+
+Abre **Settings → Branding**. Un miembro cuyo Role le permita editar la
+organización puede abrir esta página.
+
+Selecciona **Use branding outside the console** para empezar. Mientras el
+conmutador está desactivado, las personas que se encuentran fuera de la consola
+ven los valores predeterminados de Ciele. El logotipo de la barra lateral no
+depende del conmutador.
+
+## Imágenes
+
+Ciele almacena una imagen en cuanto la seleccionas.
+
+| Imagen | Dónde se muestra | Formato |
+| --- | --- | --- |
+| **Square logo** | La barra lateral y el selector de organización. También en los correos electrónicos y en las invitaciones cuando no haya un logotipo ancho. | PNG, JPEG, GIF o WebP |
+| **Wide logo** | Correos electrónicos y páginas de invitación. Debe tener al menos 48 píxeles de alto y ser más ancho que alto. | PNG o JPEG |
+| **Social image** | La vista previa de un enlace compartido. Al menos 500 x 260 píxeles. | PNG o JPEG |
+
+Cada archivo puede tener hasta 2 MB. No se aceptan archivos SVG.
+
+Si no hay un logotipo cuadrado, la barra lateral muestra la primera letra del
+nombre. Usa **When there is no logo** para mostrar un avatar generado en su
+lugar.
+
+## Color de la marca
+
+El color de la marca aparece en los correos electrónicos y detrás de la primera
+letra del nombre. Los nuevos asistentes comienzan con este color. Si el texto
+blanco resulta difícil de leer sobre él, los nuevos asistentes utilizan un tono
+más oscuro. Los asistentes que ya tienes no cambian.
+
+## Dónde se muestra la identidad de marca
+
+- **Emails to members**: Tasks asignadas, menciones, exportaciones de
+  Improvements e Insights.
+- **Invitation pages**: una persona que no ha iniciado sesión ve tu logotipo y
+  tu nombre, y luego selecciona **Log in to accept**.
+- **Link previews**: el enlace directo a un Asistente publicado y un enlace de
+  invitación.
+
+La vista previa de la página te muestra tus cambios antes de guardarlos. Los
+correos electrónicos dirigidos a un Help Desk se mantienen en texto plano.
+
+Una clave API puede activar o desactivar la personalización de marca, cambiar el
+color y eliminar una imagen. Solo puedes subir una imagen en la consola.
+
+```bash
+curl -X PATCH "https://ciele.app/api/v1/organization" \
+  --header "Authorization: Bearer $CIELE_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{"branding":{"enabled":true,"color":"#1D4ED8"}}'
+```

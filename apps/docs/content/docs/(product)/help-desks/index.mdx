@@ -55,6 +55,7 @@ The subject limit is 255 characters. The description limit is 32,000 characters,
 
 - The Visitor sees the confirmation message, the ticket number and a **View ticket** link. The external system can require sign-in.
 - The Inbox shows the ticket number in the **Escalation** panel, with a link to the record. A ticket submitted before the first chat message creates a Conversation there too.
+- If the Visitor leaves the form and comes back, the text is still there. The widget keeps the text until the submission succeeds or the page closes.
 - If the browser retries the same submission, Ciele does not file a second record. A request still in progress stays on the form. Select **Submit** again to check its status.
 - If Salesforce or ServiceNow refuses the record or does not answer, the widget shows the other channels of the Help Desk. The Conversation is not marked as escalated. If a response is lost, the record may exist in the external system. Ciele does not repeat that submission. Contact the Help Desk before you submit a new request.
 - After a failure, an **Integration** alert names the connection and the error. The alert clears when the next ticket is filed.

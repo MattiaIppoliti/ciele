@@ -12,6 +12,7 @@ import {
 } from "@agent-hub/core";
 import { AnalyticsCard } from "@/components/insights/analytics-card";
 import { StatusBars } from "@/components/block/status-bars";
+import { actionErrorMessage } from "@/lib/action-error";
 import { lastDaysRange } from "@/lib/insights/range";
 
 interface AvailabilityView {
@@ -59,10 +60,7 @@ export function AssistantAvailabilityCard({
         if (!disposed && !controller.signal.aborted)
           setError({
             key,
-            message:
-              e instanceof Error
-                ? e.message
-                : "Could not load availability checks.",
+            message: actionErrorMessage(e, "Could not load availability checks."),
           });
       }
     };

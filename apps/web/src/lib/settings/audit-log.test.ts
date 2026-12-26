@@ -9,6 +9,9 @@ import {
   isFiltered,
   parseAuditLogView,
 } from "./audit-log";
+import { datesFor } from "@/lib/date-format";
+
+const dates = datesFor("dmy-text");
 
 describe("audit log view", () => {
   it("reads the filters from the query and drops what is not a filter", () => {
@@ -63,7 +66,7 @@ describe("audit log view", () => {
   });
 
   it("formats times in UTC and values for the detail sheet", () => {
-    expect(formatAuditWhen("2026-11-04T13:10:00.000Z")).toBe("04 Nov 2026, 13:10 UTC");
+    expect(formatAuditWhen("2026-11-04T13:10:00.000Z", dates)).toBe("4 Nov 2026 13:10 UTC");
     expect(formatChangeValue(null)).toBe("None");
     expect(formatChangeValue("Admin")).toBe("Admin");
     expect(formatChangeValue({ messages: 90 })).toBe('{\n  "messages": 90\n}');

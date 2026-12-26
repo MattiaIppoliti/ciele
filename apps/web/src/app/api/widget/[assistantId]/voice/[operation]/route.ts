@@ -9,9 +9,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const ctx = await resolveWidgetContext(request, params);
     if (ctx instanceof Response) return ctx;
     headers = ctx.cors;
-    const origin = request.headers.get("origin");
-    // Widget runs in Ciele's iframe; cross-origin callers must satisfy its allow-list.
-    if (origin && origin !== request.nextUrl.origin && new Headers(headers).get("Access-Control-Allow-Origin") === "null") throw new VoiceRequestError("Forbidden", 403);
     const assistant = ctx.publication.config.assistant;
     if (!assistant.voice?.enabled) throw new VoiceRequestError("Voice mode is disabled", 404);
     const gated = widgetSubject(request, assistant.organizationId, "");

@@ -84,7 +84,7 @@ import {
   timezoneOptions,
   urlOperatorHint,
 } from "@/lib/flow-conditions";
-import type { FlowDwell } from "@/lib/flow-editor";
+import { apiRequestIssue, type FlowDwell } from "@/lib/flow-editor";
 import { TEMPLATE_VARIABLES } from "@agent-hub/agent/client";
 import type { ApiRequestTestResult } from "@agent-hub/agent/client";
 import { cn } from "@/lib/utils";
@@ -95,9 +95,10 @@ import {
 import { ConnectorConfig } from "@/components/assistant/flow-connector-config";
 import { HumanReviewConfig } from "@/components/assistant/flow-human-review-config";
 import type { ConnectorConnectionOption } from "@/lib/connector-options";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The Flow Builder's three steps as configuration components, hosted by both
@@ -307,12 +308,14 @@ function ExampleGroup({
           />
         ))}
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm"
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() =>
               onChange([...examples, { message: "", note: "", shouldTrigger }])
             }
-            className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium transition-colors"
+            className="flex"
           >
             Add example <Plus className="size-4" />
           </Button>
@@ -349,7 +352,7 @@ function ConditionCard({
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{label}</h3>
+        <h3 className="text-sm font-medium">{label}</h3>
         <Hint label="Remove condition">
           <Button
             type="button"
@@ -605,7 +608,6 @@ function FollowUpManualConfig({
               type="button"
               variant="ghost"
               size="icon"
-              className="shrink-0 text-muted-foreground"
               aria-label={`Remove follow-up question ${index + 1}`}
               onClick={() => remove(index)}
             >
@@ -647,11 +649,13 @@ function SearchKnowledgeAdvanced({
 
   return (
     <div className="space-y-3">
-      <Button variant="ghost" size="sm"
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="text-primary flex items-center gap-1.5 text-sm font-semibold"
+        className="flex"
       >
         <ChevronDown
           className={cn(
@@ -801,7 +805,6 @@ function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
               type="button"
               variant="outline"
               size="icon"
-              className="shrink-0"
               aria-label="Insert template variable"
             />
           }
@@ -959,7 +962,7 @@ function KeyValueRows({
     <div className="space-y-2">
       <Label>{label}</Label>
       {rows.map((row) => (
-        <div key={row.id} className="flex items-start gap-2">
+        <div key={row.id} className="flex flex-wrap items-start gap-2">
           <Input
             value={row.name}
             onChange={(e) => update(row.id, { name: e.target.value })}
@@ -967,28 +970,32 @@ function KeyValueRows({
             aria-label={`${label} name`}
             autoComplete="off"
             spellCheck={false}
-            className="bg-background"
+            // Shares the row with the value, which keeps the wider part and
+            // moves under the name where both do not fit (a phone).
+            className="bg-background min-w-0 flex-1 basis-28"
           />
-          <div className="flex-1">
-            <FieldWithPicker
-              value={row.value}
-              onChange={(value) => update(row.id, { value })}
-              placeholder="Value"
-              aria-label={`${label} value`}
-            />
+          <div className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <FieldWithPicker
+                value={row.value}
+                onChange={(value) => update(row.id, { value })}
+                placeholder="Value"
+                aria-label={`${label} value`}
+              />
+            </div>
+            <Hint label="Remove row">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Remove row"
+                className="shrink-0"
+                onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
+              >
+                <AnimatedIcon icon={Trash2} size={16} />
+              </Button>
+            </Hint>
           </div>
-          <Hint label="Remove row">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Remove row"
-              className="text-muted-foreground shrink-0"
-              onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
-            >
-              <AnimatedIcon icon={Trash2} size={16} />
-            </Button>
-          </Hint>
         </div>
       ))}
       <Button
@@ -1050,7 +1057,6 @@ function JsonPathRows({
               variant="ghost"
               size="icon"
               aria-label="Remove mapping"
-              className="text-muted-foreground shrink-0"
               onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
             >
               <AnimatedIcon icon={Trash2} size={16} />
@@ -1368,7 +1374,7 @@ function HttpWebhookConfig({
       </div>
 
       <div className="space-y-3 rounded-lg border p-3">
-        <h4 className="text-sm font-semibold">Subscribe</h4>
+        <h4 className="text-sm font-medium">Subscribe</h4>
         <WebhookCallFields
           call={settings?.subscribe}
           onChange={(patch) => onChange({ subscribe: { ...settings?.subscribe, ...patch } })}
@@ -1380,7 +1386,7 @@ function HttpWebhookConfig({
       </div>
 
       <div className="space-y-3 rounded-lg border p-3">
-        <h4 className="text-sm font-semibold">Unsubscribe</h4>
+        <h4 className="text-sm font-medium">Unsubscribe</h4>
         <p className="text-muted-foreground text-xs">
           Sent when the wait ends. Optional, but recommended so the other system stops calling.
         </p>
@@ -1528,6 +1534,8 @@ function ApiRequestConfig({
   // the body stays offered: hiding it on a guess would hide the one field a
   // POST operation needs.
   const isBodyless = endpoint === "url" && method === "GET";
+  // The same rule that holds Save back, shown at the field it is about.
+  const issue = apiRequestIssue(settings);
   return (
     <div className="space-y-4">
       <div className="bg-muted/30 space-y-1 rounded-lg border p-3">
@@ -1619,7 +1627,14 @@ function ApiRequestConfig({
               spellCheck={false}
               autoComplete="off"
               className="bg-background"
+              aria-invalid={issue?.field === "url"}
+              aria-describedby={issue?.field === "url" ? `${fieldId}-url-issue` : undefined}
             />
+            {issue?.field === "url" && (
+              <p id={`${fieldId}-url-issue`} className="text-destructive flex items-center gap-1.5 text-xs">
+                <AlertCircle className="size-3.5 shrink-0" /> {issue.message}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -1653,7 +1668,14 @@ function ApiRequestConfig({
             placeholder={'{\n  "message": "{{workflow.message}}"\n}'}
             className="bg-background min-h-[8rem] font-mono text-xs"
             spellCheck={false}
+            aria-invalid={issue?.field === "body"}
+            aria-describedby={issue?.field === "body" ? `${fieldId}-body-issue` : undefined}
           />
+          {issue?.field === "body" && (
+            <p id={`${fieldId}-body-issue`} className="text-destructive flex items-center gap-1.5 text-xs">
+              <AlertCircle className="size-3.5 shrink-0" /> {issue.message}
+            </p>
+          )}
           <p className="text-muted-foreground text-xs">
             Raw JSON. Leave empty to send the triggering message.
           </p>
@@ -1722,7 +1744,6 @@ function NotificationButtonsConfig({
                   type="button"
                   size="sm"
                   variant={type === option.value ? "secondary" : "ghost"}
-                  className="h-7 px-2.5 text-xs"
                   aria-pressed={type === option.value}
                   onClick={() => patch(button.id, { type: option.value })}
                 >
@@ -2108,6 +2129,7 @@ function HttpTriggerConfig({
  * endpoint is being called, what it answered, and which step failed.
  */
 function HttpFlowRunHistory({ flowId }: { flowId: string }) {
+  const dates = useDates();
   const [runs, setRuns] = useState<HttpFlowRun[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -2139,7 +2161,7 @@ function HttpFlowRunHistory({ flowId }: { flowId: string }) {
           {runs.map((run) => (
             <li key={run.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
               <span className="text-muted-foreground tabular-nums">
-                <RollInText text={formatDateTime(run.createdAt)} />
+                <RollInText text={dates.dateTime(run.createdAt)} />
               </span>
               <span className="font-mono">{run.method}</span>
               <span

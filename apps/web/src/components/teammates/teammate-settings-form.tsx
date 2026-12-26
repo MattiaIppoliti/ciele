@@ -16,6 +16,7 @@ import type {
 } from "@agent-hub/core";
 import { isCieleAi, modelSelector, teammateRuntimeConfig } from "@agent-hub/core";
 import { PROVIDER_NAMES, currentModelId } from "@agent-hub/agent/client";
+import { actionErrorMessage } from "@/lib/action-error";
 import { teammateModelPatch } from "@/lib/teammates/model-settings";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ModelSourceSelect } from "@/components/chat/model-source-select";
@@ -238,7 +239,7 @@ export function TeammateSettingsForm({
         toast.success("Saved, it applies to the next message");
         onDone();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save");
+        toast.error(actionErrorMessage(error, "Could not save"));
       }
     });
   }
@@ -332,7 +333,7 @@ export function TeammateSettingsForm({
         await deleteTeammateAction(teammate.id);
         router.push("/teammates");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete");
+        toast.error(actionErrorMessage(error, "Could not delete"));
       }
     });
   }
@@ -560,8 +561,7 @@ export function TeammateSettingsForm({
       <div className="flex items-center gap-2 border-t pt-4">
         {!platformLayer && (
           <Button
-            variant="ghost"
-            className="text-destructive h-10"
+            variant="destructive"
             onClick={remove}
             disabled={isPending}
           >

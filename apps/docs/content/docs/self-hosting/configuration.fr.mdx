@@ -8,9 +8,13 @@ référence de variable actuelle.
 
 ## Origines publiques
 
-Définissez `PUBLIC_URL` sur l'origine publique de l'application. Définissez
+Définissez `PUBLIC_URL` sur l’origine de l’application publique. Définissez
 `SUPABASE_PUBLIC_URL` sur l’origine de la passerelle de base de données
 accessible depuis le navigateur.
+
+Utilisez une adresse `https` pour `SUPABASE_PUBLIC_URL` si vous utilisez
+[Branding](/organization/branding). Ciele n’inclut pas de logo dans un e-mail
+lorsque son adresse n’est pas `https`.
 
 Recompilez l'application après avoir modifié `SUPABASE_PUBLIC_URL`. Le bundle du
 navigateur contient cette valeur au moment de la compilation.
@@ -21,26 +25,76 @@ docker compose -f deploy/docker-compose.yml up -d --build app
 
 ## Secrets générés
 
-La pile nécessite Postgres, un JSON Web Token, un rôle de service, le
-chiffrement de l’application et des secrets cron. Laissez le script de bootstrap
-les générer.
+La pile nécessite Postgres, JSON Web Token, un rôle de service, le chiffrement
+de l’application et des secrets cron. Laissez le script de bootstrap les
+générer.
 
 Ne modifiez pas `JWT_SECRET`, `ANON_KEY` ou `SERVICE_ROLE_KEY` indépendamment
-les uns des autres. Ils constituent une configuration de signature unique.
+les uns des autres. Ils constituent une seule configuration de signature.
 
 ## Comptes et e-mail
 
-Le premier compte devient le propriétaire de l’organisation. Définissez
-`DISABLE_SIGNUP=true` une fois que les comptes requis existent.
+Une installation auto-hébergée permet à une personne de créer un compte sur
+`/signup`. La page de connexion affiche **Create account**. Le premier compte
+crée l’Organisation et en devient son Owner.
+
+La pile définit `CIELE_SELF_HOSTED=1` sur l'application. Cette valeur active la
+création de compte. Ne le définissez pas sur une installation qui doit rester
+fermée. Sans cette valeur, `/signup` n’affiche aucun formulaire.
+
+Définissez `DISABLE_SIGNUP=true` une fois que les comptes requis existent. Le
+lien **Create account** et le formulaire disparaissent. Une personne disposant
+d’une invitation associée à son adresse peut toujours créer un compte depuis la
+page d’invitation.
 
 Sans configuration SMTP, `MAILER_AUTOCONFIRM=true` confirme automatiquement les
-nouveaux comptes.
+nouveaux comptes. L’application et le service d’authentification lisent la même
+valeur.
+
+<Callout type="warn">
+With `MAILER_AUTOCONFIRM=true`, Ciele does not check who owns an address. A person who has an invitation link can create the account for the invited address and choose its password. Send each link only to its person.
+</Callout>
+
+Après avoir défini les valeurs `SMTP_*` et reçu un message de test, définissez
+`MAILER_AUTOCONFIRM=false`. Ciele envoie ensuite un message à l’adresse invitée,
+et la personne choisit le mot de passe après avoir ouvert le message.
+
+### E-mails provenant des Flows et des centres d’assistance
 
 Les actions d’e-mail au runtime utilisent `RESEND_API_KEY` et `EMAIL_FROM`. Ils
 signalent un résultat non configuré lorsque l’une ou l’autre de ces valeurs est
 absente.
 
-## Points de terminaison de modèle
+### Récupération du mot de passe
+
+La récupération du mot de passe envoie un e-mail. Cela ne fonctionne qu’après
+avoir défini les valeurs `SMTP_*`. Sans elles, la page **Forgot password?**
+accepte une requête et aucun message n’arrive.
+
+Le lien contenu dans le message ouvre `/auth/confirm` à l’adresse indiquée dans
+`PUBLIC_URL`. Assurez-vous que `PUBLIC_URL` est l’adresse que les utilisateurs
+saisissent dans le navigateur.
+
+### Adresses e-mail personnelles
+
+La base de données refuse un nouveau compte dont l’adresse est hébergée chez un
+fournisseur de messagerie personnel, par exemple `gmail.com` ou `outlook.com`.
+Elle accepte une telle adresse dans deux cas :
+
+- L’adresse dispose d’une invitation non expirée, provenant de n’importe quelle
+  Organisation de l’installation.
+- L’adresse figure dans la liste des exceptions.
+
+Pour ajouter une adresse à la liste des exceptions, exécutez cette requête sur
+la base de données. Écrivez l’adresse en minuscules.
+
+```sql
+insert into private.signup_email_exceptions (email) values ('person@gmail.com');
+```
+
+Pour accepter toutes les adresses, ajoutez `*` à la place d’une adresse.
+
+## Points de terminaison des modèles
 
 Configurez les clés des fournisseurs Anthropic, OpenAI ou Google. Vous pouvez
 également configurer un endpoint de chat et d’embedding compatible avec OpenAI.
@@ -55,14 +109,14 @@ lorsqu’aucun modèle d’embedding n’est disponible.
 ## Capacité de chat
 
 Chaque tour de conversation qui appelle un modèle occupe un slot avant son
-premier appel de modèle. Les slots sont dans la base de données ; par
+premier appel de modèle. Les slots se trouvent dans la base de données ; par
 conséquent, toutes les instances de l’application partagent un même compteur.
 
 | Variable | Valeur par défaut | Effet |
 |---|---|---|
 | `CHAT_MAX_CONCURRENT_TURNS_PER_ORG` | `50` | Nombre maximal de tours exécutés simultanément pour une même Organisation. |
 | `CHAT_MAX_CONCURRENT_TURNS_PER_PLATFORM_PROVIDER` | `200` | Le nombre maximal de tours exécutés simultanément sur une seule clé de fournisseur de plateforme. |
-| `CHAT_TURN_QUEUE_WAIT_MS` | `15000` | Durée pendant laquelle un tour attend un emplacement libre, en millisecondes. La valeur maximale est `60000`. |
+| `CHAT_TURN_QUEUE_WAIT_MS` | `15000` | Durée pendant laquelle un tour attend un slot libre, en millisecondes. La valeur maximale est `60000`. |
 
 Définissez une limite à `0` ou à `off` pour la supprimer. Laissez la variable
 vide pour utiliser la valeur par défaut.
@@ -74,22 +128,49 @@ Lorsqu’un fournisseur refuse une requête en raison de sa limite de taux,
 l’application tente à nouveau la requête après un délai aléatoire. Le widget
 affiche le même message si toutes les tentatives échouent.
 
-Le widget limite également chaque Visitor à 12 messages par minute. Une adresse
-réseau peut envoyer 300 messages par minute à un Assistant. De nombreux
+Le widget limite également chaque Visitor à 12 messages par minute. Une seule
+adresse réseau peut envoyer 300 messages par minute à un Assistant. De nombreux
 Visiteurs peuvent partager une même adresse, par exemple sur un réseau
 d’entreprise.
 
+Un message peut comporter au maximum 20 000 caractères. Chaque Visitor peut
+envoyer 10 demandes d’assistance en 10 minutes, et une même adresse réseau peut
+en envoyer 100 à un même Assistant. Chaque Visitor peut joindre 15 fichiers en
+10 minutes, et une même adresse réseau peut en joindre 200 à un seul Assistant.
+
+Les points de terminaison du widget limitent également la taille de chaque
+requête. Ces limites sont fixes. Le widget n’atteint pas ces limites dans le
+cadre d’une utilisation normale. Une requête de taille supérieure reçoit le code
+d’état HTTP `413`, et l’application ne la traite pas.
+
+| Request | Taille maximale |
+|---|---|
+| Chat message | 512 Ko |
+| Proactive trigger | 16 Ko |
+| Support request | 256 Ko |
+| Feedback | 32 Ko |
+| Attached file | 8 Mo |
+| Enregistrement vocal | 4 Mo |
+
+Un formulaire de demande d'assistance peut comporter au maximum 50 champs. Un
+champ peut contenir au maximum 20 000 caractères, et l’ensemble des champs 50
+000 caractères.
+
+Si vous utilisez un proxy inverse, vous pouvez définir sa limite de taille de
+requête pour `/api/widget/` à 9 Mo. Ensuite, le proxy refuse une requête plus
+volumineuse avant qu’elle n’atteigne l’application.
+
 L’application lit l’adresse réseau à partir de l’en-tête `X-Forwarded-For`. Par
-défaut, elle utilise la première adresse de l’en-tête. Ceci est correct en
-l’absence de proxy et avec l’overlay TLS fourni, car Caddy supprime la valeur
+défaut, elle utilise la première adresse dans l’en-tête. Ceci est correct en
+l’absence de proxy et avec la couche TLS intégrée, car Caddy supprime la valeur
 envoyée par le client.
 
 Certains proxys ajoutent leur appelant à la fin de l’en-tête et conservent la
-valeur provenant du client. Parmi les exemples, citons nginx avec
-`$proxy_add_x_forwarded_for` et la plupart des équilibreurs de charge cloud.
-Derrière de tels proxys, définissez `CIELE_TRUSTED_PROXY_HOPS` sur le nombre de
-ces proxys. Ensuite, l’application utilise l’adresse ajoutée par le proxy le
-plus extérieur, et un client ne peut pas la modifier.
+valeur provenant du client. Par exemple, nginx avec `$proxy_add_x_forwarded_for`
+et la plupart des équilibreurs de charge cloud. Derrière de tels proxys,
+définissez `CIELE_TRUSTED_PROXY_HOPS` sur le nombre de ces proxys. Ensuite,
+l’application utilise l’adresse ajoutée par le proxy le plus extérieur, et un
+client ne peut pas la modifier.
 
 Les activations d’un abonnement personnel n’occupent pas de slot.
 
@@ -100,7 +181,7 @@ terminaison MCP hébergé, `/api/mcp`, refuse toute action de mutation. Ce
 paramètre s’applique à chaque clé API. Cela s’applique lorsque l’application
 répond au point de terminaison et lorsque le service Rust y répond.
 
-## Service API Rust
+## Service d’API Rust
 
 Le service Rust optionnel exécute certaines opérations à la place de
 l’application. Il répond également directement à certains points de terminaison
@@ -125,9 +206,9 @@ image.
 | `CIELE_RUST_DATABASE_URL` | The bundled Postgres | La connexion à la base de données pour le service. Définissez-la lorsque vous utilisez une base de données externe. |
 | `CIELE_RUST_LOG` | `info` | Le niveau de journalisation du service. |
 | `CIELE_RUST_MCP` | `1` | Définissez `0` pour conserver le point de terminaison MCP hébergé dans l’application. |
-| `CIELE_RUST_WIDGET_ROUTES` | Empty | Les points de terminaison de widget auxquels le service répond, séparés par des virgules. Une valeur vide n’envoie aucun point de terminaison de widget au service. |
+| `CIELE_RUST_WIDGET_ROUTES` | Empty | Les points de terminaison de widget auxquels le service répond, séparés par des virgules. Une valeur vide n’envoie aucun endpoint de widget au service. |
 
-Le service répond à ces points de terminaison lorsque leur opération est en
+Le service répond à ces points de terminaison lorsque leur opération est dans
 `CIELE_RUST_OPERATIONS` :
 
 - `GET /api/v1/alerts` et `POST /api/v1/alerts/{id}/resolve`
@@ -144,14 +225,14 @@ avec les mêmes outils. Un outil destiné à l’un des points de terminaison
 ci-dessus s’exécute dans le service. D’autres outils appellent l’application
 avec la clé API de l’appelant.
 
-Une modification effectuée via le service n’entraîne pas l’actualisation de la
-console. Les pages Alerts, Projects et Tasks peuvent afficher d’anciennes
+Une modification effectuée via le service n’entraîne pas le rafraîchissement de
+la console. Les pages Alerts, Projects et Tasks peuvent afficher d’anciennes
 données jusqu’à ce que vous les rechargiez. La palette de recherche peut
-afficher l’ancien nom d’un Label pendant un maximum de 30 secondes.
+afficher l’ancien nom d’un Label pendant 30 secondes maximum.
 
 Si le service s’arrête, l’application ne répond pas à ces points de terminaison
-pour lui. Les requêtes échouent jusqu’au redémarrage du service. Pour effectuer
-une restauration immédiate, supprimez `docker-compose.rust.yml` de
+pour son compte. Les requêtes échouent jusqu’au redémarrage du service. Pour
+effectuer une restauration immédiate, supprimez `docker-compose.rust.yml` de
 `COMPOSE_FILE` et redémarrez la pile.
 
 ### Points de terminaison des widgets
@@ -176,7 +257,7 @@ stockage de fichiers de l’application. De ce fait, un Visitor qui se connecte
 reste connecté, et la liste des modèles dans le widget reste identique.
 
 Si le service s’arrête, un endpoint de widget répertorié échoue. Le widget
-affiche une erreur jusqu’à ce que le service redémarre. Pour effectuer une
+affiche une erreur jusqu’au redémarrage du service. Pour effectuer une
 récupération immédiate, définissez `CIELE_RUST_WIDGET_ROUTES` sur une valeur
 vide et redémarrez la pile.
 

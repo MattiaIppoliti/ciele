@@ -68,6 +68,9 @@ export function FilterSelect({
         list={listId}
         name={name}
         autoComplete="off"
+        // A filter applies as it is typed, so Tab must move on, not pick the
+        // first suggestion.
+        data-text-completion="off"
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}

@@ -1,12 +1,13 @@
 "use client";
 
 import { TableEditableCell } from "@/components/ui/table-editable-cell";
+import { SourceIcon } from "@/components/knowledge/source-icon";
 import { SourceStatusBadge } from "@/components/knowledge/source-status-badge";
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { formatDateTime } from "@/lib/format";
+import { actionErrorMessage } from "@/lib/action-error";
 import type {
   ApplicationImport,
   ApplicationSyncRun,
@@ -17,11 +18,7 @@ import {
   Copy,
   Maximize2,
   Download,
-  FileText,
-  Globe,
   Link2,
-  List,
-  MessageCircleQuestion,
   Pencil,
   Plus,
   Trash2,
@@ -92,6 +89,8 @@ import { countLabel, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { toast } from "@/lib/toast";
 import { copyToClipboard } from "@/lib/clipboard";
 import { downloadFile } from "@/lib/download";
+import type { Dates } from "@/lib/date-format";
+import { useDates } from "@/components/date-format-provider";
 
 /** What the footer counts. */
 const TAB_ROW_NOUN: Record<KnowledgeTabSlug, string> = {
@@ -101,12 +100,12 @@ const TAB_ROW_NOUN: Record<KnowledgeTabSlug, string> = {
   faqs: "FAQ",
 };
 
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, dates: Dates): string {
   if (!iso) return "—";
   // The explicit-locale, UTC formatter: `toLocaleString(undefined, …)` took the
   // server's locale and zone on the server and the reader's in the browser, so
   // every dated row hydrated to different text (React #418) on the Library.
-  return formatDateTime(iso);
+  return dates.dateTime(iso);
 }
 
 function LinkedAssistantChips({
@@ -174,6 +173,7 @@ export function KnowledgeHubClient({
   canManageConnections: boolean;
   applicationOAuthAvailability: ApplicationOAuthAvailability;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState(filters.q);
@@ -237,9 +237,7 @@ export function KnowledgeHubClient({
           next.delete(item.id);
           return next;
         });
-        toast.error(
-          error instanceof Error ? error.message : "Could not start extraction"
-        );
+        toast.error(actionErrorMessage(error, "Could not start extraction"));
       }
     });
   }
@@ -307,9 +305,7 @@ export function KnowledgeHubClient({
       const { csv } = await exportOrgFaqsAction();
       downloadFile(csv, "text/csv", "faqs.csv");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not export the FAQs."
-      );
+      toast.error(actionErrorMessage(error, "Could not export the FAQs."));
     } finally {
       setExporting(false);
     }
@@ -681,15 +677,7 @@ export function KnowledgeHubClient({
                           label={item.name}
                         >
                           <div className="flex w-full min-w-0 items-start gap-2">
-                          {item.kind === "website" ? (
-                            <Globe className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                          ) : item.kind === "url" ? (
-                            <List className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                          ) : item.kind === "faq" ? (
-                            <MessageCircleQuestion className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                          ) : (
-                            <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                          )}
+                          <SourceIcon kind={item.kind} status={item.status} className="mt-0.5" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium"><RollInText text={item.name} /></span>
                           </span>
@@ -716,7 +704,6 @@ export function KnowledgeHubClient({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-7"
                             title="Manage linked assistants" aria-label="Manage linked assistants"
                             onClick={() => setLinking(item)}
                           >
@@ -733,7 +720,6 @@ export function KnowledgeHubClient({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="size-7"
                               aria-label="Manage direct access"
                               title={
                                 item.originalObjectPath
@@ -753,11 +739,11 @@ export function KnowledgeHubClient({
                     </TableCell>
                     <TableCell>{item.usage ? <RollingNumber value={item.usage.cited30} /> : "—"}</TableCell>
                     <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-                      <RollInText text={formatWhen(item.updatedAt)} />
+                      <RollInText text={formatWhen(item.updatedAt, dates)} />
                     </TableCell>
                     {tab === "websites" && (
                       <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-                        <RollInText text={item.lastCrawledAt ? formatWhen(item.lastCrawledAt) : "Never"} />
+                        <RollInText text={item.lastCrawledAt ? formatWhen(item.lastCrawledAt, dates) : "Never"} />
                       </TableCell>
                     )}
                     <TableCell>

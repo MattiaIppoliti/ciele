@@ -5,6 +5,7 @@ import ts from "typescript";
 export const CONFIGURATION_WRITE_EXCEPTIONS: Record<string,string> = {
   "app/actions.ts#signOutAction.update": "Session sign-out marks operator presence Away; runtime presence is not configuration.",
   "app/actions.ts#createOrganizationAction.createOrganization": "Bootstrap creates its first membership, then explicitly records organization.create in the new Organization.",
+  "app/join/actions.ts#acceptInviteAction.acceptInvite": "Accepting creates the caller's own membership, then explicitly records invites.accept in the joined Organization.",
   "app/actions.ts#updateProfileAction.updateProfile": "Personal profile, shared across Organizations, is not Organization configuration.",
   "app/actions.ts#uploadProfileAvatarAction.updateProfile": "Personal avatar belongs to the Member, not to an Organization.",
   "app/actions.ts#requeueIngest.updateSource": "Operational ingestion retry state; durable ingestion jobs keep their own ledger.",

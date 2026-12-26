@@ -21,6 +21,7 @@ import {
   connectorSettingsIssue,
 } from "@agent-hub/core";
 import type { ConnectorError, ConnectorOutcome } from "@agent-hub/agent";
+import { actionErrorMessage } from "@/lib/action-error";
 import {
   connectorFieldIdentity,
   type ConnectorConnectionOption,
@@ -130,7 +131,7 @@ export function ConnectorConfig({
         popup.location.href = url.toString();
       } catch (error) {
         popup?.close();
-        toast.error(error instanceof Error ? error.message : "Could not start re-consent.");
+        toast.error(actionErrorMessage(error, "Could not start re-consent."));
       }
     });
   }
@@ -405,7 +406,6 @@ function ConnectorFieldInput({
             size="sm"
             disabled={!connectionId || loading || (Boolean(dependsOn) && !loaderArg)}
             onClick={load}
-            className="h-7 text-xs"
           >
             <RefreshCw
               className={cn("size-3.5", loading && "animate-spin motion-reduce:animate-none")}
@@ -491,7 +491,6 @@ function TestConnectionControl({ connectionId }: { connectionId: string }) {
         type="button"
         variant="ghost"
         size="sm"
-        className="h-7 text-xs"
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -638,7 +637,7 @@ export function TestConnectorControl({ settings }: { settings: ConnectorActionSe
           <DialogFooter className="flex justify-end gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => setConfirming(false)}
             >
               Cancel

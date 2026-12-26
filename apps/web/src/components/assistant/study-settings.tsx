@@ -40,7 +40,7 @@ export function StudySettings({
     <section id="study-mode" className="scroll-mt-24 overflow-hidden rounded-2xl border">
       <div className="flex items-start justify-between gap-4 p-5">
         <div>
-          <h3 className="font-semibold">Study Mode</h3>
+          <h3 className="text-sm font-medium">Study Mode</h3>
           <p className="text-muted-foreground mt-1 text-sm">Up to 5 questions.</p>
         </div>
         <Switch
@@ -53,7 +53,7 @@ export function StudySettings({
       {settings.enabled && (
         <>
           <div className="space-y-3 border-t p-5">
-            <h4 className="font-medium">Question formats</h4>
+            <h4 className="text-sm font-medium">Question formats</h4>
             <p className="text-muted-foreground text-sm">
               Enable at least one format.
             </p>

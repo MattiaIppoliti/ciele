@@ -5,6 +5,7 @@ import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 import { useId, useState, useTransition } from "react";
 import type { TicketingProvider, TicketingTarget } from "@agent-hub/core";
 import { Trash2 } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
@@ -131,9 +132,7 @@ export function TicketingIntegrationSection({
         });
       } catch (error) {
         if (isRedirectError(error)) throw error;
-        setSubmitError(
-          error instanceof Error ? error.message : "Could not save the ticketing target",
-        );
+        setSubmitError(actionErrorMessage(error, "Could not save the ticketing target"));
         return;
       }
       toast.success(`Tickets now go to ${TICKETING_PLATFORMS[chosen.provider].label}`);
@@ -208,7 +207,6 @@ export function TicketingIntegrationSection({
                     variant="ghost"
                     size="icon"
                     aria-label="Remove ticketing target"
-                    className="text-destructive hover:text-destructive"
                     onClick={disconnect}
                     disabled={isPending}
                   >
@@ -225,7 +223,7 @@ export function TicketingIntegrationSection({
           </p>
         ) : (
           canEdit && (
-            <Button variant="outline" className="h-11 w-full font-semibold" onClick={openDialog}>
+            <Button variant="outline" className="w-full" onClick={openDialog}>
               Choose a connection
             </Button>
           )
@@ -321,7 +319,7 @@ export function TicketingIntegrationSection({
             </DialogSection>
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={closeDialog} disabled={isPending}>
+            <Button variant="ghost" onClick={closeDialog} disabled={isPending}>
               Cancel
             </Button>
             <Button loading={isPending} onClick={save} disabled={isPending}>

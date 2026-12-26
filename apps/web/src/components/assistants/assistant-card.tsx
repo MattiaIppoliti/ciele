@@ -4,10 +4,10 @@ import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { IntentLink } from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { Assistant } from "@agent-hub/core";
 import { CopyPlus, MessageCircle, SlidersHorizontal, Trash2 } from "lucide-react";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { duplicateAssistantAction } from "@/app/actions";
@@ -24,48 +24,16 @@ import {
 } from "@agent-hub/ui";
 import {
   ContextMenu,
+  ContextMenuButton,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-  useContextMenuControls,
 } from "@/components/motion/context-menu";
 import { cn } from "@/lib/utils";
-import { formatShortDay } from "@/lib/format";
+
 import { RollInText } from "@/components/motion/roll-in-text";
-
-/** Menu width, so the ⋮ button can right-align the panel under itself. */
-const MENU_WIDTH = 224;
-
-/** Opens the card's context menu from the ⋮ button, anchored under it. */
-function MoreActionsButton() {
-  const { open, openAt } = useContextMenuControls();
-  const wasOpen = useRef(false);
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label="More actions"
-      onPointerDown={() => {
-        // The outside-pointerdown handler closes the menu before this click
-        // lands; remember the state so the button toggles instead of reopening.
-        wasOpen.current = open;
-      }}
-      onClick={(event) => {
-        if (wasOpen.current) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        openAt(
-          { x: rect.right - MENU_WIDTH, y: rect.bottom + 4 },
-          "pointer",
-          { feedback: false }
-        );
-      }}
-    >
-      <Ellipsis className="size-4" />
-    </Button>
-  );
-}
+import { useDates } from "@/components/date-format-provider";
 
 /** Bento-style card (grid) or Vercel-style row (list) for one assistant. */
 export function AssistantCard({
@@ -81,6 +49,7 @@ export function AssistantCard({
   view?: "grid" | "list";
   hasPersistentHover?: boolean;
 }) {
+  const dates = useDates();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -200,10 +169,10 @@ export function AssistantCard({
           </p>
         </div>
         <p className="text-muted-foreground hidden shrink-0 text-xs sm:block">
-          Updated {formatShortDay(assistant.updatedAt)}
+          Updated {dates.shortDay(assistant.updatedAt)}
         </p>
         <div className="z-[2]">
-          <MoreActionsButton />
+          <ContextMenuButton label={`Actions for ${assistant.title}`} />
         </div>
         {deleteModal}
       </div>
@@ -251,13 +220,13 @@ export function AssistantCard({
           </span>
           <div className="z-[2] flex items-center gap-1">
             <StatusPill status="online" primaryText="Active" />
-            <MoreActionsButton />
+            <ContextMenuButton label={`Actions for ${assistant.title}`} />
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="relative space-y-2">
-        <h3 className="text-[0.9375rem] font-medium tracking-tight break-words text-pretty">
+        <h3 className="text-base font-semibold break-words text-pretty">
           <RollInText text={assistant.title} />
           {assistant.nickname && (
             <span className="text-muted-foreground ml-2 text-xs font-normal">
@@ -274,18 +243,20 @@ export function AssistantCard({
         <div className="flex w-full items-center justify-between gap-2">
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 text-xs">
             <Hint label={cardCopied ? "Assistant ID copied" : `Copy ID: ${assistant.id}`}>
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => void copyId("card")}
                 aria-label={cardCopied ? "Assistant ID copied" : "Copy ID"}
-                className="bg-foreground/5 hover:text-foreground focus-visible:ring-ring/50 z-[2] inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors outline-none focus-visible:ring-2 dark:bg-white/10"
+                className="z-[2] min-w-0"
               >
                 <CopyFeedbackIcon copied={cardCopied} className="size-3.5" />
                 <span translate="no" className="truncate font-mono">{assistant.id}</span>
               </Button>
             </Hint>
             <span className="bg-foreground/5 shrink-0 rounded-md px-2 py-1 dark:bg-white/10">
-              Updated {formatShortDay(assistant.updatedAt)}
+              Updated {dates.shortDay(assistant.updatedAt)}
             </span>
           </div>
           <span className="text-muted-foreground flex shrink-0 items-center gap-0.5 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-has-[a:focus-visible]:opacity-100">

@@ -15,7 +15,7 @@ import {
 } from "react";
 import { Archive, ArrowUp, BookText, ChartLine, UsersRound, Copy, ExternalLink, FlaskConical, LayoutGrid, MessageCircle, Plus, Search, Trash2, type LucideIcon, BellDot } from "lucide-react";
 import { ArrowLeft, ChevronDown, ChevronRight, CircleCheckBig, Ellipsis, FolderKanban, Globe, Hash, Link2, ListChecks, UserPlus } from "lucide-react";
-import type { AnimatedIcon } from "@/components/ui/animated-icon";
+import type { NavIcon } from "@/components/ui/nav-icon";
 import { GeneratedAvatar } from "@/components/ui/generated-avatar";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { PREVIEW_SETUP_SECTIONS } from "@/components/home/preview-nav";
@@ -51,13 +51,13 @@ import {
    and composes these. See app-preview.tsx for the overall mock rationale. */
 
 /* The hover-animated icons are the mock's only heavy dependency: the
-   AnimatedIcon module statically pulls motion/react plus every animated
-   icon variant, none of which the marketing page needs while the mock
+   NavIcon module statically pulls every navigation drawing and its CSS,
+   none of which the marketing page needs while the mock
    just idles through its views. So the icons start as plain lucide
    glyphs and the animated module is fetched on the first pointerenter,
    the earliest moment a hover animation could matter. Until it lands
    the context stays null and PreviewIcon renders the static glyph. */
-type AnimatedIconRenderer = typeof AnimatedIcon;
+type AnimatedIconRenderer = typeof NavIcon;
 
 export const PreviewIconContext = createContext<AnimatedIconRenderer | null>(
   null,
@@ -80,7 +80,8 @@ export function PreviewIcon({
   className?: string;
 }) {
   const animated = useContext(PreviewIconContext);
-  if (!animated) return <Icon size={size} className={className} />;
+  // PixilUI draws at 1.5, so the swap does not change the line weight.
+  if (!animated) return <Icon size={size} strokeWidth={1.5} className={className} />;
   return createElement(animated, { icon: Icon, size, className });
 }
 

@@ -84,8 +84,12 @@ The org-level knowledge page (`/library/[tab]`, sidebar label **Library**): ever
 _Avoid_: knowledge bank (reference-platform phrasing), hub (the shipped label is Library)
 
 **Application Connection**:
-A read-only authorization to one external content system. Salesforce, ServiceNow, and Slack Connections are owned by the Organization; OneDrive and Google Drive Connections are owned by the Member who authorized them, within that Organization. It stores sealed credentials and provider account metadata, but no Assistant scope. A Connection can back several Application Imports; a Member-owned Connection never makes its credentials available to another Member, even when an Import materializes Organization knowledge from it.
+A read-only authorization to one external content system. OneDrive, Google Drive, Box and Dropbox Connections are owned by the Member who authorized them, within that Organization; every other provider's Connection is owned by the Organization. It stores sealed credentials and provider account metadata, but no Assistant scope. A Connection can back several Application Imports; a Member-owned Connection never makes its credentials available to another Member, even when an Import materializes Organization knowledge from it.
 _Avoid_: integration (too broad), account (ambiguous), connector (the adapter in code)
+
+**Application Scope**:
+One selectable place in an external account, as its provider lists it now: a site, space, project, repository, folder, channel, category or language. An Import stores the scopes its editor picked (its *selected scopes*) with the provider coordinates that listing returned, so nothing a caller sends decides where Ciele reads.
+_Avoid_: resource, path, filter
 
 **Application Import**:
 A configured content selection on one Application Connection, linked to one Knowledge Collection and zero or more Assistants. It owns the sync cadence, provider-specific selection, checkpoint, status, and run history. Each remote item it discovers becomes an Application Source.

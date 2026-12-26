@@ -3,10 +3,11 @@
 import Link from "next/link";
 import React from "react";
 import dynamic from "next/dynamic";
-// Icon *data* (not components) for the two marks that reshape rather than
-// swap: the theme toggle and the mobile menu button.
-import { Menu as MenuData, Moon as MoonData, Sun as SunData, X as XData } from "lucide";
-import { MorphIcon } from "morphicons/react";
+// Straight from the package, not through `NavIcon`: its map would put every
+// navigation drawing into the first load of each public page.
+import { IconMenu } from "@pixilui/icons/react/menu";
+import { IconMoon } from "@pixilui/icons/react/moon";
+import { IconSun } from "@pixilui/icons/react/sun";
 import { Button, cn } from "@agent-hub/ui";
 import { GhostMark } from "@/components/auth/ghost-mark";
 import { GithubMark } from "@/components/home/github-mark";
@@ -27,21 +28,18 @@ const SOURCE_URL =
   process.env.NEXT_PUBLIC_SOURCE_URL || "https://github.com/MattiaIppoliti/ciele";
 
 /* Until the visitor scrolls, the pill has no background of its own, so in dark
-   mode these controls drew white glyphs straight onto the hero's white glow and
-   all but disappeared, while "Get a demo" stayed readable because its pill
-   backs the text. Give them a backing of their own: a pale, near-white grey
-   with dark ink, the opposite pole of the near-black primary pill, so the
-   secondary controls read instantly without competing with it. Dark-only:
-   light mode is dark ink on a light hero and already reads, which is why it
-   is untouched. */
+   mode these controls stand on the pale clouds and the moon, where a grey glyph
+   disappears. White on a dark backing of their own reads on both. Dark-only:
+   light mode is dark ink on a light hero and already reads. The `!` is needed:
+   packages/ui/src/button.css is outside the layers and beats a plain utility. */
 const DARK_CONTROL =
-  "dark:border-white/10 dark:bg-white/15 dark:text-white dark:backdrop-blur-sm dark:hover:bg-white/25 dark:hover:text-white";
+  "dark:border-white/10 dark:bg-black/50! dark:text-white! dark:backdrop-blur-sm dark:hover:bg-black/70!";
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  // The server cannot know the visitor's theme, and a morph target that
-  // differs between the two renders is a hydration mismatch. Draw the sun
-  // until mounted, then let the real state morph it. `useSyncExternalStore`
+  // The server cannot know the visitor's theme, and an icon that differs
+  // between the two renders is a hydration mismatch. Draw the sun until
+  // mounted, then the real state. `useSyncExternalStore`
   // rather than setState in an effect, which the repo's lint rules refuse.
   const mounted = React.useSyncExternalStore(
     () => () => {},
@@ -49,6 +47,7 @@ function ThemeToggle() {
     () => false
   );
   const dark = mounted && resolvedTheme === "dark";
+  const ThemeIcon = dark ? IconMoon : IconSun;
 
   return (
     <Button
@@ -67,9 +66,7 @@ function ThemeToggle() {
       className={DARK_CONTROL}
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
-      {/* Sun and moon are one shape that reshapes, not two icons swapped by a
-          `dark:hidden` pair (morphicons.com). */}
-      <MorphIcon icon={dark ? MoonData : SunData} size={16} />
+      <ThemeIcon size={16} />
     </Button>
   );
 }
@@ -101,9 +98,41 @@ function GithubLink() {
  * half is `display: none`, so it is out of the accessibility tree too, a screen
  * reader announces one CTA, not both. Rules live in home.css.
  */
-export function HomeHeader({ scrolled, topOffset = 0 }: { scrolled: boolean; topOffset?: number }) {
-  const [menuState, setMenuState] = React.useState(false);
+export function HomeHeader({
+  scrolled,
+  topOffset = 0,
+  menuOpen: menuState,
+  onMenuOpenChange: setMenuState,
+}: {
+  scrolled: boolean;
+  topOffset?: number;
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
+}) {
   const [mobileGroup, setMobileGroup] = React.useState<string | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    if (!menuState) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setMobileGroup(null);
+      setMenuState(false);
+      menuButtonRef.current?.focus();
+    };
+    // The page behind the menu is inert, so an open menu must not survive a
+    // resize to the desktop header, which has no button to close it.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onDesktop = () => {
+      if (desktop.matches) setMenuState(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onDesktop);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onDesktop);
+    };
+  }, [menuState, setMenuState]);
 
   // A click on any link inside a CTA cluster closes the mobile menu.
   const closeOnLink = (event: React.MouseEvent) => {
@@ -120,7 +149,7 @@ export function HomeHeader({ scrolled, topOffset = 0 }: { scrolled: boolean; top
         // utilities and stays in sync across auth/menu states.
         data-scrolled={scrolled ? "true" : undefined}
         className="fixed z-20 w-full px-2"
-        style={{ top: topOffset }}
+        style={{ top: topOffset, "--menu-top": `${topOffset}px` } as React.CSSProperties}
       >
         <div
           className={cn(
@@ -177,25 +206,21 @@ export function HomeHeader({ scrolled, topOffset = 0 }: { scrolled: boolean; top
               <div className="-mr-2 flex items-center gap-1 lg:hidden">
                 <GithubLink />
                 <ThemeToggle />
-                <Button variant="ghost" size="icon-sm"
+                <Button ref={menuButtonRef} variant="ghost" size="icon-sm"
                   onClick={() => {
                     // Closing collapses whatever was expanded, so reopening
                     // starts from the four macro areas again.
                     if (menuState) setMobileGroup(null);
                     setMenuState(!menuState);
                   }}
-                  aria-label={menuState ? "Close Menu" : "Open Menu"}
+                  aria-label="Menu"
+                  aria-expanded={menuState}
                   data-foley-click={menuState ? "close" : "open"}
-                  className="relative z-20 block cursor-pointer p-2.5"
+                  className={cn(DARK_CONTROL, "relative z-20 block cursor-pointer p-2.5")}
                 >
-                  {/* One mark that reshapes open to close: the bars of the
-                      menu glyph spring into the cross (morphicons.com), which
-                      says more than the rotated plus it replaces. */}
-                  <MorphIcon
-                    icon={menuState ? XData : MenuData}
-                    size={24}
-                    className="m-auto"
-                  />
+                  {/* The bars turn into the cross from the button's own
+                      `aria-expanded`. */}
+                  <IconMenu className="m-auto" />
                 </Button>
               </div>
             </div>

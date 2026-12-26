@@ -1,10 +1,12 @@
 ﻿"use client";
 
-import { useState, useTransition } from "react";
-import type { Assistant } from "@agent-hub/core";
+import { useRef, useState, useTransition } from "react";
+import { parseAllowedDomains, type Assistant } from "@agent-hub/core";
 import { ExternalLink, Plane, RotateCcw, CloudOff } from "lucide-react";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useBrowserOrigin } from "@/lib/hooks/use-browser-origin";
+import { EMBED_SITES_WINDOW_DAYS, listHosts, unlistedEmbedHosts } from "@/lib/widget-embed-sites";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
   publishAssistantAction,
@@ -29,13 +31,16 @@ import { DialogBody, DialogFooter,
   cn,
   useCopyFeedback,
 } from "@agent-hub/ui";
-import { formatDateTime } from "@/lib/format";
+
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import {
   isRedirectError,
   useConfirmDelete,
 } from "@/components/ui/confirm-delete-modal";
+import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { useDates } from "@/components/date-format-provider";
+import { ModalHeader } from "@/components/ui/modal-header";
 
 interface PublicationSummary {
   id: string;
@@ -66,7 +71,12 @@ function CopyBlock({ label, code }: { label: string; code: string }) {
           <RollInText text={copied ? "Copied" : "Copy"} />
         </Button>
       </div>
-      <pre className="bg-muted mt-1 overflow-x-auto rounded-xl p-3 text-xs leading-relaxed">
+      {/* Focusable: at phone width the snippet scrolls sideways, and a
+          keyboard can only scroll what it can focus. */}
+      <pre
+        tabIndex={0}
+        className="bg-muted focus-visible:ring-ring/50 mt-1 overflow-x-auto rounded-xl p-3 text-xs leading-relaxed outline-none focus-visible:ring-3"
+      >
         {code}
       </pre>
     </div>
@@ -77,14 +87,20 @@ export function PublishClient({
   assistant,
   publications,
   canPublish,
+  recentHosts,
 }: {
   assistant: Assistant;
   publications: PublicationSummary[];
   canPublish: boolean;
+  /** Host names the Widget was recently loaded from, newest first. */
+  recentHosts: string[];
 }) {
+  const dates = useDates();
   const [domains, setDomains] = useState(
     (assistant.allowedDomains ?? []).join(", ")
   );
+  const [domainsError, setDomainsError] = useState("");
+  const domainsRef = useRef<HTMLInputElement>(null);
   const [confirmView, setConfirmView] = useState<string | null>(null);
   // One transition per action, so saving the domains never reads as
   // "Publishing…" and each button reports only its own work.
@@ -98,25 +114,56 @@ export function PublishClient({
 
   const latest = publications[0] ?? null;
   const domainsDirty = domains !== (assistant.allowedDomains ?? []).join(", ");
+  useUnsavedChanges({
+    dirty: domainsDirty,
+    saving: savingDomains,
+    confirmDelete,
+    description: "The edits to the allowed domains are not saved yet.",
+  });
 
   const scriptSnippet = `<script src="${origin}/widget.js"\n        data-assistant="${assistant.id}"\n        async></script>`;
   const drawerSnippet = `<script src="${origin}/widget.js"\n        data-assistant="${assistant.id}"\n        data-mode="drawer"\n        async></script>`;
   const iframeSnippet = `<iframe src="${origin}/widget/${assistant.id}"\n        width="380" height="640"\n        allow="clipboard-write; microphone"\n        style="border:none;border-radius:16px"></iframe>`;
 
   function saveDomains() {
+    // The widget compares bare host names, so an address is reduced to its
+    // host and anything else is refused here, not saved to block every site.
+    const parsed = parseAllowedDomains(domains);
+    if (parsed.invalid.length > 0) {
+      setDomainsError(
+        `"${parsed.invalid[0]}" is not a domain. Enter host names such as example.com, separated by commas.`
+      );
+      domainsRef.current?.focus();
+      return;
+    }
+    // The list is enforced: a website it leaves out loses its Widget at the
+    // next publish. Ask first when that website is one visitors still use.
+    const ownHost = URL.canParse(origin) ? new URL(origin).hostname : null;
+    const leftOut = unlistedEmbedHosts(recentHosts, parsed.domains, ownHost);
+    if (leftOut.length > 0) {
+      confirmDelete({
+        title: leftOut.length === 1 ? `Save without ${leftOut[0]}?` : `Save without ${leftOut.length} websites in use?`,
+        description: `The Widget was loaded from ${listHosts(leftOut)} in the last ${EMBED_SITES_WINDOW_DAYS} days. ${
+          leftOut.length === 1 ? "This website is" : "These websites are"
+        } not in the list, so after the next publish the Widget does not load there.`,
+        confirmLabel: "Save anyway",
+        onConfirm: () => persistDomains(parsed.domains),
+      });
+      return;
+    }
     startSaveDomains(async () => {
       try {
-        await updateAssistantAction(assistant.id, {
-          allowedDomains: domains
-            .split(",")
-            .map((d) => d.trim())
-            .filter(Boolean),
-        });
-        toast.success("Allowed domains saved, publish to make them live");
+        await persistDomains(parsed.domains);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save the allowed domains");
+        toast.error(actionErrorMessage(error, "Could not save the allowed domains"));
       }
     });
+  }
+
+  async function persistDomains(list: string[]) {
+    await updateAssistantAction(assistant.id, { allowedDomains: list });
+    setDomains(list.join(", "));
+    toast.success("Allowed domains saved, publish to make them live");
   }
 
   function publish() {
@@ -134,7 +181,7 @@ export function PublishClient({
         void celebrate();
       } catch (error) {
         if (isRedirectError(error)) throw error;
-        toast.error(error instanceof Error ? error.message : "Could not publish");
+        toast.error(actionErrorMessage(error, "Could not publish"));
       }
     });
   }
@@ -147,7 +194,7 @@ export function PublishClient({
         toast.success("Unpublished, the widget is offline until the next publish");
       } catch (error) {
         if (isRedirectError(error)) throw error;
-        toast.error(error instanceof Error ? error.message : "Could not unpublish");
+        toast.error(actionErrorMessage(error, "Could not unpublish"));
       }
     });
   }
@@ -174,22 +221,40 @@ export function PublishClient({
         <TimelineSection title="Allowed domains">
           <Card size="sm" className="gap-0 p-4">
             <p className="text-muted-foreground text-sm">
-              Restrict where the widget may be embedded. Leave empty to allow
-              any origin. Brand color and launcher placement live in{" "}
+              Only the websites you list can show the Widget. On any other
+              website the Widget does not load and its requests are refused. A
+              host name also covers its subdomains. Leave the list empty to
+              allow every website. A change goes live with the next publish.
+            </p>
+            <p className="text-muted-foreground mt-2 text-sm">
+              Brand color and launcher placement live in{" "}
               <span className="font-medium">Style</span>.
             </p>
             <div className="mt-4 flex flex-wrap items-end gap-4">
               <div className="min-w-64 flex-1 space-y-2">
                 <Label htmlFor="domains">Domains</Label>
                 <Input
+                  ref={domainsRef}
                   id="domains"
                   name="allowedDomains"
                   autoComplete="off"
                   spellCheck={false}
+                  // The hint is an example, never a value Tab should fill in.
+                  data-text-completion="off"
+                  aria-invalid={domainsError ? true : undefined}
+                  aria-describedby={domainsError ? "domains-error" : undefined}
                   value={domains}
-                  onChange={(e) => setDomains(e.target.value)}
+                  onChange={(e) => {
+                    setDomains(e.target.value);
+                    if (domainsError) setDomainsError("");
+                  }}
                   placeholder="example.com, app.example.com"
                 />
+                {domainsError && (
+                  <p id="domains-error" className="text-destructive text-sm">
+                    {domainsError}
+                  </p>
+                )}
               </div>
               <Button
                 onClick={saveDomains}
@@ -246,7 +311,7 @@ export function PublishClient({
                 </h2>
                 <p className="text-muted-foreground mt-1 text-sm">
                   {latest
-                    ? `Published ${formatDateTime(latest.createdAt)}`
+                    ? `Published ${dates.dateTime(latest.createdAt)}`
                     : "The widget stays offline until the first publish."}
                 </p>
               </div>
@@ -264,7 +329,6 @@ export function PublishClient({
                   <Button
                     onClick={() => setConfirmView("publish")}
                     disabled={busy}
-                    className="px-6 font-semibold"
                   >
                     <AnimatedIcon icon={Plane} size={16} />
                     <RollInText
@@ -297,7 +361,7 @@ export function PublishClient({
                   >
                     <span className="font-mono">v{p.version}</span>
                     <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-                      <RollInText text={formatDateTime(p.createdAt)} />
+                      <RollInText text={dates.dateTime(p.createdAt)} />
                     </span>
                     {canPublish && (
                       <Button
@@ -359,16 +423,8 @@ export function PublishClient({
       >
         {confirmView === "publish" ? (
           <div className="ui-modal-stack">
-            <div className="ui-modal-header flex items-start gap-3">
-              <div className="bg-primary/10 text-primary rounded-full p-2">
-                <AnimatedIcon icon={Plane} size={20} />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold">
-                  {latest ? "Publish new version?" : "Publish this assistant?"}
-                </h3>
-              </div>
-            </div>
+            <ModalHeader icon={Plane} tone="primary">
+                  {latest ? "Publish new version?" : "Publish this assistant?"}</ModalHeader>
             <DialogBody>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
                 Visitors will see your latest changes on every page with this
@@ -385,16 +441,8 @@ export function PublishClient({
           </div>
         ) : (
           <div className="ui-modal-stack">
-            <div className="ui-modal-header flex items-start gap-3">
-              <div className="bg-destructive/10 text-destructive rounded-full p-2">
-                <CloudOff className="size-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold">
-                  Unpublish this assistant?
-                </h3>
-              </div>
-            </div>
+            <ModalHeader icon={CloudOff}>
+                  Unpublish this assistant?</ModalHeader>
             <DialogBody>
               <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
                 The widget goes offline everywhere it is embedded

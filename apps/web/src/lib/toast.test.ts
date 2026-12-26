@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveFeedbackRuntime, type FeedbackRuntime } from "@agent-hub/ui/feedback";
-import { feedbackForStatus, toast, undoAction } from "./toast";
+import { feedbackForStatus, toast, toastMessage, undoAction } from "./toast";
+import { TOAST_EVENT } from "./toast-events";
 
 describe("feedbackForStatus", () => {
   it("marks outcomes and nothing else", () => {
@@ -31,6 +32,41 @@ describe("toast", () => {
   it("does not require a mounted feedback provider or browser window", () => {
     expect(() => toast.success("Published")).not.toThrow();
     expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe("a redacted Server Action error", () => {
+  const REDACTED =
+    "An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.";
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function shown(run: () => void): string[] {
+    const target = new EventTarget();
+    const messages: string[] = [];
+    target.addEventListener(TOAST_EVENT, (event) =>
+      messages.push((event as CustomEvent<{ message: string }>).detail.message),
+    );
+    vi.stubGlobal("window", target);
+    run();
+    return messages;
+  }
+
+  it("never reaches a person as the framework's placeholder", () => {
+    expect(toastMessage(REDACTED)).toBe("Something went wrong");
+    expect(
+      shown(() => {
+        toast.error(REDACTED);
+        toast.show({ message: REDACTED, state: "error" });
+        toast.show(REDACTED);
+      }),
+    ).toEqual(["Something went wrong", "Something went wrong", "Something went wrong"]);
+  });
+
+  it("leaves every other message as written", () => {
+    expect(shown(() => toast.error("A Role called Admin already exists"))).toEqual([
+      "A Role called Admin already exists",
+    ]);
   });
 });
 

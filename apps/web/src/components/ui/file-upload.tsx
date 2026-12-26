@@ -3,9 +3,12 @@
 
 import { Button as CieleButton } from "@agent-hub/ui";
 import { FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, RotateCcw, X } from "lucide-react";
-import { AlertCircle, CheckCircle2, FileCode2, FileIcon, Loader2, UploadCloud } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { FileCode2, FileIcon, UploadCloud } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useCallback, useId, useRef, useState } from "react";
+import { IconFile } from "@pixilui/icons/react/file";
+import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { cn } from "@/lib/utils";
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -40,13 +43,6 @@ const STATUS_LABEL: Record<FileUploadStatus, string> = {
   uploading: "Uploading",
   success: "Uploaded",
   error: "Failed",
-};
-
-const STATUS_TONE: Record<FileUploadStatus, string> = {
-  queued: "text-muted-foreground",
-  uploading: "text-foreground",
-  success: "text-emerald-600 dark:text-emerald-400",
-  error: "text-destructive",
 };
 
 function clampProgress(value: number | undefined, status: FileUploadStatus) {
@@ -143,49 +139,20 @@ function createFileUploadItem(file: File, index = 0): FileUploadItem {
   };
 }
 
-function StatusIcon({
-  status,
-  reduce,
-}: {
-  status: FileUploadStatus;
-  reduce: boolean;
-}) {
-  const iconClassName = "h-4 w-4";
+const ICON_STATE: Record<FileUploadStatus, IconState> = {
+  queued: "waiting",
+  uploading: "working",
+  success: "done",
+  error: "failed",
+};
 
+/** One file icon for the whole upload, so the outline that runs becomes the check. */
+function StatusIcon({ status }: { status: FileUploadStatus }) {
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.span
-        key={status}
-        initial={
-          reduce ? { opacity: 0 } : { opacity: 0, transform: "translateY(4px)" }
-        }
-        animate={{ opacity: 1, transform: "translateY(0px)" }}
-        exit={
-          reduce
-            ? { opacity: 0 }
-            : { opacity: 0, transform: "translateY(-4px)" }
-        }
-        transition={FAST_TRANSITION}
-        className={cn("grid h-6 w-6 place-items-center", STATUS_TONE[status])}
-      >
-        {status === "success" ? (
-          <CheckCircle2 className={iconClassName} />
-        ) : status === "error" ? (
-          <AlertCircle className={iconClassName} />
-        ) : status === "uploading" ? (
-          <Loader2
-            className={cn(
-              iconClassName,
-              "animate-spin",
-              reduce && "animate-none",
-            )}
-          />
-        ) : (
-          <FileIcon className={iconClassName} />
-        )}
-        <span className="sr-only">{STATUS_LABEL[status]}</span>
-      </motion.span>
-    </AnimatePresence>
+    <span className="text-muted-foreground grid h-6 w-6 place-items-center">
+      <StateIcon icon={IconFile} state={ICON_STATE[status]} size={18} />
+      <span className="sr-only">{STATUS_LABEL[status]}</span>
+    </span>
   );
 }
 
@@ -235,7 +202,7 @@ function FileUploadRow({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              <StatusIcon status={status} reduce={reduce} />
+              <StatusIcon status={status} />
               {status === "error" ? (
                 <CieleButton variant="ghost" size="icon-sm"
                   type="button"

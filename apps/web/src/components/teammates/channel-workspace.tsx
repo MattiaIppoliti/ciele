@@ -15,6 +15,7 @@ import { CHANNEL_CHAIN_TURN_CAP } from "@agent-hub/core";
 import type { ChatModelOption } from "@agent-hub/agent/client";
 import { EMPTY_TURN_TRACE, consumeChannelStream } from "@agent-hub/agent/client";
 import { playFeedback } from "@agent-hub/ui/feedback";
+import { actionErrorMessage } from "@/lib/action-error";
 import { chatFeedbackForEvent } from "@/lib/chat-feedback";
 import { Trash2 } from "lucide-react";
 import { Settings2 } from "lucide-react";
@@ -73,6 +74,8 @@ import { patchLastBot } from "@/components/chat/turn-session";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { DemoPresets } from "@/components/demo/demo-presets";
+import { isPublicDemo } from "@/lib/demo/mode";
 
 /** A shared group feed: human and AI messages use the same comment rows and reply rails. */
 
@@ -145,7 +148,7 @@ export function ChannelWorkspace({
    */
   const markedRead = useRef(false);
   useEffect(() => {
-    if (markedRead.current) return;
+    if (markedRead.current || isPublicDemo()) return;
     markedRead.current = true;
     void markChannelReadAction(channel.id).catch(() => {
       // A stale unread badge is not worth a toast.
@@ -242,9 +245,7 @@ export function ChannelWorkspace({
         errorText: (text) => `⚠️ ${text}`,
       });
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Couldn't send your message. Try again."
-      );
+      toast.error(actionErrorMessage(error, "Couldn't send your message. Try again."));
       if (!delivered) {
         setMessages((prev) => prev.filter((entry) => entry !== optimistic));
       }
@@ -279,7 +280,7 @@ export function ChannelWorkspace({
       await run();
       toast.success(done);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add them");
+      toast.error(actionErrorMessage(error, "Could not add them"));
       throw error;
     }
   }
@@ -408,6 +409,9 @@ export function ChannelWorkspace({
             }
             aria-label={`Message ${channel.name}`}
           />
+          {isPublicDemo() && (
+            <DemoPresets persona="channel" onSend={(preset) => void send(preset)} disabled={pending} className="pt-1.5" />
+          )}
           <p className="text-muted-foreground text-center text-xs">
             Mention @name for a reply. Max {CHANNEL_CHAIN_TURN_CAP} replies per message.
           </p>
@@ -490,9 +494,7 @@ function ChannelSettingsDialog({
         toast.success(done);
         if (back) router.push(back);
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not save the group"
-        );
+        toast.error(actionErrorMessage(error, "Could not save the group"));
       } finally {
         setSaving(false);
       }

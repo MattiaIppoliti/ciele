@@ -7,11 +7,19 @@ import {
   sessionMetadata,
   streamConversationTurn,
 } from "@agent-hub/agent";
-import { SSO_GATE_COOKIE, isGateValidForOrg } from "@/lib/sso";
-import { resolveWidgetContext, widgetOptions } from "@/lib/widget-db";
+import { readWidgetBody } from "@/lib/widget-body";
+import {
+  addIdentityClaim,
+  requireAllowedPage,
+  resolveWidgetContext,
+  widgetOptions,
+  widgetSubject,
+} from "@/lib/widget-db";
+import { WIDGET_BODY_LIMITS } from "@/lib/widget-limits";
 import { reportedPageUrl } from "@/lib/widget-triggers";
 import { getRuntimeDb } from "@/lib/runtime-db";
 import {
+  MAX_VISITOR_ID_CHARS,
   checkWidgetTurnAllowance,
   widgetThrottledResponse,
 } from "@/lib/widget-rate-limit";
@@ -37,22 +45,23 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/trigger", 
   const { db, publication, cors } = ctx;
   const config = publication.config;
 
+  // Who this is, resolved as /chat resolves it: a signed-in Visitor's
+  // Conversations belong to the verified subject, so a report made under the
+  // visitor id would not find the open one and would start a second.
+  const gated = widgetSubject(request, config.assistant.organizationId, "");
+
   // Same authoritative gate as /chat: an enforced assistant says nothing at all,
   // proactively included, until the visitor holds a valid gate cookie.
-  if (
-    config.assistant.requireSignIn &&
-    !isGateValidForOrg(
-      request.cookies.get(SSO_GATE_COOKIE)?.value,
-      config.assistant.organizationId
-    )
-  ) {
+  if (config.assistant.requireSignIn && !gated.gate) {
     return Response.json(
       { error: "sign_in_required" },
       { status: 401, headers: cors }
     );
   }
 
-  const body = (await request.json()) as {
+  const raw = await readWidgetBody(request, WIDGET_BODY_LIMITS.trigger, cors);
+  if (raw instanceof Response) return raw;
+  const body = JSON.parse(raw) as {
     visitorId: string;
     conversationId?: string | null;
     collectionId?: string | null;
@@ -62,15 +71,24 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/trigger", 
     /** Dwell reported for "Time on page"; re-checked against each flow's own. */
     elapsedSeconds?: number;
   };
+  const unlisted = requireAllowedPage(ctx, request, body.pageUrl);
+  if (unlisted) return unlisted;
+
   const visitorId = (body.visitorId ?? "").trim();
-  if (!visitorId || !body.trigger || !isProactiveTrigger(body.trigger)) {
+  const subject = gated.gate ? gated : { ...gated, id: visitorId };
+  if (
+    !subject.id ||
+    visitorId.length > MAX_VISITOR_ID_CHARS ||
+    !body.trigger ||
+    !isProactiveTrigger(body.trigger)
+  ) {
     return new Response("Bad request", { status: 400, headers: cors });
   }
 
   const allowance = checkWidgetTurnAllowance({
     kind: "trigger",
     assistantId: ctx.assistantId,
-    subjectId: visitorId,
+    subjectId: subject.id,
     headers: request.headers,
   });
   if (!allowance.allowed) return widgetThrottledResponse(allowance, cors);
@@ -80,6 +98,7 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/trigger", 
   // for display in the Inbox session panel and nothing else; it never selects a
   // flow or grants access.
   const metadata = sessionMetadata(request.headers);
+  addIdentityClaim(metadata, subject);
   const launchUrl = reportedPageUrl(body.pageUrl) ?? metadata.launchUrl;
 
   const assistant: Assistant = {
@@ -98,8 +117,8 @@ export const POST = withRequestDiagnostics("/api/widget/[assistantId]/trigger", 
     // list keeps that explicit rather than incidental.
     connections: [],
     organizationId: config.assistant.organizationId,
-    subjectType: "visitor",
-    subjectId: visitorId,
+    subjectType: subject.type,
+    subjectId: subject.id,
     conversationId: body.conversationId,
     collectionId: body.collectionId,
     message: "",

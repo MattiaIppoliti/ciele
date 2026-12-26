@@ -142,7 +142,7 @@ export function Segmented<T extends string>({
   compact?: boolean;
 }) {
   return (
-    <div className={cn("bg-alpha-light flex h-7 items-center rounded-md p-0.5", className)} role="radiogroup" aria-label={label}>
+    <div className={cn("bg-alpha-light flex h-7 items-center rounded-md p-0.5 max-lg:h-auto [@media(pointer:coarse)]:h-auto", className)} role="radiogroup" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
           title={compact ? option.label : undefined}
           onClick={() => onChange(option.value)}
           className={cn(
-            "press-control inline-flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap transition-colors",
+            "press-control inline-flex h-full items-center gap-1.5 rounded-sm px-2 text-xs font-medium whitespace-nowrap transition-colors",
             value === option.value ? "bg-content text-foreground shadow-light" : "text-muted-foreground hover:text-foreground"
           )}
         >

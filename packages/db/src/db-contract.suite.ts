@@ -209,6 +209,14 @@ export function describeDbContract(
         expect(await db.getProfile()).toMatchObject({ username: "ada", firstName: "Ada" });
       });
 
+      it("keeps the caller's sidebar until it is cleared", async () => {
+        const sidebarPreferences = { groups: { work: { label: "Team", order: ["tasks", "my-tasks"] } }, hidden: ["inbox"], shortcutHints: true };
+        expect((await db.updateProfile({ sidebarPreferences })).sidebarPreferences).toEqual(sidebarPreferences);
+        await db.updateProfile({ username: "ada" });
+        expect((await db.getProfile())?.sidebarPreferences).toEqual(sidebarPreferences);
+        expect((await db.updateProfile({ sidebarPreferences: null })).sidebarPreferences ?? null).toBeNull();
+      });
+
       it("patches org name and logo partially, admin+ only in RLS", async () => {
         const updated = await db.updateOrganization(ctx.organizationId, { logoUrl: "data:image/png;base64,x" });
         expect(updated.logoUrl).toBe("data:image/png;base64,x");
@@ -220,6 +228,25 @@ export function describeDbContract(
 
         const current = await db.getCurrentOrg();
         expect(current?.organization.name).toBe("Renamed Org");
+      });
+
+      it("keeps branding across other patches and reads it for an open invite", async () => {
+        const branding = { enabled: true, wideLogoPath: null, socialImagePath: null, color: "#1D4ED8", fallback: "avatar" as const };
+        expect((await db.updateOrganization(ctx.organizationId, { branding })).branding).toEqual(branding);
+        await db.updateOrganization(ctx.organizationId, { name: "Branded Org" });
+        expect(await db.getOrganizationBrand(ctx.organizationId)).toMatchObject({ name: "Branded Org", branding });
+
+        const role = (await db.listOrgRoles(ctx.organizationId)).find((item) => item.key === "viewer")!;
+        const invite = await db.createInvite(ctx.organizationId, role.id, "guest@example.test");
+        expect(await db.getInviteBrand(invite.token)).toMatchObject({ id: ctx.organizationId, branding });
+        await db.revokeInvite(invite.id);
+        expect(await db.getInviteBrand(invite.token)).toBeNull();
+        expect(await db.getInviteBrand("unknown-token")).toBeNull();
+      });
+
+      it("creates an Assistant with the look it is given", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Branded", style: { brandColor: "#1D4ED8" } });
+        expect((await db.getAssistant(assistant.id))?.style.brandColor).toBe("#1D4ED8");
       });
     });
 
@@ -273,6 +300,40 @@ export function describeDbContract(
         await db.revokeInvite(invite.id);
         expect(await db.deleteOrgRole(ctx.organizationId, created.id)).toBe(true);
         expect(await db.deleteOrgRole(ctx.organizationId, created.id)).toBe(false);
+      });
+
+      it("gives an invitation a 7-day window, shows it to the link's holder and renews it", async () => {
+        const viewer = (await db.listOrgRoles(ctx.organizationId)).find((role) => role.key === "viewer")!;
+        const before = Date.now();
+        const invite = await db.createInvite(ctx.organizationId, viewer.id, "expiry@contract.example");
+        const week = 7 * 24 * 60 * 60 * 1000;
+        const expires = Date.parse(invite.expiresAt ?? "");
+        expect(expires).toBeGreaterThanOrEqual(before + week - 5_000);
+        expect(expires).toBeLessThanOrEqual(Date.now() + week + 5_000);
+
+        const preview = await db.previewInvite(invite.token);
+        expect(preview).toMatchObject({ email: "expiry@contract.example", roleName: "Viewer", expired: false });
+        expect(preview?.organizationName).toBeTruthy();
+        expect(Date.parse(preview?.expiresAt ?? "")).toBe(expires);
+        // Only what the link says: no id of the Organization, the Role or the row.
+        expect(Object.keys(preview ?? {}).sort()).toEqual(["email", "expired", "expiresAt", "organizationName", "roleName"]);
+        expect(await db.previewInvite("no-such-token")).toBeNull();
+
+        const renewed = await db.renewInvite(invite.id);
+        expect(renewed).toMatchObject({ id: invite.id, token: invite.token, email: "expiry@contract.example" });
+        expect(Date.parse(renewed?.expiresAt ?? "")).toBeGreaterThanOrEqual(expires);
+        expect(await db.renewInvite("00000000-0000-4000-8000-000000000000")).toBeNull();
+
+        // The signed-in account is not expiry@contract.example.
+        await expect(db.acceptInvite(invite.token)).rejects.toThrow(/another email address/);
+        await expect(db.acceptInvite("no-such-token")).rejects.toThrow(/not valid or was already used/);
+        await db.revokeInvite(invite.id);
+
+        // A link that names no address is for whoever holds it, once.
+        const link = await db.createInvite(ctx.organizationId, viewer.id);
+        expect(await db.acceptInvite(link.token)).toBe(ctx.organizationId);
+        expect(await db.previewInvite(link.token)).toBeNull();
+        await expect(db.acceptInvite(link.token)).rejects.toThrow(/not valid or was already used/);
       });
 
       it("never deletes a built-in and keeps Owner as seeded", async () => {

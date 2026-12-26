@@ -16,15 +16,17 @@ try {
   await name.focus();
   await visibleCaret();
   await name.press('Tab');
-  assert.equal(await name.inputValue(), 'Name this flow…', 'Tab updates the real controlled Base UI field');
-  assert.equal(await name.evaluate(e => e === document.activeElement), true);
-  await name.press('ControlOrMeta+z');
-  assert.equal(await name.inputValue(), '', 'completion preserves native undo and React state');
-  await name.fill('Nam');
+  assert.equal(await name.inputValue(), '', 'Tab never turns an empty field\'s placeholder into a value');
+  assert.equal(await name.evaluate(e => e === document.activeElement), false, 'Tab in an empty field moves focus');
+  await name.focus();
+  await name.pressSequentially('Nam');
   await page.waitForTimeout(200);
   await name.screenshot({ path: '/tmp/pr1021-smooth-name.png' });
   await name.press('Tab');
-  assert.equal(await name.inputValue(), 'Name this flow…');
+  assert.equal(await name.inputValue(), 'Name this flow…', 'Tab updates the real controlled Base UI field');
+  assert.equal(await name.evaluate(e => e === document.activeElement), true);
+  await name.press('ControlOrMeta+z');
+  assert.equal(await name.inputValue(), 'Nam', 'completion preserves native undo and React state');
   await name.fill('');
   const composer = page.getByRole('textbox', { name: 'Ask Ciele AI', exact: true });
   await composer.fill('Ask');
@@ -37,7 +39,7 @@ try {
     const fixture = document.createElement('div');
     fixture.id = 'text-field-check';
     fixture.style.cssText = 'position:fixed;left:20px;top:100px;width:280px;padding:12px;z-index:99999;background:var(--background);color:var(--foreground)';
-    fixture.innerHTML = `<input id="check-first" placeholder="Alpha beta"><input id="check-plain" placeholder="Alpha beta"><input id="check-last"><textarea id="check-lines" placeholder="Hello there"></textarea><input id="check-secret" type="password" placeholder="secret"><input id="check-revealed" data-text-completion="off" placeholder="secret"><input id="check-number" type="number"><input id="check-email" type="email" placeholder="me@example.com"><input id="check-list" list="check-options"><datalist id="check-options"><option value="Hello world"></datalist><input id="check-readonly" readonly placeholder="Alpha"><input id="check-max" maxlength="4" placeholder="Alpha beta">`;
+    fixture.innerHTML = `<input id="check-first" placeholder="Alpha beta"><input id="check-plain" placeholder="Alpha beta"><input id="check-last"><textarea id="check-lines" placeholder="Hello there"></textarea><input id="check-secret" type="password" placeholder="secret"><input id="check-revealed" data-text-completion="off" placeholder="secret"><input id="check-number" type="number"><input id="check-email" type="email" placeholder="me@example.com"><input id="check-list" list="check-options"><datalist id="check-options"><option value="Hello world"></datalist><input id="check-explicit" data-text-suggestion="Admissions" placeholder="Team name"><input id="check-readonly" readonly placeholder="Alpha"><input id="check-max" maxlength="4" placeholder="Alpha beta">`;
     for (const e of fixture.querySelectorAll('input,textarea')) e.style.cssText = 'display:block;width:240px;height:32px;border:1px solid;padding:4px 8px;font:16px/22px monospace;background:transparent;color:inherit;margin:4px 0';
     fixture.querySelector('textarea').style.height = '80px';
     document.body.append(fixture);
@@ -66,6 +68,10 @@ try {
   assert.equal(await page.locator('#check-last').evaluate(e => e === document.activeElement), true, 'Tab moves focus once completed');
   await plain.focus();
   await plain.fill('');
+  await plain.press('Tab');
+  assert.equal(await plain.inputValue(), '', 'an empty field keeps its placeholder as a hint');
+  assert.equal(await page.locator('#check-last').evaluate(e => e === document.activeElement), true, 'Tab moves focus from an empty field');
+  await plain.focus();
   await plain.press('Shift+Tab');
   assert.equal(await page.locator('#check-first').evaluate(e => e === document.activeElement), true);
   await plain.fill('unrelated');
@@ -94,12 +100,17 @@ try {
   await plain.focus();
   await plain.press('Tab');
   assert.equal(await plain.inputValue(), 'Al', 'existing key handlers have precedence');
-  for (const id of ['check-secret', 'check-revealed', 'check-readonly', 'check-max']) {
+  // A typed prefix is what would offer the placeholder, so these type one.
+  for (const [id, typed] of [['check-secret', 'sec'], ['check-revealed', 'sec'], ['check-max', 'Al']]) {
     const field = page.locator(`#${id}`);
-    await field.focus();
+    await field.fill(typed);
     await field.press('Tab');
-    assert.equal(await field.inputValue(), '', `${id} receives no completion`);
+    assert.equal(await field.inputValue(), typed, `${id} receives no completion`);
+    await field.fill('');
   }
+  await page.locator('#check-readonly').evaluate(e => { e.value = 'Al'; e.focus(); e.setSelectionRange(2, 2); });
+  await page.locator('#check-readonly').press('Tab');
+  assert.equal(await page.locator('#check-readonly').inputValue(), 'Al', 'check-readonly receives no completion');
   const secret = page.locator('#check-secret');
   await secret.fill('private');
   await visibleCaret();
@@ -107,10 +118,15 @@ try {
   await page.locator('#check-number').focus();
   await page.waitForTimeout(40);
   assert.equal(await caret.evaluate(e => e.style.opacity), '0', 'numeric controls stay native');
+  // An email editor exposes no caret position, so a typed prefix cannot be
+  // completed there, and an empty one no longer takes its placeholder.
   await page.locator('#check-email').focus();
   await page.locator('#check-email').press('Tab');
-  assert.equal(await page.locator('#check-email').inputValue(), 'me@example.com', 'native email validation is retained');
+  assert.equal(await page.locator('#check-email').inputValue(), '', 'an empty email field keeps its placeholder as a hint');
   assert.equal(await page.locator('#check-email').evaluate(e => e.checkValidity()), true);
+  await page.locator('#check-explicit').focus();
+  await page.locator('#check-explicit').press('Tab');
+  assert.equal(await page.locator('#check-explicit').inputValue(), 'Admissions', 'an explicit suggestion completes an empty field');
   const list = page.locator('#check-list');
   await list.fill('Hel');
   await list.press('Tab');
@@ -157,5 +173,5 @@ try {
   await page.waitForTimeout(40);
   assert.equal(await caret.evaluate(e => e.style.opacity), '0');
   assert.deepEqual(errors, []);
-  console.log('PASS shared and raw fields, controlled Flow and composer completion, undo, animated caret, selection, IME, keyboard precedence, secure fields, datalist, multiline scrolling, dialogs, live reduced motion and mobile bounds. No form was saved.');
+  console.log('PASS shared and raw fields, controlled Flow and composer prefix completion, empty fields that keep their hint, undo, animated caret, selection, IME, keyboard precedence, secure fields, datalist, multiline scrolling, dialogs, live reduced motion and mobile bounds. No form was saved.');
 } finally { await browser.close(); }

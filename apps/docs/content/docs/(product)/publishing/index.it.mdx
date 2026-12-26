@@ -1,50 +1,113 @@
 ---
 title: Pubblica un Assistente
-description: Crea un'istantanea del widget immutabile e controlla dove può essere eseguito.
+description: Crea una snapshot immutabile del widget e controlla dove può essere eseguita.
 ---
 
-Una Pubblicazione blocca la configurazione corrente dell'Assistente. Il widget
-live legge la Pubblicazione attiva invece della bozza.
+Una Publication blocca la configurazione corrente dell'Assistant. Il widget live
+legge la Publication attiva anziché la bozza.
 
 ## Prepara la pubblicazione
 
-1. Prova la bozza in Anteprima.
+1. Prova la bozza in Preview.
 2. Verifica che le Knowledge Sources richieste siano pronte.
-3. Testa i messaggi del flusso corrispondenti e non corrispondenti.
-4. Testa i percorsi di Help Desk e di autenticazione quando sono abilitati.
+3. Esegui il test dei messaggi Flow corrispondenti e non corrispondenti.
+4. Quando sono abilitati, testa Help Desk e i percorsi di autenticazione.
 5. Apri **Publish**.
 
 ## Configura i domini consentiti
 
-Aggiungi ogni origine del sito web che può incorporare l'Assistente. Utilizza
-esattamente lo schema e l'host inviati dal browser.
+Aggiungi il nome host di ciascun sito web che può incorporare l'Assistente, ad
+esempio `www.example.com`. Separa i nomi host con virgole. Un nome host consente
+anche i suoi sottodomini. Se incolli un indirizzo completo, la console mantiene
+solo il nome host. L'API, la CLI e il server MCP applicano la stessa regola.
+Rifiutano un'immissione che non sia un nome host.
 
-Non aggiungere un dominio generico quando solo un'applicazione necessita del
-widget.
+Non aggiungere un dominio ampio quando solo una singola applicazione necessita
+del widget.
 
-## Crea la pubblicazione
+Quando l'elenco è vuoto, ogni sito web può incorporare l'Assistente.
+
+Quando l'elenco contiene voci, solo quei siti web possono mostrare il widget:
+
+- Su un sito web che non è nell'elenco, il browser non carica il widget.
+- Il pulsante launcher si rimuove da quel sito web. Scrive un messaggio nella
+  console del browser che indica il nome host da aggiungere.
+- Il server rifiuta un messaggio proveniente da un sito web che non è incluso
+  nell'elenco.
+
+La regola si applica a HTTP e HTTPS, nonché a ogni porta di un nome host incluso
+nell'elenco. Puoi sempre aprire il widget direttamente sul tuo indirizzo Ciele.
+L'anteprima nella console non viene influenzata.
+
+Se un sito web incluso nell'elenco viene visualizzato all'interno di un altro
+sito web, ad esempio un portale, aggiungi anche il nome host di quel sito web.
+Il browser verifica ogni sito web intorno al widget.
+
+Una modifica all'elenco entra in vigore con la successiva Publication. Salva
+l'elenco, quindi pubblica di nuovo. Dopo la pubblicazione, il browser può
+continuare ad applicare l'elenco precedente per un massimo di un minuto.
+
+Prima di salvare un elenco, la console esamina le 100 Conversations più recenti
+degli ultimi 30 giorni. Viene visualizzato un avviso se una di queste è iniziata
+su un sito web che non è presente nell'elenco. Seleziona **Save anyway** solo se
+quel sito web deve perdere il widget. L'assenza di un avviso non significa che
+nessun sito web sia interessato. Confronta l'elenco con i tuoi siti web prima di
+pubblicare.
+
+## Crea la Publication
 
 1. Seleziona **Publish**.
 2. Conferma l'azione di pubblicazione.
 3. Copia il codice di incorporamento.
 4. Aggiungi il codice a un sito web consentito.
-5. Apri il sito web in una sessione privata del browser.
+5. Apri il sito web in una sessione di navigazione privata.
 6. Invia un messaggio di prova.
 
-Le successive modifiche alla bozza non cambiano questa Pubblicazione. Pubblica
-di nuovo per creare e attivare una nuova istantanea immutabile.
+Le modifiche apportate successivamente alle bozze non incidono su questa
+Publication. Pubblica di nuovo per creare e attivare una nuova istantanea
+immutabile.
+
+## Conversazioni tra più pagine
+
+Il widget viene caricato nuovamente su ogni pagina del tuo sito web. Apre la
+Conversation in cui il Visitor si trovava nella pagina precedente. L'ultimo
+messaggio di quella Conversation deve avere 30 minuti o meno. Dopo 30 minuti, il
+widget si apre senza alcuna Conversation. Il Visitatore può selezionare **View
+history** per aprire una Conversation precedente.
+
+Queste condizioni modificano il comportamento:
+
+- Un Member risponde alla Conversation, oppure il Visitor attende una persona.
+  Il widget apre quindi quella Conversation in qualsiasi momento.
+- Il Visitor seleziona **New chat**. A quel punto anche la pagina successiva si
+  apre senza alcuna Conversation.
+- La Conversation contiene solo una Notification e il Visitor non ha risposto.
+  Il widget non lo riapre.
+- L'Assistente richiede l'accesso. La Conversation si apre dopo che il Visitor
+  ha effettuato l'accesso.
+
+Se il Visitatore cambia pagina prima che una risposta sia completa, il widget
+apre la Conversation e comunica che la risposta non è completa. Il Visitatore
+può selezionare **Try again** per ottenere la risposta. La Conversation non
+mostra la domanda due volte.
+
+Il browser conserva l'identificatore della Conversation. Se apri un browser o un
+dispositivo diverso, non viene visualizzata alcuna Conversation.
+
+Una Notification con la regola di recapito **Once per conversation** non viene
+ripetuta nella pagina successiva mentre la stessa Conversation è aperta.
+Consulta [Notifications](/flows/notifications).
 
 ## Ripristina una pubblicazione
 
-Seleziona una Pubblicazione precedente quando devi ripristinarne la
+Seleziona una Publication precedente quando devi ripristinarne la
 configurazione. L'azione di ripristino rende nuovamente attiva quella versione
 immutabile.
 
 ## Annulla la pubblicazione
 
-Usa **Unpublish** per mettere offline la configurazione del widget. Il codice di
-incorporamento esistente non può caricare un Assistente attivo dopo
-l'operazione.
+Usa **Unpublish** per portare la configurazione del widget offline. Dopo
+l'operazione, l'embed code esistente non può caricare un Assistant attivo.
 
 <Callout type="warn" title="Test before publication">
 A Publication can change Visitor routing, external API calls, email actions, and Help Desk paths. Test these actions in Preview first.

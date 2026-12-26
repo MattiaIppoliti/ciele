@@ -1,3 +1,4 @@
+import type { Dates } from "@/lib/date-format";
 import type { TaskPriority, TaskRecurrence, TaskStatus, WorkActivity } from "@agent-hub/core";
 import {
   TASK_PRIORITY_LABELS,
@@ -21,6 +22,8 @@ export interface ActivityNames {
   /** A Teammate's name, when the viewer can see it. */
   teammate?(id: string): string | null;
   today: string;
+  /** The reader's date format. */
+  dates: Dates;
 }
 
 const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
@@ -30,7 +33,7 @@ export function activityText(entry: WorkActivity, names: ActivityNames, { withTa
   const task = withTask ? (str(data.taskKey) ?? "a task") : "this task";
   const from = data.from;
   const to = data.to;
-  const day = (value: unknown) => (str(value) ? formatWorkDay(value as string, names.today) : "no date");
+  const day = (value: unknown) => (str(value) ? formatWorkDay(value as string, names.today, names.dates) : "no date");
   switch (entry.verb) {
     case "task.created":
       return withTask ? `created ${task}${str(data.taskTitle) ? ` “${data.taskTitle}”` : ""}` : "created this task";
@@ -126,13 +129,13 @@ export function activityExcerpt(entry: WorkActivity): string | null {
  * Work Activity grouped by the day it happened, newest first, each day headed
  * "Today", "Yesterday" or its date. Days are UTC, like every work date.
  */
-export function groupActivityByDay(entries: readonly WorkActivity[], today: string): { day: string; title: string; entries: WorkActivity[] }[] {
+export function groupActivityByDay(entries: readonly WorkActivity[], today: string, dates: Dates): { day: string; title: string; entries: WorkActivity[] }[] {
   const groups = new Map<string, WorkActivity[]>();
   for (const item of [...entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const day = item.createdAt.slice(0, 10);
     groups.set(day, [...(groups.get(day) ?? []), item]);
   }
   const yesterday = addDays(today, -1);
-  const title = (day: string) => (day === today ? "Today" : day === yesterday ? "Yesterday" : formatWorkDay(day, today));
+  const title = (day: string) => (day === today ? "Today" : day === yesterday ? "Yesterday" : formatWorkDay(day, today, dates));
   return [...groups].map(([day, items]) => ({ day, title: title(day), entries: items }));
 }

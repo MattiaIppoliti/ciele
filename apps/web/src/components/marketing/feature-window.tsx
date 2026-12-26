@@ -19,7 +19,15 @@ import {
    than captured as an image, so it stays crisp, follows the visitor's theme,
    and cannot drift out of date the way a PNG does. Mostly static by design,
    the home page owns the fully interactive version of this mock; only the
-   Knowledge mock's view tabs respond to clicks. */
+   Knowledge mock's view tabs respond to clicks. The window is hidden from
+   assistive tech, so nothing in it may take keyboard focus: every other shot is
+   `inert`, and Knowledge keeps the pointer but loses its tab stops. */
+
+function dropTabStops(node: HTMLDivElement | null) {
+  node?.querySelectorAll<HTMLElement>("a, button, input").forEach((control) => {
+    control.tabIndex = -1;
+  });
+}
 
 /* The one animated shot: a Teammate answering a colleague. Its own chunk, it
    pulls the real chat components the rest of the marketing bundle never needs. */
@@ -79,11 +87,14 @@ export function FeatureWindow({ shot, label }: { shot: FeatureShot; label: strin
   // answer streams, so the dissolve starts later than on the static shots.
   const animated = shot.kind === "teammates";
   const flows = shot.kind === "mock" && shot.mock === "flows";
+  const clickable = shot.kind === "mock" && shot.mock === "knowledge";
   const maskStop = animated ? "80%" : flows ? "76%" : "62%";
 
   return (
     <div
       aria-hidden
+      inert={!clickable}
+      ref={clickable ? dropTabStops : undefined}
       data-foley-silent=""
       /* Masked at the foot rather than cut: the screen is a window onto a
          product that keeps going, so it dissolves into the page instead of

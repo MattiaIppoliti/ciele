@@ -85,7 +85,7 @@ export function LibraryHeader({
             router.push(`/library/${slug}`);
           })
         }
-        className="px-4 pt-4 sm:px-6"
+        className="px-4 pt-5 sm:px-6"
       >
         <TabsList aria-label="Library tabs">
           {KNOWLEDGE_TAB_SLUGS.map((slug) => {
@@ -110,8 +110,7 @@ export function LibraryHeader({
                   className="text-xs opacity-70"
                 />
                 {health && (
-                  // The selected pill is inverted, so the badge takes the tab's
-                  // own text colour instead of the page's.
+                  // The badge takes the tab's own ink, muted until it is selected.
                   <SourceStatusBadge status={health} className="bg-current/10 text-inherit" />
                 )}
               </TabsTrigger>

@@ -1,4 +1,4 @@
-import { defaultChannelAvailability, ticketingLegacyAlertKey, ticketingTargetIssue } from "@agent-hub/core";
+import { MAX_CHANNEL_FORM_FIELDS, defaultChannelAvailability, ticketingLegacyAlertKey, ticketingTargetIssue } from "@agent-hub/core";
 import type {
   HelpDesk,
   SupportChannel,
@@ -137,6 +137,22 @@ async function requireSupportChannel(
   return channel;
 }
 
+/**
+ * Holds a channel's form to the number of fields one submission can carry, so
+ * the Member is told when saving and not the Visitor when submitting. A form
+ * stored before the limit can still be saved at its size or smaller: the
+ * console sends the whole channel on every save, and refusing it would lock
+ * the Member out of the edit that brings the form down.
+ */
+function requireFormSize(fields: number, storedFields: number): void {
+  if (fields > Math.max(MAX_CHANNEL_FORM_FIELDS, storedFields)) {
+    throw new OperationError(
+      "invalid_input",
+      `A form can have at most ${MAX_CHANNEL_FORM_FIELDS} fields. Remove fields, then save again.`
+    );
+  }
+}
+
 export const listHelpDesksOp = defineOperation({
   name: "helpDesks.list",
   capability: "helpDesks:view",
@@ -208,6 +224,7 @@ export const createSupportChannelOp = defineOperation({
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, { helpDeskId, input }) => {
     await requireHelpDesk(ctx, helpDeskId);
+    requireFormSize(input.form?.length ?? 0, 0);
     const organization = (await ctx.db.listOrganizations()).find(row => row.id === ctx.organizationId);
     const availability = input.availability ?? defaultChannelAvailability(organization?.defaultTimezone ?? "UTC");
     if (availability.mode === "business_hours") await requireBusinessHours(ctx, availability.businessHoursId ?? "");
@@ -226,7 +243,8 @@ export const updateSupportChannelOp = defineOperation({
   }),
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, { helpDeskId, channelId, patch }) => {
-    await requireSupportChannel(ctx, helpDeskId, channelId);
+    const stored = await requireSupportChannel(ctx, helpDeskId, channelId);
+    requireFormSize(patch.form?.length ?? 0, stored.form.length);
     if (patch.availability?.mode === "business_hours") await requireBusinessHours(ctx, patch.availability.businessHoursId ?? "");
     return publicSupportChannel(await ctx.db.updateSupportChannel(channelId, patch));
   },

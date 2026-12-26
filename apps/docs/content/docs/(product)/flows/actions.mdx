@@ -67,6 +67,10 @@ API request makes one HTTP call. Configure the authentication, headers, query pa
 
 Template variables can supply values from the current context. Use **Test API** before you save the Flow.
 
+The builder does not save a Flow when the endpoint URL does not start with `https://` or `http://`. The URL must not contain a username, a password, or a template variable in the host name. The builder also does not save a Flow when the body is not valid JSON. It shows the reason below the field. Template variables are permitted in the URL path, in the query, and in the body. In a JSON body, put a variable that holds text in quotation marks, for example `"{{workflow.message}}"`.
+
+To send a body that is not JSON, add a `Content-Type` header for its format, for example `application/x-www-form-urlencoded`. The builder then does not check the body. A Flow that you saved before this check opens as usual. Correct the field, then save the Flow.
+
 The action can show separate success and failure messages. Network egress rules apply to the final URL and to the Swagger URL.
 
 ## HTTP webhook

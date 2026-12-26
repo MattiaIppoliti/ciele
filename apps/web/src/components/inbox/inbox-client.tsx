@@ -1,11 +1,11 @@
 "use client";
 
-import { ThreadSwipeRow } from "@/components/thread-swipe-row";
+import { ThreadRow } from "@/components/thread-row";
 import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/components/thread-preferences";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   AnswerVerdict,
   ImprovementMessageLink,
@@ -78,9 +78,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@agent-hub/ui";
 import { FIELD_CLASS, FilterSelect } from "@/components/ui/filter-select";
-import { formatDateTime, formatDay, formatTime } from "@/lib/format";
+import { formatTime } from "@/lib/format";
 import { reviewDecisionLabel } from "@/lib/review-status";
 import { EmptyState } from "@/components/ui/empty-state";
 import { conversationSummaryCsv } from "@/lib/inbox/conversation-export";
@@ -90,6 +89,8 @@ import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { isPlainClick } from "@/lib/plain-click";
+import { useDates } from "@/components/date-format-provider";
+import { SearchField } from "@/components/ui/search-field";
 
 // Transcript-only UI stays out of the Inbox list's initial bundle. In
 // particular ChatMarkdown owns syntax highlighting, which is wasted until a
@@ -134,11 +135,12 @@ const LG_QUERY = "(min-width: 64rem)";
  * means reading the gaps between turns.
  */
 function MessageTime({ iso }: { iso: string }) {
+  const dates = useDates();
   return (
     <time
       dateTime={iso}
-      title={formatDateTime(iso)}
-      className="text-muted-foreground/70 mt-1 block text-2xs"
+      title={dates.dateTime(iso)}
+      className="text-muted-foreground mt-1 block text-2xs"
     >
       {formatTime(iso)}
     </time>
@@ -187,7 +189,7 @@ function replaceConversationParam(id: string | null) {
 function DateField({ value, onChange, className, label, compact = false }: {
   value: string; onChange: (iso: string) => void; className?: string; label: string; compact?: boolean;
 }) {
-  return <DatePicker value={value} onChange={onChange} label={label} compact={compact} className={className} allowClear />;
+  return <DatePicker value={value} onChange={onChange} label={label} compact={compact} size={compact ? "sm" : "md"} className={className} allowClear />;
 }
 
 function subjectInitials(c: InboxConversation): string {
@@ -254,6 +256,7 @@ async function withPendingReviews(
 }
 
 function MessagePart({ part }: { part: ChatReplyPart }) {
+  const dates = useDates();
   if (part.type === "text") {
     return <ChatMarkdown text={part.text} className="max-w-[85%] text-sm" />;
   }
@@ -294,7 +297,7 @@ function MessagePart({ part }: { part: ChatReplyPart }) {
         </p>
         <p className="font-medium [overflow-wrap:anywhere]">Waited on {host}</p>
         <p className="text-muted-foreground text-xs">
-          Until {formatDateTime(part.expiresAt)}
+          Until {dates.dateTime(part.expiresAt)}
           {part.simulated ? " · simulated" : ""}
         </p>
       </div>
@@ -387,7 +390,7 @@ function MessagePart({ part }: { part: ChatReplyPart }) {
     return (
       <Button variant="primary" size="sm" wrap render={<a href={part.url} target="_blank" rel="noopener noreferrer" />}
 
-        className="bg-primary focus-visible:ring-ring inline-flex max-w-[85%] items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+        className="max-w-[85%]"
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{part.label}</span>
         <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
@@ -462,6 +465,7 @@ export function InboxClient({
   /** The signed-in Member, to tell "you hold it" from "a colleague does". */
   currentUserId?: string;
 }) {
+  const dates = useDates();
   const [conversations, setConversations] = useState(
     initialPage.conversations,
   );
@@ -507,6 +511,7 @@ export function InboxClient({
   const [reviews, setReviews] = useState<ReviewRequest[]>([]);
   const [verdicts, setVerdicts] = useState<AnswerVerdict[]>([]);
   const [improveMessageId, setImproveMessageId] = useState<string | null>(null);
+  const improveTrigger = useRef<HTMLElement | null>(null);
   const [exporting, setExporting] = useState(false);
   const [legalHoldPending, setLegalHoldPending] = useState(false);
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
@@ -931,25 +936,19 @@ export function InboxClient({
       </h1>
       <SlotPortal id={TOP_BAR_SLOT}>
         <div className="flex items-center gap-2">
-          <div className="relative min-w-0">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search conversations…"
-              aria-label="Search conversations"
-              type="search"
-              autoComplete="off"
-              className="h-8 w-28 rounded-lg pl-8 sm:w-40 xl:w-56"
-            />
-          </div>
+          <SearchField
+            className="w-28 sm:w-40 xl:w-56"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search conversations…"
+            aria-label="Search conversations"
+          />
           <div role="group" aria-label="Date range" className="flex shrink-0 items-center gap-2">
             <DateField
               value={filters.from}
               onChange={(from) => setFilters((current) => ({ ...current, from }))}
               label="From date"
               compact
-              className="h-8"
             />
             <span aria-hidden="true" className="text-muted-foreground">–</span>
             <DateField
@@ -957,16 +956,15 @@ export function InboxClient({
               onChange={(to) => setFilters((current) => ({ ...current, to }))}
               label="To date"
               compact
-              className="h-8"
             />
           </div>
           <Button
+            size="sm"
             ref={filtersTriggerRef}
             variant="outline"
             aria-label="Filters"
             aria-expanded={filtersOpen}
             aria-controls={filtersOpen ? filtersPanelId : undefined}
-            className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
             onClick={toggleFilters}
           >
             <ListFilter className="size-4" />{" "}
@@ -976,9 +974,9 @@ export function InboxClient({
             <DropdownMenuTrigger
               render={
                 <Button
+                  size="sm"
                   variant="outline"
                   aria-label={exporting ? "Exporting…" : "Exports"}
-                  className="h-8 shrink-0 rounded-lg px-2.5 lg:px-3"
                 />
               }
               disabled={exporting}
@@ -1039,14 +1037,16 @@ export function InboxClient({
                 id={`${filtersPanelId}-title`}
                 ref={filtersHeadingRef}
                 tabIndex={-1}
-                className="text-lg font-semibold outline-none"
+                className="text-base font-semibold outline-none"
               >
                 Filters
               </h2>
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={closeFilters}
-                className="text-primary hover:bg-primary/10 focus-visible:ring-ring flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="flex"
               >
                 <X aria-hidden="true" className="size-4" /> Close
               </Button>
@@ -1058,7 +1058,7 @@ export function InboxClient({
                   Loading all filter choices…
                 </p>
               )}
-              <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                 User information
               </p>
               <label className="block">
@@ -1068,6 +1068,7 @@ export function InboxClient({
                   <input
                     name="user-info"
                     autoComplete="off"
+                    data-text-completion="off"
                     value={filters.userInfo}
                     onChange={(e) =>
                       setFilters({ ...filters, userInfo: e.target.value })
@@ -1102,7 +1103,7 @@ export function InboxClient({
                 allowCustom
               />
 
-              <p className="text-muted-foreground pt-2 text-xs font-semibold tracking-wider uppercase">
+              <p className="text-muted-foreground pt-2 text-xs font-medium tracking-wide uppercase">
                 Conversation
               </p>
               <FilterSelect
@@ -1136,6 +1137,7 @@ export function InboxClient({
                 <input
                   name="conversation-ids"
                   autoComplete="off"
+                  data-text-completion="off"
                   spellCheck={false}
                   value={filters.conversationIds}
                   onChange={(e) =>
@@ -1146,7 +1148,7 @@ export function InboxClient({
                 />
               </label>
 
-              <p className="text-muted-foreground pt-2 text-xs font-semibold tracking-wider uppercase">
+              <p className="text-muted-foreground pt-2 text-xs font-medium tracking-wide uppercase">
                 Feedback &amp; escalation
               </p>
               <FilterSelect
@@ -1202,9 +1204,9 @@ export function InboxClient({
               />
               <div className="flex justify-end pt-1">
                 <Button
+                  size="sm"
                   variant="ghost"
                   onClick={() => setFilters(defaultInboxFilters())}
-                  className="text-sm"
                 >
                   Reset filters
                 </Button>
@@ -1227,7 +1229,7 @@ export function InboxClient({
           }`}
         >
           <div className="flex items-center gap-2 px-4 py-3">
-            <h2 className="text-sm font-semibold">Conversation log</h2>
+            <h2 className="text-sm font-medium">Conversation log</h2>
             {/* The loaded window, not the total: "+" says more pages exist. */}
             <span className="text-muted-foreground text-sm">
               <RollingNumber value={conversations.length} />
@@ -1260,11 +1262,15 @@ export function InboxClient({
           )}
           <ThreadListControls value={threadView} onChange={setThreadView} />
           {!loadingList && conversations.length > 0 && visibleConversations.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">No {threadView} conversations in this loaded window.</p>}
+          {/* A block, not the aside's flex column: a swipe row clips its own
+              overflow, so as a flex item it shrinks to nothing in a long list
+              instead of making the list scroll. */}
+          <div className="shrink-0">
           {visibleConversations.map((c, index) => (
             // A link, so Cmd/Ctrl/middle-click opens the conversation in a new
             // tab; a plain click selects it in place.
             <RollRow key={c.id} index={index}>
-            <ThreadSwipeRow target={{ kind: "inbox", id: c.id }} label={c.title || subjectName(c)} height={88 + (c.notificationOnly ? 20 : 0) + (c.collectionName ? 20 : 0)} radius={0} canDelete={!c.legalHold} onDeleted={() => {
+            <ThreadRow target={{ kind: "inbox", id: c.id }} label={c.title || subjectName(c)} href={conversationHref(c.id)} height={`calc(var(--row-inbox) + ${(c.notificationOnly ? 20 : 0) + (c.collectionName ? 20 : 0)}px)`} canDelete={!c.legalHold} onDeleted={() => {
               setConversations(current => current.filter(row => row.id !== c.id));
               if (selectedId === c.id) { setSelectedId(null); replaceConversationParam(null); }
             }}>
@@ -1304,17 +1310,19 @@ export function InboxClient({
                   </span>
                 )}
                 <span className="text-muted-foreground mt-1 block text-xs">
-                  <RollInText text={formatDay(c.updatedAt)} />
+                  <RollInText text={dates.day(c.updatedAt)} />
                 </span>
               </span>
             </a>
-            </ThreadSwipeRow>
+            </ThreadRow>
             </RollRow>
           ))}
+          </div>
           {nextCursor && (
             <Button
+              size="sm"
               variant="ghost"
-              className="m-3 shrink-0"
+              className="m-3"
               disabled={loadingList}
               onClick={() => void loadMore()}
             >
@@ -1372,7 +1380,7 @@ export function InboxClient({
                   <h2
                     ref={threadHeadingRef}
                     tabIndex={-1}
-                    className="truncate font-semibold outline-none"
+                    className="text-base font-semibold truncate outline-none"
                   >
                     {subjectName(selected)}
                   </h2>
@@ -1396,7 +1404,7 @@ export function InboxClient({
               <p className="text-muted-foreground text-xs font-medium">
                 <RollingNumber value={selected.messageCount} />{" "}
                 {selected.messageCount === 1 ? "message" : "messages"} •{" "}
-                {formatDay(selected.createdAt)}{" "}
+                {dates.day(selected.createdAt)}{" "}
                 <span className="ml-1 inline-block h-px w-40 translate-y-[-3px] bg-current opacity-30" />
               </p>
 
@@ -1441,6 +1449,16 @@ export function InboxClient({
                 />
               )}
 
+              {/* The transcript's renderers are lazy chunks. Without a boundary
+                  here the first one to load suspends the whole route, which
+                  hides the Inbox and drops keyboard focus. */}
+              <Suspense
+                fallback={
+                  <p role="status" className="text-muted-foreground animate-pulse text-sm">
+                    Loading messages…
+                  </p>
+                }
+              >
               {messages?.map((m) => {
                 if (m.role === "system") {
                   // A line about the Conversation itself (#1082).
@@ -1520,10 +1538,14 @@ export function InboxClient({
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       {canEdit && (
-                        <Button variant="primary" size="sm"
+                        <Button
+                          variant="primary"
+                          size="sm"
                           type="button"
-                          onClick={() => setImproveMessageId(m.id)}
-                          className="text-primary hover:bg-primary/15 bg-primary/10 focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                          onClick={(event) => {
+                            improveTrigger.current = event.currentTarget;
+                            setImproveMessageId(m.id);
+                          }}
                         >
                           <WandSparkles aria-hidden="true" className="size-3.5" /> Improve answer
                         </Button>
@@ -1629,6 +1651,7 @@ export function InboxClient({
                   </div>
                 );
               })}
+              </Suspense>
               <OperatorPanel
                 key={selected.id}
                 conversationId={selected.id}
@@ -1664,8 +1687,8 @@ export function InboxClient({
                     // in from the right and then switch to `hidden`, so the
                     // sheet's exit contradicted its entrance.
                     detailsExiting
-                      ? "animate-out slide-out-to-right"
-                      : "animate-in slide-in-from-right"
+                      ? "animate-out slide-out-to-right motion-reduce:animate-none!"
+                      : "animate-in slide-in-from-right motion-reduce:animate-none!"
                   }`
                 : "bg-muted/40 hidden w-80 shrink-0 space-y-4 overflow-y-auto border-l p-4 xl:block"
             }
@@ -1674,26 +1697,28 @@ export function InboxClient({
               <h2
                 ref={detailsHeadingRef}
                 tabIndex={-1}
-                className="text-sm font-semibold outline-none"
+                className="text-sm font-medium outline-none"
               >
                 Conversation
               </h2>
-              <Button variant="ghost" size="icon-sm"
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 type="button"
                 aria-label="Close details"
                 onClick={dismissDetails}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="flex"
               >
                 <X aria-hidden="true" className="size-4" />
               </Button>
             </div>
             <Card size="sm" className="gap-3 p-4">
-              <h3 className="font-semibold">Conversation details</h3>
+              <h3 className="text-sm font-medium">Conversation details</h3>
               <DetailRow label="Assistant" value={selected.assistantTitle} />
               <div className="grid grid-cols-2 gap-3">
                 <DetailRow
                   label="Timestamp"
-                  value={formatDateTime(selected.createdAt)}
+                  value={dates.dateTime(selected.createdAt)}
                 />
                 <DetailRow label="Collection" value={selected.collectionName} />
               </div>
@@ -1702,7 +1727,7 @@ export function InboxClient({
             </Card>
 
             <Card size="sm" className="gap-3 p-4">
-              <h3 className="font-semibold">Session</h3>
+              <h3 className="text-sm font-medium">Session</h3>
               {selected.subjectType === "sso" && (
                 <DetailRow
                   label="Signed-in user"
@@ -1722,7 +1747,7 @@ export function InboxClient({
             </Card>
 
             <Card size="sm" className="gap-3 p-4">
-              <h3 className="font-semibold">Escalation</h3>
+              <h3 className="text-sm font-medium">Escalation</h3>
               <DetailRow
                 label="Status"
                 value={meta?.escalated ? "Escalated" : "Not escalated"}
@@ -1780,12 +1805,12 @@ export function InboxClient({
 
             {reviews.length > 0 && (
               <Card size="sm" className="gap-3 p-4">
-                <h3 className="font-semibold">Human review</h3>
+                <h3 className="text-sm font-medium">Human review</h3>
                 {reviews.map((review) => (
                   <div key={review.id} className="space-y-1">
                     <DetailRow
                       label={review.title}
-                      value={`${reviewDecisionLabel(review)}${review.decidedAt ? ` · ${formatDateTime(review.decidedAt)}` : ""}`}
+                      value={`${reviewDecisionLabel(review)}${review.decidedAt ? ` · ${dates.dateTime(review.decidedAt)}` : ""}`}
                     />
                     {review.decision && Object.keys(review.decision).length > 0 && (
                       <div className="grid grid-cols-2 gap-3">
@@ -1812,7 +1837,7 @@ export function InboxClient({
             )}
 
             <Card size="sm" className="gap-3 p-4">
-              <h3 className="font-semibold">Retention</h3>
+              <h3 className="text-sm font-medium">Retention</h3>
               <div aria-live="polite">
                 <DetailRow
                   label="Legal hold"
@@ -1845,6 +1870,7 @@ export function InboxClient({
         messageId={improveMessageId}
         onClose={() => setImproveMessageId(null)}
         onChanged={refreshLinks}
+        returnFocus={improveTrigger}
       />
       {confirmDeleteModal}
     </div>

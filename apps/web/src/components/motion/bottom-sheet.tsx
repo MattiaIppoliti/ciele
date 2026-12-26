@@ -2,13 +2,8 @@
 // Source: https://beui.dev/components/motion/bottom-sheet (MIT)
 
 import { Button as CieleButton } from "@agent-hub/ui";
-import {
-  AnimatePresence,
-  motion,
-  type PanInfo,
-  useDragControls,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion, type PanInfo, useDragControls } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { X } from "lucide-react";
 import {
   type ReactNode,

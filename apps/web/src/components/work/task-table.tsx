@@ -19,16 +19,19 @@ import { SpringSpan } from "@/components/motion/layout-spring";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { toast } from "@/lib/toast";
+import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { formatWorkDay, groupTitle } from "@/lib/work/work-format";
 import { createTaskAction } from "@/app/work-actions";
 import { PriorityIcon, TaskStatusIcon } from "./work-icons";
 import { TaskCell, type TaskCellKey } from "./task-cells";
 import {
+  MAX_TABLE_COLUMN_WIDTH,
   MIN_TABLE_COLUMN_WIDTH,
   moveColumn,
   readColumnLayout,
   readColumnWidths,
+  stepColumnWidth,
   writeColumnLayout,
   writeColumnWidths,
 } from "./table-layout";
@@ -37,6 +40,7 @@ import { TaskContextMenu } from "./task-context-menu";
 import { useWorkDirectory } from "./work-directory";
 import { useWorkViewContext } from "./use-work-view-context";
 import { PillButton } from "./work-ui";
+import { useDates } from "@/components/date-format-provider";
 
 /**
  * The Table layout (#1064): a full-bleed sheet with a sticky header and a
@@ -163,13 +167,13 @@ export function TableColumnsControl({ scope }: { scope: "project" | "all-tasks" 
   );
 }
 
-const TH = "bg-content border-alpha-medium text-muted-foreground sticky top-0 z-[3] h-[34px] border-r border-b px-2.5 text-left text-xs font-medium whitespace-nowrap select-none";
+const TH = "bg-content border-alpha-medium text-muted-foreground sticky top-0 z-[3] h-(--row-head) border-r border-b px-2.5 text-left text-xs font-medium whitespace-nowrap select-none";
 // The hover and open tints are translucent, so they go on as a background
 // image over the opaque surface: as a background colour they replaced it, and
 // the sticky first column turned see-through over the cells scrolling under it.
 const TINT_HOVER = "group-hover/tr:bg-[image:linear-gradient(var(--alpha-lighter),var(--alpha-lighter))]";
 const TINT_OPEN = "bg-[image:linear-gradient(var(--alpha-light),var(--alpha-light))]";
-const TD = "bg-content " + TINT_HOVER + " border-alpha-medium h-9 overflow-hidden border-r border-b px-2.5 text-sm whitespace-nowrap";
+const TD = "bg-content " + TINT_HOVER + " border-alpha-medium h-(--row-cell) overflow-hidden border-r border-b px-2.5 text-sm whitespace-nowrap";
 
 export function TaskTable({
   tasks,
@@ -192,6 +196,7 @@ export function TaskTable({
   onOpenTask: (id: string) => void;
   openTaskId: string | null;
 }) {
+  const dates = useDates();
   const dir = useWorkDirectory();
   const mutations = useTaskMutations(tasks);
   const prefs = useTableColumns(scope);
@@ -283,7 +288,7 @@ export function TaskTable({
       case "estimate":
         return <EstimateCell task={task} editable={editable} onCommit={(estimateMinutes) => mutations.update(task, { estimateMinutes })} />;
       case "created":
-        return <span className="text-muted-foreground tabular-nums">{formatWorkDay(task.createdAt.slice(0, 10), dir.today)}</span>;
+        return <span className="text-muted-foreground tabular-nums">{formatWorkDay(task.createdAt.slice(0, 10), dir.today, dates)}</span>;
       default:
         return (
           <TaskCell
@@ -431,7 +436,7 @@ function NewTaskRow({
   if (!projectId) return null;
   return (
     <tr>
-      <td colSpan={span} className="bg-content border-alpha-medium text-muted-foreground sticky left-0 h-9 border-b pl-6 text-sm">
+      <td colSpan={span} className="bg-content border-alpha-medium text-muted-foreground sticky left-0 h-(--row-cell) border-b pl-6 text-sm">
         {composing ? (
           <form
             onSubmit={async (event) => {
@@ -440,7 +445,7 @@ function NewTaskRow({
               const value = input.value.trim();
               if (!value) return setComposing(false);
               const { projectId: groupProject, ...rest } = preset;
-              const result = await createTaskAction({ projectId: groupProject ?? projectId, title: value, ...rest });
+              const result = await attempt(() => createTaskAction({ projectId: groupProject ?? projectId, title: value, ...rest }));
               if (!result.ok) return toast.error(result.error);
               input.value = "";
             }}
@@ -466,7 +471,7 @@ function EstimateCell({ task, editable, onCommit }: { task: Task; editable: bool
         defaultValue={task.estimateMinutes ? formatEstimate(task.estimateMinutes) : ""}
         placeholder="e.g. 2d"
         aria-label="Estimate"
-        className="ring-ring -mx-2.5 h-9 w-[calc(100%+1.25rem)] bg-transparent px-2.5 text-sm outline-none ring-2 ring-inset"
+        className="ring-ring -mx-2.5 h-(--row-cell) w-[calc(100%+1.25rem)] bg-transparent px-2.5 text-sm outline-none ring-2 ring-inset"
         onBlur={(event) => {
           setEditing(false);
           const text = event.currentTarget.value;
@@ -493,7 +498,11 @@ function EstimateCell({ task, editable, onCommit }: { task: Task; editable: bool
   );
 }
 
-/** A header's right edge, dragged to set the column's width: live while dragging, stored on release. */
+/**
+ * A header's right edge, dragged to set the column's width: live while
+ * dragging, stored on release. Focusable, with Left and Right as the keyboard's
+ * way to the same widths.
+ */
 function ResizeEdge({
   start,
   onDraft,
@@ -523,6 +532,16 @@ function ResizeEdge({
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize column"
+      aria-valuenow={Math.round(start)}
+      aria-valuemin={MIN_TABLE_COLUMN_WIDTH}
+      aria-valuemax={MAX_TABLE_COLUMN_WIDTH}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        const next = stepColumnWidth(start, event.key);
+        if (next === null) return;
+        event.preventDefault();
+        if (next !== start) onCommit(next);
+      }}
       onPointerDown={begin}
       onPointerMove={(event) => {
         const drag = origin.current;
@@ -533,7 +552,7 @@ function ResizeEdge({
       onPointerUp={end}
       onPointerCancel={end}
       data-active={active || undefined}
-      className="hover:bg-ring/40 data-[active]:bg-ring/40 absolute top-0 -right-[3px] bottom-0 z-[4] w-1.5 cursor-col-resize"
+      className="hover:bg-ring/40 data-[active]:bg-ring/40 focus-visible:bg-ring absolute top-0 -right-[3px] bottom-0 z-[4] w-1.5 cursor-col-resize outline-none"
     />
   );
 }

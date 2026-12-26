@@ -6,12 +6,12 @@ description: Collega i client AI supportati al server MCP Ciele ospitato o local
 Il server MCP di Ciele dispone di due transport. Entrambi registrano gli stessi
 strumenti.
 
-- L'*endpoint ospitato* è `POST /api/mcp` sulla tua distribuzione. Qualsiasi
+- L'**hosted endpoint** è `POST /api/mcp` nella tua distribuzione. Qualsiasi
   client che accetta un URL MCP remoto può utilizzarlo.
 - Il **local server** è un processo `stdio` che il client avvia come processo
   figlio.
 
-Dai la preferenza all'hosted endpoint. Non richiede alcun checkout, né Node.js
+Dai la preferenza all'endpoint ospitato. Non richiede alcun checkout, né Node.js
 sulla macchina client, né un percorso da mantenere aggiornato.
 
 Questa pagina riflette la documentazione client verificata il 6 agosto 2026. Le
@@ -22,8 +22,8 @@ interfacce client e i formati di configurazione possono cambiare.
 | Client | Hosted endpoint | Local `stdio` |
 | --- | :---: | :---: |
 | Claude Code | Sì | Sì |
-| Codex CLI, app Codex ed estensione Codex per IDE | Sì | Sì |
-| ChatGPT desktop app | Sì | Sì |
+| Codex CLI, Codex app e Codex IDE extension | Sì | Sì |
+| App desktop ChatGPT | Sì | Sì |
 | Cursor | Sì | Sì |
 | OpenCode | Sì | Sì |
 | GitHub Copilot in VS Code | Sì | Sì |
@@ -33,7 +33,7 @@ interfacce client e i formati di configurazione possono cambiare.
 
 ## Connettiti all'endpoint ospitato
 
-1. Crea una [API key](/developers/api-keys) per un viewer.
+1. Crea una [API key](/developers/api-keys) per il viewer.
 2. Fornisci al client l'URL dell'endpoint per la tua distribuzione.
 3. Configura l'intestazione `Authorization` come `Bearer <key>`.
 
@@ -49,6 +49,21 @@ una conversazione, lasciare un feedback ed eliminare una conversazione. Un
 deployment self-hosted può impostare `CIELE_MCP_READ_ONLY=1` in modo da
 rifiutare ogni mutazione per ogni chiave. Per un agente che non deve modificare
 nulla, utilizza un server stdio locale con `CIELE_MCP_READ_ONLY=1`.
+
+## Accedi a questa documentazione
+
+Questo sito web dispone di un proprio server MCP. Un client di IA può
+utilizzarlo per cercare nella documentazione e per leggere una pagina. Il server
+legge solo le pagine pubbliche e non necessita di alcuna chiave. Non può leggere
+né modificare la tua Organization.
+
+```bash
+claude mcp add --transport http ciele-docs https://docs.ciele.app/api/mcp
+```
+
+Un client senza MCP può aggiungere `.md` all'indirizzo di una pagina per
+ottenere il suo testo Markdown. Una richiesta con l'header
+`Accept: text/markdown` ottiene lo stesso testo.
 
 ## Prepara una connessione locale
 
@@ -76,8 +91,8 @@ Apri `/mcp` in Claude Code. Verifica che il server `ciele` mostri diciassette
 strumenti.
 
 Consulta la
-[Claude Code MCP guide](https://docs.anthropic.com/en/docs/claude-code/mcp) per
-le opzioni client e gli ambiti di configurazione.
+[guida MCP di Claude Code](https://docs.anthropic.com/en/docs/claude-code/mcp)
+per le opzioni client e gli ambiti di configurazione.
 
 ## Codex e ChatGPT desktop
 
@@ -111,7 +126,7 @@ CIELE_MCP_READ_ONLY = "1"
 Esegui `codex mcp list` oppure apri `/mcp` per verificare la connessione.
 
 Consulta la [Codex MCP guide](https://learn.chatgpt.com/docs/extend/mcp) per le
-impostazioni client attualmente in uso.
+impostazioni client attualmente in vigore.
 
 ## Cursor
 
@@ -167,7 +182,7 @@ Aggiungi questo server a `opencode.json`:
 Esegui `opencode2 mcp list` per verificare la connessione.
 
 Consulta la [OpenCode MCP guide](https://opencode.ai/v2/docs/mcp-servers) per lo
-schema dell'attuale versione 2.
+schema corrente della versione 2.
 
 ## GitHub Copilot in VS Code
 
@@ -202,14 +217,13 @@ Esegui **MCP: List Servers** dalla Command Palette. Avvia `ciele` e controlla il
 suo output quando una connessione non riesce.
 
 Consulta la
-[VS Code MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
-per informazioni sui percorsi di configurazione e sui controlli di
-attendibilità.
+[guida MCP di VS Code](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+per conoscere i percorsi di configurazione e i controlli di attendibilità.
 
 ## CLI di GitHub Copilot
 
 Esegui il comando interattivo `/mcp add`. Seleziona un server `stdio` locale e
-inserisci il comando Ciele.
+immetti il comando Ciele.
 
 Puoi anche iniziare con questo comando:
 
@@ -218,8 +232,7 @@ copilot mcp add ciele -- node <repo>/packages/mcp/bin/ciele-mcp.mjs
 ```
 
 Aggiungi le tre variabili di ambiente Ciele tramite la configurazione MCP di
-Copilot. Non inserire la chiave API nel sistema di controllo del codice
-sorgente.
+Copilot. Non inserire la chiave API nel controllo del codice sorgente.
 
 Consulta la
 [GitHub Copilot CLI MCP guide](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
@@ -227,14 +240,14 @@ per il formato di configurazione attualmente in uso.
 
 ## Prompt copiabili
 
-Inizia ogni nuova connessione con questo controllo in sola lettura:
+Inizia ogni nuova connessione con questo controllo di sola lettura:
 
 ```text
 Call ciele_identity. Show the deployment version, available domains,
 Organization ID, and Role. Do not change data.
 ```
 
-Usa questo prompt per rivedere gli Assistants:
+Usa questo prompt per rivedere gli Assistenti:
 
 ```text
 List all Ciele Assistants. For each Assistant, list its enabled Flows.
@@ -271,7 +284,7 @@ Read the proposed tool input before you approve it. API Roles and MCP read-only 
 
 ## Client senza un processo locale
 
-ChatGPT web non può avviare un server `stdio` locale. Invece, puntalo
+ChatGPT web non può avviare un server locale `stdio`. Invece, puntalo
 all'endpoint ospitato. Il deployment deve essere raggiungibile dalla rete
 internet pubblica, cosa che non avviene per uno stack locale di Ciele Desktop.
 

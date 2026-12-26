@@ -3,11 +3,19 @@ import {
   escalateConversation,
   type EscalationRequest,
 } from "@/lib/escalation";
+import { checkEscalationFields, readWidgetBody } from "@/lib/widget-body";
 import {
+  requireWidgetGate,
   resolveWidgetContext,
   widgetOptions,
   widgetSubject,
 } from "@/lib/widget-db";
+import {
+  checkEscalationAllowance,
+  MAX_VISITOR_ID_CHARS,
+  widgetThrottledResponse,
+} from "@/lib/widget-rate-limit";
+import { ESCALATION_FIELD_LIMITS, WIDGET_BODY_LIMITS } from "@/lib/widget-limits";
 
 /**
  * Widget escalation surface: a thin adapter over `escalateConversation`
@@ -28,21 +36,48 @@ export async function POST(
 ) {
   const ctx = await resolveWidgetContext(request, params);
   if (ctx instanceof Response) return ctx;
+  const refused = requireWidgetGate(ctx, request);
+  if (refused) return refused;
   const { db, assistantId, publication, cors } = ctx;
 
-  const body = (await request.json()) as EscalationRequest;
+  const raw = await readWidgetBody(request, WIDGET_BODY_LIMITS.escalation, cors);
+  if (raw instanceof Response) return raw;
+  const body = JSON.parse(raw) as EscalationRequest;
+  if ((body.visitorId ?? "").length > MAX_VISITOR_ID_CHARS) {
+    return new Response("Bad request", { status: 400, headers: cors });
+  }
+  // The form is held to its limits before it is hashed, stored, emailed or
+  // filed: every value below this line is copied somewhere.
+  const refusal = checkEscalationFields(body.fields);
+  if (refusal === "not_a_form") {
+    return new Response("Bad request", { status: 400, headers: cors });
+  }
+  if (refusal) {
+    return Response.json({ error: refusal, limits: ESCALATION_FIELD_LIMITS }, { status: 413, headers: cors });
+  }
+  // Gate-resolved subject (#662): an SSO-signed user escalates as their
+  // verified subject; anonymous traffic keeps the visitor-id rule.
+  const subject = widgetSubject(
+    request,
+    publication.config.assistant.organizationId,
+    (body.visitorId ?? "").trim()
+  );
+
+  // Before anything is read or sent: each submission can put an email or a
+  // ticket in front of the customer's support team.
+  const allowance = checkEscalationAllowance({
+    assistantId,
+    subjectId: subject.id,
+    headers: request.headers,
+  });
+  if (!allowance.allowed) return widgetThrottledResponse(allowance, cors);
+
   const outcome = await escalateConversation({
     db,
     assistantId,
     assistant: publication.config.assistant,
     request: body,
-    // Gate-resolved subject (#662): an SSO-signed user escalates as their
-    // verified subject; anonymous traffic keeps the visitor-id rule.
-    subject: widgetSubject(
-      request,
-      publication.config.assistant.organizationId,
-      (body.visitorId ?? "").trim()
-    ),
+    subject,
   });
 
   switch (outcome.kind) {

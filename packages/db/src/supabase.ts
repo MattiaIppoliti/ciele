@@ -1,4 +1,5 @@
 import type { AssistantAvailabilityFact } from "@agent-hub/core";
+import { parseBranding, toOrganizationBrand } from "@agent-hub/core";
 import { requireValidationTargets } from "./improvement-validation";
 import type { PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js";
 import type { MessageReaction, MemberGrant, OrgRole } from "@agent-hub/core";
@@ -87,6 +88,7 @@ import type {
   InboxPage,
   InsightsOverview,
   Invite,
+  InvitePreview,
   KnowledgeCollection,
   KnowledgeMemoryExtraction,
   KnowledgeSearchResult,
@@ -106,6 +108,7 @@ import type {
   OrgKnowledgeSourcePage,
   Profile,
   ProfilePatch,
+  SidebarPreferences,
   Provider,
   ProviderConnection,
   ProviderConnectionConfig,
@@ -251,6 +254,8 @@ function assertConversationWritten(data: unknown, id: string): void {
  * deploy is live minutes before the CI migrate job (supabase/CLAUDE.md).
  */
 const ORGANIZATION_COLUMNS =
+  "id, name, logo_url, branding, trace_retention_days, transcript_retention_days, message_retention_days, improvement_retention_days, audit_retention_days, default_timezone, created_at";
+const ORGANIZATION_COLUMNS_PRE_BRANDING =
   "id, name, logo_url, trace_retention_days, transcript_retention_days, message_retention_days, improvement_retention_days, audit_retention_days, default_timezone, created_at";
 const ORGANIZATION_COLUMNS_PRE_DATA_RETENTION =
   "id, name, logo_url, trace_retention_days, transcript_retention_days, default_timezone, created_at";
@@ -262,6 +267,7 @@ const ORGANIZATION_COLUMNS_LEGACY =
 /** Newest first; each read steps down one tier per schema-lag error. */
 const ORGANIZATION_COLUMN_TIERS = [
   ORGANIZATION_COLUMNS,
+  ORGANIZATION_COLUMNS_PRE_BRANDING,
   ORGANIZATION_COLUMNS_PRE_DATA_RETENTION,
   ORGANIZATION_COLUMNS_PRE_BUSINESS_HOURS,
   ORGANIZATION_COLUMNS_LEGACY,
@@ -278,7 +284,12 @@ async function withOrganizationColumns<
   return result;
 }
 
-const PROFILE_COLUMNS = "id, email, username, first_name, last_name, avatar_url";
+/**
+ * Every column, never a list: `getProfile` runs inside the session read, so
+ * naming a column the database does not have yet would take the console down
+ * between a deploy and its migration.
+ */
+const PROFILE_COLUMNS = "*";
 
 interface ProfileRow {
   id: string;
@@ -287,6 +298,7 @@ interface ProfileRow {
   first_name: string | null;
   last_name: string | null;
   avatar_url: string | null;
+  sidebar_preferences?: SidebarPreferences | null;
 }
 
 function toProfile(row: ProfileRow): Profile {
@@ -297,6 +309,7 @@ function toProfile(row: ProfileRow): Profile {
     firstName: row.first_name ?? "",
     lastName: row.last_name ?? "",
     avatarUrl: row.avatar_url,
+    sidebarPreferences: row.sidebar_preferences ?? null,
   };
 }
 
@@ -305,6 +318,8 @@ interface OrganizationRow {
   id: string;
   name: string;
   logo_url: string | null;
+  /** Absent on the column lists from before 20261226110000. */
+  branding?: unknown;
   trace_retention_days: number | null;
   /** Absent when the row was read with the legacy column list. */
   transcript_retention_days?: number | null;
@@ -320,6 +335,7 @@ function toOrganization(row: OrganizationRow): Organization {
     id: row.id,
     name: row.name,
     logoUrl: row.logo_url,
+    branding: parseBranding(row.branding, row.id),
     traceRetentionDays: row.trace_retention_days,
     transcriptRetentionDays: row.transcript_retention_days ?? null,
     messageRetentionDays: row.message_retention_days ?? null,
@@ -328,6 +344,14 @@ function toOrganization(row: OrganizationRow): Organization {
     defaultTimezone: row.default_timezone ?? "UTC",
     createdAt: row.created_at,
   };
+}
+
+async function organizationBrand(client: SupabaseClient, organizationId: string) {
+  const result = await withOrganizationColumns((columns) =>
+    client.from("organizations").select(columns).eq("id", organizationId).maybeSingle()
+  );
+  if (result.error) throw result.error;
+  return result.data ? toOrganizationBrand(toOrganization(result.data as unknown as OrganizationRow)) : null;
 }
 
 interface AssistantRow {
@@ -1152,6 +1176,7 @@ interface InviteRow {
   org_roles?: { name: string } | null;
   token: string;
   created_at: string;
+  expires_at?: string;
 }
 
 interface OrgRoleRow {
@@ -1868,9 +1893,21 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       return (result.data as unknown as OrganizationRow[]).map(toOrganization);
     },
 
+    getOrganizationBrand: (organizationId) => organizationBrand(client, organizationId),
+
+    async getInviteBrand(token) {
+      const invite = must(await client
+        .from("organization_invites")
+        .select("organization_id")
+        .eq("token", token)
+        .is("accepted_at", null)
+        .maybeSingle()) as { organization_id: string } | null;
+      return invite ? organizationBrand(client, invite.organization_id) : null;
+    },
+
     async updateOrganization(organizationId, patch: OrganizationPatch) {
       const row = patchRow(patch, [
-        "name", "logoUrl", "traceRetentionDays", "transcriptRetentionDays",
+        "name", "logoUrl", "branding", "traceRetentionDays", "transcriptRetentionDays",
         "messageRetentionDays", "improvementRetentionDays", "auditRetentionDays",
       ]);
       const updateWith = (columns: string) =>
@@ -1881,6 +1918,12 @@ export function createSupabaseDb(client: SupabaseClient): Db {
           .select(columns)
           .single();
       let result = await updateWith(ORGANIZATION_COLUMNS);
+      if (result.error && isSchemaLagError(result.error)) {
+        if (patch.branding !== undefined) {
+          throw new Error("Branding is temporarily unavailable while the database updates");
+        }
+        result = await updateWith(ORGANIZATION_COLUMNS_PRE_BRANDING);
+      }
       if (result.error && isSchemaLagError(result.error)) {
         // Same refusal as below, one migration later: a window the database
         // cannot store must not read back as saved.
@@ -1928,7 +1971,7 @@ export function createSupabaseDb(client: SupabaseClient): Db {
     async updateProfile(patch: ProfilePatch) {
       const userId = await authenticatedUserId(client);
       if (!userId) throw new Error("Not authenticated");
-      const row = patchRow(patch, ["username", "firstName", "lastName", "avatarUrl"]);
+      const row = patchRow(patch, ["username", "firstName", "lastName", "avatarUrl", "sidebarPreferences"]);
       const data = must(await client
         .from("profiles")
         .update(row)
@@ -1950,6 +1993,13 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         invite_token: token,
       }));
       return data as string;
+    },
+
+    async previewInvite(token) {
+      const data = must(await client.rpc("invite_preview", {
+        invite_token: token,
+      })) as Record<string, unknown> | null;
+      return data ? (rowToDomain(data) as unknown as InvitePreview) : null;
     },
 
     async getMemberRole(organizationId, userId) {
@@ -2241,6 +2291,19 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         .eq("id", inviteId));
     },
 
+    async renewInvite(inviteId) {
+      // The function moves `expires_at` and nothing else, and answers null
+      // when the caller may not renew this invitation (or it is gone).
+      const renewed = must(await client.rpc("renew_invite", { invite_id: inviteId }));
+      if (!renewed) return null;
+      const data = must(await client
+        .from("organization_invites")
+        .select("*, org_roles(name)")
+        .eq("id", inviteId)
+        .maybeSingle());
+      return data ? toInvite(data as unknown as InviteRow) : null;
+    },
+
     // --- Organization API keys (#618) -----------------------------------
 
     async listApiKeys(organizationId) {
@@ -2382,6 +2445,7 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         ai_disclaimer: DEFAULT_AI_DISCLAIMER,
         suggested_questions: [],
         chat_launcher_enabled: true,
+        ...(input.style ? { style: input.style } : {}),
       };
       // Insert, then read back: INSERT ... RETURNING checks the read policy
       // before the after-insert trigger gives a limited creator their access

@@ -1,12 +1,11 @@
 "use client";
 // beui.dev/components/agents/tool-result
 
-import { Button as CieleButton } from "@agent-hub/ui";
+import { Button as CieleButton, CopyFeedbackIcon } from "@agent-hub/ui";
+import { writeClipboard } from "@agent-hub/ui/clipboard";
 import { Ban, ChevronDown, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
-// Icon data for the copy mark, which reshapes into the check on click.
-import { Check as CheckData, Copy as CopyData } from "lucide";
-import { MorphIcon } from "morphicons/react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import {
   type ReactNode,
   useEffect,
@@ -182,8 +181,7 @@ export function ToolResult({
   });
 
   const handleCopy = async () => {
-    if (copyText) await navigator.clipboard?.writeText(copyText);
-    markCopied();
+    if (copyText) await writeClipboard(copyText).then(markCopied, () => {});
   };
 
   return (
@@ -270,7 +268,7 @@ export function ToolResult({
                 label={copied ? "Copied" : "Copy result"}
                 onClick={handleCopy}
               >
-                <MorphIcon icon={copied ? CheckData : CopyData} size={14} />
+                <CopyFeedbackIcon copied={copied} size={14} />
               </ToolResultAction>
               <span className="ml-auto text-2xs text-muted-foreground/55">
                 <ActionSwapText value={status}>

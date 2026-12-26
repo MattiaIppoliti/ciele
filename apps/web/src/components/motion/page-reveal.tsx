@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { EASE_OUT_CSS } from "@/lib/ease";
 import { REVEAL_DURATION_MS, revealDelays } from "./page-reveal-timing";
@@ -51,7 +52,7 @@ export function PageReveal({
     // from: this surface opted out, or hydration came so late that the CSS
     // fallback already showed the page (animating it again would flash).
     if (initial && (initialLoad === "skip" || performance.now() > FALLBACK_MS)) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = prefersReducedMotion();
     const running: Animation[] = [];
     let settled = false;
 

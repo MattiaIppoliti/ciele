@@ -828,8 +828,9 @@ html[data-sky-transition="to-day"] .home-sun::after {
   }
 
   nav[data-state="active"] .home-mobile-menu {
-    /* Bottom slides down to ~0.75rem above the viewport bottom. */
-    height: calc(100dvh - 4.75rem);
+    /* Bottom slides down to ~0.75rem above the viewport bottom. --menu-top is
+       the release bar above the nav (see HomeHeader). */
+    height: calc(100dvh - 4.75rem - var(--menu-top, 0px));
   }
 
   /* Menu items + CTA buttons: blur + rise + fade in as the card opens, each
@@ -985,6 +986,56 @@ html[data-sky-transition="to-day"] .home-sun::after {
   .home-bird-flight {
     opacity: 0;
   }
+}
+
+/* The pause control (components/home/motion-toggle.tsx, WCAG 2.2.2). While the
+   Visitor has the motion paused the shell stamps `data-motion-paused` on the
+   scroll surface, and every decoration that loops on its own is held here: the
+   sun and moon glow, the drifting clouds, the birds, the stars, the footer's
+   rays and mascot, the Enterprise page's scrolling traces, the light along the
+   pricing table, and the cloud mascot's idle face (its keyframes are baked into
+   the inline SVG, on classes that all begin `bloub-`).
+
+   Held, not removed: `animation-play-state` freezes each loop on the frame it
+   was showing, so pressing pause is not itself a jump, and play carries on
+   from that frame. The one-shot entrances and the theme handoff are short and
+   finish by themselves, so they are left alone. The loops JavaScript drives
+   (the demos, the hero mock, the rotating word) read the same switch through
+   use-in-viewport.ts. Reduced motion keeps its own rules above. */
+.home-scene[data-motion-paused]
+  :is(
+    .home-sun,
+    .home-moon,
+    .home-cloud,
+    .home-footer-sun-rays,
+    .home-bird-flight,
+    .home-bird-wing,
+    .home-star,
+    .home-falling-star,
+    .ghost-footer-eyes,
+    .home-metric-scroll,
+    .grid-beam-glow,
+    .grid-beam-glow-alt,
+    [class^="bloub-"]
+  ) {
+  animation-play-state: paused;
+}
+
+/* On a phone the bottom-left corner is the page's own text, or the cookie banner,
+   which is as wide as the page. So there the control waits under the header, in
+   the sky beside the page's small label. The header sits below the release bar
+   while that shows, so the control does too. */
+@media (max-width: 640px) {
+  .home-motion-toggle {
+    top: calc(5.5rem + var(--release-bar, 0px));
+    bottom: auto;
+  }
+}
+
+/* The open mobile menu covers the page and makes it inert (home-shell.tsx). The
+   control is above the menu, so it would sit on the menu's own buttons. */
+[inert] > .home-motion-toggle {
+  visibility: hidden;
 }
 
 /* Marketing card grids (pricing tiers, security controls, feature points):

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, type Variants } from "motion/react";
+import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { TRANSITION_RESIZE, TRANSITION_TEXT_SWAP } from "@/lib/ease";
 import { motionTokens } from "../motion-tokens";
 import { AnimatedCounter } from "../animated-counter/animated-counter";

@@ -27,7 +27,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {groups.map((group) => (
               <section key={group.title} aria-label={group.title} className={group.title === "Go to" ? "sm:row-span-2" : undefined}>
-                <h3 className="text-muted-foreground mb-2 text-xs font-semibold">{group.title}</h3>
+                <h3 className="text-xs font-medium text-muted-foreground mb-2">{group.title}</h3>
                 <dl className="flex flex-col gap-1.5">
                   {group.rows.map((row) => (
                     <div key={row.label} className="flex items-center justify-between gap-4 text-sm">

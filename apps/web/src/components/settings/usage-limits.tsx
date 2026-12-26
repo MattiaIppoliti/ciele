@@ -122,7 +122,7 @@ export function UsageLimitsBlock({
   return (
     <section className="mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">
+        <h2 className="text-base font-semibold">
           Your usage limits
         </h2>
         <p className="text-muted-foreground text-sm">

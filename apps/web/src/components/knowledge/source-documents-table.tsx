@@ -32,6 +32,7 @@ import {
   useRowSelection,
 } from "@/components/ui/table-selection";
 import { TableFilter } from "@/components/ui/table-filters";
+import { actionErrorMessage } from "@/lib/action-error";
 import { TRUST_LABELS } from "@/lib/okf-provenance";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -118,9 +119,7 @@ export function SourceDocumentsTable({
             : "Restored. It is being indexed again."
         );
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not save that"
-        );
+        toast.error(actionErrorMessage(error, "Could not save that"));
       }
     });
   }
@@ -141,9 +140,7 @@ export function SourceDocumentsTable({
             : `${changed} ${changed === 1 ? "Document is" : "Documents are"} being indexed again.`
         );
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Could not save that"
-        );
+        toast.error(actionErrorMessage(error, "Could not save that"));
       }
     });
   }

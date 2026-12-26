@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -44,7 +45,8 @@ export function useExitTransition(onClosed: () => void, durationMs = 150) {
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       closedRef.current();
-    }, durationMs);
+      // Reduced, nothing plays: waiting would leave a still panel on screen.
+    }, prefersReducedMotion() ? 0 : durationMs);
   }, [durationMs]);
 
   return { exiting, beginExit };
