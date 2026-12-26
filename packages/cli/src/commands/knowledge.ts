@@ -182,7 +182,7 @@ export async function sources(
     case "delete": {
       if (!rest[0]) return usage(deps, "sources delete <id> --yes");
       if (!confirmed(flags)) {
-        deps.stderr("Deleting a source removes its Concepts. Re-run with --yes.");
+        deps.stderr("Deleting a source removes its Concepts. It stays in Trash for 30 days, unless an application sync wrote it. Re-run with --yes.");
         return EXIT.usage;
       }
       await client.knowledge.deleteSource(rest[0]);

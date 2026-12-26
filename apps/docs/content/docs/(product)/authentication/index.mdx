@@ -11,7 +11,11 @@ The current product supports one Organization-level Microsoft Entra connection. 
 
 Ciele requests the `openid` scope and validates the returned ID token. The authenticated identity uses the token subject identifier.
 
-The current connection does not import profile fields, email, groups, or application Roles. It does not personalize answers from those attributes.
+You can also choose an [identity claim](/authentication/microsoft-entra-id), for example the email address. Ciele then stores that verified value with the Conversation.
+
+The current connection does not import groups, application Roles, or other profile fields.
+
+Each person who signs in becomes a [Contact](/operations/contacts). The Contact shows an email only when the identity claim is the email address.
 
 ## Require sign-in
 

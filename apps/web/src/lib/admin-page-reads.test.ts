@@ -1,8 +1,8 @@
-import type { Alert, Assistant } from "@agent-hub/core";
+import type { Assistant } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import { describe, expect, it, vi } from "vitest";
 
-import { createAdminPageReads, SHELL_ALERT_LIMIT } from "@/lib/admin-page-reads";
+import { createAdminPageReads } from "@/lib/admin-page-reads";
 import { INGESTION_KINDS } from "@/lib/ingestion-activity-read";
 
 describe("AdminPageReads", () => {
@@ -10,9 +10,6 @@ describe("AdminPageReads", () => {
     const assistants = [
       { id: "assistant-1", organizationId: "org-1", title: "Admissions" },
     ] as Assistant[];
-    const activeAlerts = [
-      { id: "alert-1", organizationId: "org-1", status: "active" },
-    ] as Alert[];
     const listAssistants = vi.fn(async () => assistants);
     const assistantSummaries = [
       {
@@ -25,37 +22,31 @@ describe("AdminPageReads", () => {
     ];
     const listAssistantShellSummaries = vi.fn(async () => assistantSummaries);
     const countActiveAlerts = vi.fn(async () => 3);
-    const listActiveAlerts = vi.fn(async () => activeAlerts);
     const db = {
       listAssistants,
       listAssistantShellSummaries,
       countActiveAlerts,
-      listActiveAlerts,
     } as unknown as Db;
     const reads = createAdminPageReads(db, "org-1");
 
-    const [shellAssistants, repeatedShellAssistants, pageAssistants, alertCount, alerts] =
+    const [shellAssistants, repeatedShellAssistants, pageAssistants, alertCount] =
       await Promise.all([
         reads.assistantShellSummaries(),
         reads.assistantShellSummaries(),
         reads.assistants(),
         reads.activeAlertCount(),
-        reads.activeAlerts(),
       ]);
 
     expect(shellAssistants).toBe(assistantSummaries);
     expect(repeatedShellAssistants).toBe(assistantSummaries);
     expect(pageAssistants).toBe(assistants);
     expect(alertCount).toBe(3);
-    expect(alerts).toBe(activeAlerts);
     expect(listAssistants).toHaveBeenCalledOnce();
     expect(listAssistants).toHaveBeenCalledWith("org-1");
     expect(listAssistantShellSummaries).toHaveBeenCalledOnce();
     expect(listAssistantShellSummaries).toHaveBeenCalledWith("org-1");
     expect(countActiveAlerts).toHaveBeenCalledOnce();
     expect(countActiveAlerts).toHaveBeenCalledWith("org-1");
-    expect(listActiveAlerts).toHaveBeenCalledOnce();
-    expect(listActiveAlerts).toHaveBeenCalledWith("org-1", SHELL_ALERT_LIMIT);
   });
 
   it("asks for an ingestion tally, not a page of Sources", async () => {

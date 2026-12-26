@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { FlowActionSettings } from "@agent-hub/core";
 import type { RuntimeEvent } from "@agent-hub/agent/client";
 import { draftFromFlow, flowSavePayload } from "@/lib/flow-editor";
 import {
@@ -186,6 +187,12 @@ describe("draftPatchFromAgent", () => {
     expect(saved.triggerSettings).toEqual({ httpRequest: { methods: ["GET", "POST"] } });
   });
 
+  it("carries the event of an event patch, the inverse of the save", () => {
+    const internalEvent = { type: "conversation.rated", maxScore: 1 } as const;
+    const patch = draftPatchFromAgent({ trigger: "internal_event", triggerSettings: { internalEvent } });
+    expect(flowSavePayload({ ...draftFromFlow(null), ...patch }, null).triggerSettings).toEqual({ internalEvent });
+  });
+
   it("a partial patch touches only what it names", () => {
     expect(draftPatchFromAgent({ customMessage: "x" })).toEqual({ customMessage: "x" });
   });
@@ -204,6 +211,12 @@ describe("ensureReviewBeforeConnectorWrites", () => {
         current
       ).actions
     ).toEqual(["custom_message", "human_review", "connector"]);
+  });
+
+  it("leaves a Flow alone that no Conversation can come back to", () => {
+    const patch = { actions: ["connector" as const], actionSettings: { connector: { action: "slack.message.post" } } as never };
+    expect(ensureReviewBeforeConnectorWrites(patch, { ...current, trigger: "internal_event" })).toBe(patch);
+    expect(ensureReviewBeforeConnectorWrites({ ...patch, trigger: "http_request" }, current).actions).toEqual(["connector"]);
   });
 
   it("moves a gate that sits after the write to before it", () => {
@@ -279,5 +292,44 @@ describe("mergeAgentSettings", () => {
 
   it("returns undefined when the patch carries no settings", () => {
     expect(mergeAgentSettings(current, { name: "x" })).toBeUndefined();
+  });
+
+  // Two Buttons with their own settings: what "Copy step" produces.
+  const button = (id: string, label: string) => ({
+    id,
+    action: "show_button" as const,
+    settings: { show_button: { label, url: `https://x/${id}` } },
+  });
+  const stepped: FlowActionSettings = {
+    show_button: { label: "One", url: "https://x/one" },
+    steps: [button("one", "One"), button("two", "Two")],
+  };
+
+  it("keeps the current steps when the patch rewrites the chain without steps", () => {
+    const merged = mergeAgentSettings(stepped, {
+      actions: ["show_button", "show_button", "send_email"],
+      actionSettings: { send_email: { to: "a@b.c" } },
+    });
+    expect(merged?.steps).toEqual(stepped.steps);
+    expect(merged?.send_email).toEqual({ to: "a@b.c" });
+  });
+
+  it("takes the patch's steps as a list", () => {
+    const steps = [button("two", "Two"), button("one", "One")];
+    const merged = mergeAgentSettings(stepped, {
+      actions: ["show_button", "show_button"],
+      actionSettings: { steps },
+    });
+    expect(merged?.steps).toEqual(steps);
+  });
+
+  it("puts a setting named by action on the first step of that action, which is the one that runs", () => {
+    const merged = mergeAgentSettings(stepped, {
+      actionSettings: { show_button: { label: "New" } },
+    });
+    expect(merged?.steps?.map((step) => step.settings.show_button)).toEqual([
+      { label: "New", url: "https://x/one" },
+      { label: "Two", url: "https://x/two" },
+    ]);
   });
 });

@@ -18,6 +18,8 @@ Ciele has two types of export. An Insights export is a report file of your Insig
 
 Ciele builds the file as a background job. The export shows in the list with its name, type, and file type. When the status is **Ready**, select **Download**.
 
+You also get a [Member Notification](/work/comments-and-notifications) when the file is ready. To get an email too, turn it on in **Settings → Notifications**.
+
 The filters are the same as on the Insights page. An export and the Insights page show the same numbers for the same filters.
 
 ## Insights export types
@@ -44,6 +46,10 @@ Each Conversation record uses the current 29-field export format. The record inc
 
 Reasoning details depend on the API-key or member Role. A lower Role cannot request hidden reasoning through an export option.
 
+The CSV export of the Inbox list has one row for each Conversation. Its last four columns are `status`, `priority`, `labels` and `assignee`. The JSON record does not contain them.
+
+An export never contains [internal notes](/operations/inbox).
+
 ## API and CLI access
 
 The API accepts selected Conversation IDs at `POST /api/v1/conversations/export`.
@@ -68,7 +74,7 @@ Weekly reports cover the last seven complete UTC days. Monthly reports cover the
 
 Each due slot creates one normal export job. After downtime, the worker creates only the latest missed report. It does not replay every missed slot.
 
-Recipients receive an email when the file is ready. The email links to the console and requires sign-in. It contains no report data or attachment.
+Recipients receive an email when the file is ready. The email links to the console and requires sign-in. It contains no report data or attachment. Ciele sends this email whatever the recipient selected in **Settings → Notifications**.
 
 Members who leave the Organization are removed from recipient lists. A schedule with no remaining recipients pauses automatically.
 

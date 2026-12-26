@@ -20,6 +20,21 @@ when you delete a Knowledge Collection that an AI Teammate still searches. The A
 Teammates that point at the deleted collection. It clears when the last of them removes the
 collection from its knowledge.
 
+Two Alerts are about [event Flows](/flows/events):
+
+| Alert | Meaning | When it clears |
+| --- | --- | --- |
+| Flow failed | A step of the Flow did not do its work. | After the next run without a failure. |
+| Flow skipped events | The Flow ran 100 times in one hour. Check that it does not start itself. | At the next run that the limit allows. |
+
+## Who gets a notification
+
+When an Alert starts, each member whose Role can resolve Alerts gets a [Member Notification](/work/comments-and-notifications). Email for Alerts is off by default. Turn it on in **Settings → Notifications**.
+
+- Ciele notifies you at most one time in 24 hours about the same problem.
+- When a routine fails, the member who created it gets the Member Notification too.
+- When the Alert is resolved, its Member Notifications become read.
+
 ## Resolve an Alert
 
 1. Open the Alert.

@@ -9,6 +9,8 @@ An outbound webhook subscription sends Organization events to a URL that you con
 
 This feature differs from the **HTTP Webhook** Flow action. That action waits for a callback before the Flow continues.
 
+An [event Flow](/flows/events) uses some of the same events inside Ciele. It needs no URL.
+
 ## Add a subscription
 
 1. Open **Settings → Webhooks**.
@@ -91,6 +93,14 @@ Read the secret from your receiver's secret store. Reject the request before pro
 Payloads contain metadata. They exclude message text, transcripts, escalation form values, and Visitor identifiers.
 
 Conversation names use the Conversation id, because a chat title can contain Visitor text. Improvement titles derived from chat or Flow input use the Improvement's `IMP` key. Other titles describe the configured entity.
+
+A Visitor can change a rating. Each change of the score sends a new `conversation.rated` event for the same conversation.
+
+A `conversation.assigned` event contains the id and the name of the member who is assigned.
+
+One outage of a knowledge sync sends one `knowledge.sync_failed` event. Ciele sends the next one only after the sync worked again.
+
+An existing subscription does not receive a new event type until you select it.
 
 An Improvement's source is `flow_action`, `escalation`, or `manual`. Existing automated verification and maintenance paths use `system`.
 

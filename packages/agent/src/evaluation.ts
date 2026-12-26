@@ -37,6 +37,8 @@ const SAFE_ACTIONS = new Set([
   "search_knowledge",
   "follow_up_questions",
   "show_button",
+  // Kept, or the steps of its Paths lose the Branch that decides for them.
+  "branch",
 ]);
 
 /** One synthetic case. No Conversation is created and effectful Flow actions are removed. */

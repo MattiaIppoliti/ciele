@@ -137,6 +137,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TemplateGrid, TemplateTile } from "@/components/ui/template-tile";
 import { FileUpload, type FileUploadItem } from "@/components/ui/file-upload";
 import { FeatherIcon } from "@/components/ui/feather-icon";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -494,6 +495,13 @@ function EmptyPreview() {
   return <Stack>
     <Example title="Default · content changes in place"><EmptyState title={searched ? "No results found" : "No collections yet"} description={searched ? "Try another search or clear the current filters." : "Collections you connect to this assistant will appear here."} icon={searched ? <Search /> : <Folder />} action={<Button variant="outline" onClick={() => setSearched((value) => !value)}>{searched ? "Clear search" : "Try empty search"}</Button>} /></Example>
     <Example title="Compact · table or dense panel"><EmptyState size="sm" title="No recent activity" description="New conversations will appear here." /></Example>
+  </Stack>;
+}
+
+function TemplateTilePreview() {
+  const [selected, setSelected] = useState("empty");
+  return <Stack>
+    <Example title="Buttons · fill the form around them"><TemplateGrid label="Example templates"><TemplateTile icon={Plus} name="Empty teammate" summary="Write the role yourself." selected={selected === "empty"} onSelect={() => setSelected("empty")} /><TemplateTile icon={Folder} name="Knowledge keeper" summary="Finds what your Library does not answer." meta={<span className="mt-2 flex"><Badge variant="outline">2 actions</Badge></span>} selected={selected === "keeper"} onSelect={() => setSelected("keeper")} /><TemplateTile name="Overdue Tasks reminder" summary="Not available yet, and why." disabledReason="Needs Tasks. An admin can allow it under Actions." onSelect={() => {}} /></TemplateGrid></Example>
   </Stack>;
 }
 
@@ -903,6 +911,7 @@ export default function PrimitivePreview({ slug }: { slug: string }) {
     case "avatars": return <AvatarPreview />;
     case "icons": return <Stack><IconPreview /><FeatherPreview /><FlowIconPreview /><SidebarIconPreview /><BotIconPreview /></Stack>;
     case "empty-states": return <EmptyPreview />;
+    case "template-tiles": return <TemplateTilePreview />;
     case "skeletons": return <SkeletonPreview />;
     case "copy-feedback": return <CopyPreview />;
     case "resizable-panels": return <ResizePreview />;

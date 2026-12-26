@@ -5,7 +5,7 @@ import { demoRefusal } from "./refusal";
 /** Method names that only read. Anything else is refused, a new method included. */
 const READS = /^(get|list|count|find|search|read)[A-Z]/;
 /** Ledgers and heartbeats nobody waits for: dropped, so a page view never fails. */
-const DROPPED = /^(record|touch|renew|queue)[A-Z]/;
+const DROPPED = /^(record|touch|renew|queue|raise)[A-Z]/;
 const TABLE_READS = new Set(["count", "list", "get"]);
 
 const refuse = async () => {

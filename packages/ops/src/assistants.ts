@@ -21,6 +21,7 @@ import {
   widgetFrameAncestors,
 } from "@agent-hub/core";
 import { OperationError, defineOperation } from "./operation";
+import { moveToTrash } from "./trash";
 
 /**
  * The Assistants domain (#620): the first extraction from the web app's
@@ -67,6 +68,7 @@ export const assistantPatchSchema = z
     modelSource: modelSourceSchema,
     allowedModels: allowedModelsSchema,
     attachmentsEnabled: z.boolean(),
+    satisfactionSurvey: z.boolean(),
     voice: z.object({
       enabled: z.boolean(),
       transcription: z.object({
@@ -259,15 +261,19 @@ export const deleteAssistantOp = defineOperation({
   capability: "assistants:delete",
   effect: "consequential",
   input: idSchema,
-  entities: () => [{ kind: "assistantList" as const }],
-  run: async (ctx, { id }) => {
+  entities: () => [{ kind: "assistantList" as const }, { kind: "trash" as const }],
+  run: async (ctx, { id }): Promise<{ trashId: string }> => {
     await requireAssistant(ctx, id);
     // PRD #726 contract: knowledge is org-owned and shared through
     // assistant↔source links, so deleting an Assistant only drops its links
     // (FK cascade), Collections and Concepts survive for every other linked
     // Assistant.
     await ctx.ports?.unsubscribeAssistantWebhooks?.(id);
-    await ctx.db.deleteAssistant(id);
+    const trashId = await moveToTrash(ctx, "assistant", id);
+    // The Widget serves a cached Publication: without this it would go on
+    // answering for a day.
+    await ctx.ports?.invalidatePublication?.(id);
+    return { trashId };
   },
 });
 
@@ -306,6 +312,7 @@ export const duplicateAssistantOp = defineOperation({
       ...(source.modelSource ? { modelSource: source.modelSource } : {}),
       allowedModels: source.allowedModels,
       attachmentsEnabled: source.attachmentsEnabled,
+      ...(source.satisfactionSurvey ? { satisfactionSurvey: true } : {}),
       voice: source.voice,
       style: source.style,
       allowedDomains: source.allowedDomains,

@@ -100,6 +100,10 @@ export function activityText(entry: WorkActivity, names: ActivityNames, { withTa
       return "updated the milestones";
     case "project.members":
       return "changed who is on the project";
+    case "meeting.added":
+      return `added the meeting${str(data.meetingTitle) ? ` “${data.meetingTitle}”` : ""}`;
+    case "meeting.removed":
+      return `deleted the meeting${str(data.meetingTitle) ? ` “${data.meetingTitle}”` : ""}`;
     case "project.archived":
       return "archived the project";
     case "project.restored":

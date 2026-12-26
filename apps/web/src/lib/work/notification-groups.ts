@@ -1,21 +1,22 @@
 import type { MemberNotificationKind } from "@agent-hub/core";
 import { addDays, taskKey } from "@agent-hub/core";
-import type { NotificationItem } from "@ciele/ops";
+import type { NotificationItem, WorkNotificationItem } from "@ciele/ops";
 
 /**
  * How the Notifications page sorts a Member's Notifications (#1067), pure so
- * it is tested: which tab holds which kinds, what a row says, and how the list
- * is grouped by age.
+ * it is tested: which tab holds which kinds, and how the list is grouped by
+ * age. What a row says is core's `notificationLine`, shared with the emails.
  */
 
-export type NotificationTab = "all" | "mentions" | "assigned" | "comments" | "updates";
+export type NotificationTab = "all" | "mentions" | "assigned" | "comments" | "updates" | "alerts";
 
 export const NOTIFICATION_TABS: { key: NotificationTab; label: string; kinds: MemberNotificationKind[] | null }[] = [
   { key: "all", label: "All", kinds: null },
-  { key: "mentions", label: "Mentions", kinds: ["mentioned"] },
-  { key: "assigned", label: "Assigned", kinds: ["assigned", "conversation_assigned"] },
+  { key: "mentions", label: "Mentions", kinds: ["mentioned", "conversation_mentioned"] },
+  { key: "assigned", label: "Assigned", kinds: ["assigned", "improvement_assigned", "conversation_assigned", "conversation_given", "approval_requested"] },
   { key: "comments", label: "Comments", kinds: ["commented"] },
-  { key: "updates", label: "Updates", kinds: ["status_changed"] },
+  { key: "updates", label: "Updates", kinds: ["status_changed", "improvement_closed", "export_ready"] },
+  { key: "alerts", label: "Alerts", kinds: ["alert_raised", "response_target_due_soon", "response_target_missed"] },
 ];
 
 export function inTab(item: Pick<NotificationItem, "kind">, tab: NotificationTab): boolean {
@@ -23,29 +24,32 @@ export function inTab(item: Pick<NotificationItem, "kind">, tab: NotificationTab
   return !kinds || kinds.includes(item.kind);
 }
 
-export function notificationKey(item: Pick<NotificationItem, "project" | "task">): string {
-  return item.project && item.task ? taskKey(item.project.key, item.task.seq) : "Inbox";
+export function notificationKey(item: Pick<WorkNotificationItem, "project" | "task">): string {
+  return taskKey(item.project.key, item.task.seq);
 }
 
-/** Who did it: the Member's name, "A Teammate", or "Someone" for a departed Member. */
-export function notificationActor(item: Pick<NotificationItem, "actorName" | "actorTeammateId">): string {
-  return item.actorName ?? (item.actorTeammateId ? "A Teammate" : "Someone");
+/** The second line, when it says more than the first: an Alert's title is in its line, and many Conversations have many titles. */
+export function notificationDetail(item: Pick<NotificationItem, "kind" | "event" | "subject"> & { count: number }): string | undefined {
+  if (item.kind === "alert_raised" && item.event !== "routine_failed") return undefined;
+  if (item.kind === "conversation_given" && item.count > 1) return undefined;
+  return item.subject || undefined;
 }
 
-/** "Ada assigned you WEB-12": the line a row and a card both lead with. */
-export function notificationText(item: Pick<NotificationItem, "kind" | "actorName" | "actorTeammateId" | "project" | "task">): string {
-  if (item.kind === "conversation_assigned") return "A Visitor is waiting for you";
-  const who = notificationActor(item);
-  const key = notificationKey(item);
+/** Where the row's subject lives, for the row's small print. */
+export function notificationPlace(item: Pick<NotificationItem, "kind" | "project" | "event">): string {
+  if (item.project) return item.project.name;
   switch (item.kind) {
-    case "assigned":
-      return `${who} assigned you ${key}`;
-    case "mentioned":
-      return `${who} mentioned you on ${key}`;
-    case "commented":
-      return `${who} commented on ${key}`;
-    case "status_changed":
-      return `${who} changed the status of ${key}`;
+    case "improvement_assigned":
+    case "improvement_closed":
+      return "Improvements";
+    case "approval_requested":
+      return "Teammates";
+    case "alert_raised":
+      return item.event === "routine_failed" ? "Teammates" : "Alerts";
+    case "export_ready":
+      return "Exports";
+    default:
+      return "Inbox";
   }
 }
 

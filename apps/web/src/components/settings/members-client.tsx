@@ -5,7 +5,7 @@ import { TableCategory, type TableCategoryTone } from "@/components/ui/table-edi
 import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useMemo, useState, useTransition } from "react";
 import type { Invite, Member, MemberAssistantScope, Role } from "@agent-hub/core";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { ChevronDown, Link2, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
@@ -13,6 +13,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { createInvitesAction, resendInviteAction, updateMemberRoleAction } from "@/app/actions";
+import { resetMemberTwoFactorAction } from "@/app/auth/two-factor-actions";
 import { MAX_INVITES_PER_SUBMIT, describeInviteOutcome, parseInviteEmails } from "@/lib/invite-emails";
 
 import { Table, type TableColumn } from "@/components/motion/table";
@@ -231,6 +232,18 @@ export function MembersClient({
     });
   }
 
+  function resetTwoFactor(row: MemberRow) {
+    confirmDelete({
+      title: "Reset two-factor sign-in?",
+      description: `${row.name} will sign in with only a password until they set it up again. Check that it is really them who asked.`,
+      confirmLabel: "Reset",
+      onConfirm: async () => {
+        await resetMemberTwoFactorAction(row.subjectId);
+        toast.success("Two-factor sign-in reset");
+      },
+    });
+  }
+
   const manageOpts = { canManageMembers: canManageRoles, canManageOwners };
 
   const columns: TableColumn<MemberRow>[] = [
@@ -433,6 +446,7 @@ export function MembersClient({
           actions: [
             row.kind === "invite" && canManageRoles && { label: "Copy invite link", icon: Link2, onSelect: () => void copyInvite(row) },
             row.kind === "invite" && canManageRow(row, manageOpts) && { label: "Send invitation again", icon: RotateCw, onSelect: () => resendInvite(row) },
+            !demo && row.kind === "member" && canManageRow(row, manageOpts) && { label: "Reset two-factor sign-in", icon: ShieldOff, onSelect: () => resetTwoFactor(row) },
             canManageRow(row, manageOpts) && { label: row.kind === "invite" ? "Revoke invitation" : "Remove member", icon: Trash2, destructive: true, onSelect: () => setPendingRemoval(row) },
           ],
         })}

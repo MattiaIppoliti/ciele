@@ -11,9 +11,14 @@ import * as auditLog from "./audit-log";
 import * as roles from "./roles";
 import * as assistantAccess from "./assistant-access";
 import * as channels from "./channels";
+import * as contacts from "./contacts";
+import * as conversationNotes from "./conversation-notes";
+import * as presence from "./presence";
+import * as conversationTriage from "./conversation-triage";
 import * as configuration from "./configuration";
 import * as crawlers from "./crawlers";
 import * as data from "./data";
+import * as emailAddresses from "./email-addresses";
 import * as evaluation from "./evaluation";
 import * as flows from "./flows";
 import * as flowsAgent from "./flows-agent";
@@ -29,22 +34,28 @@ import * as outboundWebhooks from "./outbound-webhooks";
 import * as remoteMcp from "./remote-mcp";
 import * as integrations from "./integrations";
 import * as knowledge from "./knowledge";
+import * as meetings from "./meetings";
 import * as memberNotifications from "./member-notifications";
 import * as memory from "./memory";
 import * as organization from "./organization";
 import * as projectFiles from "./project-files";
 import * as projectsWork from "./projects-work";
 import * as publish from "./publish";
+import * as responseTargets from "./response-targets";
 import * as reviews from "./reviews";
+import * as routineReports from "./routine-reports";
 import * as routines from "./routines";
 import * as taskComments from "./task-comments";
 import * as taskLabels from "./task-labels";
+import * as taskSuggestions from "./task-suggestions";
 import * as tasks from "./tasks";
 import * as teammateGrants from "./teammate-grants";
 import * as teammateProvision from "./teammate-provision";
 import * as teammateRuntime from "./teammate-runtime";
 import * as teammates from "./teammates";
+import * as trash from "./trash";
 import * as usage from "./usage";
+import * as chatShares from "./chat-shares";
 import * as threadPreferences from "./thread-preferences";
 import * as workReads from "./work-reads";
 import * as workViews from "./work-views";
@@ -90,8 +101,13 @@ const MODULES: Record<string, unknown>[] = [
   exportSchedules,
   channels,
   configuration,
+  contacts,
+  conversationNotes,
+  presence,
+  conversationTriage,
   crawlers,
   data,
+  emailAddresses,
   evaluation,
   flows,
   flowsAgent,
@@ -112,22 +128,28 @@ const MODULES: Record<string, unknown>[] = [
   // Roles (#1164): Ciele AI may edit Roles only as far as its Member may.
   roles,
   publish,
+  responseTargets,
   reviews,
+  routineReports,
   routines,
   teammateGrants,
   teammateProvision,
   teammateRuntime,
   teammates,
+  trash,
   usage,
   threadPreferences,
+  chatShares,
   // The work domain (#1062): Ciele AI manages Projects and Tasks with the
   // chatting Member's own Role, like any other part of the console.
+  meetings,
   memberNotifications,
   projectFiles,
   projectsWork,
   taskComments,
   taskLabels,
   tasks,
+  taskSuggestions,
   workReads,
   workViews,
 ];
@@ -188,17 +210,41 @@ const EXCLUDED_PREFIXES = [
   "teammates.referral.",
   "teammates.provision",
   "flows.agent.",
+  // A test can send an email or create a case, so a person starts it from the builder.
+  "flows.test",
   "channels.messages.post",
   "members.leave",
+  // How people sign in: a person asks for it, an agent never does.
+  "members.twoFactor.",
+  "organization.twoFactor.",
   // Answering a Visitor as a person (#1082): the reply goes out under a
   // Member's name, so a Member sends it, never an agent on their behalf.
   "inbox.conversations.takeover",
   "inbox.conversations.reply",
   "inbox.conversations.release",
+  // A draft is for the reply box of the Member who asked for it.
+  "inbox.conversations.draft",
+  // An email is one stranger's words sent to a Member, and sending one again
+  // is that Member's act. The address stays out too: a deployment that did not
+  // set email up shows it nowhere.
+  "inbox.conversations.email",
+  "inbox.conversations.resendEmail",
+  "emailAddresses.",
+  // Internal notes are between Members: no model reads or writes one.
+  "inbox.notes.",
+  // Personal data about Visitors: no model reads it, merges people or erases one.
+  "contacts.",
   // A Member's own Available/Away status: theirs to set, not an agent's.
   "operators.status.set",
   // Personal console triage belongs to the Member, not an agent turn.
   "threads.",
+  // Who has what open is between colleagues: no model learns where a Member is.
+  "presence.",
+  // Who may read a Member's own chat is that Member's decision, taken on a
+  // screen that says what the link shows. An agent never widens it.
+  "chats.shares.",
+  // What an open console asks once a minute: it says nothing by itself.
+  "notifications.pulse",
   // A file's bytes reach the bucket through the console's upload route only;
   // the steps that bracket it mean nothing without the bytes (#1068).
   "files.prepare",
@@ -206,6 +252,18 @@ const EXCLUDED_PREFIXES = [
   "files.discard",
   "improvements.validations.record",
   "improvements.replay",
+  // Made for a Teammate's Routine, over all its grant reaches. Ciele AI has the
+  // filtered reads of the Member it acts for.
+  "inbox.conversations.digest",
+  "improvements.gaps",
+  "tasks.overdue",
+  // Another model's list, made to be reviewed on a screen: an agent reads the
+  // same source itself and creates the Tasks it was asked for.
+  "tasks.suggest",
+  // The same for a Meeting's notes, which a Member checks on its page. And its
+  // decisions reach every attached Teammate, so a Member's click copies them.
+  "meetings.notes.write",
+  "meetings.decisions.record",
 ];
 
 export type PlatformOperationPolicy = "excluded" | "confirm" | "run";

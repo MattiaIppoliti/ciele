@@ -31,6 +31,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { createTaskLabelAction, listOpenImprovementsAction } from "@/app/work-actions";
+import { canAttend } from "@/lib/work/meetings";
 import { matchesImprovement, type ResolvableImprovement } from "@/lib/work/improvement-tasks";
 import { ColorDot, PriorityIcon, ProjectGlyph, TaskStatusIcon } from "./work-icons";
 import { useWorkDirectory } from "./work-directory";
@@ -176,6 +177,47 @@ export function AssigneePicker({
             </PopoverClose>
           ))}
           {!candidates.length && <p className="text-muted-foreground px-2 py-1.5 text-sm">Nobody matches.</p>}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Several people: every Member who may be listed, Viewers included. */
+export function PeoplePicker({
+  value,
+  onChange,
+  trigger,
+  disabled,
+  align = "start",
+  projectMemberIds,
+}: PickerProps & {
+  value: readonly string[];
+  onChange: (userIds: string[]) => void;
+  /** A private Project's members: only they, Owners and Admins can see it. */
+  projectMemberIds: readonly string[] | null;
+}) {
+  const { people } = useWorkDirectory();
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = people
+    .filter((p) => canAttend(p, projectMemberIds) && (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  return (
+    <Popover onOpenChange={(open) => !open && setQuery("")}>
+      <PopoverTrigger render={trigger} disabled={disabled} />
+      <PopoverContent align={align} className="w-64 p-1.5">
+        <SearchBox value={query} onChange={setQuery} label="People…" />
+        <div className="max-h-64 overflow-y-auto" role="group" aria-label="People">
+          {shown.map((person) => (
+            <button key={person.userId} type="button" className={ROW} onClick={() => toggle(person.userId)} aria-pressed={value.includes(person.userId)}>
+              <UserAvatar userId={person.userId} email={person.email} avatarUrl={person.avatarUrl} size="size-5" />
+              <span className="min-w-0 truncate">{person.name}</span>
+              <Tick on={value.includes(person.userId)} />
+            </button>
+          ))}
+          {!shown.length && <p className="text-muted-foreground px-2 py-1.5 text-sm">Nobody matches.</p>}
         </div>
       </PopoverContent>
     </Popover>

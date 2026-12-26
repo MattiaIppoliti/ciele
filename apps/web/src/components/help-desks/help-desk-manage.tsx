@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { ChannelKind, HelpDesk, SupportChannel } from "@agent-hub/core";
+import { DEFAULT_WAIT_TIMEOUT_MINUTES } from "@agent-hub/core";
 import { Move, Plus, Trash2 } from "lucide-react";
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import {
   deleteHelpDeskAction,
   deleteSupportChannelAction,
@@ -18,6 +20,7 @@ import {
 import type { ChannelPanelState } from "@/components/help-desks/channel-panel";
 import { TicketingIntegrationSection } from "@/components/help-desks/ticketing-integration";
 import { DeskOperators } from "@/components/help-desks/desk-operators";
+import { ResponseTargets } from "@/components/help-desks/response-targets";
 import { Button, Skeleton } from "@agent-hub/ui";
 import { Hint } from "@agent-hub/ui";
 import { Switch } from "@/components/ui/motion-switch";
@@ -93,6 +96,7 @@ export function HelpDeskManage({
   ticketingConnections,
   members = [],
   operators = [],
+  schedules = [],
 }: {
   desk: HelpDesk;
   channels: SupportChannel[];
@@ -102,6 +106,8 @@ export function HelpDeskManage({
   /** The Organization's Members, offered as operators (#1084). */
   members?: Array<{ userId: string; name: string }>;
   operators?: Array<{ memberId: string; capacity: number }>;
+  /** The Business hours a response target may count by. */
+  schedules?: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const [name, setName] = useState(desk.name);
@@ -128,6 +134,9 @@ export function HelpDeskManage({
     setSyncedChannels(channels);
     setOrder(channels);
   }
+
+  const liveChannels = order.filter((channel) => channel.kind === "live_operator");
+  const openLiveChannels = liveChannels.filter((channel) => channel.enabled);
 
   const orderRef = useRef(order);
   useEffect(() => {
@@ -275,11 +284,10 @@ export function HelpDeskManage({
     confirmDelete({
       title: <>Delete &ldquo;{desk.name}&rdquo;?</>,
       description:
-        "This permanently removes the help desk and its escalation channels, and cannot be undone.",
+        "It moves to Trash with its channels and operators. You can restore it for 30 days.",
       confirmLabel: "Delete help desk",
       onConfirm: async () => {
-        await deleteHelpDeskAction(desk.id);
-        toast.success("Help desk deleted");
+        toastTrashed("Help desk", [await deleteHelpDeskAction(desk.id)]);
         router.push("/help-desks");
       },
     });
@@ -518,7 +526,7 @@ export function HelpDeskManage({
               </section>
             </TimelineSection>
 
-            {order.some((channel) => channel.kind === "live_operator") && (
+            {liveChannels.length > 0 && (
               <TimelineSection title="Operators">
                 <DeskOperators
                   helpDeskId={desk.id}
@@ -528,6 +536,27 @@ export function HelpDeskManage({
                 />
               </TimelineSection>
             )}
+
+            {/* Undefined while the settings' columns do not exist yet. */}
+            {desk.firstReplyTargetMinutes !== undefined &&
+              (liveChannels.length > 0 || desk.firstReplyTargetMinutes || desk.solveTargetMinutes) && (
+                <TimelineSection title="Response targets">
+                  <ResponseTargets
+                    desk={desk}
+                    schedules={schedules}
+                    waitMinutes={
+                      openLiveChannels.length > 0
+                        ? Math.min(
+                            ...openLiveChannels.map(
+                              (channel) => channel.config.waitTimeoutMinutes ?? DEFAULT_WAIT_TIMEOUT_MINUTES,
+                            ),
+                          )
+                        : null
+                    }
+                    canEdit={canEdit}
+                  />
+                </TimelineSection>
+              )}
 
             <TimelineSection title="Answer improvements">
               <section className="rounded-xl border bg-card px-4 py-3.5">

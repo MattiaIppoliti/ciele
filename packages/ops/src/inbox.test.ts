@@ -8,8 +8,10 @@ import {
   readConversationsForExportOp,
   readInboxSummaryWindowOp,
   setConversationLegalHoldOp,
+  summariseConversationOp,
 } from "./inbox";
 import type { OperationContext } from "./operation";
+import { authorizeOperation } from "./operation";
 
 function context(): OperationContext {
   return {
@@ -217,5 +219,113 @@ describe("deleting a Conversation with an open webhook gate (#842)", () => {
     await deleteConversationOp.run(ctx, { id: conversation.id });
     expect(order).toEqual([`unsubscribe:${conversation.id}`, `delete:${conversation.id}`]);
     expect(await ctx.db.getConversation(conversation.id)).toBeNull();
+  });
+});
+
+describe("the Conversation Summary", () => {
+  const db = getMockDb();
+  const say = (conversationId: string, role: "user" | "assistant", text: string) =>
+    db.appendMessage({ conversationId, role, content: [{ type: "text", text }] });
+  async function thread(count: number) {
+    const assistant = await db.createAssistant(DEMO_ORG.id, { title: "Summary test" });
+    const conversation = await db.createConversation({
+      assistantId: assistant.id,
+      subjectType: "visitor",
+      subjectId: `summary-${crypto.randomUUID()}`,
+      metadata: { browser: "Safari" },
+    });
+    for (let i = 0; i < count; i += 1) await say(conversation.id, i % 2 ? "assistant" : "user", `message ${i}`);
+    return conversation;
+  }
+  const port = vi.fn<NonNullable<NonNullable<OperationContext["ports"]>["summariseConversation"]>>(
+    async ({ messages }) => ({
+      ok: true,
+      summary: {
+        wants: "A refund",
+        answered: "",
+        open: "",
+        throughMessageId: messages.at(-1)!.id,
+        generatedAt: "2026-12-01T10:00:00.000Z",
+        modelId: "test",
+      },
+    }),
+  );
+  const ctx = (): OperationContext => ({ ...context(), ports: { summariseConversation: port } });
+
+  it("writes once, reuses while current, and writes again after a new message", async () => {
+    port.mockClear();
+    const { id } = await thread(6);
+    const first = await summariseConversationOp.run(ctx(), { id });
+    expect((await db.getConversation(id))?.metadata).toMatchObject({ browser: "Safari", summary: first });
+    await expect(getInboxConversationReviewOp.run(ctx(), { conversationId: id })).resolves.toMatchObject({ summary: first });
+    await expect(summariseConversationOp.run(ctx(), { id })).resolves.toEqual(first);
+    expect(port).toHaveBeenCalledOnce();
+
+    await say(id, "user", "One more thing");
+    const second = await summariseConversationOp.run(ctx(), { id });
+    expect(port).toHaveBeenCalledTimes(2);
+    expect(port.mock.lastCall![0]).toMatchObject({ memberId: DEMO_MEMBER.userId, conversationId: id });
+    expect(second.throughMessageId).not.toBe(first.throughMessageId);
+  });
+
+  it("refuses a short thread, a foreign one and a Teammate's, before any call", async () => {
+    port.mockClear();
+    const { id } = await thread(5);
+    await expect(summariseConversationOp.run(ctx(), { id })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      summariseConversationOp.run({ ...ctx(), organizationId: "foreign-org" }, { id }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    const teammate = await db.table("teammates").insert({
+      organizationId: DEMO_ORG.id,
+      ownerId: DEMO_MEMBER.userId,
+      name: "Iris",
+    });
+    const own = await db.createConversation({
+      teammateId: teammate.id,
+      subjectType: "member",
+      subjectId: DEMO_MEMBER.userId,
+    });
+    await expect(summariseConversationOp.run(ctx(), { id: own.id })).rejects.toMatchObject({ code: "not_found" });
+    expect(port).not.toHaveBeenCalled();
+  });
+
+  it("stores nothing when messages were deleted meanwhile", async () => {
+    const { id } = await thread(6);
+    const read = vi.spyOn(db, "getConversation");
+    const before = (await db.getConversation(id))!;
+    read.mockResolvedValueOnce(before).mockResolvedValueOnce({ ...before, messagesDeletedThrough: "2026-12-01T00:00:00.000Z" });
+    await expect(summariseConversationOp.run(ctx(), { id })).rejects.toMatchObject({ code: "conflict" });
+    read.mockRestore();
+    expect((await db.getConversation(id))?.metadata.summary).toBeUndefined();
+  });
+
+  it.each([
+    [{ ok: false, reason: "no_model" }, "invalid_input", /No AI provider/],
+    [{ ok: false, reason: "budget" }, "invalid_input", /daily AI budget/],
+    [{ ok: false, reason: "blocked", detail: "Plan limit reached" }, "invalid_input", /Plan limit reached/],
+    [{ ok: false, reason: "failed" }, "conflict", /Could not write/],
+  ] as const)("says why there is none", async (result, code, message) => {
+    const { id } = await thread(6);
+    port.mockResolvedValueOnce(result);
+    const refusal = summariseConversationOp.run(ctx(), { id });
+    await expect(refusal).rejects.toMatchObject({ code });
+    await expect(refusal).rejects.toThrow(message);
+  });
+
+  it("needs inbox:triage on that Conversation's Assistant", async () => {
+    const { id, assistantId } = await thread(6);
+    const allowed = async (over: Partial<OperationContext>) =>
+      (await authorizeOperation({ ...ctx(), ...over }, summariseConversationOp, { id })).allowed;
+    expect(await allowed({})).toBe(true);
+    expect(await allowed({ capabilities: ["inbox:view"] })).toBe(false);
+    // A Role on this Assistant replaces the Organization's.
+    const grant = vi.spyOn(db, "getMemberAssistantGrant").mockResolvedValue({
+      role: "viewer",
+      scope: "all",
+      override: { role: "viewer", capabilities: ["inbox:view"] } as never,
+    });
+    expect(await allowed({})).toBe(false);
+    expect(grant).toHaveBeenCalledWith(DEMO_ORG.id, DEMO_MEMBER.userId, assistantId);
+    grant.mockRestore();
   });
 });

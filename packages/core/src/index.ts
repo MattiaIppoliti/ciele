@@ -36,6 +36,8 @@ export {
 // Organization branding (emails, invitations, link previews): parsing and contrast.
 export * from "./branding";
 export { escapeMarkup } from "./markup";
+// Presence: who else has the same thing open, and what the console says about it.
+export * from "./presence";
 // The billing / plan / usage-cap vocabulary (pure types + the one shared
 // warn threshold). The runtime's enterprise registry re-exports these; new
 // code should import them from here.
@@ -84,7 +86,7 @@ export type {
 // The deterministic keyword router: the offline/no-model `matchFlow` fallback
 // half of the two-engine runtime (ADR-0003). Routing only, action rendering
 // lives in @agent-hub/agent.
-export { matchFlow, messageFlowCandidates } from "./engine";
+export { flowKeywordMatches, matchFlow, messageFlowCandidates } from "./engine";
 
 // Proactive triggers (page load / time on page / chat opens): which flows a
 // fired client event runs, whether a nudge may be delivered into a Conversation
@@ -227,6 +229,8 @@ export type {
 // the ops layer, the runtime and a server component all decide the same way.
 export {
   CIELE_AI_DEFAULT_NAME,
+  TEAMMATE_STARTER_CAP,
+  TEAMMATE_STARTER_MAX_CHARS,
   canEditTeammate,
   canViewTeammate,
   isCieleAi,
@@ -286,6 +290,9 @@ export {
 // what it may read about the request, and what it may answer.
 export {
   DEFAULT_HTTP_FLOW_METHODS,
+  EVENT_FLOW_ACTIONS,
+  DEFAULT_TASK_TITLE,
+  createTaskSettingsIssue,
   HTTP_FLOW_ACTIONS,
   HTTP_FLOW_METHODS,
   flowTriggerKind,
@@ -296,6 +303,20 @@ export {
   respondSettingsIssue,
   respondStatus,
 } from "./http-flow";
+// Flows that start from an internal event: the rules, and what a step can read.
+export { DEFAULT_MAX_SCORE, FLOW_EVENT_TYPES, internalEventIssue, isFlowEventType } from "./flow-events";
+export type { FlowEventType } from "./flow-events";
+export {
+  FLOW_EVENT_LABELS,
+  eventFlowVariables,
+  eventSentence,
+  eventSummary,
+  exampleFlowEvent,
+  isFlowEvent,
+  type FlowEvent,
+} from "./flow-event-text";
+export { explainFlowConditions, flowRunFailure, flowRunState, flowStepEffect } from "./flow-run";
+export type { FlowConditionVerdict, FlowStepEffect, FlowTestResult, FlowTestSample, FlowTestStep } from "./flow-run";
 // Human review before a Connector write (#841): the Flows Agent's default as a
 // rule rather than a sentence in its persona.
 export { withReviewBeforeConnectorWrites, withReviewBeforeConnectorWriteSteps } from "./review-gate";
@@ -403,7 +424,7 @@ export {
 // Near-duplicate detection for auto-filed Improvements (#767, story 15): the
 // cross-conversation half of the dedup, lexical rather than embedding-based on
 // purpose (see the module comment).
-export { findDuplicateImprovement } from "./improvement-dedup";
+export { closestTitle, findDuplicateImprovement } from "./improvement-dedup";
 
 // Routines (#772): when an unattended run is due, and how its Conversation is
 // marked. The schedule is pure here so both Db implementations and the cron
@@ -498,6 +519,7 @@ export type {
 export {
   filedTicketFromOutputs,
   ticketConnectorSettings,
+  requesterFromForm,
   ticketFromForm,
   ticketingLegacyAlertKey,
   ticketingTargetIssue,
@@ -550,6 +572,31 @@ export {
 // Reads a stored message's content parts: flattened to text, and whether the
 // message is a proactive Notification (the Insights accounting rule, #546).
 export { isProactiveMessage, messageText } from "./message";
+
+// The Conversation Summary's rules: worth writing, and still current.
+export {
+  canSummarizeConversation,
+  isSummaryOutOfDate,
+  summarizableMessages,
+} from "./conversation-summary";
+
+// What a colleague may read of a Shared Chat.
+export { sharedReplyParts } from "./shared-chat";
+
+// Tasks proposed from a Conversation, a Project, an Improvement or pasted text.
+export { cleanSuggestions, openPointTask } from "./task-suggestions";
+
+// Meetings: reading an exported transcript, and what its notes may hold.
+export {
+  MEETING_DECISIONS_MAX,
+  MEETING_DECISION_MAX_CHARS,
+  MEETING_SUMMARY_MAX_CHARS,
+  MEETING_TRANSCRIPT_MAX_CHARS,
+  appendProjectDecisions,
+  cleanMeetingNotes,
+  cleanTranscript,
+  projectHasDecision,
+} from "./meetings";
 
 // `AgenticTrace`: the reference platform's flat bracketed turn trace, produced
 // only at export time from the structured Thinking Steps we actually store, and
@@ -694,6 +741,7 @@ export {
   canBeAssignee,
   canNestUnder,
   canReadProject,
+  isOrganizationProject,
   canWriteProject,
   daysBetween,
   deriveProjectKey,
@@ -747,12 +795,42 @@ export type { WorkGroup, WorkViewContext } from "./work-view";
 
 // Individually configured Flow action occurrences and legacy settings projection.
 export { flowActionSteps, flowForActionStep } from "./flow-actions";
+// Branches in a Flow: the Path a run takes, and what a Flow with one must look like.
+export {
+  BRANCH_OPERATORS,
+  MAX_BRANCH_PATHS,
+  MAX_PATH_RULES,
+  OTHERWISE_LABEL,
+  OTHERWISE_PATH_ID,
+  branchCalendarIds,
+  branchOperatorNeedsValue,
+  branchPathOptions,
+  branchSettingsIssue,
+  chooseBranchPath,
+  chosenBranchPath,
+  flowPathIssue,
+  groupFlowSteps,
+  nextRunningStep,
+  samePath,
+  stepRuns,
+} from "./flow-paths";
+export type { TakenPaths } from "./flow-paths";
+export { DEFAULT_WAIT, WAIT_UNITS, waitLabel, waitResumeAt, waitSettingsIssue, waitStopsOnMessage } from "./flow-wait";
+
+// Status, priority, Labels and assignee on a Conversation.
+export {
+  CONVERSATION_STATUS_LABELS,
+  MAX_CONVERSATION_LABELS,
+  NO_TRIAGE,
+  settleConversationTriage,
+} from "./conversation-triage";
 
 // Human operators in a Conversation (#1082, #1083).
 export {
   AI_OPERATOR,
   DEFAULT_WAIT_TIMEOUT_MINUTES,
   MAX_WAIT_TIMEOUT_MINUTES,
+  OPERATOR_REPLY_MAX_CHARS,
   canOperateConversations,
   effectiveOperatorState,
   suppressesTurn,
@@ -788,7 +866,7 @@ export type { SlashQuery } from "./quick-texts";
 export type { McpToolPolicy, RemoteMcpTool, DiscoveredMcpTool, McpServerConnection, McpToolSelection } from "./remote-mcp";
 export { effectiveMcpToolPolicy, reconcileMcpTools } from "./remote-mcp";
 
-export { businessHoursAt, channelAvailabilityNow } from "./business-hours";
+export { addOpenMinutes, businessHoursAt, channelAvailabilityNow } from "./business-hours";
 
 export { documentReview, documentEditFrontmatter } from "./document-review";
 
@@ -823,5 +901,50 @@ export type { InviteRefusal } from "./invites";
 export { AUDIT_ACTIONS, AUDIT_SYSTEM_ACTOR, auditActionInfo } from "./audit-log";
 export type { AuditActionInfo, AuditActionTone } from "./audit-log";
 
+// What a Member is told about, on which channel, and the line that says it.
+export {
+  NOTIFICATION_EVENTS,
+  collapseNotifications,
+  isConversationNotification,
+  isWorkNotification,
+  notificationEventOf,
+  notificationHref,
+  notificationLine,
+  notificationWants,
+} from "./member-notifications";
+export type {
+  NotificationApproval,
+  NotificationEventInfo,
+  NotificationLineItem,
+  NotificationTarget,
+} from "./member-notifications";
+
+// How fast a Help Desk's team should answer a Visitor who asked for a person.
+export {
+  MAX_RESPONSE_TARGET_MINUTES,
+  mostUrgentTarget,
+  responseTargetDue,
+  responseTargetState,
+} from "./response-targets";
+export type { ResponseTargetState } from "./response-targets";
+
+// Email received as Conversations: reading addresses, headers and quoted text.
+export {
+  EMAIL_RESEND_HOURS,
+  EMAIL_TEXT_MAX_CHARS,
+  emailHeader,
+  emailLocalPart,
+  emailRecipients,
+  isAutomaticMail,
+  messageIdsOf,
+  parseMailbox,
+  replySubject,
+  splitQuotedText,
+} from "./inbound-email";
+
 // A Member's rank on one Assistant: overrides and the selected scope.
 export { assistantAccessRank } from "./assistant-access";
+
+// The Trash: the kinds, how long they stay and the Capability that covers each.
+export { TRASH_CAPABILITY, TRASH_DAYS, TRASH_KINDS, TRASH_KIND_LABELS, trashDaysLeft } from "./trash";
+export type { TrashItem, TrashKind, TrashedAccess } from "./trash";

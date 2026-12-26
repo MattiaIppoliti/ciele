@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMentionTokens } from "@agent-hub/core";
-import { decodeMentions, encodeMentions, insertMention, mentionCandidates, mentionQuery } from "./mentions";
+import { decodeMentions, encodeMentions, insertMention, matchMentionPeople, mentionCandidates, mentionQuery } from "./mentions";
 
 describe("typing a mention", () => {
   it("finds the @query right before the caret", () => {
@@ -52,6 +52,12 @@ describe("who can be mentioned", () => {
     expect(mentionCandidates(people, open, [], "", "me").map((p) => p.userId)).toEqual(["ada", "bob", "boss"]);
     const closed = { visibility: "private" as const, createdBy: "me" };
     expect(mentionCandidates(people, closed, ["ada"], "", "me").map((p) => p.userId)).toEqual(["ada", "boss"]);
+  });
+
+  it("offers only the people it is given, never the writer, up to the limit", () => {
+    expect(matchMentionPeople(people, "", "me").map((p) => p.userId)).toEqual(["ada", "bob", "boss"]);
+    expect(matchMentionPeople(people, "sto", "me").map((p) => p.userId)).toEqual(["bob"]);
+    expect(matchMentionPeople(people, "", "me", 1).map((p) => p.userId)).toEqual(["ada"]);
   });
 
   it("matches the start of any name part or the email", () => {

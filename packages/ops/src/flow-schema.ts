@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONNECTOR_PROVIDERS, HTTP_FLOW_METHODS } from "@agent-hub/core";
+import { BRANCH_OPERATORS, CONNECTOR_PROVIDERS, FLOW_EVENT_TYPES, TASK_PRIORITIES, HTTP_FLOW_METHODS, WAIT_UNITS } from "@agent-hub/core";
 import type {
   FlowAction,
   FlowActionSettings,
@@ -33,6 +33,7 @@ export const flowTriggerSchema = z.enum([
   "time_on_page",
   "chat_open",
   "http_request",
+  "internal_event",
 ]) satisfies z.ZodType<FlowTrigger>;
 
 export const flowActionSchema = z.enum([
@@ -45,6 +46,7 @@ export const flowActionSchema = z.enum([
   "api_request",
   "send_email",
   "improvement",
+  "create_task",
   "handover",
   "basic_reply",
   "notification",
@@ -52,6 +54,8 @@ export const flowActionSchema = z.enum([
   "human_review",
   "http_webhook",
   "respond",
+  "branch",
+  "wait",
 ]) satisfies z.ZodType<FlowAction>;
 
 export const flowConditionLogicSchema = z.enum(["any", "all"]) satisfies z.ZodType<
@@ -68,6 +72,13 @@ const flowTriggerSettingsSchema = z.looseObject({
   httpRequest: z
     .looseObject({
       methods: z.array(httpMethodSchema).max(5).optional(),
+    })
+    .optional(),
+  // "When an event happens". `maxScore` is read for a low rating only.
+  internalEvent: z
+    .looseObject({
+      type: z.enum(FLOW_EVENT_TYPES).optional(),
+      maxScore: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
     })
     .optional(),
 }) as unknown as z.ZodType<FlowTriggerSettings>;
@@ -180,6 +191,23 @@ const buttonIconSchema = z.enum([
   "headphones",
 ]);
 
+const branchRuleSchema = z.discriminatedUnion("kind", [
+  z.looseObject({
+    id: z.string().min(1).max(200),
+    kind: z.literal("value"),
+    // A template variable's name, or one an earlier step extracted.
+    variable: z.string().max(200),
+    operator: z.enum(BRANCH_OPERATORS),
+    value: z.string().max(2000).optional(),
+  }),
+  z.looseObject({
+    id: z.string().min(1).max(200),
+    kind: z.literal("business_hours"),
+    businessHoursId: z.string().max(200),
+    match: z.enum(["open", "closed"]),
+  }),
+]);
+
 const flowActionSettingsObject = z.looseObject({
   search_knowledge: z
     .looseObject({
@@ -251,7 +279,38 @@ const flowActionSettingsObject = z.looseObject({
       bodyTemplate: z.string().max(20000).optional(),
     })
     .optional(),
+  // The limits a person reads about are `flowPathIssue`'s; these only bound the size.
+  branch: z
+    .looseObject({
+      mode: z.enum(["rules", "choice"]).optional(),
+      question: z.string().max(2000).optional(),
+      paths: z
+        .array(
+          z.looseObject({
+            id: z.string().min(1).max(200),
+            label: z.string().max(100),
+            logic: z.enum(["all", "any"]).optional(),
+            rules: z.array(branchRuleSchema).max(20).optional(),
+          })
+        )
+        .max(20),
+    })
+    .optional(),
+  wait: z
+    .looseObject({
+      amount: z.number().int(),
+      unit: z.enum(WAIT_UNITS),
+      stopIfVisitorWrites: z.boolean().optional(),
+    })
+    .optional(),
   send_email: z.looseObject({ to: z.string().max(500).optional() }).optional(),
+  create_task: z
+    .looseObject({
+      projectId: z.string().max(200).optional(),
+      title: z.string().max(500).optional(),
+      priority: z.enum(TASK_PRIORITIES).optional(),
+    })
+    .optional(),
   handover: z.looseObject({ assistantId: z.string().max(200).optional() }).optional(),
   // No credential field, by construction: the Connection row holds it (#839).
   connector: z
@@ -327,6 +386,8 @@ const flowActionStepSchema = z.looseObject({
   settings: flowActionSettingsObject.extend({ steps: z.never().optional() }),
   customMessage: z.string().max(10000).optional(),
   copiedFromId: z.string().min(1).max(200).optional(),
+  // The Path of a Branch the step belongs to; "else" is Otherwise.
+  path: z.looseObject({ branchId: z.string().min(1).max(200), pathId: z.string().min(1).max(200) }).optional(),
 });
 
 export const flowActionSettingsSchema = flowActionSettingsObject.extend({

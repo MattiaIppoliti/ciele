@@ -90,3 +90,5 @@ The provider keeps the database backups. Uploaded files stay in the `storage-dat
 ## Upgrade
 
 Upgrades work as described in [Upgrade](/self-hosting/upgrade). The `migrate` service applies pending migrations to your database. The `provision` service runs first and confirms the roles and schemas.
+
+The overlay gives the data API the sign-in check in `PGRST_DB_PRE_REQUEST`, because a managed Postgres refuses that role setting. Keep this variable. Without it, two-factor sign-in and the sign-out of other devices do not work.

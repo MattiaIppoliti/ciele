@@ -1,79 +1,53 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Improvement } from "@agent-hub/core";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb, resetMockDb } from "@agent-hub/db";
-import type { EmailMessage } from "@agent-hub/agent";
-import type { WorkNotificationRow } from "@ciele/ops";
-import { raiseWorkNotifications } from "./work-notify";
+import { improvementNotices, raiseMemberNotifications } from "./work-notify";
 
 const db = getMockDb();
-const org = DEMO_ORG.id;
+const [ACTOR, ASSIGNEE, REPORTER] = [DEMO_MEMBER.userId, "u-andrea", "u-martina"];
+const MEMBERS = [ACTOR, ASSIGNEE, REPORTER];
 
-async function fixture() {
-  const project = await db.table("projects").insert({
-    organizationId: org,
-    name: "Website",
-    key: "WEB",
-    createdBy: DEMO_MEMBER.userId,
-  });
-  const task = await db.table("tasks").insert({
-    organizationId: org,
-    projectId: project.id,
-    seq: 7,
-    title: "Fix the footer",
-    rank: "a",
-    createdBy: DEMO_MEMBER.userId,
-  });
-  const row = (recipientId: string, kind: WorkNotificationRow["kind"]): WorkNotificationRow => ({
-    organizationId: org,
-    recipientId,
-    kind,
-    projectId: project.id,
-    taskId: task.id,
-    commentId: null,
-    actorMemberId: DEMO_MEMBER.userId,
-    actorTeammateId: null,
-  });
-  return { row };
-}
+beforeEach(() => resetMockDb());
 
-describe("raiseWorkNotifications", () => {
-  beforeEach(() => resetMockDb());
+describe("improvementNotices", () => {
+  const before = { id: "i1", organizationId: DEMO_ORG.id, assigneeId: null, status: "todo", createdBy: REPORTER } as unknown as Improvement;
+  const told = (patch: Partial<Improvement>, over: { actorId?: string; teammateId?: string; from?: Partial<Improvement> } = {}) => {
+    const from = { ...before, ...over.from };
+    return improvementNotices(
+      { before: from, updated: { ...from, ...patch }, patch, actorId: over.actorId ?? ACTOR, teammateId: over.teammateId ?? null },
+      MEMBERS
+    ).map((row) => [row.recipientId, row.kind]);
+  };
 
-  it("writes every row and emails only what each recipient's switches allow", async () => {
-    const { row } = await fixture();
-    await db.table("notificationPreferences").insert({ organizationId: org, userId: "u-andrea", emailMentioned: false });
-    const sent: EmailMessage[] = [];
-    await raiseWorkNotifications(
-      db,
-      [row("u-martina", "assigned"), row("u-andrea", "mentioned"), row("u-valeria", "commented")],
-      async (message) => void sent.push(message)
-    );
-    expect(await db.table("memberNotifications").list({ organizationId: org })).toHaveLength(3);
-    // Martina has no row, so every switch is on; Andrea turned mentions off;
-    // a comment is never emailed.
-    expect(sent.map((m) => [m.to, m.subject])).toEqual([["martina.bergman@example.com", "WEB-7 was assigned to you: Fix the footer"]]);
+  it("tells the new assignee and, once done, the reporter", () => {
+    expect(told({ assigneeId: ASSIGNEE, status: "done" })).toEqual([
+      [ASSIGNEE, "improvement_assigned"],
+      [REPORTER, "improvement_closed"],
+    ]);
   });
 
-  it("names the Teammate that acted, not the Member who invoked it", async () => {
-    const { row } = await fixture();
-    const teammate = await db.table("teammates").insert({ organizationId: org, name: "Iris", title: "", ownerId: DEMO_MEMBER.userId });
-    const sent: EmailMessage[] = [];
-    await raiseWorkNotifications(
-      db,
-      [{ ...row("u-martina", "assigned"), actorTeammateId: teammate.id }],
-      async (message) => void sent.push(message)
-    );
-    expect(sent[0]?.body).toMatch(/^Iris assigned WEB-7/);
+  it("never tells the Member who did it", () => {
+    expect(told({ assigneeId: ACTOR })).toEqual([]);
+    expect(told({ status: "done" }, { actorId: REPORTER })).toEqual([]);
   });
 
-  it("never fails the write when the transport does", async () => {
-    const { row } = await fixture();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(
-      raiseWorkNotifications(db, [row("u-martina", "assigned")], async () => {
-        throw new Error("transport down");
-      })
-    ).resolves.toBeUndefined();
-    expect(await db.table("memberNotifications").list({ organizationId: org })).toHaveLength(1);
-    warn.mockRestore();
+  it("says nothing about a change that changed neither, or to somebody who left", () => {
+    expect(told({ assigneeId: ASSIGNEE }, { from: { assigneeId: ASSIGNEE } })).toEqual([]);
+    expect(told({ status: "done" }, { from: { status: "done" } })).toEqual([]);
+    expect(told({ status: "done" }, { from: { createdBy: "departed" } })).toEqual([]);
   });
+});
+
+it("writes the rows and leaves the email to its job", async () => {
+  const [improvement] = await db.listImprovements(DEMO_ORG.id);
+  const before = { ...improvement!, assigneeId: null };
+  await raiseMemberNotifications(
+    db,
+    improvementNotices(
+      { before, updated: { ...before, assigneeId: ASSIGNEE }, patch: { assigneeId: ASSIGNEE }, actorId: ACTOR, teammateId: null },
+      MEMBERS
+    )
+  );
+  const [row] = await db.table("memberNotifications").list({ recipientId: ASSIGNEE });
+  expect(row).toMatchObject({ kind: "improvement_assigned", improvementId: improvement!.id, actorMemberId: ACTOR, emailDueAt: expect.any(String) });
 });

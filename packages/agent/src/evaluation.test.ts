@@ -11,6 +11,33 @@ afterEach(() => {
 });
 
 describe("synthetic evaluation", () => {
+  it("takes the Path of a Branch", async () => {
+    process.env.OPENAI_API_KEY = "test-key-no-network";
+    resetMockDb();
+    const db = getMockDb();
+    const organization = (await db.listOrganizations())[0];
+    const assistant = (await db.listAssistants(organization.id))[0];
+    const defaultFlow = (await db.listFlows(assistant.id)).find((flow) => flow.isDefault)!;
+    const say = (id: string, customMessage: string, pathId: string) => ({
+      id, action: "custom_message" as const, settings: {}, customMessage, path: { branchId: "b", pathId },
+    });
+    const result = await evaluateCase({
+      db, assistant, connections: [],
+      flows: [{ ...defaultFlow, actions: ["branch", "custom_message", "custom_message"], actionSettings: { steps: [
+        { id: "b", action: "branch", settings: { branch: { paths: [
+          { id: "fees", label: "Fees", rules: [{ id: "r", kind: "value", variable: "workflow.message", operator: "contains", value: "tasse" }] },
+        ] } } },
+        say("f", "Le tasse sono online.", "fees"),
+        say("o", "Altro.", "else"),
+      ] } }],
+      example: { id: "q1", inputs: { question: "Quanto sono le tasse?" }, reference_outputs: { answer_contains: ["Le tasse sono online."] } },
+      candidate: { provider: "openai", modelId: "gpt-5.4-mini" },
+      stage: "answer",
+    });
+    expect(result.accuracy).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("Altro.");
+  });
+
   it("uses a real Flow without creating a conversation", async () => {
     process.env.OPENAI_API_KEY = "test-key-no-network";
     resetMockDb();

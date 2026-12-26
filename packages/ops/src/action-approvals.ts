@@ -44,7 +44,7 @@ export const decideActionApprovalOp = defineOperation({
     id: z.string().min(1),
     decision: z.enum(["approved", "rejected"]),
   }),
-  entities: () => [{ kind: "inbox" as const }],
+  entities: () => [{ kind: "inbox" as const }, { kind: "myNotifications" as const }],
   run: async (ctx, { id, decision }) => {
     const approval = await requireApproval(ctx, id);
 

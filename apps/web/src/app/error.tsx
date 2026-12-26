@@ -66,7 +66,7 @@ export default function Error({
           >
             Try again
           </CieleButton>
-          <CieleButton variant="secondary" size="sm" render={<Link href="/" />}>
+          <CieleButton variant="secondary" size="sm" render={<Link href="/assistants" />}>
             Back to assistants
           </CieleButton>
         </div>

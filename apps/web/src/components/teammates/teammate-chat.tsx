@@ -8,7 +8,10 @@ import {
 } from "@agent-hub/core";
 import { chatModelCandidates, chatModelOptions } from "@agent-hub/agent";
 import { TeammateWorkspace } from "@/components/teammates/teammate-workspace";
+import { listChatSharesOp } from "@ciele/ops";
 import { requirePageMember } from "@/lib/authz";
+import { runOperation } from "@/lib/operations";
+import { can } from "@/lib/rbac";
 import { starterSkills } from "@/lib/composer/skills";
 import { findVisibleTeammate } from "@/lib/teammates/access";
 import { PageCrumb } from "@/components/shell/top-bar-slots";
@@ -33,7 +36,7 @@ export async function TeammateChat({
   resolved?: Teammate;
 }) {
   const landing = resolved !== undefined;
-  const { organizationId, role, session, db } = await requirePageMember();
+  const { organizationId, role, session, db, capabilities } = await requirePageMember();
 
   const viewer = { userId: session.userId, role: role ?? "viewer" };
   const teammate =
@@ -43,12 +46,16 @@ export async function TeammateChat({
   // Configure page's way back for one, and it lands on the one page instead.
   if (isCieleAi(teammate) && !landing) redirect("/teammates");
 
+  // The Flows Agent's chat belongs to its canvas.
+  const canShare =
+    can({ role, capabilities }, "teammates:use") && teammate.systemKind !== "flows_agent";
+
   // The thread, plus what the composer needs. Still not the settings payload
   // (#922): Collections, Library items, members, grants, Projects, memory and
   // Routines belong to `/teammates/{id}/settings` and no longer load on every
   // chat open. What stayed are four small reads the composer cannot draw
   // itself without.
-  const [thread, connections, personalAllowed, roster, orgSkills, hiddenRows] =
+  const [thread, connections, personalAllowed, roster, orgSkills, hiddenRows, shares] =
     await Promise.all([
     db.listTeammateConversations(teammate.id, session.userId),
     db.listProviderConnections(organizationId),
@@ -71,6 +78,8 @@ export async function TeammateChat({
     // The empty chat's Teammate picker is a list of the roster, so it leaves
     // out who this Member hid from it, as the sidebar does.
     db.table("teammateRosterHidden").list({ organizationId, userId: session.userId }),
+    // The chat opens without them: a deployment one migration behind has no table.
+    canShare ? runOperation(listChatSharesOp, {}).catch(() => []) : [],
   ]);
 
   const skills = starterSkills(orgSkills);
@@ -144,6 +153,7 @@ export async function TeammateChat({
       channelCandidates={channelCandidates}
       skills={skills}
       pickableTeammates={pickableTeammates}
+      sharing={canShare ? { shares, organizationName: session.organization.name } : null}
     />
     </>
   );

@@ -36,6 +36,7 @@ const draftBodySchema = z
     // leave this route answering 400 to every message on that canvas.
     trigger: flowTriggerSchema.nullable(),
     dwell: z.object({ minutes: z.number().int().min(0), seconds: z.number().int().min(0) }),
+    internalEvent: z.record(z.string(), z.unknown()),
     conditionLogic: z.enum(["any", "all"]),
     conditions: z.array(z.record(z.string(), z.unknown())),
     actions: z.array(z.string().max(64)),
@@ -109,7 +110,6 @@ export const POST = withRequestDiagnostics("/api/assistants/[id]/flows-agent/cha
     // the operation does stays on the session's RLS-scoped `db`.
     ports: webOperationPorts(getServiceRoleDb(), {
       organizationId: session.organization.id,
-      actorEmail: session.email,
       invalidatePublication: invalidatePublicationFromRoute,
     }),
   };

@@ -13,6 +13,7 @@ const PRIVATE_PATHS = [
   "/api",
   "/assistants",
   "/auth",
+  "/dashboard",
   "/help-desks",
   "/improvements",
   "/inbox",

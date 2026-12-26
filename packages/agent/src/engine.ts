@@ -10,11 +10,14 @@ import type {
   Provider,
   ProviderConnection,
   SkillSnapshot,
+  TakenPaths,
   TrustTier,
 } from "@agent-hub/core";
 import {
   basicInteractionFlow,
+  flowActionSteps,
   flowForActionStep,
+  stepRuns,
   studyModeFlow,
   studyRequestFormat,
   STUDY_MODE_FLOW_ID,
@@ -54,6 +57,7 @@ import type {
   UsageEvent,
 } from "./types";
 import { usageTotals } from "./usage";
+import { runFlowStep, startFlowRun, type FlowRunDraft } from "./flow-run";
 import { errorMessageOf } from "./telemetry";
 import { withModelStage } from "./turn-clock";
 
@@ -121,6 +125,8 @@ export async function classifyIntent(
    */
   emit?: (event: RuntimeEvent) => void,
   signal?: AbortSignal,
+  /** Every Flow the classifier matched, not only the winner; not called when it did not run. */
+  onMatches?: (ids: string[]) => void,
 ): Promise<Flow | null> {
   // Flows fired by page/chat events never compete for user messages, and
   // neither do flows whose URL/Schedule conditions cannot pass.
@@ -221,6 +227,7 @@ export async function classifyIntent(
     }
     onUsage?.(await Promise.race([usagePromise, streamFailed]));
     const matchingIds = new Set(object.matchingFlowIds.map((id) => id.trim()));
+    onMatches?.([...matchingIds]);
     const picked = candidates.find((flow) => matchingIds.has(flow.id));
     return picked ?? defaultFlow;
   } catch {
@@ -292,6 +299,12 @@ async function dispatchActions(options: {
    * Human review gate rather than replaying what already ran. Default 0.
    */
   startIndex?: number;
+  /** The Paths taken before the gate that is being resumed. */
+  paths?: TakenPaths;
+  /** The step that paused. A Branch or a Wait has no approval to report when nothing follows. */
+  resumedAction?: FlowAction;
+  /** Where the steps are recorded; absent, nothing is. */
+  run?: FlowRunDraft;
   onActionError: (
     action: FlowAction,
     error: unknown
@@ -314,8 +327,12 @@ async function dispatchActions(options: {
     ctx.flow.builtIn && ctx.flow.actions.length === 0
       ? (["search_knowledge"] as FlowAction[])
       : ctx.flow.actions;
+  const steps = flowActionSteps({ ...sourceFlow, actions });
+  const taken: TakenPaths = { ...options.paths };
+  ctx.takenPaths = taken;
+  let branched = options.resumedAction === "branch" || options.resumedAction === "wait";
   for (const [actionIndex, action] of actions.entries()) {
-    if (actionIndex < startIndex) continue;
+    if (actionIndex < startIndex || !stepRuns(steps[actionIndex], taken)) continue;
     if (signal?.aborted) break;
     await ctx.checkContinuation?.();
     ctx.flow = flowForActionStep(sourceFlow, actionIndex);
@@ -326,8 +343,12 @@ async function dispatchActions(options: {
     const handler = ACTION_HANDLERS[action];
     if (!handler) continue;
     try {
-      const result = await handler(ctx);
+      const result = await runFlowStep(ctx, action, handler, options.run);
       parts.push(...result.parts);
+      if (result.path) {
+        taken[steps[actionIndex]!.id] = result.path.id;
+        branched = true;
+      }
       if (result.effects) effects.push(...result.effects);
       if (result.templatePatch)
         ctx.templateContext = { ...ctx.templateContext, ...result.templatePatch };
@@ -346,9 +367,11 @@ async function dispatchActions(options: {
   if (parts.length === 0 && effects.length === 0) {
     const part: ChatReplyPart = {
       type: "text",
-      action: startIndex > 0 ? "human_review" : "fallback",
-      text:
-        startIndex > 0
+      action: startIndex > 0 && !branched ? "human_review" : "fallback",
+      text: branched
+        ? // The Path that was taken has nothing to say, which is a valid Flow.
+          "Is there anything else I can help you with?"
+        : startIndex > 0
           ? // A resumed Flow whose remaining actions produced no reply: the
             // Visitor still needs to hear the gate opened.
             "Your request was approved."
@@ -385,6 +408,9 @@ export async function runProactiveFlows(options: {
   emit: (e: RuntimeEvent) => void;
   signal?: AbortSignal;
   keyResolution?: KeyResolution;
+  /** Receives one Flow Run draft per Flow (`flow-run.ts`). */
+  runSink?: FlowRunDraft[];
+  interceptStep?: ActionContext["interceptStep"];
 }): Promise<{
   parts: ChatReplyPart[];
   effects: ActionEffect[];
@@ -422,6 +448,8 @@ export async function runProactiveFlows(options: {
   for (const flow of flows) {
     if (signal?.aborted) break;
     const before = parts.length;
+    const run = options.runSink ? startFlowRun(flow, assistant.id) : undefined;
+    if (run) options.runSink?.push(run);
     const ctx: ActionContext = {
       assistant,
       platformPrompt,
@@ -438,8 +466,12 @@ export async function runProactiveFlows(options: {
       emit,
       signal,
       previewSurface: isOperatorSurface(keyResolution),
+      interceptStep: options.interceptStep,
     };
+    const steps = flowActionSteps(flow);
     for (const [actionIndex, action] of flow.actions.entries()) {
+      // A Branch never runs here, so neither does a step inside one.
+      if (!stepRuns(steps[actionIndex], {})) continue;
       ctx.sourceFlow = flow;
       ctx.flow = flowForActionStep(flow, actionIndex);
       ctx.actionIndex = actionIndex;
@@ -447,7 +479,7 @@ export async function runProactiveFlows(options: {
       const handler = ACTION_HANDLERS[action];
       if (!handler) continue;
       try {
-        const result = await handler(ctx);
+        const result = await runFlowStep(ctx, action, handler, run);
         parts.push(...result.parts);
         if (result.effects) effects.push(...result.effects);
         if (result.halt) break;
@@ -503,6 +535,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
   | "reviewRuntime"
   | "countOperation"
   | "webhookRuntime"
+  | "waitRuntime"
   | "toolSubject"
   | "emit"
   | "signal"
@@ -530,6 +563,21 @@ export async function runAssistantChat(options: Pick<ActionContext,
    * `RunResult.usage` snapshots these completed calls on success.
    */
   usageSink?: UsageEvent[];
+  /**
+   * Receives the Flow Run draft of the Flow that answers (`flow-run.ts`). The
+   * turn owns it for the same reason: a run that throws keeps its steps.
+   */
+  runSink?: FlowRunDraft[];
+  /**
+   * A Flow Test (`flow-test.ts`). With `route` false the Flow is taken as
+   * given; otherwise another Flow winning ends the run before any action.
+   */
+  test?: {
+    flowId: string;
+    route: boolean;
+    interceptStep: NonNullable<ActionContext["interceptStep"]>;
+    onMatches: (ids: string[]) => void;
+  };
   /**
    * The desks this assistant may recommend ("AI recommended help desk"):
    * id + name + description candidates resolved by the Conversation Turn.
@@ -585,6 +633,9 @@ export async function runAssistantChat(options: Pick<ActionContext,
     actionIndex: number;
     action: FlowAction;
     templatePatch: Record<string, string>;
+    paths?: TakenPaths;
+    /** The Flow Run that paused at the gate. */
+    runId?: string;
   };
 }): Promise<RunResult> {
   const {
@@ -614,6 +665,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
     reviewRuntime,
     countOperation,
     webhookRuntime,
+    waitRuntime,
     toolSubject,
     escalationDesks = [],
     loadPreflightCatalogue,
@@ -643,6 +695,22 @@ export async function runAssistantChat(options: Pick<ActionContext,
           candidate.actions[resumeFrom.actionIndex] === resumeFrom.action
       ) ?? null)
     : null;
+  const testedFlow = options.test && !options.test.route
+    ? (flows.find((candidate) => candidate.id === options.test?.flowId) ?? null)
+    : null;
+  /** A Flow Test whose Flow lost: the name of the winner, and nothing runs. */
+  const lostTest = (flow: Flow): RunResult | null =>
+    options.test && flow.id !== options.test.flowId
+      ? { parts: [], effects: [], flowId: storedFlowId(flow), flowName: flow.name, usage: options.usageSink ?? [] }
+      : null;
+  /** The recorded run of the chosen Flow, and its id on the actions' context. */
+  const recordRun = (flow: Flow, ctx: ActionContext): FlowRunDraft | undefined => {
+    if (!options.runSink || !storedFlowId(flow)) return undefined;
+    const run = startFlowRun(flow, assistant.id, resumeFrom?.runId);
+    options.runSink.push(run);
+    ctx.runId = run.id;
+    return run;
+  };
   /** The turn ends with no Flow: one fallback line, and nothing else runs. */
   const noFlow = (
     text: string,
@@ -757,12 +825,15 @@ export async function runAssistantChat(options: Pick<ActionContext,
     countOperation,
     judgeAction,
     webhookRuntime,
+    waitRuntime,
     toolSubject,
     priorParts: parts,
     emit,
     signal,
     previewSurface: isOperatorSurface(keyResolution),
     recommendHelpDesk,
+    interceptStep: options.test?.interceptStep,
+    branchClock: { businessHours: routing.businessHours, now: routing.now },
   });
 
   // Never rejects: a pre-flight that could fail a turn would be worse than no
@@ -806,7 +877,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
   // A message that came with a file is not courtesy, whatever its words are:
   // somebody who attaches an invoice and types "hi there" is asking about the
   // invoice, and the courtesy path answers without ever reading it.
-  const courtesyFlow = options.hasAttachments
+  const courtesyFlow = options.hasAttachments || testedFlow
     ? null
     : basicInteractionFlow(message, flows, {
         ...routing,
@@ -848,8 +919,10 @@ export async function runAssistantChat(options: Pick<ActionContext,
           "No AI provider credential configured for this organization, using keyword matching (add a provider connection in Settings → AI Provider)",
       });
     }
-    const flow = resumedFlow ?? requestedStudyFlow ?? matchFlow(message, flows, routing);
+    const flow = resumedFlow ?? testedFlow ?? requestedStudyFlow ?? matchFlow(message, flows, routing);
     if (!flow) return noFlow(NO_FLOW_TEXT, []);
+    const lost = lostTest(flow);
+    if (lost) return lost;
     emit({ type: "notice", label: flow.id === STUDY_MODE_FLOW_ID ? "Study Mode" : `Matched flow “${flow.name}” (keyword matching)` });
     emit({
       type: "flow",
@@ -867,6 +940,8 @@ export async function runAssistantChat(options: Pick<ActionContext,
       effects,
       signal,
       startIndex: resumeIndex,
+      paths: resumeFrom?.paths, resumedAction: resumeFrom?.action,
+      run: recordRun(flow, ctx),
       onActionError: (action) => ({
         type: "text",
         action: "fallback",
@@ -902,7 +977,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
   const host = getRuntimeHost();
   const routingEnabled = host.preflightRoutingEnabled();
   const asks =
-    !resumedFlow && !requestedStudyFlow && !courtesyFlow && loadPreflightCatalogue !== undefined &&
+    !resumedFlow && !testedFlow && !requestedStudyFlow && !courtesyFlow && loadPreflightCatalogue !== undefined &&
     (routingEnabled || host.preflightShadowEnabled());
   let shadowPending: Promise<PreflightOutcome | null> | null = null;
   let preflightOutcome: PreflightOutcome | null = null;
@@ -991,6 +1066,7 @@ export async function runAssistantChat(options: Pick<ActionContext,
 
   const flow =
     resumedFlow ??
+    testedFlow ??
     requestedStudyFlow ??
     courtesyFlow ??
     routedByPreflight ??
@@ -1001,7 +1077,9 @@ export async function runAssistantChat(options: Pick<ActionContext,
       assistant.nickname || assistant.title,
       (usage) => meter("classify", classifier, usageTotals(usage)),
       routing,
-      emit
+      emit,
+      options.test ? signal : undefined,
+      options.test?.onMatches
     )));
 
   // The record is completed with the Flow the turn actually took and goes to
@@ -1018,6 +1096,8 @@ export async function runAssistantChat(options: Pick<ActionContext,
     : undefined;
 
   if (!flow) return noFlow(NO_FLOW_TEXT, usageEvents, preflight ? { preflight } : {});
+  const lost = lostTest(flow);
+  if (lost) return lost;
 
   // The routing decision, stated once the classifier has made it, the emitter
   // knows which flow matched, so the trace row carries it directly instead of a
@@ -1093,6 +1173,8 @@ export async function runAssistantChat(options: Pick<ActionContext,
     effects,
     signal,
     startIndex: resumeIndex,
+    paths: resumeFrom?.paths, resumedAction: resumeFrom?.action,
+    run: recordRun(flow, ctx),
     onActionError: async (action, error) => {
       if (signal?.aborted) return null;
       const providerBacked =

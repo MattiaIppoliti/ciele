@@ -14,7 +14,7 @@ import {
 import { Badge, Button } from "@agent-hub/ui";
 import type { ProjectFile, ProjectMilestone, SavedView, Task, TaskDependency, TaskLabelLink, WorkLayout, WorkViewQuery } from "@agent-hub/core";
 import { isOverdue } from "@agent-hub/core";
-import type { AssignedImprovement, ProjectWorkspace } from "@ciele/ops";
+import type { AssignedImprovement, MeetingListItem, ProjectWorkspace } from "@ciele/ops";
 import { SlotPortal, TOP_BAR_SLOT } from "@/components/shell/slot-portal";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { IMPROVEMENT_STATUSES } from "@/lib/improvements";
@@ -28,6 +28,7 @@ import { ProjectFrame } from "./project-page";
 import { ProjectOverview } from "./project-overview";
 import { WorkActivityList } from "./work-activity-list";
 import { ProjectFilesView } from "./project-files";
+import { MeetingsView } from "./meetings-view";
 import { TaskDrawer } from "./task-drawer";
 import { TaskListView, type TaskViewLayout } from "./task-list-view";
 import { useOpenTask } from "./use-work-view";
@@ -64,11 +65,14 @@ export function ProjectView({
   savedView,
   workspace,
   files = [],
+  meetings = [],
   defaults,
   initialQuery,
   initialTaskId,
 }: {
-  view: "overview" | "activity" | "files" | TaskViewLayout;
+  view: "overview" | "activity" | "files" | "meetings" | TaskViewLayout;
+  /** The Meetings view's list. */
+  meetings?: MeetingListItem[];
   /** The Files view's list (#1068). */
   files?: ProjectFile[];
   /** On a Saved View's tab: the view whose query and layout the page opened with. */
@@ -92,7 +96,7 @@ export function ProjectView({
       project={project}
       memberIds={workspace.memberIds}
       savedViews={workspace.savedViews}
-      onNewTask={view === "overview" || view === "activity" || view === "files" ? () => setCreating(true) : undefined}
+      onNewTask={view === "overview" || view === "activity" || view === "files" || view === "meetings" ? () => setCreating(true) : undefined}
     >
       {view === "overview" ? (
         <OverviewWithDrawer workspace={workspace} initialTaskId={initialTaskId} onEdit={() => setEditing(true)} />
@@ -100,6 +104,8 @@ export function ProjectView({
         <ActivityWithDrawer workspace={workspace} initialTaskId={initialTaskId} />
       ) : view === "files" ? (
         <FilesWithDrawer workspace={workspace} files={files} initialTaskId={initialTaskId} />
+      ) : view === "meetings" ? (
+        <MeetingsView project={project} memberIds={workspace.memberIds} meetings={meetings} />
       ) : (
         <div className="h-full min-h-0">
           <TaskListView
@@ -362,7 +368,7 @@ export function AllTasksView({
 }
 
 /** The layouts a Saved View can keep (#1050); Calendar and Timeline are not among them. */
-function isSavable(view: "overview" | "activity" | "files" | TaskViewLayout): view is WorkLayout {
+function isSavable(view: "overview" | "activity" | "files" | "meetings" | TaskViewLayout): view is WorkLayout {
   return view === "list" || view === "board" || view === "table";
 }
 

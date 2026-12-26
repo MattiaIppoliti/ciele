@@ -2,7 +2,7 @@ import {
   flowConditionsAllowRouting,
   type FlowRoutingContext,
 } from "./flow-conditions";
-import { flowTriggerKind, HTTP_FLOW_ACTIONS } from "./http-flow";
+import { EVENT_FLOW_ACTIONS, flowTriggerKind, HTTP_FLOW_ACTIONS } from "./http-flow";
 import { normalize, stem, tokenize } from "./text";
 import type {
   Flow,
@@ -191,7 +191,8 @@ export function isProactiveTrigger(trigger: FlowTrigger): boolean {
  * …) cannot apply; conversely a Notification is unprompted by definition and
  * has no meaning as a reply. An inbound HTTP Flow has no chat window at all,
  * so it runs the doing actions and answers with `respond`, which in turn means
- * nothing anywhere else. Enforced at save time *and* at dispatch, the editor
+ * nothing anywhere else. A Flow started by an internal event runs the same
+ * doing actions and answers nobody. Enforced at save time *and* at dispatch, the editor
  * is only the first of the two gates.
  */
 export function actionAllowedForTrigger(
@@ -201,10 +202,13 @@ export function actionAllowedForTrigger(
   switch (flowTriggerKind(trigger)) {
     case "http":
       return HTTP_FLOW_ACTIONS.includes(action);
+    case "event":
+      return EVENT_FLOW_ACTIONS.includes(action);
     case "proactive":
       return action === "notification";
     case "message":
-      return action !== "notification" && action !== "respond";
+      // A Task here would need the turn's outbox. It runs only where nobody chats.
+      return action !== "notification" && action !== "respond" && action !== "create_task";
   }
 }
 

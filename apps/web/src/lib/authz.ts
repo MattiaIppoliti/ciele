@@ -14,18 +14,32 @@ import {
   type AdminPageReads,
 } from "@/lib/admin-page-reads";
 import { carryActionMessage } from "@/lib/action-error";
-import { getSession, type Session } from "@/lib/auth";
+import { getSession, getSessionState, type Session } from "@/lib/auth";
 import { getDb } from "@/lib/data";
+import { sessionBlockPath } from "@/lib/session-block";
 
 /** A session guaranteed to carry an active Organization. */
 export type OrgSession = Session & {
   organization: NonNullable<Session["organization"]>;
 };
 
+/**
+ * For whoever is about to redirect because there is no session: someone whose
+ * sign-in is not finished goes to finish it. /login would send them back here
+ * and /onboarding to /login, for ever. `next` is where they were going.
+ */
+export async function leaveIfBlocked(next?: string): Promise<void> {
+  const state = await getSessionState();
+  if (state.status === "blocked") redirect(sessionBlockPath(state.block, next));
+}
+
 /** Signed-in or redirected to /login. */
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) {
+    await leaveIfBlocked();
+    redirect("/login");
+  }
   return session;
 }
 
@@ -83,6 +97,7 @@ export interface PageMemberContext {
  */
 export const requirePageMember = cache(async (): Promise<PageMemberContext> => {
   const [session, db] = await Promise.all([getSession(), getDb()]);
+  if (!session) await leaveIfBlocked();
   if (!session?.organization) redirect("/onboarding");
   const orgSession = session as OrgSession;
   const organizationId = orgSession.organization.id;

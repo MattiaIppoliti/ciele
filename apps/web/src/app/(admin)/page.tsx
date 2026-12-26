@@ -1,27 +1,11 @@
-import { AssistantsPageClient } from "@/components/assistants/assistants-page-client";
-import { assistantsUrlStateFromSearchParams } from "@/components/assistants/assistants-url-state";
-import { requirePageMember } from "@/lib/authz";
-import { can } from "@/lib/rbac";
+import { redirect } from "next/navigation";
+import { resolveHome } from "@/lib/server-start-page";
 
-export const dynamic = "force-dynamic";
-
-export default async function AssistantsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { role, reads, capabilities } = await requirePageMember();
-  const access = { role, capabilities };
-  const initialUrlState = assistantsUrlStateFromSearchParams(await searchParams);
-
-  const assistants = await reads.assistants();
-
-  return (
-    <AssistantsPageClient
-      assistants={assistants}
-      canCreate={can(access, "assistants:edit")}
-      canDelete={can(access, "assistants:delete")}
-      initialUrlState={initialUrlState}
-    />
-  );
+/**
+ * The console's address has no page of its own: it opens the start page. A page
+ * load is answered by the middleware, for the reason above its `MOVED_PAGES`;
+ * this is what a client navigation gets.
+ */
+export default async function ConsoleRoot() {
+  redirect(await resolveHome());
 }

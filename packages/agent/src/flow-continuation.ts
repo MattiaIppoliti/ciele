@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
 import { mergeFlowSecrets, redactFlowSecrets, shortId } from "@agent-hub/core";
-import type { Assistant, Flow, FlowActionSettings, FlowContinuation, SkillSnapshot } from "@agent-hub/core";
+import type { Assistant, Flow, FlowActionSettings, FlowContinuation, SkillSnapshot, TakenPaths } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 
 export interface GateCheckpointInput {
   flow: Flow;
   variables: Record<string, string>;
   message: string;
+  paths?: TakenPaths;
+  runId?: string;
+  /** The step that pauses. A wait has no gate row to keep it on. */
+  actionIndex?: number;
 }
-export type GateCheckpointFactory = (kind: "review" | "webhook", input: GateCheckpointInput) => FlowContinuation;
+export type GateCheckpointFactory = (kind: FlowContinuation["gateKind"], input: GateCheckpointInput) => FlowContinuation;
 
 /** Admission captures stop generations before any action runs. Credentials,
  * attachments and identity proof never enter the durable checkpoint. */
@@ -47,6 +51,9 @@ export async function admitFlowContinuations(input: {
         variables: { ...checkpoint.variables },
         message: checkpoint.message,
         publicationId: input.publicationId ?? null,
+        ...(checkpoint.actionIndex === undefined ? {} : { actionIndex: checkpoint.actionIndex }),
+        ...(checkpoint.paths && Object.keys(checkpoint.paths).length ? { paths: { ...checkpoint.paths } } : {}),
+        ...(checkpoint.runId ? { runId: checkpoint.runId } : {}),
         assistantEpoch: live?.continuationEpoch ?? 0,
         flowEpoch: epochs.get(checkpoint.flow.id) ?? -1,
       },
@@ -56,6 +63,24 @@ export async function admitFlowContinuations(input: {
       updatedAt: now,
     };
   };
+}
+
+/** Why a paused Flow must not go on, as the sentence that is saved, or null. */
+export function continuationStopReason(
+  checkpoint: FlowContinuation,
+  assistant: Assistant | null,
+  liveFlow: Flow | undefined
+): string | null {
+  const { snapshot } = checkpoint;
+  if (checkpoint.stopReason) return checkpoint.stopReason;
+  if (!assistant || !liveFlow?.enabled) return "This Flow was stopped.";
+  if ((assistant.continuationEpoch ?? 0) !== snapshot.assistantEpoch || (liveFlow.continuationEpoch ?? 0) !== snapshot.flowEpoch) {
+    return "This execution was stopped.";
+  }
+  if (snapshot.opaqueRequestDigest && opaqueRequestDigest(snapshot.flow, liveFlow, checkpoint.gateId) !== snapshot.opaqueRequestDigest) {
+    return "Request headers or query parameters changed while this Flow was waiting. Start a new request to continue safely.";
+  }
+  return null;
 }
 
 /** Free-form pairs can contain credentials under ANY name. Keep no raw values

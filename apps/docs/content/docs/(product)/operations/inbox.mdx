@@ -17,6 +17,58 @@ Select **Archived** to restore it or **Flagged** to find your marked Conversatio
 Archive and Flag affect only your own list. They do not change the transcript or its analytics.
 Delete asks for confirmation and removes the transcript. A Conversation under legal hold cannot be deleted.
 
+## Sort your work
+
+Give a Conversation a status, a priority, an assignee and Labels. The controls are below the name of the Visitor. To change them, your Role must have the permission to triage Conversations.
+
+| Status | Meaning |
+|---|---|
+| **No status** | The Assistant handles the Conversation. |
+| **Open** | A person has something to do. |
+| **Closed** | The work is done. |
+
+Ciele sets some of these values for you:
+
+- An escalation, a wait for a person, or a takeover opens the Conversation.
+- A takeover assigns the Conversation to the member who takes it over.
+- If you assign a Conversation that has no status, it becomes **Open**.
+- A new Visitor message opens a closed Conversation again. The priority, the assignee and the Labels stay.
+
+Select **Close** when the work is done. If you hold the Conversation, the button is **Release and close**. You cannot close a Conversation while a colleague answers it or while the Visitor waits for a person.
+
+You can assign a Conversation only to a member who can triage it. Labels are the same as the Labels of your [Tasks](/work/tasks). A Conversation can have at most 20 Labels.
+
+The Visitor and the Assistant never see these values. The API shows them in `triage` when you read a Conversation, but it cannot change them.
+
+### Find open work
+
+Above the list, select **Open** to show only open Conversations. Select **Assigned to me** to show only your own open Conversations. **Filters** also has a status, a priority, an assignee and a Label.
+
+When you filter for open Conversations, the default dates do not apply, so old open work stays visible. Dates that you select still apply.
+
+### Find late replies
+
+A Help Desk can have [response targets](/help-desks). When a Visitor asks for a person there, the Conversation shows the time that is left:
+
+- **Reply in 12 min** counts down to the first reply. **Solve in 2 h** counts down to the close.
+- The label becomes amber after three quarters of the time.
+- **Reply late by 4 min** in red means that the due time passed.
+
+The Waiting list shows the same label. It goes away when the target is finished. The countdown is real time, so it includes closed hours.
+
+To see all late Conversations, select **Filters**, and then set **Response target** to **Late**. The date filter still applies.
+
+The details panel has a **Response targets** card. It shows when the first reply and the close were due, and if they were on time.
+
+### Change many Conversations
+
+1. Above the list, select **Select**.
+2. Select the Conversations. You can select up to 100.
+3. Select **Status**, **Priority**, **Assignee** or **Add label**, and then select the value.
+4. Select **Done** when you finish.
+
+A Conversation that a member answers, or in which a Visitor waits, stays open. A message tells you how many stay open.
+
 ## Conversation detail
 
 The detail view can show:
@@ -24,7 +76,7 @@ The detail view can show:
 - Visitor and Assistant messages
 - the Flow that handled a turn
 - named Source citations
-- Visitor feedback
+- Visitor feedback, with the satisfaction rating and its comment
 - escalation state
 - launch and device metadata
 - the verified SSO subject and configured identity claim
@@ -34,22 +86,101 @@ Verbatim Message actions and Basic replies do not contain a Thinking trace. Sear
 
 API integration calls also appear in the trace. Their events show which endpoint supported the answer.
 
+If the person signed in or left an email in a Help Desk form, **View contact** shows beside the name. It opens the [Contact](/operations/contacts) with all their Conversations.
+
+To send a Conversation to a colleague, select the **Copy link** icon at the top of it. The link opens the Conversation without your filters. Your colleague must sign in and must have access to the Assistant. If they do not, the Inbox shows **This conversation is not available**.
+
+## Summarize a Conversation
+
+Open a long Conversation and select **Summarize conversation** above the transcript. Ciele writes a short summary with three parts:
+
+- **What the Visitor wants**
+- **What was answered**
+- **Still open**
+
+The button shows when a Conversation has 6 or more messages, or 2,000 or more characters. Your Role must have the permission to triage Conversations. Members who can view the Inbox can read a summary that exists.
+
+Ciele stores one summary for each Conversation, and all Members see the same one. It is in the language of the Visitor. Ciele never writes a summary unless a Member asks for it.
+
+When a new message arrives, the summary shows **Out of date**. Select **Refresh summary** to write it again. For a very long Conversation, the summary skips part of the middle and tells you so.
+
+The summary uses the AI connections of your Organization or the platform, and never your personal subscription. If PII masking is on, the model does not see the masked values. Each summary counts toward the AI budget. [Insights](/operations/insights) shows its cost as **Conversation summary**.
+
+When [data retention](/organization/data-retention) deletes messages of a Conversation, it also deletes the summary.
+
+## Create a Task from a Conversation
+
+When the summary shows an open point, select **Create task** below **Still open**. The **New task** form opens with the open point as title and description. Select the Project, change the text if necessary, then select **Create task**.
+
+Read the text before you create the Task. All the people who can see the Project can read it, also if they cannot open the Conversation.
+
+To get more than one Task from a long Conversation, select **Suggest tasks** above the transcript. Ciele suggests a list, and you select the Tasks to create. See [Suggest Tasks with AI](/work/tasks#suggest-tasks-with-ai).
+
+The Tasks of a Conversation show above the transcript. You see only the Tasks in Projects that you can see. Your Role must have the permission to edit Projects and Tasks to create one.
+
+## Internal notes
+
+Internal notes are messages between members about one Conversation. The **Internal notes** card is at the top of the details panel. On a small screen, select **Details** to open the panel. The button shows how many notes the Conversation has.
+
+To add a note, type it and select **Add note**. You can also press Cmd+Enter or Ctrl+Enter.
+
+- To mention a member, type `@` and select the member. Ciele shows only the members who can open this Conversation. Each of them gets a [Member Notification](/work/comments-and-notifications).
+- To change your note, select the pencil icon. The note shows **Edited**. Ciele notifies only the members that you add.
+- To delete your note, select the trash icon. Select **Undo** in the message to restore the note. You can restore it for 10 minutes. Ciele deletes the note permanently one day later.
+
+Members who can view the Conversation can read its notes. To write a note, your Role must have the permission to triage Conversations. Only the author can change or delete a note.
+
+The Visitor and the Assistant never see a note. Notes are not in the transcript, the printed transcript, exports, escalations, the API or the audit log. Ciele AI and AI teammates cannot read them.
+
+When a Conversation is under legal hold, you can add a note, but nobody can change or delete one. [Data retention](/organization/data-retention) deletes notes with the messages of the same age.
+
+## See who else is here
+
+When colleagues have the same Conversation open, their faces show at the top of it, beside the name of the Visitor. Point to the faces to read their names.
+
+A line at the bottom of the Conversation tells you the same in words. It also tells you when a colleague writes a reply or an internal note. Ciele never shows the text that they write.
+
+- A colleague who opens the Conversation after you shows within about 20 seconds.
+- A colleague who leaves, or who changes to another browser tab, goes away within about 20 seconds. After a lost connection, this can take two minutes.
+- A colleague with text in the reply box stays visible while they look at another tab.
+
+You see only members who can open this Conversation. The Visitor, the Assistant and Ciele AI never see who is here. This information is not in exports, the API or the audit log, and Ciele keeps no history of it.
+
+This does not lock the Conversation. To answer the Visitor, take it over.
+
+To hide, open **Settings** > **Profile** and turn off **Show when I am here**. Then you also do not see your colleagues. The setting applies in all your Organizations. A takeover always shows your name.
+
 ## Take over a Conversation
 
 You can answer a Visitor yourself. Open the Conversation and select **Take over**. You must be an Editor, an Admin, an Owner or a Support Agent.
 
 When you hold a Conversation:
 
-- The Assistant does not answer. Each Visitor message is saved and shown in the Inbox, but no Flow runs and no model is called.
+- The Assistant does not answer. Each Visitor message is saved and shown in the Inbox, but it starts no Flow and no model call.
 - A reply box shows below the transcript. Your reply goes to the open Widget with your display name. The Visitor does not have to send a message first.
 - The Widget and the Inbox show a line when you join and when you leave.
-- Other Members see who holds the Conversation. Only one Member can hold it at a time.
+- Other Members see who holds the Conversation. Only one Member can hold it at a time. If a colleague also has it open, you can still take it over.
 
 Select **Release** to give the Conversation back to the Assistant. The next Visitor message starts a normal turn. An Admin or an Owner can release a Conversation that a colleague holds.
 
 Your replies are operator messages. They are not AI answers, so Insights, answer verification and feedback do not count them. The JSON export and the printed transcript mark them with the sender `Operator` and your name.
 
 The Widget checks for your replies every few seconds while you hold the Conversation. It also checks every 15 seconds for 5 minutes after the Visitor sends a message, so it can show that you joined. An idle Widget sends no extra requests.
+
+## Draft a reply with AI
+
+While you hold a Conversation, select **Draft with AI** under the reply box. Ciele writes a reply from the Conversation and the knowledge of the Assistant. The draft stays in the reply box, and only **Send** sends it to the Visitor.
+
+- If you already typed text, the draft completes it and replaces it. Select **Undo** in the message to get your text back.
+- If you type while Ciele writes, the draft stops. You can also select **Cancel**.
+- The Sources of the draft show below the reply box. The Visitor does not see them.
+- If no Source supports the draft, a line tells you. Check the text before you send it.
+
+A new Visitor message does not change the draft. Select **Draft with AI** again to write another one.
+
+The draft uses the model and the answering style of the published Assistant. It uses the AI connections of your Organization or the platform, and never your personal subscription. If PII masking is on, the model does not see the masked values.
+
+Each draft counts toward the AI budget. [Insights](/operations/insights) shows its cost as **Operator draft**. Ciele does not save a draft that you do not send.
 
 ## Quick Texts
 

@@ -1,17 +1,22 @@
 import { withCronAuth } from "@/lib/cron-auth";
+import { removeKnowledgeOriginals } from "@/lib/storage/assets";
 import { sweepOrphanedKnowledgeOriginals } from "@/lib/storage/knowledge-orphans";
+import { removeWorkFiles } from "@/lib/storage/work-files";
 import {
   createSupabaseServiceClient,
   isSupabaseServiceConfigured,
+  objectStorageClient,
 } from "@/lib/supabase/service";
 import { getWidgetDb } from "@/lib/widget-db";
 import {
   sweepDataRetention,
   sweepDeletedTaskComments,
+  sweepExpiredFlowRuns,
   sweepExpiredMemberNotifications,
   sweepExpiredObjectAccess,
   sweepExpiredTraces,
   sweepExpiredTranscripts,
+  sweepExpiredTrash,
 } from "@agent-hub/agent";
 
 /**
@@ -36,7 +41,7 @@ const noOrphans = { knowledgeOrphansScannedOrgs: 0, knowledgeOrphansRemoved: 0 }
 
 export const GET = withCronAuth(async () => {
   const db = getWidgetDb();
-  // Five policies, one tick: the two tenant-set windows (either, both, or
+  // Six policies, one tick: the two tenant-set windows (either, both, or
   // neither, #801/CYB-12; Work Activity rides the transcript one, #1051), the
   // fixed operational window on the object-access ledger (#801/CYB-19), the
   // 90 days a Member Notification is kept (#1067) and the day a deleted Task
@@ -44,15 +49,24 @@ export const GET = withCronAuth(async () => {
   // Plus the storage backstop: knowledge originals no Source names any more
   // (an Organization deleted whole, or files orphaned before Source deletes
   // removed them). Isolated, a storage outage must not fail the row sweeps.
+  // Flow Runs go after 30 days, in as many batches as that takes.
   // The Data retention tab adds two more tenant-set windows, messages and
   // Improvements, swept on the same tick.
-  const [traces, transcripts, dataRetention, objectAccess, memberNotifications, deletedComments, knowledgeOrphans] = await Promise.all([
+  // Last, what has been in the Trash for 30 days, with its uploads.
+  const [traces, transcripts, dataRetention, objectAccess, memberNotifications, flowRuns, deletedComments, trash, knowledgeOrphans] = await Promise.all([
     sweepExpiredTraces({ db }),
     sweepExpiredTranscripts({ db }),
     sweepDataRetention({ db }),
     sweepExpiredObjectAccess({ db }),
     sweepExpiredMemberNotifications({ db }),
+    sweepExpiredFlowRuns({ db }),
     sweepDeletedTaskComments({ db }),
+    sweepExpiredTrash({ db }, async (paths) => {
+      const isWorkFile = (path: string) => /^org\/[^/]+\/projects\//.test(path);
+      await removeWorkFiles(objectStorageClient(), paths.filter(isWorkFile));
+      if (!isSupabaseServiceConfigured()) return;
+      await removeKnowledgeOriginals(createSupabaseServiceClient(), paths.filter((path) => !isWorkFile(path)));
+    }),
     isSupabaseServiceConfigured()
       ? sweepOrphanedKnowledgeOriginals(createSupabaseServiceClient()).catch((error) => {
           console.error("[retention] knowledge orphan sweep failed:", error);
@@ -66,7 +80,9 @@ export const GET = withCronAuth(async () => {
     ...dataRetention,
     ...objectAccess,
     ...memberNotifications,
+    ...flowRuns,
     ...deletedComments,
+    ...trash,
     ...knowledgeOrphans,
   });
 });

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createSchemaLoadedPglite } from "./supabase-contract-harness";
 
-/** The shape checks on two jsonb columns a Member can write over PostgREST. */
+/** The shape checks on three jsonb columns a Member can write over PostgREST. */
 
 let pg: PGlite;
 const orgId = randomUUID();
@@ -25,6 +25,28 @@ it("holds a sidebar to a small object, or none", async () => {
   await expect(set(null)).resolves.toBeTruthy();
   await expect(set('["inbox"]')).rejects.toThrow(/profiles_sidebar_preferences_shape/);
   await expect(set(JSON.stringify({ hidden: ["x".repeat(5000)] }))).rejects.toThrow(/profiles_sidebar_preferences_shape/);
+});
+
+it("holds a Dashboard to a small object, or none, on the person's own row", async () => {
+  const other = randomUUID();
+  await pg.query(`insert into auth.users (id, email) values ($1, 'bob@example.test')`, [other]);
+  const set = (value: string | null) => pg.query(`update public.profiles set dashboard_preferences = $1::jsonb where id = $2`, [value, userId]);
+  await expect(set('{"cards":[{"id":"alerts","size":"small"}]}')).resolves.toBeTruthy();
+  await expect(set(null)).resolves.toBeTruthy();
+  await expect(set('["alerts"]')).rejects.toThrow(/profiles_dashboard_preferences_shape/);
+  await expect(set(JSON.stringify({ cards: ["x".repeat(5000)] }))).rejects.toThrow(/profiles_dashboard_preferences_shape/);
+
+  await pg.exec(`grant usage on schema public, private to authenticated; grant select, update on public.profiles to authenticated; grant select on public.organization_members to authenticated;`);
+  await pg.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
+  await pg.exec(`set role authenticated`);
+  try {
+    const mine = await pg.query(`update public.profiles set dashboard_preferences = '{"cards":[]}' where id = $1 returning id`, [userId]);
+    expect(mine.rows).toHaveLength(1);
+    const theirs = await pg.query(`update public.profiles set dashboard_preferences = '{"cards":[]}' where id = $1 returning id`, [other]);
+    expect(theirs.rows).toHaveLength(0);
+  } finally {
+    await pg.exec(`reset role`);
+  }
 });
 
 it("starts every Organization without branding, and holds it to an object", async () => {

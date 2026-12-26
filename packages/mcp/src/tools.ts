@@ -154,7 +154,7 @@ export function buildTools(client: CieleClient): CieleTool[] {
     {
       name: "manage_assistants",
       description:
-        "Ask an Assistant a question with `ask` (id + question): it answers as its published widget would, Flows and knowledge search included, and returns the answer with the Sources it cited; pass the returned conversationId to ask a follow-up. It creates a Conversation, so read-only mode refuses it; to read the knowledge without an answer use manage_knowledge `search`. Also list, read, create, update, duplicate or delete the Organization's Assistants. `list` supports limit/cursor; `update` takes a `patch` object; `delete` is permanent and needs an admin-tier key.",
+        "Ask an Assistant a question with `ask` (id + question): it answers as its published widget would, Flows and knowledge search included, and returns the answer with the Sources it cited; pass the returned conversationId to ask a follow-up. It creates a Conversation, so read-only mode refuses it; to read the knowledge without an answer use manage_knowledge `search`. Also list, read, create, update, duplicate or delete the Organization's Assistants. `list` supports limit/cursor; `update` takes a `patch` object; `delete` needs an admin-tier key: the Assistant stays in Trash for 30 days, where a person can restore it in the console, but its Conversations are deleted at once.",
       schema: {
         action: z.enum(["export", "import", "get_access", "set_access", "clear_access", "ask", "list", "get", "create", "update", "delete", "duplicate"]),
         bundle: z.record(z.string(), z.unknown()).optional().describe("Portable Assistant bundle (import)"),
@@ -218,7 +218,7 @@ export function buildTools(client: CieleClient): CieleTool[] {
     {
       name: "manage_flows",
       description:
-        "The Assistant's routing: list an Assistant's Flows, read one (full trigger/conditions/actions config), create, update (incl. enabled true/false), reorder, or delete. The Default behavior flow is locked and cannot be deleted. `flow` carries the FlowInput/FlowPatch body for create/update: call `catalog` FIRST to learn which triggers, actions and condition kinds exist and which pair with which, the server refuses anything outside that list rather than storing it, then `draft` (a patch) or `validate` (a whole Flow) to see what would be stored without storing it, including the human-review action the runtime inserts ahead of a Connector write. `runs` reads an HTTP-triggered Flow's recent inbound calls.",
+        "The Assistant's routing: list an Assistant's Flows, read one (full trigger/conditions/actions config), create, update (incl. enabled true/false), reorder, or delete. The Default behavior flow is locked and cannot be deleted. `flow` carries the FlowInput/FlowPatch body for create/update: call `catalog` FIRST to learn which triggers, actions and condition kinds exist and which pair with which, the server refuses anything outside that list rather than storing it, then `draft` (a patch) or `validate` (a whole Flow) to see what would be stored without storing it, including the human-review action the runtime inserts ahead of a Connector write. `runs` reads a Flow's recent runs: what started each one, how it ended and which step failed.",
       schema: {
         action: z.enum([
           "catalog",
@@ -243,6 +243,8 @@ export function buildTools(client: CieleClient): CieleTool[] {
         currentTrigger: z.string().optional().describe("The open Flow's trigger, when a draft patches only the actions"),
         conversationId: z.string().optional().describe("agent_conversation"),
         limit: z.number().optional().describe("How many runs to return (runs)"),
+        offset: z.number().optional().describe("How many of the newest runs to skip (runs)"),
+        state: z.enum(["succeeded", "failed", "waiting", "stopped"]).optional().describe("Only runs with this result (runs)"),
       },
       mutates: byAction,
       run: async (args) => {
@@ -271,7 +273,10 @@ export function buildTools(client: CieleClient): CieleTool[] {
               flow: args.flow as never,
             });
           case "runs":
-            return client.flows.runs(need(args, "id"), optNum(args, "limit"));
+            return client.flows.runs(need(args, "id"), optNum(args, "limit"), {
+              offset: optNum(args, "offset"),
+              state: args.state as never,
+            });
           case "agent_thread":
             return client.flows.agentThread(
               need(args, "assistantId"),
@@ -314,7 +319,7 @@ export function buildTools(client: CieleClient): CieleTool[] {
     {
       name: "manage_knowledge",
       description:
-        "The Organization's knowledge. To answer a question from it, use search: it returns the passages that match the query, each with its Document, Source and URL to cite, and generates no answer (pass assistantId to search only what that Assistant answers from, omit it to search the whole Library). The rest manages it: list org-wide items (list_org_sources, filter by kinds/status/assistant), list an Assistant's Collections, list/read a Collection's Sources (poll get_source until status leaves 'processing'), add sources to a named Collection (add_text/add_url/add_file) or straight to the org Knowledge Library with no Collection id (add_org_text/add_org_url/add_org_file, which is what a newly created Assistant needs, since it has no Collection to name yet), replace a source's linked assistants (set_links), flip per-assistant direct access on a file (set_direct_access), delete a source, re-crawl a website source, add one FAQ (add_faq collection-scoped, add_org_faq org-level), bulk-import FAQs from CSV text, or export every FAQ as CSV (export_faqs). Every action that adds knowledge takes assistantIds: a Collection has no owner, so those links are the only thing that puts the knowledge in an Assistant's reach, and an empty set is refused.",
+        "The Organization's knowledge. To answer a question from it, use search: it returns the passages that match the query, each with its Document, Source and URL to cite, and generates no answer (pass assistantId to search only what that Assistant answers from, omit it to search the whole Library). The rest manages it: list org-wide items (list_org_sources, filter by kinds/status/assistant), list an Assistant's Collections, list/read a Collection's Sources (poll get_source until status leaves 'processing'), add sources to a named Collection (add_text/add_url/add_file) or straight to the org Knowledge Library with no Collection id (add_org_text/add_org_url/add_org_file, which is what a newly created Assistant needs, since it has no Collection to name yet), replace a source's linked assistants (set_links), flip per-assistant direct access on a file (set_direct_access), delete a source (it stays in Trash for 30 days, except one an application sync wrote), re-crawl a website source, add one FAQ (add_faq collection-scoped, add_org_faq org-level), bulk-import FAQs from CSV text, or export every FAQ as CSV (export_faqs). Every action that adds knowledge takes assistantIds: a Collection has no owner, so those links are the only thing that puts the knowledge in an Assistant's reach, and an empty set is refused.",
       schema: {
         action: z.enum([
           "search",
@@ -710,7 +715,7 @@ export function buildTools(client: CieleClient): CieleTool[] {
     {
       name: "manage_teammates",
       description:
-        "Manage the Organization's AI Teammates: the internal agents Members chat with in the console. Delete is a soft delete, so a retired Teammate answers nothing more while its Conversations stay readable. The key acts as the Member who minted it, so `conversations` reads that Member's own thread. Use `provision` to stand one up in a single call (persona + grants + routines). A newly created Teammate can answer questions and nothing else: `set_grants` is what lets it act (improvements/knowledge/inbox; absence is refusal, there is no default) and needs an admin-tier key, and `add_routine` is what makes it run unattended (max 5 per Teammate).",
+        "Manage the Organization's AI Teammates: the internal agents Members chat with in the console. Delete moves it to Trash for 30 days: a retired Teammate answers nothing more while its Conversations stay readable. The key acts as the Member who minted it, so `conversations` reads that Member's own thread. Use `provision` to stand one up in a single call (persona + grants + routines). A newly created Teammate can answer questions and nothing else: `set_grants` is what lets it act (improvements/knowledge/inbox; absence is refusal, there is no default) and needs an admin-tier key, and `add_routine` is what makes it run unattended (max 5 per Teammate).",
       schema: {
         action: z.enum([
           "list",

@@ -238,6 +238,8 @@ async function hasLiveKnowledge(db: Db, sourceId: string): Promise<boolean> {
 export async function embedConcept(options: {
   db: Db;
   assistantId: string;
+  /** Who pays when no Assistant answers from the Source: a restored one can have none. */
+  organizationId?: string;
   collectionId: string;
   conceptId: string;
   /** Avoids an active-only lookup while indexing a staged generation. */
@@ -260,7 +262,8 @@ export async function embedConcept(options: {
   const assistant = await options.db
     .getAssistant(options.assistantId)
     .catch(() => null);
-  if (!assistant) {
+  const organizationId = assistant?.organizationId ?? options.organizationId;
+  if (!organizationId) {
     // The call still runs but meters zero: keep that loud, never silent.
     console.warn(
       `[ingest] embedding without usage attribution: assistant ${options.assistantId} not resolvable`
@@ -272,12 +275,12 @@ export async function embedConcept(options: {
   // exhausted indexing budget degrades what can be added to the index, never
   // the ability to search what is already in it.
   const capped =
-    assistant !== null &&
+    organizationId !== undefined &&
     embeddingConnectionKind(options.connections) === "platform" &&
     (
       await getEnterpriseCapabilities()
         .metering.checkUsage({
-          organizationId: assistant.organizationId,
+          organizationId,
           connectionKind: "platform",
           resource: "embedding",
         })
@@ -300,11 +303,11 @@ export async function embedConcept(options: {
     : await embedTextsWithStatus(
         chunks,
         options.connections,
-        assistant
+        organizationId
           ? {
               db: options.db,
-              organizationId: assistant.organizationId,
-              assistantId: options.assistantId,
+              organizationId,
+              assistantId: assistant ? options.assistantId : null,
               spenders: options.usage?.spenders,
               // Indexing, not a turn (#849).
               surface: options.usage?.surface ?? ("ingestion" as const),
@@ -313,7 +316,7 @@ export async function embedConcept(options: {
       );
   if (capped) {
     console.warn(
-      `[ingest] embedding allowance spent for organization ${assistant?.organizationId}, content stored for lexical search only`
+      `[ingest] embedding allowance spent for organization ${organizationId}, content stored for lexical search only`
     );
   }
   // Chunks carry their Concept's Source so retrieval can scope them by the

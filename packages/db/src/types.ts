@@ -33,6 +33,10 @@ import type {
   ApplicationProvider,
   ApplicationSource,
   ApplicationSyncRun,
+  ContactErasurePreview,
+  ContactsPage,
+  ContactSummary,
+  SharedChatRead,
   Assistant,
   AssistantAccessEntry,
   AssistantAccessRole,
@@ -52,6 +56,7 @@ import type {
   Conversation,
   ConversationMetadata,
   ConversationSubject,
+  ConversationTriagePatch,
   CrawlFinalizeBatchClaim,
   CrawlFinalizeClaim,
   CurrentOrg,
@@ -161,8 +166,11 @@ import type {
   TicketingProvider,
   TicketingTarget,
   EscalationTicket,
+  ResponseTarget,
   FiledTicket,
   TrustSignal,
+  TrashItem,
+  TrashKind,
   TrustTier,
   UsageDailyRow,
   UsageEventInput,
@@ -171,6 +179,7 @@ import type {
   UsageSpenderRow,
   VerifiableAnswer,
 } from "@agent-hub/core";
+import type { PresenceTargetKind, PresenceWriting } from "@agent-hub/core";
 import type { DbTableAccessor, DbTableName } from "./table-access";
 
 export interface Db {
@@ -332,7 +341,9 @@ export interface Db {
   /** Org name + logo, admin+ only (enforced by RLS and requireMember). */
   updateOrganization(
     organizationId: string,
-    patch: OrganizationPatch
+    // Not part of `OrganizationPatch`, which `/api/v1` and the CLI take whole:
+    // a key must not weaken how people sign in.
+    patch: OrganizationPatch & { requireTwoFactor?: boolean }
   ): Promise<Organization>;
 
   // Organization API keys (#618): programmatic access credentials.
@@ -402,6 +413,9 @@ export interface Db {
       name?: string;
       description?: string;
       autoGenerateImprovements?: boolean;
+      firstReplyTargetMinutes?: number | null;
+      solveTargetMinutes?: number | null;
+      targetBusinessHoursId?: string | null;
     }
   ): Promise<HelpDesk>;
   deleteHelpDesk(id: string): Promise<void>;
@@ -1368,6 +1382,16 @@ export interface Db {
   getConversationForMessage(messageId: string): Promise<Conversation | null>;
   setConversationPinned(id: string, pinned: boolean): Promise<void>;
   /**
+   * Changes the status, priority, Labels or assignee of many Conversations.
+   * Returns the rows it wrote: a close leaves out one that a Member holds or a
+   * Visitor waits in. Never moves `updatedAt`.
+   */
+  triageConversations(input: {
+    ids: string[];
+    patch: ConversationTriagePatch;
+    actorId: string | null;
+  }): Promise<Conversation[]>;
+  /**
    * Puts one Conversation beyond the reach of the retention sweep, or releases
    * it (#801, CYB-12). A preservation obligation is per conversation, so
    * honouring one must not mean turning retention off for the organization.
@@ -1412,6 +1436,19 @@ export interface Db {
    */
   /** Renews an existing, live Available lease without reviving Away. */
   renewOperatorPresence(input: { organizationId: string; memberId: string; now: string }): Promise<boolean>;
+  /**
+   * One presence beat for the signed-in Member: they have the target open, or
+   * `leave` it. Answers the other Members who have it open now, or null when
+   * the caller cannot open it.
+   */
+  touchMemberPresence(input: {
+    organizationId: string;
+    memberId: string;
+    kind: PresenceTargetKind;
+    id: string;
+    writing?: PresenceWriting | null;
+    leave?: boolean;
+  }): Promise<{ memberId: string; writing: PresenceWriting | null }[] | null>;
   assignWaitingConversation(input: {
     conversationId: string;
     memberId: string;
@@ -1423,6 +1460,20 @@ export interface Db {
    * (`effectiveOperatorState`), the database does not know the time.
    */
   listOperatorConversations(organizationId: string): Promise<Conversation[]>;
+  /**
+   * Starts response clocks. One whose Conversation already has a running clock
+   * of that kind is left out, so a retried request keeps the first start. The
+   * first operator message and the close end them, inside the adapter.
+   */
+  startResponseTargets(targets: Omit<ResponseTarget, "id" | "doneAt">[]): Promise<void>;
+  /**
+   * The clocks of these Conversations, newest start first, or with `lateAt`
+   * the running ones already due by then, earliest due first.
+   */
+  listResponseTargets(
+    organizationId: string,
+    query: { conversationIds: string[] } | { lateAt: string; limit: number }
+  ): Promise<ResponseTarget[]>;
   /**
    * Assignments made since `since` (ISO), newest first: the input of the
    * least-recently-assigned tie-break (#1084).
@@ -1449,7 +1500,11 @@ export interface Db {
   openFlowGate(input:
     | { kind: "review"; gate: import("@agent-hub/core").ReviewRequestInput; continuation: import("@agent-hub/core").FlowContinuation }
     | { kind: "webhook"; gate: import("@agent-hub/core").WebhookSubscriptionInput; continuation: import("@agent-hub/core").FlowContinuation }
-  ): Promise<{ kind: "review"; gate: ReviewRequest } | { kind: "webhook"; gate: WebhookSubscription }>;
+    /** A wait has no gate row: the checkpoint is all there is. */
+    | { kind: "wait"; gate: { organizationId: string; assistantId: string; conversationId: string; flowId: string }; continuation: import("@agent-hub/core").FlowContinuation }
+  ): Promise<{ kind: "review"; gate: ReviewRequest } | { kind: "webhook"; gate: WebhookSubscription } | { kind: "wait" }>;
+  /** Close a wait once: true for the caller that did it, false when it was closed before. */
+  settleFlowWait(id: string, input: { outcome: string; settledBy: string }): Promise<boolean>;
   /** Close new gate admission before deletion scans external subscriptions. */
   closeFlowGateAdmission(target: { assistantId: string } | { conversationId: string }): Promise<void>;
   /** Bounded repair for settled/stopped gates missing their durable resume job. */
@@ -1655,7 +1710,8 @@ export interface Db {
    * Deletes this organization's messages created before the cutoff from
    * Conversations that stay, skipping legal holds, and stamps each touched
    * Conversation's `messagesDeletedThrough`. At most `limit` per call, oldest
-   * first; call again while it returns `limit`.
+   * first; call again while it returns `limit`. Internal Notes past the cutoff
+   * go in the same call; they are not counted and stamp nothing.
    */
   deleteExpiredMessages(organizationId: string, cutoffIso: string, limit?: number): Promise<number>;
   /**
@@ -1942,17 +1998,93 @@ export interface Db {
    */
   purgeExpiredObjectAccessEvents(cutoffIso: string): Promise<number>;
   /**
+   * Deletes Flow Runs created before the cutoff, oldest first, at most `limit`
+   * per call. Cross-org, service role only. Returns how many rows went.
+   */
+  purgeExpiredFlowRuns(cutoffIso: string, limit?: number): Promise<number>;
+  /**
    * Deletes Member Notifications created before the cutoff, oldest first, at
    * most `limit` per call (#1067). Cross-org, the nightly retention sweep's
    * write path (service role only). Returns how many rows went.
    */
   purgeExpiredMemberNotifications(cutoffIso: string, limit?: number): Promise<number>;
   /**
+   * Tells whoever answers for a Conversation that its response clock is close to
+   * its target, or past it. Each clock raises each notice once, however many
+   * calls overlap. Null means every Organization. Service role only. Returns how
+   * many notices were raised.
+   */
+  raiseResponseTargetNotices(organizationId: string | null, now: string, limit?: number): Promise<number>;
+  /** Records that the email job is done with these notices. Service role only. */
+  markMemberNotificationsEmailed(ids: string[], at: string): Promise<void>;
+  /**
    * Hard-deletes Task comments soft-deleted before the cutoff (#1055), every
    * organization at once, oldest first, at most `limit` per call: the ten-minute
    * Undo is over, and this is what makes a delete final. Service role only.
    */
   purgeDeletedTaskComments(cutoffIso: string, limit?: number): Promise<number>;
+  /**
+   * The same final delete for Internal Notes on Conversations. Skips a
+   * Conversation under legal hold. Service role only.
+   */
+  purgeDeletedConversationNotes(cutoffIso: string, limit?: number): Promise<number>;
+  /**
+   * Links a Conversation to the Contact with this email, making one when there
+   * is none. For an email a Visitor typed: it does nothing for anybody but an
+   * anonymous Visitor, or in a Conversation already linked. Service role only.
+   */
+  identifyConversationContact(conversationId: string, email: string, name?: string | null): Promise<void>;
+  /** Newest last seen first. Every number is over the Conversations the reader may open. */
+  getContactsPage(
+    organizationId: string,
+    query: { search?: string; cursor?: string | null; limit?: number }
+  ): Promise<ContactsPage>;
+  /** Null for a Contact the reader may not see. */
+  getContactSummary(contactId: string): Promise<ContactSummary | null>;
+  /** Moves everything of `droppedId` to `keepId`, which wins on equal values. */
+  mergeContacts(keepId: string, droppedId: string): Promise<void>;
+  previewContactErasure(contactId: string): Promise<ContactErasurePreview | null>;
+  /**
+   * Deletes a Contact, every Conversation of theirs and what was remembered
+   * about them, and leaves the memory watermark. Refused as a whole while one
+   * Conversation is under legal hold.
+   */
+  eraseContact(contactId: string): Promise<void>;
+  /**
+   * Deletes Contacts with no Conversation left and no change since the cutoff,
+   * at most `limit` per call. Service role only. Returns how many went.
+   */
+  deleteExpiredContacts(organizationId: string, cutoffIso: string, limit?: number): Promise<number>;
+
+  /**
+   * What a chat's link shows the caller, or null for every reason not to show
+   * it. An id that is not a uuid is null without a query.
+   */
+  readSharedChat(shareId: string): Promise<SharedChatRead | null>;
+
+  // Trash
+  /**
+   * Moves one thing to the Trash: its rows become a snapshot and are deleted, in
+   * one transaction. Answers the Trash item's id. Throws `TrashRefusal`
+   * when it cannot, and never deletes for good instead. Service role only, like
+   * the three below; the caller has already checked who is asking.
+   */
+  moveToTrash(organizationId: string, kind: TrashKind, id: string, memberId: string | null): Promise<string>;
+  /** What can still be restored, newest first. */
+  listTrash(organizationId: string): Promise<TrashItem[]>;
+  /**
+   * Puts an item back with the same id. `gone` when it is not in the Trash any
+   * more, `orphaned` when what it belonged to was deleted: it then stays there.
+   */
+  restoreFromTrash(organizationId: string, trashId: string): Promise<"restored" | "gone" | "orphaned">;
+  /**
+   * Deletes one item for good or, with null, every expired one, at most `limit`.
+   * `objectPaths` are the uploads to remove from Storage now.
+   */
+  purgeTrash(
+    item: { organizationId: string; id: string } | null,
+    limit?: number
+  ): Promise<{ removed: number; objectPaths: string[] }>;
   /** Input+output tokens the organization consumed today (UTC), the budget pre-turn check. */
   getOrgTokensUsedToday(organizationId: string): Promise<number>;
   /** Estimated EUR cost (see pricing.ts) of today's (UTC) usage, the euro budget pre-turn check. */

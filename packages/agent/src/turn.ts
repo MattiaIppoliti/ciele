@@ -4,6 +4,7 @@ import { approvedMcpResults } from "./remote-mcp-results";
 import { remoteMcpActions } from "./remote-mcp-tools";
 import { componentPartText } from "./component-text";
 import { admitFlowContinuations } from "./flow-continuation";
+import { clearPendingWait, dbWaitRuntime, settleVisitorChoice, stopWaitOnMessage, type ResumedWait } from "./wait-runtime";
 import { gradeStudyAnswer, studySubmissionSchema } from "./study-exercise";
 import type {
   Assistant,
@@ -68,6 +69,7 @@ import {
 } from "./approval-gate";
 import { resolveDecisionModel } from "./decision-model";
 import { runInputGuardrails, suppressPart, suppressingEmit } from "./guardrails";
+import { preflightFaqReader } from "./preflight-shadow";
 import { piiMaskingTrace, seedOutbound, turnPiiMasking, withPiiMasking } from "./pii-masking";
 import { contactLabel, faqAnswerParts } from "./actions";
 import type { UntrustedEnvelope } from "./untrusted-content";
@@ -84,6 +86,7 @@ import { embedText } from "./embeddings";
 import { buildKnowledgeSearcher } from "./retrieval";
 import { runAssistantChat, runProactiveFlows } from "./engine";
 import { applyEffects, drainTurnEffects } from "./effects";
+import { resumeFlowRun, saveFlowRuns, type FlowRunDraft, type RunEnd } from "./flow-run";
 import { buildTemplateContext, platformAppOrigin } from "./template";
 import { dbReviewRuntime, reviewPart } from "./review-runtime";
 import { dbWebhookRuntime, webhookResumeVariables } from "./webhook-runtime";
@@ -283,6 +286,12 @@ interface ConversationTurnBaseInput {
    * twice. Only one of the two is ever set.
    */
   resumeWebhook?: WebhookSubscription;
+  /**
+   * Continue a Flow after a wait (`wait-runtime.ts`). After the Visitor's
+   * choice this is the Visitor's own turn, so their message is saved. After a
+   * timed wait nobody wrote, and the rules of `resumeReview` hold.
+   */
+  resumeWait?: ResumedWait;
   /**
    * What started this turn, for its timings (#1112), when the turn cannot tell
    * for itself: a Slack mention or an API caller holding the socket. A resumed
@@ -640,8 +649,19 @@ async function streamProactiveTurn(
         controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
       emit({ type: "turn", conversationId });
+      // Preview is not real traffic, so it leaves no Flow Run.
+      const flowRuns: FlowRunDraft[] = [];
+      const saveRuns = (ended?: RunEnd) =>
+        saveFlowRuns(input.systemDb ?? db, flowRuns, {
+          organizationId: input.organizationId,
+          trigger,
+          conversationId,
+          publicationId: input.publicationId ?? null,
+          ended,
+        });
       try {
         const result = await runProactiveFlows({
+          runSink: surface === "preview" ? undefined : flowRuns,
           assistant,
           platformPrompt,
           flows: deliverable,
@@ -669,7 +689,7 @@ async function streamProactiveTurn(
         // A flow that produced nothing was never delivered, so its delivery must
         // not be recorded either, the Visitor can still receive it later.
         if (result.parts.length === 0) {
-          controller.close();
+          await saveRuns();
           return;
         }
         const saved = await db.appendMessage({
@@ -694,6 +714,7 @@ async function streamProactiveTurn(
             console.error("[runtime] session-state persist failed:", error);
           }
         }
+        await saveRuns();
         if (result.effects.length > 0) {
           await applyEffects(result.effects, {
             db,
@@ -722,6 +743,7 @@ async function streamProactiveTurn(
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown error";
         if (!signal.aborted) emit({ type: "error", message });
+        await saveRuns({ state: signal.aborted ? "stopped" : "failed" });
         await recordRuntimeEvent(db, {
           organizationId: input.organizationId,
           assistantId: assistant.id,
@@ -940,12 +962,17 @@ export async function streamConversationTurn(
   }
 }
 
+/** A turn that continues a paused Flow by itself: there are no Visitor words to save or to answer. */
+function nobodyWrote(input: ConversationTurnInput): boolean {
+  return Boolean(input.resumeReview || input.resumeWebhook || (input.resumeWait && !input.resumeWait.choice));
+}
+
 /**
  * What started this turn, for the `trigger` its timings carry (#1112). The
  * unattended kinds the turn can see for itself win over what the caller says.
  */
 function turnTriggerOf(input: ConversationTurnInput): TurnTrigger {
-  if (input.resumeReview || input.resumeWebhook) return "resume";
+  if (nobodyWrote(input)) return "resume";
   if (input.usageAttribution?.surface === "routine") return "routine";
   if (input.trigger && input.trigger !== "message") return "proactive";
   return input.turnTrigger ?? "live";
@@ -1097,12 +1124,35 @@ async function streamClockedTurn(
   // affected and finishes normally. A resumed gate is the AI finishing work
   // it already started, so it is not held back.
   if (
-    !input.resumeReview &&
-    !input.resumeWebhook &&
+    !nobodyWrote(input) &&
     suppressesTurn(conversation.operator, new Date())
   ) {
     return operatorHeldTurn(db, conversation, requestId, message);
   }
+
+  // A Flow asked the Visitor to choose a Path. Their label runs the frozen Flow
+  // in this turn; anything else closes the choice and is answered as usual.
+  if (subject.runsFlowGates && !input.resumeWait && !nobodyWrote(input) && conversation.metadata.pendingWait?.until === "choice" && !studySubmission.success) {
+    const chosen = await settleVisitorChoice(systemDb, conversation, message, requestId);
+    if (chosen && input.assistant) {
+      const { snapshot } = chosen.continuation;
+      return streamClockedTurn({
+        ...input,
+        assistant: snapshot.assistant,
+        flows: [chosen.flow],
+        skills: snapshot.skills,
+        publicationId: snapshot.publicationId ?? undefined,
+        conversationId: conversation.id,
+        turnId: requestId,
+        faqQuestion: undefined,
+        continuation: chosen.continuation,
+        resumeWait: chosen.resume,
+      });
+    }
+    conversation = { ...conversation, metadata: { ...conversation.metadata, pendingWait: null } };
+  }
+
+  if (subject.runsFlowGates && !nobodyWrote(input)) await stopWaitOnMessage(systemDb, conversation, requestId);
 
   const claimNow = new Date();
   const turnClaim = await systemDb.claimConversationTurn({
@@ -1280,7 +1330,7 @@ async function streamClockedTurn(
   // independent, one wave, not two awaits.
   const [savedUserMessage] = await Promise.all([
     // A resumed turn has no Visitor words to persist (#841, #842).
-    input.resumeReview || input.resumeWebhook
+    nobodyWrote(input)
       ? Promise.resolve()
       : db.appendMessage({
           conversationId: conversation.id,
@@ -1334,7 +1384,7 @@ async function streamClockedTurn(
       // live transcript never saw it. Replay those parts at the top of this
       // turn's stream, emitted only, never persisted twice; the Visitor's new
       // message is what makes them no longer trailing next time.
-      if (!input.resumeReview && !input.resumeWebhook) {
+      if (!nobodyWrote(input)) {
         replaying = true;
         try {
           for (const part of replayableTrailingParts(stored)) emit({ type: "part", part });
@@ -1526,6 +1576,30 @@ async function streamClockedTurn(
         | ((messageId: string | null) => Parameters<typeof spendAdmission.settle>[0])
         | null = null;
       let usageSettled = false;
+      // Real runs of a published Flow only: a Preview or a Teammate has none.
+      const recordsRuns = !teammate && surface !== "preview";
+      const flowRuns: FlowRunDraft[] = [];
+      let runsSaved = false;
+      const saveRuns = async (ended?: RunEnd) => {
+        if (runsSaved) return;
+        runsSaved = true;
+        const meta = {
+          organizationId: input.organizationId,
+          trigger: "message" as const,
+          conversationId,
+          publicationId: (input.teammate ? null : input.publicationId) ?? null,
+          ended,
+        };
+        // A resumed turn goes on with the row its gate paused; a Flow it then
+        // hands over to is a run of its own.
+        const [resumed, ...rest] =
+          input.resumeReview || input.resumeWebhook || input.resumeWait ? flowRuns : [];
+        if (resumed) {
+          const choice = input.resumeWait?.choice;
+          await resumeFlowRun(systemDb, resumed, meta, choice && `Path taken: ${choice.label}`);
+        }
+        await saveFlowRuns(systemDb, resumed ? rest : flowRuns, meta);
+      };
       const usageRow = (u: UsageEvent, messageId: string | null, spenders: typeof usageSpenders) => ({
         organizationId: input.organizationId,
         assistantId: attributedAssistantId,
@@ -1752,20 +1826,7 @@ async function streamClockedTurn(
           // pre-flight's fixed Thinking line when the message's own language
           // could not be told (#953).
           visitorLocale: conversation.metadata.language ?? null,
-          // The FAQ direct hit's read (#954). The id was validated against the
-          // Assistant's own FAQ options before it got here, so this is a
-          // Concept read and a Collection name, not a tenancy check.
-          readPreflightFaq: async (faqId) => {
-            const concept = await db.getConcept(faqId);
-            if (!concept || concept.excluded || concept.frontmatter.type !== "FAQ") return null;
-            const collection = await db.getCollection(concept.collectionId).catch(() => null);
-            return {
-              body: concept.body,
-              title: concept.frontmatter.title ?? concept.path,
-              collectionName: collection?.name ?? "",
-              url: concept.frontmatter.resource ?? null,
-            };
-          },
+          readPreflightFaq: preflightFaqReader(db),
           readKnowledgeDocument,
           apiIntegration,
           teammateActions: [...gatedTeammateActions, ...assistantMcpActions],
@@ -1807,6 +1868,7 @@ async function streamClockedTurn(
                 simulated: isOperatorSurface(input.keyResolution ?? {}),
                 checkpoint: gateCheckpoint,
               }),
+          waitRuntime: gateCheckpoint && dbWaitRuntime(systemDb, conversationId, gateCheckpoint),
           // Non-model operations (#854): collected here and written with the
           // rest of the turn's accounting, so one insert covers the turn rather
           // than one per outbound call.
@@ -1906,6 +1968,7 @@ async function streamClockedTurn(
               connections: input.connections,
               searchKnowledge,
               usageSink: spentUsage,
+              runSink: recordsRuns ? flowRuns : undefined,
             });
         }
         if (signal.aborted) {
@@ -1944,6 +2007,7 @@ async function streamClockedTurn(
             keyResolution: input.keyResolution,
             effectKeyPrefix: turnOperationKey,
             usageSink: spentUsage,
+            runSink: recordsRuns ? flowRuns : undefined,
           });
           if (continuation) {
             result = mergeHandoverContinuation(result, continuation);
@@ -1974,6 +2038,8 @@ async function streamClockedTurn(
             toolCalls: teammateExecution?.toolCalls ?? observer.toolCalls,
           },
           afterPersist: async (messageId) => {
+            await saveRuns();
+            if (input.resumeWait) await clearPendingWait(systemDb, conversationId, input.resumeWait.waitId);
             // AI usage ledger, written post-commit and isolated like session
             // state: losing accounting must never break the chat.
             // The Flow that answered is on the row too (#849): a Flow whose
@@ -2099,6 +2165,7 @@ async function streamClockedTurn(
             })
             .catch(() => false);
         }
+        await saveRuns({ state: signal.aborted ? "stopped" : "failed" });
         // Failures are never silent: the error outcome is recorded even when a
         // client-aborted turn suppresses the wire error event.
         if (!teammateFailureRecorded) {
@@ -2156,15 +2223,17 @@ async function streamClockedTurn(
  * sits in that slot.
  */
 function resumeCursor(
-  input: { resumeReview?: ReviewRequest; resumeWebhook?: WebhookSubscription; continuation?: import("@agent-hub/core").FlowContinuation },
+  input: { resumeReview?: ReviewRequest; resumeWebhook?: WebhookSubscription; resumeWait?: ResumedWait; continuation?: import("@agent-hub/core").FlowContinuation },
   flows: Flow[]
-): { flowId: string; actionIndex: number; action: FlowAction; templatePatch: Record<string, string> } | undefined {
+): { flowId: string; actionIndex: number; action: FlowAction; templatePatch: Record<string, string>; paths?: Record<string, string>; runId?: string } | undefined {
   if (input.resumeReview) {
     return {
       flowId: input.resumeReview.flowId,
       actionIndex: input.resumeReview.actionIndex,
       action: "human_review",
       templatePatch: { ...input.continuation?.snapshot.variables, ...reviewTemplateVariables(input.resumeReview) },
+      paths: input.continuation?.snapshot.paths,
+      runId: input.continuation?.snapshot.runId,
     };
   }
   if (input.resumeWebhook) {
@@ -2175,6 +2244,20 @@ function resumeCursor(
       actionIndex: input.resumeWebhook.actionIndex,
       action: "http_webhook",
       templatePatch: { ...input.continuation?.snapshot.variables, ...webhookResumeVariables(input.resumeWebhook, settings) },
+      paths: input.continuation?.snapshot.paths,
+      runId: input.continuation?.snapshot.runId,
+    };
+  }
+  if (input.resumeWait && input.continuation) {
+    const { choice } = input.resumeWait;
+    const { flowId, snapshot } = input.continuation;
+    return {
+      flowId,
+      actionIndex: snapshot.actionIndex ?? -1,
+      action: choice ? "branch" : "wait",
+      templatePatch: snapshot.variables,
+      paths: { ...snapshot.paths, ...(choice && { [choice.branchId]: choice.pathId }) },
+      runId: snapshot.runId,
     };
   }
   return undefined;

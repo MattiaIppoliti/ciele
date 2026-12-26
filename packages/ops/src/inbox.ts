@@ -1,13 +1,16 @@
 import { z } from "zod";
 import type {
   Conversation,
+  ConversationSummary,
+  ConversationTriage,
+  ConversationSummaryResult,
   InboxConversation,
   InboxConversationReview,
   InboxQuery,
   ReviewRequest,
   StoredMessage,
 } from "@agent-hub/core";
-import { feedbackReactionScore } from "@agent-hub/core";
+import { TASK_PRIORITIES, canSummarizeConversation, feedbackReactionScore, isSummaryOutOfDate } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
 
@@ -29,6 +32,10 @@ const inboxQuerySchema = z.object({
   escalation: z.enum(["", "escalated", "not_escalated"]).optional(),
   flaggedAnswer: z.boolean().optional(),
   staff: z.enum(["", "include", "only"]).optional(),
+  status: z.enum(["none", "open", "closed"]).optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+  assigneeId: z.string().min(1).optional(),
+  labelId: z.string().min(1).optional(),
 });
 
 const INBOX_READ_PAGE_SIZE = 100;
@@ -101,6 +108,10 @@ const INBOX_CONVERSATION_REVIEW_LIMIT = 50;
  */
 export type InboxConversationDetail = InboxConversationReview & {
   reviews: ReviewRequest[];
+  /** The stored Conversation Summary, current or not. */
+  summary: ConversationSummary | null;
+  /** Status, priority, Labels and assignee; null before their migration. */
+  triage: ConversationTriage | null;
 };
 
 export const getInboxConversationReviewOp = defineOperation({
@@ -114,7 +125,7 @@ export const getInboxConversationReviewOp = defineOperation({
     ctx,
     { conversationId }
   ): Promise<InboxConversationDetail> => {
-    await requireConversation(ctx, conversationId);
+    const conversation = await requireConversation(ctx, conversationId);
     // The Human review requests ride the same hydration as the transcript, and
     // deliberately not a second call from the client: a list fetched on its own
     // schedule is a list that can still be showing the Conversation before this
@@ -128,11 +139,11 @@ export const getInboxConversationReviewOp = defineOperation({
           { limit: INBOX_CONVERSATION_REVIEW_LIMIT }
         ),
     ]);
-    return { ...review, reviews };
+    return { ...review, reviews, summary: conversation.metadata.summary ?? null, triage: conversation.triage ?? null };
   },
 });
 
-async function readInboxWindow(options: {
+export async function readInboxWindow(options: {
   ctx: OperationContext;
   query: InboxQuery;
   limit: number;
@@ -235,6 +246,61 @@ export const setConversationPinnedOp = defineOperation({
     await requireConversation(ctx, id);
     await ctx.db.setConversationPinned(id, pinned);
     return requireConversation(ctx, id);
+  },
+});
+
+/** Why the AI wrote nothing, as the Member reads it. `failed` is what the surface's own call says. */
+export function aiRefusal(result: Extract<ConversationSummaryResult, { ok: false }>, failed: string): OperationError {
+  switch (result.reason) {
+    case "no_model":
+      return new OperationError("invalid_input", "No AI provider is available. Ask an admin to connect one in Settings.");
+    case "budget":
+      return new OperationError("invalid_input", "The daily AI budget is reached. Try again tomorrow.");
+    case "blocked":
+      return new OperationError("invalid_input", result.detail);
+    case "failed":
+      return new OperationError("conflict", failed);
+  }
+}
+
+/**
+ * Writes the Conversation Summary, or returns the stored one while it is still
+ * current. No entity is declared: neither the Inbox list nor Insights shows it,
+ * and the review read carries the fresh value.
+ */
+export const summariseConversationOp = defineOperation({
+  name: "inbox.conversations.summarise",
+  capability: "inbox:triage",
+  assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
+  effect: "write",
+  input: z.object({ id: z.string().min(1) }),
+  entities: () => [],
+  run: async (ctx, { id }): Promise<ConversationSummary> => {
+    const conversation = await requireConversation(ctx, id);
+    const messages = await ctx.db.listMessages(id);
+    const stored = conversation.metadata.summary;
+    if (stored && !isSummaryOutOfDate(stored, messages)) return stored;
+    if (!canSummarizeConversation(messages)) {
+      throw new OperationError("invalid_input", "This conversation is too short to summarize.");
+    }
+    if (!ctx.ports?.summariseConversation) {
+      throw new OperationError("invalid_input", "Summarizing a conversation is not available on this surface");
+    }
+    const result = await ctx.ports.summariseConversation({
+      conversationId: id,
+      assistantId: conversation.assistantId!,
+      messages,
+      memberId: ctx.userId,
+    });
+    if (!result.ok) throw aiRefusal(result, "Could not write the summary. Try again.");
+    // The retention sweep may have run meanwhile, and a summary must not
+    // outlive the messages it describes.
+    const now = await requireConversation(ctx, id);
+    if ((now.messagesDeletedThrough ?? null) !== (conversation.messagesDeletedThrough ?? null)) {
+      throw new OperationError("conflict", "Messages were deleted while the summary was being written. Try again.");
+    }
+    await ctx.db.updateConversationMetadata(id, { summary: result.summary });
+    return result.summary;
   },
 });
 

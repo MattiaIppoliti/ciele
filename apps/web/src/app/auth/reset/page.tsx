@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from "@agent-hub/db";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 import { getSession } from "@/lib/auth";
+import { leaveIfBlocked } from "@/lib/authz";
 import { failedLinkPath, resetPath } from "@/lib/auth/links";
 import { RESET_MARKER_COOKIE, mayResetPassword } from "@/lib/auth/reset-marker";
 import { internalPath } from "@/lib/internal-path";
@@ -29,8 +30,11 @@ export default async function ResetPasswordPage({
     cookies(),
     searchParams,
   ]);
+  const here = resetPath(typeof next === "string" ? next : "");
+  // An email link is one factor: whoever uses a second one enters its code first.
+  if (!session) await leaveIfBlocked(here);
   if (!session || !mayResetPassword(cookieStore.get(RESET_MARKER_COOKIE)?.value, session.userId)) {
-    redirect(failedLinkPath(resetPath(typeof next === "string" ? next : "")));
+    redirect(failedLinkPath(here));
   }
 
   return (

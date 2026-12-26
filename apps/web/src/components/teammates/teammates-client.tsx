@@ -9,29 +9,19 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
-import { useSetTopBarSlot } from "@/components/shell/top-bar-slots";
 import { MessagesSquare } from "lucide-react";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { SectionTimeline, TimelineSection } from "@/components/settings/section-timeline";
-import { useTopBarFormActions } from "@/components/settings/form-actions";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ChannelUnread, Teammate, TeammateVisibility } from "@agent-hub/core";
+import type { ChannelUnread, Teammate } from "@agent-hub/core";
 import { DialogBody, DialogFooter, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Skeleton } from "@agent-hub/ui";
-import { Textarea } from "@/components/ui/textarea";
-import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
+import { useDiscardGuard } from "@/components/knowledge/use-discard-guard";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
-import { createTeammateAction, updateTeammateAction } from "@/app/(admin)/teammates/actions";
 import { createChannelAction } from "@/app/(admin)/teammates/channels/actions";
-import { KnowledgeScopePicker } from "@/components/teammates/knowledge-scope-picker";
 import type { ScopeSource } from "@/lib/teammates/knowledge-scope";
-import { ProjectSection } from "@/components/teammates/project-section";
-import { VisibilityPicker } from "@/components/teammates/visibility-picker";
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { RollInText } from "@/components/motion/roll-in-text";
-import { LeaveGuardProvider, useLeaveGuard } from "@/components/teammates/leave-guard";
+import { LeaveGuardProvider } from "@/components/teammates/leave-guard";
 import {
   ChatSidebarPanel,
   type SidebarConversation,
@@ -69,256 +59,6 @@ export interface ChannelRow {
 export interface MemberChoice {
   userId: string;
   label: string;
-}
-
-const ROLE_LIMIT = 10000;
-
-/**
- * Starting points for the create dialog. A Teammate with no standing role is
- * a chatbot with a name, so every preset ships one; the blank option exists
- * because a Member who knows what they want should not have to delete ours.
- */
-const TEMPLATES: Array<{
-  emoji: string;
-  name: string;
-  title: string;
-  roleDescription: string;
-}> = [
-  {
-    emoji: "✍️",
-    name: "Copy",
-    title: "Copywriter",
-    roleDescription:
-      "You write and edit customer-facing copy in the team's voice: release notes, help-centre articles, in-product strings. Ask what the reader already knows before you draft, keep sentences short, and never invent a product claim.",
-  },
-  {
-    emoji: "🎧",
-    name: "Sam",
-    title: "Support Lead",
-    roleDescription:
-      "You answer colleagues' questions about how the product behaves, using the help knowledge in scope. Quote the source, say when the documentation is silent, and suggest what the team should write down next.",
-  },
-  {
-    emoji: "📊",
-    name: "Ada",
-    title: "Analyst",
-    roleDescription:
-      "You help the team reason about their own numbers: what a metric means, what it excludes, what a change could plausibly be. State your assumptions and flag when a question needs data you do not have.",
-  },
-  {
-    emoji: "🧭",
-    name: "Chief of Staff",
-    title: "Chief of Staff",
-    roleDescription:
-      "You keep track of what the team decided and why. Summarise, chase the loose ends, and when someone asks a question that was already settled, say when it was settled and what the reasoning was.",
-  },
-];
-
-export function CreateTeammatePage({
-  collections,
-  sources,
-  sourcesTruncated,
-  projects,
-}: {
-  collections: CollectionOption[];
-  /** The Library items the new Teammate's scope can name one at a time. */
-  sources: ScopeSource[];
-  sourcesTruncated: boolean;
-  /** Live Projects the new Teammate can attach to right away (#771). */
-  projects: { id: string; name: string }[];
-}) {
-  const router = useRouter();
-  const onClose = () => router.push("/teammates");
-  const setSlot = useSetTopBarSlot();
-  useEffect(() => {
-    setSlot("title", <span>Teammates › New AI Teammate</span>);
-    return () => setSlot("title", null);
-  }, [setSlot]);
-  const [name, setName] = useState("");
-  const [title, setTitle] = useState("");
-  const [roleDescription, setRoleDescription] = useState("");
-  const [collectionIds, setCollectionIds] = useState<string[]>([]);
-  const [sourceIds, setSourceIds] = useState<string[]>([]);
-  const [visibility, setVisibility] = useState<TeammateVisibility>("org");
-  const [projectId, setProjectId] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  /** Still blank, or still a role's own text: nothing somebody typed. */
-  const untouched = (value: string, field: "name" | "title" | "roleDescription") =>
-    value.trim() === "" || TEMPLATES.some((other) => other[field] === value);
-  const typed =
-    !untouched(name, "name") ||
-    !untouched(title, "title") ||
-    !untouched(roleDescription, "roleDescription");
-  const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
-  const { leave } = useUnsavedChanges({
-    dirty: typed,
-    saving: isPending,
-    confirmDelete,
-    description: "This teammate has not been created yet.",
-  });
-  useLeaveGuard(typed, leave);
-
-  function reset() {
-    setName("");
-    setTitle("");
-    setRoleDescription("");
-    setCollectionIds([]);
-    setSourceIds([]);
-    setVisibility("org");
-    setProjectId(null);
-  }
-
-  /**
-   * A role fills only what is still blank or still holds another role's text:
-   * switching roles swaps the preset, and a name somebody typed survives it.
-   */
-  function pick(template: (typeof TEMPLATES)[number]) {
-    if (untouched(name, "name")) setName(template.name);
-    if (untouched(title, "title")) setTitle(template.title);
-    if (untouched(roleDescription, "roleDescription")) {
-      setRoleDescription(template.roleDescription);
-    }
-  }
-
-  function handleCreate() {
-    if (!name.trim()) {
-      toast.error("Your teammate needs a name");
-      return;
-    }
-    startTransition(async () => {
-      try {
-        const teammate = await createTeammateAction({
-          name: name.trim(),
-          title: title.trim(),
-          roleDescription,
-          visibility,
-          collectionIds,
-          sourceIds,
-        });
-        // A second write rather than a field on the create operation: the
-        // attach is the same patch the configuration panel makes, so creating
-        // with a Project and attaching one later stay one code path.
-        if (projectId) {
-          await updateTeammateAction(teammate.id, { projectId });
-        }
-        toast.success(`${teammate.name} is ready`);
-        reset();
-        router.push(`/teammates/${teammate.id}`);
-      } catch (error) {
-        toast.error(actionErrorMessage(error, "Could not create the teammate"));
-      }
-    });
-  }
-
-  const formActions = useTopBarFormActions({ dirty: Boolean(name.trim()), saving: isPending, saveLabel: "Create teammate", cancelAlwaysEnabled: true, onSave: handleCreate, onCancel: () => leave(onClose) });
-  return (
-    <div className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10">
-        <SectionHeading title="New AI Teammate"  />
-        <div className="pt-10 pb-24"><SectionTimeline>
-        <TimelineSection title="Start from a role" boxed>
-
-        <div className="space-y-2">
-
-          <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
-            {TEMPLATES.map((template) => (
-              <button
-                key={template.title}
-                type="button"
-                onClick={() => pick(template)}
-                aria-pressed={title === template.title}
-className={`press-control flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm font-medium transition-colors ${
-                  title === template.title
-                    ? "border-primary ring-primary/30 shadow-light ring-1"
-                    : "hover:bg-muted/50"
-                }`}
-              >
-                <span aria-hidden="true" className="text-2xl">
-                  {template.emoji}
-                </span>
-                {template.title}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        </TimelineSection>
-        <TimelineSection title="Identity" boxed>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="teammate-name">
-              Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="teammate-name"
-              value={name}
-              placeholder="Nora"
-              onChange={(e) => setName(e.target.value.slice(0, 120))}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="teammate-title">Title</Label>
-            <Input
-              id="teammate-title"
-              value={title}
-              placeholder="Support Copywriter"
-              onChange={(e) => setTitle(e.target.value.slice(0, 120))}
-            />
-          </div>
-        </div>
-
-        </TimelineSection>
-        <TimelineSection title="Standing role" boxed>
-        <div className="space-y-2">
-          <Label htmlFor="teammate-role" className="sr-only">Standing role</Label>
-          <Textarea
-            id="teammate-role"
-            value={roleDescription}
-            onChange={(e) =>
-              setRoleDescription(e.target.value.slice(0, ROLE_LIMIT))
-            }
-            placeholder="What is this teammate for? Write it the way you would brief a new colleague."
-            rows={6}
-          />
-          <p className="text-muted-foreground text-sm">
-            Changes apply from the next message. No publishing needed.
-          </p>
-        </div>
-
-        </TimelineSection>
-        <TimelineSection title="Knowledge" boxed>
-        <KnowledgeScopePicker
-          collections={collections}
-          sources={sources}
-          sourcesTruncated={sourcesTruncated}
-          collectionIds={collectionIds}
-          sourceIds={sourceIds}
-          onCollectionsChange={setCollectionIds}
-          onSourcesChange={setSourceIds}
-        />
-
-        </TimelineSection>
-        <TimelineSection title="Project" boxed>
-        <ProjectSection
-          projects={projects}
-          value={projectId}
-          onChange={setProjectId}
-          canEdit
-        />
-
-        </TimelineSection>
-        <TimelineSection title="Access" boxed>
-        <VisibilityPicker value={visibility} onChange={setVisibility} />
-
-        </TimelineSection>
-        </SectionTimeline>
-        <div className="flex justify-end border-t pt-6">{formActions}</div>
-        </div>
-      </div>
-      {confirmDeleteModal}
-    </div>
-  );
 }
 
 /**
@@ -364,6 +104,23 @@ function CreateChannelDialog({
     set: (next: string[]) => void
   ) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
+  // Mounted in the layout, so a closed dialog has to be emptied by hand.
+  function close() {
+    setName("");
+    setTeammateIds([]);
+    setMemberIds([]);
+    setPeopleQuery("");
+    onClose();
+  }
+
+  const { requestClose, confirmDeleteModal } = useDiscardGuard({
+    open,
+    dirty: Boolean(name.trim()) || teammateIds.length + memberIds.length > 0,
+    pending: isPending,
+    onClose: close,
+    description: "This group has not been opened yet.",
+  });
+
   function handleCreate() {
     if (!name.trim()) {
       toast.error("Your group needs a name");
@@ -376,12 +133,7 @@ function CreateChannelDialog({
           teammateIds,
           memberIds,
         });
-        // Mounted in the layout, like the Teammate dialog: start blank next time.
-        setName("");
-        setTeammateIds([]);
-        setMemberIds([]);
-        setPeopleQuery("");
-        onClose();
+        close();
         router.push(`/teammates/channels/${channel.id}`);
       } catch (error) {
         toast.error(actionErrorMessage(error, "Could not open the group"));
@@ -390,7 +142,9 @@ function CreateChannelDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <>
+    {confirmDeleteModal}
+    <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New group</DialogTitle>
@@ -495,6 +249,7 @@ function CreateChannelDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

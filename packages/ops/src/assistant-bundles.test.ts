@@ -1,6 +1,6 @@
 import { createSupabaseContractContext } from "@agent-hub/db/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sealSecret } from "@agent-hub/core";
+import { defaultChannelAvailability, sealSecret } from "@agent-hub/core";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb, type Db } from "@agent-hub/db";
 import type { OperationContext } from "./operation";
 import { assistantBundleSchema, exportAssistantBundleOp, importAssistantBundleOp } from "./assistant-bundles";
@@ -75,6 +75,20 @@ describe("portable Assistant bundles", () => {
     const imported = await importAssistantBundleOp.run(context(db, "00000000-0000-0000-0000-00000000b005", DEMO_MEMBER.userId), { bundle });
     expect(imported.report).toContain('connection "microsoft_mail": not found. Needs setup.');
     expect((await db.listFlows(imported.assistantId)).find(flow => flow.name === "Mailbox review")).toMatchObject({ enabled: false });
+  });
+  it("carries the Paths of a Branch and names the calendar its rules read", async () => {
+    const assistant = await db.createAssistant(DEMO_ORG.id, { title: "Branch portability" });
+    const hours = await db.saveBusinessHours(DEMO_ORG.id, null, { name: "Portable hours", timezone: "UTC", hours: defaultChannelAvailability("UTC").hours, holidays: [], isDefault: false });
+    await db.createFlow(assistant.id, { name: "Paths", actions: ["branch", "custom_message"], actionSettings: { steps: [
+      { id: "b", action: "branch", settings: { branch: { paths: [{ id: "open", label: "Open", rules: [{ id: "r", kind: "business_hours", businessHoursId: hours.id, match: "open" }] }] } } },
+      { id: "m", action: "custom_message", settings: {}, customMessage: "We are open.", path: { branchId: "b", pathId: "open" } },
+    ] } });
+    const bundle = await exportAssistantBundleOp.run(context(db, DEMO_ORG.id, DEMO_MEMBER.userId), { assistantId: assistant.id });
+    expect(JSON.stringify(bundle)).not.toContain(hours.id);
+    const imported = await importAssistantBundleOp.run(context(db, DEMO_ORG.id, DEMO_MEMBER.userId), { bundle: assistantBundleSchema.parse(bundle) });
+    const source = (await db.listFlows(assistant.id)).find(flow => flow.name === "Paths");
+    const copy = (await db.listFlows(imported.assistantId)).find(flow => flow.name === "Paths");
+    expect(copy).toMatchObject({ enabled: true, actionSettings: source!.actionSettings });
   });
   it("refuses unknown versions before creating anything", () => {
     const parsed = assistantBundleSchema.safeParse({ bundleVersion: 99 });

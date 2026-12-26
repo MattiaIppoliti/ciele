@@ -24,6 +24,13 @@ const routes = [
     budgetKb: 80,
   },
   {
+    // Customize and Spend's line load on their own (next/dynamic).
+    label: "Dashboard",
+    manifest: "(admin)/dashboard/page_client-reference-manifest.js",
+    entry: "[project]/apps/web/src/app/(admin)/dashboard/page",
+    budgetKb: 50,
+  },
+  {
     label: "Inbox",
     manifest: "(admin)/inbox/page_client-reference-manifest.js",
     entry: "[project]/apps/web/src/app/(admin)/inbox/page",

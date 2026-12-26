@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  Conversation,
   Project,
   Task,
   TaskDependency,
@@ -24,7 +25,9 @@ import {
   wouldCreateCycle,
 } from "@agent-hub/core";
 import type { MutatedEntity } from "./entities";
-import { OperationError, defineOperation, type OperationContext } from "./operation";
+import { requireConversation } from "./inbox";
+import { readableMeeting } from "./meetings";
+import { OperationError, authorizeOperation, defineOperation, type OperationContext } from "./operation";
 import {
   notifyWork,
   projectMemberIds,
@@ -77,6 +80,10 @@ export const taskFieldsSchema = z.object({
 const taskCreateSchema = taskFieldsSchema.partial().extend({
   projectId: id,
   title: z.string().trim().min(1).max(500),
+  /** The Conversation the Task came from. Here and not in the patch: the link is set once. */
+  conversationId: id.nullable().optional(),
+  /** The Meeting it came from, of the same Project. Set once, like the Conversation. */
+  meetingId: id.nullable().optional(),
   labelIds: z.array(id).max(50).optional(),
   position: positionSchema,
 });
@@ -170,6 +177,40 @@ async function requireImprovementInOrg(ctx: OperationContext, improvementId: str
     throw new OperationError("invalid_input", "That Improvement does not exist.");
   }
   return improvement;
+}
+
+/**
+ * A Conversation the caller may name on a Task, or `not_found`: their Role on
+ * its Assistant has to allow `capability`, because a Task is readable by more
+ * people than its Conversation. Refused for a Teammate, whose turn is not
+ * checked against that Role.
+ */
+export async function requireTaskConversation(
+  ctx: OperationContext,
+  conversationId: string,
+  capability: "inbox:view" | "inbox:triage" = "inbox:view"
+): Promise<Conversation> {
+  const conversation = ctx.teammate ? null : await requireConversation(ctx, conversationId);
+  const allowed =
+    conversation &&
+    (await authorizeOperation(
+      ctx,
+      { name: "tasks.conversation", capability, assistant: () => conversation.assistantId },
+      {}
+    )).allowed;
+  if (!allowed) throw new OperationError("not_found", "Conversation not found");
+  return conversation;
+}
+
+/** The link a reader of the Task gets: null when they cannot open that Conversation. */
+async function readableConversation(ctx: OperationContext, conversationId: string | null): Promise<{ id: string } | null> {
+  if (!conversationId) return null;
+  try {
+    return { id: (await requireTaskConversation(ctx, conversationId)).id };
+  } catch (error) {
+    if (error instanceof OperationError && error.code === "not_found") return null;
+    throw error;
+  }
 }
 
 /** A due date moved before the start pulls the start back with it, and the other way round. */
@@ -300,6 +341,10 @@ export interface TaskDetail {
   /** The Tasks waiting on this one. */
   blocking: Task[];
   improvement: { id: string; seq: number; title: string; status: string } | null;
+  /** The Conversation it came from, only for a caller who can open it. */
+  conversation: { id: string } | null;
+  /** The Meeting it came from, only for a caller who can read it. */
+  meeting: { id: string; title: string; projectId: string } | null;
   /** A private Project's Members (empty for an Organization-wide one), for who can be mentioned. */
   memberIds: string[];
 }
@@ -312,11 +357,13 @@ export const getTaskOp = defineOperation({
   entities: () => [],
   run: async (ctx, input): Promise<TaskDetail> => {
     const { task, project, memberIds } = await requireReadableTask(ctx, input.id);
-    const [projectTasks, links, edges, improvement] = await Promise.all([
+    const [projectTasks, links, edges, improvement, conversation, meeting] = await Promise.all([
       ctx.db.table("tasks").list({ projectId: project.id }, { orderBy: "rank", ascending: true }),
       ctx.db.table("taskLabelLinks").list({ taskId: task.id }),
       ctx.db.table("taskDependencies").list({ projectId: project.id }),
       task.improvementId ? ctx.db.getImprovement(task.improvementId) : Promise.resolve(null),
+      readableConversation(ctx, task.conversationId),
+      readableMeeting(ctx, task.meetingId),
     ]);
     const byId = new Map(projectTasks.map((t) => [t.id, t]));
     return {
@@ -331,6 +378,8 @@ export const getTaskOp = defineOperation({
         improvement && improvement.organizationId === ctx.organizationId
           ? { id: improvement.id, seq: improvement.seq, title: improvement.title, status: improvement.status }
           : null,
+      conversation,
+      meeting,
       memberIds: [...memberIds],
     };
   },
@@ -355,6 +404,10 @@ export const createTaskOp = defineOperation({
     }
     if (input.assigneeMemberId) await requireAssignee(ctx, project, memberIds, input.assigneeMemberId);
     if (input.improvementId) await requireImprovementInOrg(ctx, input.improvementId);
+    if (input.conversationId) await requireTaskConversation(ctx, input.conversationId);
+    if (input.meetingId && (await readableMeeting(ctx, input.meetingId))?.projectId !== project.id) {
+      throw new OperationError("invalid_input", "The meeting is not in this Project.");
+    }
     const dates = reconcileDates({ startDate: null, dueDate: null }, {
       startDate: input.startDate ?? null,
       dueDate: input.dueDate ?? null,
@@ -375,6 +428,8 @@ export const createTaskOp = defineOperation({
       recurrence: input.recurrence ?? null,
       rank: await rankFor(ctx, project.id, input.position),
       improvementId: input.improvementId ?? null,
+      ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+      ...(input.meetingId ? { meetingId: input.meetingId } : {}),
       completedAt: statusPatch(status, now).completedAt,
     });
     if (input.labelIds?.length) await setLabels(ctx, task, input.labelIds);
@@ -792,8 +847,8 @@ function decodeCursor(cursor: string): string {
 
 /**
  * Tasks for a machine caller (#1069, #1051): one Project's, or every readable
- * Project's, narrowed by assignee, status, Label, due range, text and the
- * Improvement they resolve. Subtasks are included (they are work too) and
+ * Project's, narrowed by assignee, status, Label, due range, text, the
+ * Improvement they resolve and the Conversation they came from. Subtasks are included (they are work too) and
  * archived ones only on request. Paged by an opaque cursor, in the board's
  * order: by Project, then by rank.
  */
@@ -811,6 +866,7 @@ export const listTasksOp = defineOperation({
     /** Matched against the title and the description, case-insensitively. */
     q: z.string().trim().min(1).max(200).optional(),
     improvementId: id.optional(),
+    conversationId: id.optional(),
     includeArchived: z.boolean().optional(),
     limit: z.number().int().min(1).max(1000).optional(),
     cursor: z.string().min(1).max(2000).nullable().optional(),
@@ -824,7 +880,11 @@ export const listTasksOp = defineOperation({
     const [rows, labelled] = await Promise.all([
       ctx.db
         .table("tasks")
-        .list(input.projectId ? { projectId: input.projectId } : { organizationId: ctx.organizationId }),
+        .list({
+          ...(input.projectId ? { projectId: input.projectId } : { organizationId: ctx.organizationId }),
+          // Narrowed in the query: the Inbox asks for every Conversation it opens.
+          ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+        }),
       input.labelId
         ? ctx.db.table("taskLabelLinks").list({ organizationId: ctx.organizationId, labelId: input.labelId })
         : Promise.resolve(null),

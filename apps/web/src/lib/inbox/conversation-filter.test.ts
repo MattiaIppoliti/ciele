@@ -4,6 +4,7 @@ import {
   defaultInboxFilters,
   inboxQueryFromFilters,
   inboxUrlStateFromSearchParams,
+  narrowToConversations,
   subjectName,
   type InboxFilterCriteria,
 } from "./conversation-filter";
@@ -86,6 +87,44 @@ describe("inboxQueryFromFilters", () => {
   });
 });
 
+describe("narrowToConversations", () => {
+  it("keeps what is in both sets, and never turns an empty set into no filter", () => {
+    expect(narrowToConversations({ limit: 5 }, ["a", "b"])).toEqual({ limit: 5, conversationIds: ["a", "b"] });
+    expect(narrowToConversations({ conversationIds: ["b", "c"] }, ["a", "b"]).conversationIds).toEqual(["b"]);
+    const none = narrowToConversations({}, []);
+    expect(none.conversationIds).toHaveLength(1);
+    expect(narrowToConversations(none, ["a"])).toEqual(none);
+  });
+});
+
+describe("the triage filters", () => {
+  const query = (over: Partial<InboxFilterCriteria>) =>
+    inboxQueryFromFilters({ ...defaultInboxFilters(), search: "", ...over }, {}, "viewer-1");
+
+  it("sends each one, with the viewer for me", () => {
+    expect(query({ status: "none", priority: "urgent", assignee: "me", label: "l-1" })).toMatchObject({
+      status: "none", priority: "urgent", assigneeId: "viewer-1", labelId: "l-1",
+    });
+    expect(query({ assignee: "none" }).assigneeId).toBe("none");
+    expect(query({})).toMatchObject({ status: undefined, priority: undefined, assigneeId: undefined, labelId: undefined });
+  });
+
+  it("looks for open work past the default dates, but not past dates somebody picked", () => {
+    const { from, to } = defaultInboxFilters();
+    expect(query({})).toMatchObject({ from, to });
+    expect(query({ status: "open" })).toMatchObject({ from: undefined, to: undefined });
+    expect(query({ status: "closed" })).toMatchObject({ from, to });
+    expect(query({ status: "open", from: "2026-01-01" })).toMatchObject({ from: "2026-01-01", to });
+  });
+
+  it("reads them from a link, and drops an impossible value", () => {
+    expect(inboxUrlStateFromSearchParams({ status: "open", priority: "high", assignee: "me", label: "l-1" })).toMatchObject({
+      status: "open", priority: "high", assignee: "me", label: "l-1",
+    });
+    expect(inboxUrlStateFromSearchParams({ status: "waiting", priority: "asap" })).toMatchObject({ status: "", priority: "" });
+  });
+});
+
 describe("inboxUrlStateFromSearchParams", () => {
   it("opens on the defaults with no search when the URL carries nothing", () => {
     expect(inboxUrlStateFromSearchParams({})).toEqual({
@@ -108,5 +147,10 @@ describe("inboxUrlStateFromSearchParams", () => {
     const state = inboxUrlStateFromSearchParams({ staff: "everyone", review: "maybe" });
     expect(state.staff).toBe("");
     expect(state.review).toBe("");
+  });
+
+  it("knows the Late filter and drops any other response target", () => {
+    expect(inboxUrlStateFromSearchParams({ target: "late" }).target).toBe("late");
+    expect(inboxUrlStateFromSearchParams({ target: "missed" }).target).toBe("");
   });
 });

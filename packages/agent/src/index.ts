@@ -37,7 +37,7 @@ export type { TriageDecisionResult } from "./improvement-decisions";
 export { registerRuntimeHost, DEFAULT_PLATFORM_PROMPT } from "./host";
 // Outbound subscriptions validate URLs through the runtime's shared egress policy.
 export { validateOutboundWebhookUrl } from "./outbound-webhooks";
-export type { RuntimeHost } from "./host";
+export type { FlowTaskInput, RuntimeHost } from "./host";
 
 // Conversation Turn: the one entrypoint for answering a user message.
 export { streamConversationTurn, NDJSON_HEADERS } from "./turn";
@@ -106,8 +106,10 @@ export {
   sweepDueRecrawls,
   finalizeDueCrawls,
   sweepDeletedTaskComments,
+  sweepExpiredFlowRuns,
   sweepExpiredMemberNotifications,
   sweepExpiredObjectAccess,
+  sweepExpiredTrash,
   sweepExpiredTraces,
   sweepExpiredTranscripts,
   sweepDataRetention,
@@ -153,7 +155,17 @@ export { summariseDocument } from "./summarise-document";
 
 // The Chat summary an escalation carries (#1081): one classifier-tier call on
 // the Organization's own connections, masked and metered; null on any failure.
-export { summariseEscalation } from "./escalation-summary";
+// The Conversation Summary a Member asks for in the Inbox shares its call.
+export { summariseConversation, summariseEscalation } from "./conversation-summary";
+
+// Tasks suggested to a Member from a Conversation, a Project or pasted text.
+// Stores nothing.
+export { suggestTasks } from "./task-suggestions";
+export { writeMeetingNotes } from "./meeting-notes";
+
+// The Operator Draft: a reply proposed to the Member who holds a Conversation,
+// from the transcript and the Assistant's knowledge. Saves nothing.
+export { draftOperatorReply } from "./operator-draft";
 
 // Quick Texts (#1085): a saved reply resolved against the Conversation a
 // Member is answering, with every unresolved token emptied.
@@ -202,6 +214,17 @@ export type {
 export { sendEmail } from "./email";
 export { brandMemberEmail, renderBrandedEmail } from "./email-layout";
 export type { EmailMessage, EmailDelivery, EmailTransport } from "./email";
+// Email as Conversations: receiving one, answering it, and its delivery events.
+export {
+  applyDeliveryEvent,
+  emailAttachments,
+  emailFileUrl,
+  inboundEmailConfig,
+  readReceivedEmail,
+  receiveEmail,
+  sendConversationEmail,
+} from "./inbound-email";
+export type { InboundEmailConfig, ReceivedEmail, ReceivedEmailEvent } from "./inbound-email";
 
 // Builder "Test request": run an api_request config with sample values.
 export { testApiRequest, sendEscalationApiRequest } from "./api-request";
@@ -258,6 +281,7 @@ export type { WebhookRuntime } from "./types";
 // The inbound-HTTP trigger (#843): decide whether a request may run a Flow,
 // then run it and lift its answer off the end.
 export { refuseHttpFlow, runHttpFlow } from "./http-flow-run";
+export { runFlowTest } from "./flow-test";
 export type { HttpFlowRefusal, HttpFlowResult } from "./http-flow-run";
 export type { ApiRequestOutcome, EscalationEndpointConfig } from "./api-request";
 export type { ApiRequestTestResult, ExtractedVariable } from "./api-request";

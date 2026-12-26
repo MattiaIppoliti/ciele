@@ -5,17 +5,28 @@ import type {
   AssistantAnswer,
   Concept,
   ConceptFrontmatter,
+  Conversation,
+  ConversationEmail,
+  ConversationSummaryResult,
+  MeetingNotesResult,
+  TaskSuggestionsResult,
   DecisionBooleanAnswer,
   DecisionConfidence,
   DecisionScoreAnswer,
+  EmailAddress,
   EvaluationCandidate,
   EvaluationExample,
   EvaluationResult,
   EvaluationStage,
   Improvement,
+  Flow,
+  FlowInput,
+  FlowTestResult,
+  FlowTestSample,
   ImprovementPatch,
   ImprovementStatus,
   KnowledgeSearchResult,
+  OperatorDraftResult,
   PriorityQuestionId,
   ProviderConnectionProvider,
   ReviewRequest,
@@ -24,6 +35,7 @@ import type {
   CrawlerConnectionProvider,
   TeammateActionCeiling,
   TeammateGrantDomain,
+  StoredMessage,
   Task,
   UsageLimitsSnapshot,
 } from "@agent-hub/core";
@@ -32,6 +44,8 @@ import {
   heldCapabilities,
   effectiveAssistantCapabilities,
   isAssistantLevelCapability,
+  type AssistantRoleOverride,
+  type Capability,
   type CapabilityRequirement,
   type CapabilityTier,
 } from "@agent-hub/core";
@@ -46,7 +60,10 @@ import { OperationError } from "./errors";
 export type WorkActivityEntry = DbTableInsert<"workActivity">;
 
 /** One Member Notification as an operation raises it (#1048): the table's own insert shape. */
-export type WorkNotificationRow = Extract<DbTableInsert<"memberNotifications">, { taskId: string }>;
+export type WorkNotificationRow = Extract<
+  DbTableInsert<"memberNotifications">,
+  { taskId: string } | { kind: "conversation_mentioned" } | { kind: "conversation_given" } | { improvementId: string }
+>;
 
 /**
  * The operations layer (#620): the one seam both admin surfaces stand on.
@@ -187,6 +204,20 @@ export interface TriageDecisionAnswers {
 }
 
 export interface OperationPorts {
+  /**
+   * Two-factor sign-in lives in Supabase Auth, out of reach of a Member's own
+   * session. Absent, the operations that need it refuse.
+   */
+  twoFactor?: {
+    /** Which of these people use it. */
+    usedBy(userIds: string[]): Promise<string[]>;
+    /**
+     * Takes it off a Member, signs them out everywhere and tells them.
+     * "elsewhere": their account also opens another Organization, so this one
+     * may not weaken it. "off": they do not use it.
+     */
+    reset(member: { userId: string; email: string }): Promise<"reset" | "elsewhere" | "off">;
+  };
   remoteMcp?: {
     discover(input: { url: string; encryptedToken: string | null }): Promise<import("@agent-hub/core").DiscoveredMcpTool[]>;
     refresh(serverId: string): Promise<import("@agent-hub/core").DiscoveredMcpTool[]>;
@@ -210,6 +241,14 @@ export interface OperationPorts {
     enqueueSync(input: { importId: string; organizationId: string }): Promise<void>;
     cancelSync(importId: string, reason: string): Promise<void>;
   };
+  /**
+   * The Trash, on the host's system Db: no Member reads or writes its table,
+   * because a snapshot can hold a sealed secret. The operation has checked who
+   * is asking. Absent, it goes through its own Db, which the mock allows.
+   */
+  trash?: Pick<Db, "moveToTrash" | "listTrash" | "restoreFromTrash" | "purgeTrash">;
+  /** Runs the queued `reindex_source` job now rather than at the next tick. */
+  wakeReindex?(): void;
   /**
    * The approval gate's writes (#958): the decision's compare-and-set and the
    * claim and settle around running the approved action. The host runs them
@@ -267,6 +306,69 @@ export interface OperationPorts {
     /** Null searches the whole Library. */
     assistantId: string | null;
   }): Promise<KnowledgeSearchResult[]>;
+  /**
+   * Writes the Operator Draft (`inbox.conversations.draft`). A port because
+   * the search and the model are the runtime's. The operation has already
+   * checked the Organization and that this Member holds the Conversation.
+   */
+  draftOperatorReply?(input: {
+    conversation: Conversation;
+    memberId: string;
+    started: string | null;
+    signal?: AbortSignal;
+  }): Promise<OperatorDraftResult>;
+  /**
+   * Email as Conversations: present only when the deployment is set up for it.
+   * Absent, nothing offers the feature and a reply to an email is refused
+   * before it is saved. The writes run on the host's system Db, because no
+   * Member may write the email tables.
+   */
+  inboundEmail?: {
+    /** The mail domain every Email Address is at. */
+    domain: string;
+    createAddress(row: Pick<EmailAddress, "organizationId" | "assistantId" | "localPart" | "createdBy">): Promise<EmailAddress>;
+    updateAddress(id: string, patch: Partial<Pick<EmailAddress, "localPart" | "enabled">>): Promise<EmailAddress>;
+    /** Sends one saved operator message. The same message never leaves twice within a day. */
+    send(messageId: string): Promise<ConversationEmail>;
+    /** A link that works for an hour, or null once the provider dropped the file. */
+    fileUrl(file: { providerEmailId: string; fileId: string }): Promise<string | null>;
+  };
+  /**
+   * Writes the Conversation Summary (`inbox.conversations.summarise`). The
+   * operation has already checked the Organization and stores the result.
+   */
+  summariseConversation?(input: {
+    conversationId: string;
+    assistantId: string;
+    messages: StoredMessage[];
+    memberId: string;
+  }): Promise<ConversationSummaryResult>;
+  /**
+   * Proposes Tasks from words somebody wrote (`tasks.suggest`). The operation
+   * has already checked who may read them; nothing is stored.
+   */
+  suggestTasks?(input: {
+    source: "conversation" | "project" | "improvement" | "meeting" | "text";
+    text: string;
+    messages: StoredMessage[];
+    conversation: { id: string; assistantId: string } | null;
+    /** Set for an Improvement: the masking of the Assistants it was flagged on applies. */
+    improvementId?: string;
+    existing: string[];
+    memberId: string;
+    signal?: AbortSignal;
+  }): Promise<TaskSuggestionsResult>;
+  /**
+   * Writes a Meeting's summary and decisions from its whole transcript
+   * (`meetings.notes.write`). The operation has already checked the Project
+   * and stores the result.
+   */
+  writeMeetingNotes?(input: {
+    title: string;
+    metOn: string;
+    transcript: string;
+    memberId: string;
+  }): Promise<MeetingNotesResult>;
   /**
    * The decision backend for the Improvements board (#959). A port because
    * this package speaks core, db and zod only while the model lives in the
@@ -411,8 +513,8 @@ export interface OperationPorts {
    * and Member Notifications. A port because neither table has a member write
    * policy, on purpose (an activity entry a client could forge would be worth
    * nothing, and a Member cannot address a notice to somebody else), so the
-   * host writes them with its system Db, and `notify` is also where the host
-   * sends the emails a recipient's preferences allow. Absent, the operations
+   * host writes them with its system Db. The database decides the channels and
+   * queues the emails. Absent, the operations
    * write through their own Db, which the mock and the contract tests allow.
    */
   workLog?: {
@@ -440,11 +542,21 @@ export interface OperationPorts {
   workFiles?: {
     remove(paths: string[]): Promise<void>;
   };
+  /**
+   * The Members who hold a Capability on one Assistant of the caller's
+   * Organization. A port because Assistant access rows are readable only by
+   * Admins and by each Member for their own, so the host answers on its system
+   * Db. Absent, `membersWhoCan` reads the operation's own Db.
+   */
+  membersWhoCan?(assistantId: string, capability: Capability): Promise<string[]>;
   /** Fire assignment/closure notifications after an Improvement update (#625). */
   notifyImprovementUpdate?(args: {
     before: Improvement;
     updated: Improvement;
     patch: ImprovementPatch;
+    /** Who made the change: they are never told about it. */
+    actorId: string | null;
+    teammateId: string | null;
   }): Promise<void>;
   /**
    * Tell the other systems to stop before a Conversation with open webhook
@@ -479,6 +591,19 @@ export interface OperationPorts {
       ): Promise<EvaluationResult>;
     }>;
   };
+  /**
+   * Runs one Flow Test (`runFlowTest` in `@agent-hub/agent`). A port because it
+   * needs model clients and the Connector runtime. `flows` and `flow` carry the
+   * stored credentials; the result carries none.
+   */
+  flowTest?: (args: {
+    assistant: Assistant;
+    flows: Flow[];
+    flow: FlowInput & { id: string | null };
+    sample: FlowTestSample;
+    route: boolean;
+    execute: string[];
+  }) => Promise<FlowTestResult>;
 }
 
 /**
@@ -526,6 +651,20 @@ export async function operationCapabilities<In>(
   if (op.capability === "member" || !isAssistantLevelCapability(op.capability) || !ctx.userId || ctx.teammate) return base;
   const assistantId = await operationAssistantId(ctx, op, input);
   if (!assistantId) return base;
+  return assistantCapabilities(ctx, assistantId);
+}
+
+/**
+ * The caller's Capabilities on one Assistant. `override` is their access row
+ * when the Assistant is in the Trash and has none to read any more.
+ */
+export async function assistantCapabilities(
+  ctx: OperationContext,
+  assistantId: string,
+  override?: AssistantRoleOverride | null
+): Promise<readonly string[]> {
+  const base = heldCapabilities(ctx);
+  if (!ctx.userId || ctx.teammate) return base;
   const grant = await ctx.db.getMemberAssistantGrant(ctx.organizationId, ctx.userId, assistantId);
   if (!grant) return base;
   return effectiveAssistantCapabilities({
@@ -534,7 +673,7 @@ export async function operationCapabilities<In>(
     // reaches an Assistant an old Denied row names.
     isOwner: ctx.role === "owner" || grant.role === "owner",
     scope: grant.scope,
-    override: grant.override,
+    override: override === undefined ? grant.override : override,
     ceiling: ctx.delegatedCapabilities ?? null,
   });
 }

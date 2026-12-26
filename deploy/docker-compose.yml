@@ -111,6 +111,12 @@ services:
       GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-}
       GOTRUE_LOG_LEVEL: info
+      # GoTrue limits nothing until it is told which header names the caller,
+      # and a request without the header is not limited. gateway.conf writes it,
+      # and only on two-factor codes: the app server calls Auth for everybody,
+      # so every sign-in shares one address.
+      GOTRUE_RATE_LIMIT_HEADER: X-Ciele-Rate-Key
+      GOTRUE_MFA_RATE_LIMIT_CHALLENGE_AND_VERIFY: ${TWO_FACTOR_RATE_LIMIT:-15}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
       interval: 5s
@@ -282,6 +288,11 @@ services:
       SLACK_APPLICATION_CLIENT_SECRET: ${SLACK_APPLICATION_CLIENT_SECRET:-}
       SLACK_APPLICATION_APP_ID: ${SLACK_APPLICATION_APP_ID:-}
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN:-}
+      INBOUND_EMAIL_API_KEY: ${INBOUND_EMAIL_API_KEY:-}
+      INBOUND_EMAIL_WEBHOOK_SECRET: ${INBOUND_EMAIL_WEBHOOK_SECRET:-}
       MICROSOFT_APPLICATION_CLIENT_ID: ${MICROSOFT_APPLICATION_CLIENT_ID:-}
       MICROSOFT_APPLICATION_CLIENT_SECRET: ${MICROSOFT_APPLICATION_CLIENT_SECRET:-}
       GOOGLE_APPLICATION_CLIENT_ID: ${GOOGLE_APPLICATION_CLIENT_ID:-}

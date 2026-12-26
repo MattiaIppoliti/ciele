@@ -51,14 +51,15 @@ export function withMemberAssistantAccess(inner: Db, organizationId: string, act
       const conversations: Awaited<ReturnType<Db["getInboxPage"]>>["conversations"] = [];
       let cursor = query.cursor;
       let qualityAvailable: boolean | undefined;
+      let triageAvailable: boolean | undefined;
       do {
         const page = await base.getInboxPage(org, { ...query, limit: limit + 1, cursor });
-        qualityAvailable = page.qualityAvailable;
+        ({ qualityAvailable, triageAvailable } = page);
         for (const row of page.conversations) if (!row.assistantId || await visible(row.assistantId)) conversations.push(row);
         cursor = page.nextCursor;
       } while (cursor && conversations.length <= limit);
       const last = conversations[limit - 1];
-      return { conversations: conversations.slice(0, limit), qualityAvailable, nextCursor: conversations.length > limit && last ? encodeInboxCursor({ updatedAt: last.updatedAt, id: last.id }) : null };
+      return { conversations: conversations.slice(0, limit), qualityAvailable, ...(triageAvailable === false ? { triageAvailable } : {}), nextCursor: conversations.length > limit && last ? encodeInboxCursor({ updatedAt: last.updatedAt, id: last.id }) : null };
     }
     return new Proxy(base, {
       get(target, property, receiver) {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_ORG, getMockDb, type Db } from "@agent-hub/db";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 // after() is the enqueue accelerator; a no-op keeps queued jobs on the ledger
 // instead of running them inside the test.
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -39,7 +39,7 @@ describe("assistant & flow actions (orgMutation tranche)", () => {
     requireMemberMock.mockResolvedValue({
       db,
       organizationId: DEMO_ORG.id,
-      session: { organization: DEMO_ORG },
+      session: { organization: DEMO_ORG, role: "owner" },
     } as never);
   });
 
@@ -52,7 +52,7 @@ describe("assistant & flow actions (orgMutation tranche)", () => {
     expect(requireMemberMock).toHaveBeenCalledWith("assistants:edit", expect.anything());
     expect((await db.getAssistant(assistant.id))?.nickname).toBe("Patched");
     expect(revalidatePathMock.mock.calls).toEqual([
-      ["/", undefined],
+      ["/assistants", undefined],
       [`/assistants/${assistant.id}`, "layout"],
     ]);
   });
@@ -315,7 +315,12 @@ describe("assistant & flow actions (orgMutation tranche)", () => {
 
     expect(requireMemberMock).toHaveBeenCalledWith("assistants:delete", expect.anything());
     expect(await db.getAssistant(assistant.id)).toBeNull();
-    expect(revalidatePathMock.mock.calls).toEqual([["/", undefined]]);
+    // The Widget's cached Publication, the Assistants list, and the Trash it moved to.
+    expect(revalidatePathMock.mock.calls).toEqual([
+      [`/widget/${assistant.id}`],
+      ["/assistants", undefined],
+      ["/settings/trash", undefined],
+    ]);
   });
 
   it("deleteAssistantAction leaves org-owned Collections intact (PRD #726)", async () => {

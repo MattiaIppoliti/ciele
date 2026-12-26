@@ -9,6 +9,7 @@
     "installation",
     "desktop",
     "configuration",
+    "inbound-email",
     "database",
     "external-database",
     "workers",

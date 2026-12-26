@@ -39,6 +39,8 @@ claude mcp add --transport http ciele https://ciele.example.edu/api/mcp \
 
 The permissions of the hosted endpoint are the Role of the key. A Viewer key is not a read-only agent, though. Reviewing conversations counts as curation, so a Viewer key can pin a conversation, leave feedback, and delete a conversation. A self-hosted deployment can set `CIELE_MCP_READ_ONLY=1` to refuse every mutation for every key. For one agent that must not change anything, use a local stdio server with `CIELE_MCP_READ_ONLY=1`.
 
+The key does not need a two-factor code, also when your Organization [requires two-factor sign-in](/organization/members-and-roles#require-two-factor-sign-in). Keep the key secret and give it the minimum Role.
+
 ## Connect to this documentation
 
 This website has its own MCP server. An AI client can use it to search the documentation and to read a page. The server reads public pages only and needs no key. It cannot read or change your Organization.

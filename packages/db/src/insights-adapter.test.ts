@@ -41,7 +41,8 @@ describe("Db.getInsightsOverview (mock adapter)", () => {
       messages,
       assistants,
       channels,
-      filter
+      filter,
+      await db.listResponseTargets(DEMO_ORG.id, { conversationIds: conversations.map((row) => row.id) })
     );
     const overview = await db.getInsightsOverview(DEMO_ORG.id, filter);
     expect(overview).toEqual(expected);
@@ -56,9 +57,9 @@ describe("Db.getInsightsOverview (mock adapter)", () => {
       "options",
       "stats",
     ]);
-    // 16 named series: the 13 original metrics, Notifications (#546), and
-    // Questions / Conversation with Avg. conversation time.
-    expect(overview.chart.series.length).toBe(overview.chart.labels.length > 0 ? 16 : 0);
+    // 17 named series: the 13 original metrics, Notifications (#546), and
+    // Questions / Conversation with Avg. conversation time, and CSAT.
+    expect(overview.chart.series.length).toBe(overview.chart.labels.length > 0 ? 17 : 0);
     // No conversation/message object leaks into the payload.
     expect(JSON.stringify(overview)).not.toMatch(/"subjectId"|"metadata"|"conversationId"/);
   });

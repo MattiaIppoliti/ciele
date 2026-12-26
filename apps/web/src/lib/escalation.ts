@@ -3,10 +3,11 @@ import {
   DEFAULT_WAIT_TIMEOUT_MINUTES,
   effectiveOperatorState,
   messageText,
+  requesterFromForm,
   waitExpiresAt,
 } from "@agent-hub/core";
 import { channelAvailabilityNow } from "./channel-availability";
-import { assignWaitingConversations, desksWithAvailableOperator } from "@ciele/ops";
+import { assignWaitingConversations, desksWithAvailableOperator, startDeskResponseTargets } from "@ciele/ops";
 import type { Db } from "@agent-hub/db";
 import { raiseImprovement } from "@agent-hub/db";
 import { createHash } from "node:crypto";
@@ -187,6 +188,7 @@ export async function escalateConversation(input: {
   }
   let ticketOutcome: TicketConfirmation | undefined;
   let filedTicket: FiledTicket | undefined;
+  let requester: { email: string; name: string } | undefined;
   if (channelId) {
     const channel = (await db.listSupportChannels(helpDeskId)).find(
       (c) => c.id === channelId
@@ -229,6 +231,7 @@ export async function escalateConversation(input: {
     if (missing.length > 0) {
       return { kind: "missing_fields", missing };
     }
+    requester = requesterFromForm(channel.form, values);
     if (channel.kind === "ticket" && !conversation) {
       // The support button is available before the first chat message. The
       // stable submission id lets concurrent retries reuse one Inbox thread.
@@ -325,6 +328,8 @@ export async function escalateConversation(input: {
       // Already held: a person is answering, so there is nothing to wait for.
       if (!started) return { kind: "not_found" };
       conversation = started;
+      // A measurement must never stop the Visitor's request.
+      await startDeskResponseTargets(db, desk, started.id, now).catch(() => {});
       // Hand it to the least-loaded Available operator of the desk (#1084);
       // when nobody is free it stays in the shared Waiting view.
       await assignWaitingConversations(db, assistant.organizationId, now).catch(() => []);
@@ -413,6 +418,7 @@ export async function escalateConversation(input: {
     else if (recommendedId) recommended = await db.getHelpDesk(recommendedId).catch(() => null);
     await db.updateConversationMetadata(conversation.id, {
       escalated: true,
+      escalatedAt: now.toISOString(),
       escalationHelpDesk: desk.name,
       escalationHelpDeskId: desk.id,
       ...(escalationChannelId ? { escalationChannelId } : {}),
@@ -454,6 +460,13 @@ export async function escalateConversation(input: {
         { db }
       );
     }
+  }
+
+  // The person who left an email becomes a Contact. The email is unverified, so
+  // it is never written to `metadata.userEmail`. The escalation is already
+  // done: a failure here is not the Visitor's problem.
+  if (conversation && requester?.email) {
+    await db.identifyConversationContact(conversation.id, requester.email, requester.name || undefined).catch(() => {});
   }
 
   return {

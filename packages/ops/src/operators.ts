@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Conversation, StoredMessage } from "@agent-hub/core";
-import { AI_OPERATOR, roleAllowsCapability, waitingQueue } from "@agent-hub/core";
+import type { Conversation, ConversationEmail, EmailStatus, OperatorDraftResult, ResponseTarget, StoredMessage } from "@agent-hub/core";
+import { AI_OPERATOR, EMAIL_RESEND_HOURS, OPERATOR_REPLY_MAX_CHARS, mostUrgentTarget, roleAllowsCapability, waitingQueue } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
 import { requireConversation } from "./inbox";
@@ -29,6 +29,21 @@ function requireUser(ctx: OperationContext): string {
     throw new OperationError("invalid_input", "Taking over a conversation needs a signed-in Member");
   }
   return ctx.userId;
+}
+
+/** The Conversation, refused unless this Member holds it. */
+async function requireHeldConversation(ctx: OperationContext, id: string, userId: string, notHeld: string) {
+  const conversation = await requireConversation(ctx, id);
+  const operator = conversation.operator;
+  if (operator?.state !== "held" || operator.memberId !== userId) {
+    throw new OperationError(
+      "conflict",
+      operator?.state === "held"
+        ? `${operator.memberName ?? "Another Member"} is answering this conversation`
+        : notHeld
+    );
+  }
+  return { conversation, operator };
 }
 
 export interface TakeOverResult {
@@ -74,6 +89,24 @@ export const takeOverConversationOp = defineOperation({
   },
 });
 
+/** Sends a saved reply. The text is safe by now, so a failure is a status. */
+async function sendEmail(ctx: OperationContext, messageId: string): Promise<EmailStatus> {
+  try {
+    return (await requireEmailPort(ctx).send(messageId)).status;
+  } catch {
+    return "failed";
+  }
+}
+
+function requireEmailPort(ctx: OperationContext) {
+  const port = ctx.ports?.inboundEmail;
+  if (!port) throw new OperationError("invalid_input", "Email is not set up here, so this reply cannot be sent");
+  return port;
+}
+
+/** A saved reply; `emailStatus` when it answers an email. */
+export type OperatorReply = StoredMessage & { emailStatus?: EmailStatus };
+
 export const replyToConversationOp = defineOperation({
   name: "inbox.conversations.reply",
   capability: "inbox:operate",
@@ -82,27 +115,146 @@ export const replyToConversationOp = defineOperation({
   effect: "consequential",
   input: z.object({
     id: z.string().min(1),
-    text: z.string().trim().min(1).max(4_000),
+    text: z.string().trim().min(1).max(OPERATOR_REPLY_MAX_CHARS),
   }),
   entities: () => [{ kind: "inbox" as const }],
-  run: async (ctx, { id, text }): Promise<StoredMessage> => {
+  run: async (ctx, { id, text }): Promise<OperatorReply> => {
     const userId = requireUser(ctx);
-    const conversation = await requireConversation(ctx, id);
-    const operator = conversation.operator;
-    if (operator?.state !== "held" || operator.memberId !== userId) {
-      throw new OperationError(
-        "conflict",
-        operator?.state === "held"
-          ? `${operator.memberName ?? "Another Member"} is answering this conversation`
-          : "Take the conversation over before replying"
-      );
-    }
-    return ctx.db.appendOperatorMessage({
+    const { conversation, operator } = await requireHeldConversation(ctx, id, userId, "Take the conversation over before replying");
+    const byEmail = conversation.metadata.origin === "email";
+    // Before the save: a reply nobody can send must not look like an answer.
+    if (byEmail) requireEmailPort(ctx);
+    const message = await ctx.db.appendOperatorMessage({
       conversationId: id,
       role: "operator",
       text,
       authorMemberId: userId,
       authorName: operator.memberName ?? operatorName(ctx),
+    });
+    return byEmail ? { ...message, emailStatus: await sendEmail(ctx, message.id) } : message;
+  },
+});
+
+/** A send takes at most 20 seconds, so an older one that says "sending" was interrupted. */
+const SENDING_MS = 30_000;
+
+const messageAssistant = async (ctx: OperationContext, input: unknown) => {
+  const message = await ctx.db.getMessage((input as { messageId: string }).messageId);
+  return message ? ((await ctx.db.getConversation(message.conversationId))?.assistantId ?? null) : null;
+};
+
+/** The message, refused unless it belongs to an email Conversation of this Organization. */
+async function requireEmailMessage(ctx: OperationContext, messageId: string): Promise<StoredMessage> {
+  const message = await ctx.db.getMessage(messageId);
+  const conversation = message ? await requireConversation(ctx, message.conversationId) : null;
+  if (!message || conversation?.metadata.origin !== "email") {
+    throw new OperationError("not_found", "Email not found");
+  }
+  return message;
+}
+
+/** Sends a reply again that never left. */
+export const resendEmailOp = defineOperation({
+  name: "inbox.conversations.resendEmail",
+  capability: "inbox:operate",
+  assistant: messageAssistant,
+  effect: "consequential",
+  input: z.object({ messageId: z.string().min(1) }),
+  entities: () => [{ kind: "inbox" as const }],
+  run: async (ctx, { messageId }): Promise<{ emailStatus: EmailStatus }> => {
+    const userId = requireUser(ctx);
+    const message = await requireEmailMessage(ctx, messageId);
+    await requireHeldConversation(ctx, message.conversationId, userId, "Take the conversation over before replying");
+    requireEmailPort(ctx);
+    if (message.role !== "operator") throw new OperationError("invalid_input", "Only a reply can be sent again");
+    // No row: the send was interrupted before it started.
+    const status = (await ctx.db.table("emailMessages").get(messageId))?.status ?? "sending";
+    const age = Date.now() - Date.parse(message.createdAt);
+    if (status === "sent" || status === "bounced") {
+      throw new OperationError("conflict", "This reply was already sent");
+    }
+    if (status === "sending" && age < SENDING_MS) throw new OperationError("conflict", "This reply is being sent");
+    if (age > EMAIL_RESEND_HOURS * 60 * 60_000) {
+      throw new OperationError("conflict", "Too late to try again. Write a new reply.");
+    }
+    return { emailStatus: await sendEmail(ctx, messageId) };
+  },
+});
+
+export interface ConversationEmails {
+  /** Whether a reply can be sent from here. */
+  canSend: boolean;
+  /** One per message that came or left by email, oldest first. */
+  emails: ConversationEmail[];
+}
+
+/**
+ * The email side of a Conversation. Its own read, not part of the review one:
+ * Ciele AI may call that, and only the few email Conversations need this.
+ */
+export const listConversationEmailsOp = defineOperation({
+  name: "inbox.conversations.emails",
+  capability: "inbox:view",
+  assistant: async (ctx, input) => (await ctx.db.getConversation((input as { id: string }).id))?.assistantId ?? null,
+  effect: "read",
+  input: z.object({ id: z.string().min(1) }),
+  entities: () => [],
+  run: async (ctx, { id }): Promise<ConversationEmails> => {
+    const conversation = await requireConversation(ctx, id);
+    return {
+      canSend: !!ctx.ports?.inboundEmail,
+      emails:
+        conversation.metadata.origin === "email"
+          ? await ctx.db.table("emailMessages").list({ organizationId: ctx.organizationId, conversationId: id })
+          : [],
+    };
+  },
+});
+
+/** Where one file of an email can be downloaded now; null when it is gone. */
+export const readEmailFileOp = defineOperation({
+  name: "inbox.conversations.emailFile",
+  capability: "inbox:view",
+  assistant: messageAssistant,
+  effect: "read",
+  input: z.object({ messageId: z.string().min(1), fileId: z.string().min(1) }),
+  entities: () => [],
+  run: async (ctx, { messageId, fileId }): Promise<{ url: string | null }> => {
+    await requireEmailMessage(ctx, messageId);
+    const email = await ctx.db.table("emailMessages").get(messageId);
+    if (!email?.providerEmailId || !email.attachments.some((file) => file.id === fileId)) {
+      throw new OperationError("not_found", "File not found");
+    }
+    return { url: await requireEmailPort(ctx).fileUrl({ providerEmailId: email.providerEmailId, fileId }) };
+  },
+});
+
+/**
+ * A reply proposed to the Member who holds the Conversation. A read: it saves
+ * nothing and reaches nobody, only {@link replyToConversationOp} does.
+ */
+export const draftConversationReplyOp = defineOperation({
+  name: "inbox.conversations.draft",
+  capability: "inbox:operate",
+  assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
+  effect: "read",
+  input: z.object({
+    id: z.string().min(1),
+    /** What the Member already typed, for the draft to complete. */
+    started: z.string().max(OPERATOR_REPLY_MAX_CHARS).optional(),
+  }),
+  entities: () => [],
+  run: async (ctx, { id, started }): Promise<OperatorDraftResult> => {
+    const userId = requireUser(ctx);
+    const { conversation } = await requireHeldConversation(ctx, id, userId, "Take the conversation over before you draft a reply");
+    if (!ctx.ports?.draftOperatorReply) {
+      throw new OperationError("invalid_input", "Drafting a reply is not available on this surface");
+    }
+    return ctx.ports.draftOperatorReply({
+      conversation,
+      memberId: userId,
+      started: started?.trim() || null,
+      signal: ctx.signal,
     });
   },
 });
@@ -148,6 +300,8 @@ export interface WaitingConversation {
   expiresAt: string;
   /** The operator it was assigned to (#1084), or null while unassigned. */
   assignedMemberId: string | null;
+  /** The running response clock that is due first, or null without one. */
+  target: ResponseTarget | null;
 }
 
 /**
@@ -168,7 +322,13 @@ export const listWaitingConversationsOp = defineOperation({
       ctx.db.listHelpDesks(ctx.organizationId),
     ]);
     const deskNames = new Map(desks.map((desk) => [desk.id, desk.name]));
-    return waitingQueue(conversations, new Date()).map((entry) => ({
+    const queue = waitingQueue(conversations, new Date());
+    const targets = queue.length
+      ? await ctx.db.listResponseTargets(ctx.organizationId, {
+          conversationIds: queue.map((entry) => entry.conversation.id),
+        })
+      : [];
+    return queue.map((entry) => ({
       conversationId: entry.conversation.id,
       title: entry.conversation.title,
       subjectId: entry.conversation.subjectId,
@@ -178,6 +338,7 @@ export const listWaitingConversationsOp = defineOperation({
       waitedMs: entry.waitedMs,
       expiresAt: entry.expiresAt,
       assignedMemberId: entry.conversation.operator?.assignedMemberId ?? null,
+      target: mostUrgentTarget(targets.filter((row) => row.conversationId === entry.conversation.id)),
     }));
   },
 });
@@ -215,7 +376,10 @@ export const releaseConversationOp = defineOperation({
     const line = await ctx.db.appendOperatorMessage({
       conversationId: id,
       role: "system",
-      text: `${holder} left the conversation. The assistant will answer from here.`,
+      text:
+        existing.metadata.origin === "email"
+          ? `${holder} stopped answering this email.`
+          : `${holder} left the conversation. The assistant will answer from here.`,
       authorMemberId: userId,
       authorName: operatorName(ctx),
     });

@@ -178,16 +178,17 @@ Use them for one reason above all: when a Flow writes to a connector, Ciele adds
 a human review action before that write. These two commands show you the added
 action. A save does it silently.
 
-### Watch an HTTP flow
+### Read the runs of a flow
 
-A Flow with the HTTP trigger keeps a record of each inbound call.
+Each use of a published Flow is recorded for 30 days, with the step that failed.
 
 ```bash
 ciele flows runs <flow-id> --limit 20
+ciele flows runs <flow-id> --state failed
 ```
 
-Conversations do not include these runs, because an inbound call is not a
-conversation.
+A run from an HTTP request has no conversation. See
+[Runs](/flows/testing-and-runs) for what each result means.
 
 ## Teammate commands
 
@@ -284,6 +285,7 @@ ciele messages feedback <message-id> --value -1
 ciele improvements list
 ciele memories subjects
 ciele help-desks list
+ciele help-desks update <help-desk-id> --first-reply-minutes 5 --solve-minutes 240
 ciele teammates list
 ciele channels list
 ciele skills list
@@ -304,7 +306,9 @@ ciele providers list
 ciele sso connection
 ```
 
-Commands that delete data require `--yes`. The Default behavior Flow cannot be deleted.
+Commands that delete data require `--yes`. A deleted Assistant, Flow, Help Desk, Source or Teammate stays in [Trash](/organization/trash) for 30 days. The Default behavior Flow cannot be deleted.
+
+`--target-hours <business-hours-id>` counts the [response targets](/help-desks) of a Help Desk by one schedule. Use `none` to turn off a target or to count all the time.
 
 `--role` takes a built-in Role name. `--role-id` takes the ID of any Role, also a custom Role. `ciele roles list` shows the IDs. `ciele whoami` also shows how many capabilities the key has.
 

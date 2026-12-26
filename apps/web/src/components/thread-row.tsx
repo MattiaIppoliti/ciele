@@ -27,11 +27,13 @@ import { useTouchNavigation } from "@/components/shell/mobile-navigation";
  * always where there is no hover. The row itself, the first child, keeps its
  * own look and click.
  */
-export function ThreadRow({ target, label, href, height = 64, disabled = false, canDelete = true, onDeleted, children }: {
+export function ThreadRow({ target, label, href, height = 64, disabled = false, dimmed = disabled, canDelete = true, onDeleted, children }: {
   target: ThreadTarget; label: string;
   /** Where the row opens. Absent, the menu leaves out the two link actions. */
   href?: string; height?: number | string;
-  disabled?: boolean; canDelete?: boolean; onDeleted?: () => void; children: ReactNode;
+  disabled?: boolean;
+  /** Draws the row as unavailable. A list in selection mode turns the menu off and keeps the look. */
+  dimmed?: boolean; canDelete?: boolean; onDeleted?: () => void; children: ReactNode;
 }) {
   const preferences = useThreadPreferences();
   const touch = useTouchNavigation();
@@ -83,7 +85,7 @@ export function ThreadRow({ target, label, href, height = 64, disabled = false, 
           className={cn(
             "group/thread relative flex items-center [&>:first-child]:w-full [&>:first-child]:pr-9 [&>a:first-child]:h-full",
             flagged && "[&>:first-child]:pr-14",
-            disabled && "opacity-55"
+            dimmed && "opacity-55"
           )}
           style={{ height: touch ? `max(44px, ${size})` : size }}
         >

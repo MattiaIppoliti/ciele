@@ -17,6 +17,8 @@ import { registrationOpen } from "@/lib/auth/registration";
 import { RESET_MARKER_COOKIE, mayResetPassword } from "@/lib/auth/reset-marker";
 import { internalPath } from "@/lib/internal-path";
 import { clientAddress, createRateLimiter } from "@/lib/rate-limit";
+import { sessionBlockPath } from "@/lib/session-block";
+import { resolveHome } from "@/lib/server-start-page";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthFormState } from "./form-state";
 
@@ -38,12 +40,16 @@ export async function signInWithPasswordAction(
   formData: FormData
 ): Promise<AuthFormState> {
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: formValue(formData, "email"),
     password: String(formData.get("password") ?? ""),
   });
   if (error) return { error: error.message };
-  redirect(internalPath(formValue(formData, "next"), "/"));
+  const next = internalPath(formValue(formData, "next"), "/");
+  // The database holds the token back until the code is in, so any other page
+  // would send the person here anyway.
+  const secondStep = data.user.factors?.some((factor) => factor.status === "verified");
+  redirect(secondStep ? sessionBlockPath("two_factor", next) : await resolveHome(next));
 }
 
 /**
@@ -78,7 +84,7 @@ export async function signUpAction(
   });
   if (error) return { error: signUpProblem(error) };
   // A session means the install confirms accounts by itself (no mail server).
-  if (data.session) redirect(next);
+  if (data.session) redirect(await resolveHome(next));
   return {
     error: null,
     notice:
@@ -156,6 +162,10 @@ export async function updatePasswordAction(
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
+    // Auth wants the code from the phone before it changes this password.
+    if (error.code === "insufficient_aal") {
+      redirect(sessionBlockPath("two_factor", resetPath(formValue(formData, "next"))));
+    }
     return {
       error:
         error.code === "weak_password" || error.code === "same_password"
@@ -173,5 +183,6 @@ export async function updatePasswordAction(
   if (signOutError) {
     console.error("[auth] other sessions were not signed out after a password reset:", signOutError);
   }
-  redirect(internalPath(formValue(formData, "next"), "/"));
+  const next = internalPath(formValue(formData, "next"), "/");
+  redirect(await resolveHome(next));
 }

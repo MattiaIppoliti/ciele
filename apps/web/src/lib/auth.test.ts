@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 
 import { getDb } from "@/lib/data";
-import { getSession } from "./auth";
+import { getSession, getSessionState } from "./auth";
 
 beforeEach(() => {
   isSupabaseConfiguredMock.mockReset();
@@ -70,5 +70,44 @@ describe("getSession", () => {
     getClaimsMock.mockResolvedValue({ data: null });
     await expect(getSession()).resolves.toBeNull();
     expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it.each(["session_ended", "two_factor", "two_factor_setup"] as const)(
+    "is null when the database answers %s, and the state says so",
+    async (code) => {
+      isSupabaseConfiguredMock.mockReturnValue(true);
+      getClaimsMock.mockResolvedValue({
+        data: { claims: { sub: "u1", session_id: "s1", email: "u1@example.com" } },
+      });
+      const { cookies } = await import("next/headers");
+      vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as never);
+      const refuse = () => vi.fn().mockRejectedValue({ code, message: "Sign-in is not complete" });
+      vi.mocked(getDb).mockResolvedValue({
+        getCurrentOrg: refuse(),
+        listOrganizations: refuse(),
+        getProfile: refuse(),
+      } as never);
+      await expect(getSession()).resolves.toBeNull();
+      await expect(getSessionState()).resolves.toEqual({
+        status: "blocked",
+        block: code,
+        userId: "u1",
+        sessionId: "s1",
+        email: "u1@example.com",
+      });
+    }
+  );
+
+  it("still throws a failure that is not a block", async () => {
+    isSupabaseConfiguredMock.mockReturnValue(true);
+    getClaimsMock.mockResolvedValue({ data: { claims: { sub: "u1" } } });
+    const { cookies } = await import("next/headers");
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as never);
+    vi.mocked(getDb).mockResolvedValue({
+      getCurrentOrg: vi.fn().mockRejectedValue(new Error("network")),
+      listOrganizations: vi.fn().mockResolvedValue([]),
+      getProfile: vi.fn().mockResolvedValue(null),
+    } as never);
+    await expect(getSessionState()).rejects.toThrow("network");
   });
 });

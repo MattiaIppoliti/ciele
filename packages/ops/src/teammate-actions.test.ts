@@ -615,15 +615,28 @@ describe("granting", () => {
   });
 });
 
+describe("the reports behind the ready Routines", () => {
+  it("each sits in its own domain, and Read only is enough for it", () => {
+    const report = { inbox: "inbox.conversations.digest", improvements: "improvements.gaps", tasks: "tasks.overdue" } as const;
+    for (const ceiling of ["member", "edit"] as const) {
+      for (const [domain, name] of Object.entries(report)) {
+        const offered = teammateActions(actor({ grants: [domain as keyof typeof report], ceiling })).map((spec) => spec.operation.name);
+        expect(offered.filter((operation) => Object.values(report).includes(operation as never))).toEqual([name]);
+      }
+    }
+  });
+});
+
 describe("the tasks grant (#1069)", () => {
   it("offers reads, create, update and comments, never delete or archive", () => {
     const offered = teammateActions(actor({ grants: ["tasks"] })).map((spec) => spec.operation.name);
-    expect(offered).toEqual(["tasks.list", "tasks.get", "tasks.create", "tasks.update", "tasks.comments.list", "tasks.comments.create"]);
+    expect(offered).toEqual(["tasks.list", "tasks.overdue", "tasks.get", "tasks.create", "tasks.update", "tasks.comments.list", "tasks.comments.create"]);
     expect(offered).not.toContain("tasks.delete");
     expect(offered).not.toContain("tasks.archive");
     // Read only: the reads and the comment thread stay, the writes go.
     expect(teammateActions(actor({ grants: ["tasks"], ceiling: "member" })).map((spec) => spec.operation.name)).toEqual([
       "tasks.list",
+      "tasks.overdue",
       "tasks.get",
       "tasks.comments.list",
       "tasks.comments.create",

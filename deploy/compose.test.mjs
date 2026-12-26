@@ -272,6 +272,16 @@ check("the gateway health probe uses nginx's IPv4 listener", () => {
   );
 });
 
+check("two-factor codes are limited, and only the gateway names the caller", () => {
+  const header = compose.match(/^ {6}GOTRUE_RATE_LIMIT_HEADER: (\S+)$/m)?.[1];
+  assert.ok(header, "without the header GoTrue limits nothing");
+  const gateway = readFileSync(new URL("./gateway.conf", import.meta.url), "utf8");
+  assert.ok(gateway.includes(`proxy_set_header ${header} $ciele_rate_key;`));
+  assert.match(gateway, /~\^\/auth\/v1\/factors\/ \$remote_addr;/);
+  // A location that sets a header of its own drops every one set above it.
+  assert.doesNotMatch(gateway.slice(gateway.indexOf("location ")), /proxy_set_header/);
+});
+
 check("postgres readiness waits for the final TCP server", () => {
   assert.match(compose, /pg_isready -h 127\.0\.0\.1 -U postgres -d postgres/);
 });
@@ -1081,6 +1091,12 @@ check("provisioning runs before anything connects to the external database", () 
   assert.match(externalDbSection("migrate"), /^ {6}auth:\n {8}condition: service_healthy/m);
   assert.match(externalDbSection("migrate"), /^ {6}storage:\n {8}condition: service_healthy/m);
   assert.match(externalDbSection("studio"), /^ {4}depends_on: !reset \[\]$/m);
+});
+
+check("PostgREST runs the sign-in gate on an external database", () => {
+  // A managed Postgres refuses `alter role authenticator set pgrst.*`, so
+  // without this line two-factor sign-in would be a screen and nothing else.
+  assert.match(externalDbSection("rest"), /^ {6}PGRST_DB_PRE_REQUEST: private\.check_session$/m);
 });
 
 check("every database URL in the overlay points at the external host, over TLS", () => {

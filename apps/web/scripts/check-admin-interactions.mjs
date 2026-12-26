@@ -38,10 +38,10 @@ const PROFILE = {
 };
 
 const routes = [
-  { path: "/", source: "/inbox", ready: READY.assistants, sourceReady: READY.inbox },
-  { path: "/inbox", source: "/", ready: READY.inbox, sourceReady: READY.assistants },
-  { path: "/improvements", source: "/", ready: READY.improvements, sourceReady: READY.assistants },
-  { path: "/insights", source: "/", ready: READY.insights, sourceReady: READY.assistants },
+  { path: "/assistants", source: "/inbox", ready: READY.assistants, sourceReady: READY.inbox },
+  { path: "/inbox", source: "/assistants", ready: READY.inbox, sourceReady: READY.assistants },
+  { path: "/improvements", source: "/assistants", ready: READY.improvements, sourceReady: READY.assistants },
+  { path: "/insights", source: "/assistants", ready: READY.insights, sourceReady: READY.assistants },
 ];
 
 function percentile(values, rank) {

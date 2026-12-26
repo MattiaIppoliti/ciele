@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   getConnection: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession }));
+vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession, getSessionState: async () => ({ status: "signed_out" }) }));
 vi.mock("@/lib/data", () => ({ getDb: mocks.getDb }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },

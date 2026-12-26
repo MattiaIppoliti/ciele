@@ -13,10 +13,12 @@ import {
 import { ThemePreview } from "@/components/appearance/theme-preview";
 import { SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useDateFormat } from "@/components/date-format-provider";
+import { useStartPage } from "@/components/start-page-provider";
 import { useAppearance } from "@/components/theme-provider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { DATE_FORMATS, datesFor, parseDateFormat } from "@/lib/date-format";
+import { parseStartPage, START_PAGES } from "@/lib/start-page";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
@@ -75,6 +77,26 @@ function DateFormatRow({ today }: { today: string }) {
   );
 }
 
+function StartPageRow() {
+  const { startPage, setStartPage } = useStartPage();
+  return (
+    <SettingsRow setting="preferences.start-page" htmlFor="preferences-start-page">
+      <Select value={startPage} onValueChange={(value) => setStartPage(parseStartPage(value))}>
+        <SelectTrigger id="preferences-start-page" className="w-40">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {Object.entries(START_PAGES).map(([value, { label }]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsRow>
+  );
+}
+
 export function PreferencesClient({ today }: { today: string }) {
   return (
     <SettingsSections>
@@ -101,6 +123,9 @@ export function PreferencesClient({ today }: { today: string }) {
           <LayoutPicker />
         </SettingsRow>
         <ReduceMotionRow />
+      </SettingsSection>
+      <SettingsSection title="Start page" rows>
+        <StartPageRow />
       </SettingsSection>
       <SettingsSection title="Formats" description="Exports and your published assistants keep their own." rows>
         <DateFormatRow today={today} />

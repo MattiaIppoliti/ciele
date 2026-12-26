@@ -1,0 +1,90 @@
+---
+title: Contacts
+description: See the people behind Conversations, add notes and details, and erase a person on request.
+---
+
+A Contact is a person who signed in or left an email in a Conversation. Open **Contacts** in the main navigation to see them.
+
+## Who becomes a Contact
+
+| Conversation | Result |
+| --- | --- |
+| The Visitor signed in through [Visitor authentication](/authentication) | One Contact for that person, on all your Assistants |
+| An anonymous Visitor submitted a [Help Desk form](/help-desks/forms-and-availability) with an email | One Contact for that email. Only that Conversation is linked |
+| An anonymous Visitor without an email, a Slack mention, Preview, or Teammate chat | No Contact |
+
+Ciele creates Contacts automatically. You cannot add one by hand.
+
+Ciele does not verify an email that a Visitor types. The page shows **Email not verified** for a Contact that never signed in. Another person could have typed that email, so do not use it as proof of identity.
+
+Browsers can be shared. Ciele does not link other anonymous Conversations from the same browser.
+
+A Contact gives the Visitor no access. The Visitor, the Assistant, Ciele AI and AI teammates never see it.
+
+## Find a Contact
+
+The list shows the name, the email, the number of Conversations, and the first and last date. The person who wrote last is at the top. Search by name or email. Select **Load more** to see older Contacts.
+
+In the [Inbox](/operations/inbox), select **View contact** beside the name of the Visitor to open the Contact.
+
+## Contact page
+
+The page shows:
+
+- the name, the email, the language, and the first and last date
+- the number of Conversations, the average rating, the escalations, and the rated answers
+- the Conversations, up to the 500 most recent. Select one to open it in the Inbox
+- the tickets filed from those Conversations
+- the facts that [long-term memory](/data/long-term-memory) keeps, if the person signed in and your Role can view memories
+
+To change the name, select the pencil icon beside it.
+
+In **Details**, select **Add field** to add a label and a value, for example a department. A Contact can have at most 20 fields.
+
+In **Notes**, write what your colleagues must know about the person. Everyone who can open the Contact can read its notes. Only the author can edit or delete a note.
+
+## Permissions
+
+| Action | Capability |
+| --- | --- |
+| Open the list and a Contact | **View conversations** |
+| Change the name and fields, and write notes | **Triage conversations** |
+| Merge and erase | **Merge and erase contacts**. Owners and Admins have it by default |
+
+A member limited to some Assistants sees a Contact only if one of its Conversations is on an Assistant they can open. The numbers, tickets and facts cover only those Conversations. The name, email, fields and notes show in full.
+
+To merge or erase, a member must also have access to every Assistant.
+
+## Merge two Contacts
+
+When a person signs in with a verified email that a Contact already has, Ciele joins them. In other cases, merge them yourself:
+
+1. Open the Contact to keep.
+2. Select **Merge with another contact**.
+3. Search for the other Contact and select it.
+4. Select **Merge**.
+
+All Conversations, notes and fields move to the Contact that you opened. Its name wins, and its value wins when two fields have the same label. You cannot undo a merge.
+
+## Erase a Contact
+
+Use this when a person asks you to delete their data.
+
+1. Open the Contact and select **Erase contact**.
+2. Read what Ciele deletes and what it does not delete.
+3. Type the name or the email of the person.
+4. Select **Erase contact**.
+
+Ciele deletes the Contact, its Conversations, its remembered facts, its fields and its notes. You cannot undo this.
+
+Ciele does not delete tickets in other systems, Improvements that quote the person, emails already sent, or files already exported. The dialog links to the tickets and the Improvements, so you can handle them.
+
+If a Conversation is under [legal hold](/organization/data-retention), Ciele deletes nothing. Release the hold first.
+
+If the person writes again, a new Contact starts empty.
+
+## Contacts and unique users
+
+The number of Contacts is not the same as **Unique users** in [Insights](/operations/insights). Insights also counts anonymous Visitors, one for each browser. It does not use an email that a Visitor typed in a form.
+
+Contacts are available only in the console. The API, the CLI and the MCP server do not expose them.

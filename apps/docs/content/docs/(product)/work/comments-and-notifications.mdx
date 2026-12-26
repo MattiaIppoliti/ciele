@@ -22,26 +22,45 @@ When an AI teammate changes a Task for you, the activity shows the teammate and 
 
 ## Member Notifications
 
-Ciele creates a Member Notification for you when somebody else does one of these actions:
+Ciele creates a Member Notification for you when one of these events occurs. You can set two channels for each event: **In app** and **Email**. The table shows the channels that are on by default.
 
-| Type | Action |
-| --- | --- |
-| Assigned | Assigns a Task to you. |
-| Mentioned | Mentions you in a comment. |
-| Commented | Comments on a Task that you created or that is assigned to you. |
-| Updates | Changes the status of a Task that you created or that is assigned to you. |
+| Event | In app | Email |
+| --- | --- | --- |
+| A Visitor waits for you on a Live operator channel. | Always | Off |
+| Somebody assigns a Conversation to you. | On | On |
+| A Conversation is close to its [response target](/help-desks#response-targets), or past it. | On | On |
+| Somebody mentions you in a comment, a Task description, or an [internal note](/operations/inbox). | On | On |
+| Somebody assigns a Task to you. | On | On |
+| Somebody comments on a Task that you created or that is assigned to you. | On | Off |
+| Somebody changes the status of a Task that you created or that is assigned to you. | On | Off |
+| Somebody assigns an Improvement to you. | On | On |
+| An Improvement that you reported is done. | On | On |
+| An [AI Teammate](/teammates) needs your approval for an action. | On | On |
+| An [Alert](/operations/alerts) needs attention and your Role can resolve Alerts. | On | Off |
+| A routine that you created failed. | On | On |
+| Your [export](/operations/exports) is ready. | On | Off |
 
-You never get a Member Notification for your own actions.
+You never get a Member Notification or an email for your own actions.
 
 ## The Notifications page
 
 Open **Notifications** in the sidebar. The badge shows how many Member Notifications you did not read.
 
-- Select a tab to see one type, or select **All**.
+- Select a tab to see one group: **Mentions**, **Assigned**, **Comments**, **Updates**, or **Alerts**. Select **All** to see everything.
 - Select **Unread** to see only the Member Notifications that you did not read.
 - Select **Mark all as read** to mark all Member Notifications in the tab as read.
 
-Select a Member Notification to read its Task on the right side. Ciele marks it as read. You can change the status, assignee, priority, and due date of the Task there. You can also read the latest comments and reply.
+Ciele shows similar Member Notifications as one line. For example, three new comments on one Task show as **3 new comments on WEB-12**. An action on the line applies to all of them.
+
+Select a Member Notification to see what it is about on the right side. Ciele marks it as read.
+
+- For a Task, you can change the status, assignee, priority, and due date. You can also read the latest comments and reply.
+- For an action that waits for approval, you can approve or reject the action.
+- For all other types, a button opens the related page.
+
+A mention in an internal note does not show the text of the note. If you can no longer open the Conversation, the Member Notification does not show.
+
+Some Member Notifications become read without your action. This occurs when the Alert is resolved, somebody decides the approval, or the response target ends.
 
 ## Archive, snooze, or delete a Member Notification
 
@@ -59,6 +78,19 @@ Ciele deletes Member Notifications after 90 days.
 
 ## Email
 
-Ciele can also send an email when a Task is assigned to you or when somebody mentions you. Both emails are on by default.
+Open **Settings → Notifications** to turn each channel on or off. The page shows only the events that your Role can receive.
 
-To change this, open **Settings → Notifications**. Comments and status changes are never sent by email.
+You cannot turn off **In app** for a Visitor that waits for you. To stop these Member Notifications, set yourself to **Away**.
+
+Under **Email delivery**, select when Ciele sends the emails:
+
+- **As it happens**: the first email goes at once. Ciele puts events that follow in the same 15 minutes into one more email.
+- **Once a day**: one summary each day, at approximately 02:30 UTC.
+
+Approvals and response targets do not wait for the daily summary. The email about an approval waits 10 minutes. If the action is decided before that, Ciele does not send it.
+
+An email shows a maximum of 20 lines. It contains links to the console, and it never contains text from a Visitor or an internal note.
+
+<Callout title="Emails that wait need the background worker">
+Ciele sends the second email of a burst, the daily summary, and the approval email from its background jobs. If your installation runs these jobs one time per day, those emails arrive at that time.
+</Callout>

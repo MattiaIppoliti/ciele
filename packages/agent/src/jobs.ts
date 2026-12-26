@@ -1,4 +1,5 @@
 import { exportReadyMailHandler } from "./export-ready-mail";
+import { memberMailHandler } from "./member-mail";
 import type { EmailTransport } from "./email";
 import { answerModerationHandler } from "./answer-moderation";
 import { improvementReplayHandler } from "./improvement-replay";
@@ -14,7 +15,7 @@ import {
   draftGoalProposal,
   draftImprovementProposal,
 } from "./improvement-proposal";
-import { ingestSource, type SourceConceptDraft } from "./ingest";
+import { embedConcept, ingestSource, type SourceConceptDraft } from "./ingest";
 import { errorClassOf, recordRuntimeEvent } from "./telemetry";
 import { TurnClock, activeTurnClock, timedDb, withTurnClock } from "./turn-clock";
 import { MEMORY_QUIET_MS, promoteConversationMemories } from "./memories";
@@ -29,6 +30,8 @@ import {
   resumeReviewedConversationHandler,
 } from "./review-runtime";
 import { resumeWebhookConversationHandler } from "./webhook-runtime";
+import { resumeFlowWaitHandler } from "./wait-runtime";
+import { eventFlowHandler } from "./event-flow-run";
 import { answerSlackMentionHandler } from "./slack-mentions";
 import { outboundWebhookHandler } from "./outbound-webhooks";
 import type { ApplicationHttpClient } from "./application-provider-http";
@@ -267,6 +270,56 @@ const ingestSourceHandler: JobHandler = {
     if (sourceId) {
       await deps.db.updateSource(sourceId, { status: "error", error: message });
     }
+  },
+};
+
+/**
+ * Makes a Source that came back from the Trash searchable again: the snapshot
+ * keeps its text and not its chunks (`20261230100000_trash.sql`). A Document
+ * that has chunks is left alone, so an attempt that stopped half way goes on.
+ */
+const reindexSourceHandler: JobHandler = {
+  perform: async (record, { db }) => {
+    const source = record.sourceId ? await db.getSource(record.sourceId) : null;
+    if (!source) return;
+    const [links, connections, documents] = await Promise.all([
+      db.listSourceAssistantLinks(source.id),
+      db.listProviderConnections(record.organizationId),
+      listAllSourceDocuments(db, source.id),
+    ]);
+    for (const { id } of documents) {
+      if ((await db.countConceptChunks(id)) > 0) continue;
+      const document = await db.getConcept(id);
+      if (!document) continue;
+      const held = await db.renewBackgroundJobLease({
+        id: record.id,
+        leaseToken: record.leaseToken!,
+        now: new Date().toISOString(),
+      });
+      if (!held) return;
+      await embedConcept({
+        db,
+        assistantId: links[0]?.assistantId ?? "",
+        organizationId: record.organizationId,
+        collectionId: source.collectionId,
+        conceptId: id,
+        sourceId: source.id,
+        title: document.frontmatter.title ?? document.path,
+        body: document.body,
+        connections,
+      });
+    }
+    await enqueueStaleDocumentMemoryExtractions(
+      { db },
+      { organizationId: record.organizationId, collectionId: source.collectionId, sourceId: source.id }
+    );
+  },
+  async onTerminalFailure(record, { db }) {
+    if (!record.sourceId) return;
+    await db.updateSource(record.sourceId, {
+      status: "error",
+      error: "It was restored, but it could not be made searchable again. Refresh it, or add it again.",
+    });
   },
 };
 
@@ -889,6 +942,7 @@ export async function drainMemoryExtractions(
 const JOB_HANDLERS: Record<BackgroundJobKind, JobHandler> = {
   replay_improvement: improvementReplayHandler,
   ingest_source: ingestSourceHandler,
+  reindex_source: reindexSourceHandler,
   draft_improvement_proposal: draftProposalHandler,
   draft_goal_proposal: goalProposalHandler,
   promote_memories: promoteMemoriesHandler,
@@ -901,12 +955,15 @@ const JOB_HANDLERS: Record<BackgroundJobKind, JobHandler> = {
   // The callback gate (#842): continuation or halt. No delivery twin, the
   // subscribe call runs inline in the action.
   resume_webhook_conversation: resumeWebhookConversationHandler,
+  resume_flow_wait: resumeFlowWaitHandler,
+  run_event_flow: eventFlowHandler,
   // Slack mention replies (#857): queued by the signed event route, drained by
   // its after-response hook and the run-slack cron tick.
   answer_slack_mention: answerSlackMentionHandler,
   deliver_outbound_webhook: outboundWebhookHandler,
   score_assistant_answer: answerModerationHandler,
   notify_export_ready: exportReadyMailHandler,
+  deliver_member_mail: memberMailHandler,
   // Knowledge memories, one job per Document of a committed generation (#930).
   extract_document_memories: extractMemoriesHandler,
 };

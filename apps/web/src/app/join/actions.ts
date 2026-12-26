@@ -20,6 +20,7 @@ import { accountsConfirmWithoutMail } from "@/lib/auth/registration";
 import { getDb } from "@/lib/data";
 import { recordAuditOutcome } from "@ciele/ops";
 import { clientAddress, createRateLimiter } from "@/lib/rate-limit";
+import { resolveHome } from "@/lib/server-start-page";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   createSupabaseServiceClient,
@@ -58,7 +59,7 @@ export async function acceptInviteAction(
     });
   }
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(await resolveHome());
 }
 
 /**

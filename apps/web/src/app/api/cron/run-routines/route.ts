@@ -1,4 +1,5 @@
 import { withCronAuth } from "@/lib/cron-auth";
+import { wakeMemberMail } from "@/lib/member-mail";
 import { getWidgetDb } from "@/lib/widget-db";
 import { routineTeammateActions } from "@/lib/teammates/actions";
 import { runDueRoutines } from "@agent-hub/agent";
@@ -32,11 +33,12 @@ import { runDueRoutines } from "@agent-hub/agent";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-export const GET = withCronAuth(async () =>
-  Response.json(
-    await runDueRoutines({
-      db: getWidgetDb(),
-      teammateActions: routineTeammateActions,
-    })
-  )
-);
+export const GET = withCronAuth(async () => {
+  const report = await runDueRoutines({
+    db: getWidgetDb(),
+    teammateActions: routineTeammateActions,
+  });
+  // A failed Routine tells its author, by email too.
+  wakeMemberMail();
+  return Response.json(report);
+});

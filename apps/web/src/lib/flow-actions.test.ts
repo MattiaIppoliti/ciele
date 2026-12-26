@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { FlowTrigger } from "@agent-hub/core";
 import {
   FLOW_ACTION_PICKER,
   FLOW_ACTIONS,
+  FLOW_TRIGGER_LABELS,
+  actionPickerFor,
   PROACTIVE_FLOW_ACTION_PICKER,
   actionsFitTrigger,
   partitionActionsForTrigger,
@@ -78,6 +81,14 @@ describe("the pickers only offer actions their trigger allows", () => {
     // still required, the Flows list and the builder render the chip.
     expect(FLOW_ACTION_PICKER).not.toContain("basic_reply");
     expect(FLOW_ACTIONS.basic_reply.label).toBeTruthy();
+  });
+
+  it("offers for each trigger only what it can run", () => {
+    for (const trigger of Object.keys(FLOW_TRIGGER_LABELS) as FlowTrigger[]) {
+      expect(actionPickerFor(trigger).length, trigger).toBeGreaterThan(0);
+      expect(actionsFitTrigger(actionPickerFor(trigger), trigger), trigger).toBe(true);
+    }
+    expect(actionPickerFor(null)).toEqual(FLOW_ACTION_PICKER);
   });
 
   it("describes every action it can offer", () => {

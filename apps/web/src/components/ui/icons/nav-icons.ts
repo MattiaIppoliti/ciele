@@ -21,8 +21,10 @@ import { IconCloud } from "@pixilui/icons/react/cloud";
 import { IconCode } from "@pixilui/icons/react/code";
 import { IconCompass } from "@pixilui/icons/react/compass";
 import { IconComponents } from "@pixilui/icons/react/components";
+import { IconContact } from "@pixilui/icons/react/contact";
 import { IconContactlessPay } from "@pixilui/icons/react/contactless-pay";
 import { IconCubes } from "@pixilui/icons/react/cubes";
+import { IconDashboard } from "@pixilui/icons/react/dashboard";
 import { IconDatabase } from "@pixilui/icons/react/database";
 import { IconDeploy } from "@pixilui/icons/react/deploy";
 import { IconDone } from "@pixilui/icons/react/done";
@@ -66,6 +68,7 @@ import { IconTeam } from "@pixilui/icons/react/team";
 import { IconTelescope } from "@pixilui/icons/react/telescope";
 import { IconTheming } from "@pixilui/icons/react/theming";
 import { IconTool } from "@pixilui/icons/react/tool";
+import { IconTrashRestore } from "@pixilui/icons/react/trash-restore";
 import { IconUnfold } from "@pixilui/icons/react/unfold";
 import { IconUserSettings } from "@pixilui/icons/react/user-settings";
 import { IconUsers } from "@pixilui/icons/react/users";
@@ -87,6 +90,7 @@ import {
   Code,
   Compass,
   Component,
+  ContactRound,
   CreditCard,
   Database,
   Fingerprint,
@@ -99,6 +103,7 @@ import {
   House,
   KeyRound,
   Layers,
+  LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
   ListChecks,
@@ -131,6 +136,7 @@ import {
   Stamp,
   Target,
   Telescope,
+  Trash2,
   Unplug,
   UserRoundCog,
   Users,
@@ -168,6 +174,7 @@ const NAV_ICONS = new Map<LucideIcon, Icon>([
   [Code, IconCode],
   [Compass, IconCompass],
   [Component, IconCubes],
+  [ContactRound, IconContact],
   [CreditCard, IconContactlessPay],
   [Database, IconDatabase],
   [Fingerprint, IconFingerprint],
@@ -180,6 +187,7 @@ const NAV_ICONS = new Map<LucideIcon, Icon>([
   [House, IconHome],
   [KeyRound, IconKey],
   [Layers, IconStack],
+  [LayoutDashboard, IconDashboard],
   [LayoutGrid, IconComponents],
   [LifeBuoy, IconLifebuoy],
   [ListChecks, IconChecklist],
@@ -213,6 +221,7 @@ const NAV_ICONS = new Map<LucideIcon, Icon>([
   [Stamp, IconStamp],
   [Target, IconTarget],
   [Telescope, IconTelescope],
+  [Trash2, IconTrashRestore],
   [Unplug, IconPlugConnect],
   [UserRoundCog, IconUserSettings],
   [Users, IconUsers],

@@ -20,6 +20,7 @@ import {
 import { readWithHistory, type MemoryDocumentView } from "./memory";
 import { OperationError, defineOperation, type OperationContext } from "./operation";
 import { removeFileObjects } from "./project-files";
+import { purgeProjectFiles } from "./trash";
 import { insertTask } from "./tasks";
 import {
   readableProjects,
@@ -249,13 +250,18 @@ export const projectDeletionSummaryOp = defineOperation({
   effect: "read",
   input: z.object({ id }),
   entities: () => [],
-  run: async (ctx, input): Promise<{ tasks: number; files: number }> => {
+  run: async (ctx, input): Promise<{ tasks: number; files: number; meetings: number }> => {
     await requireReadableProject(ctx, input.id);
-    const [tasks, files] = await Promise.all([
+    const [tasks, files, meetings] = await Promise.all([
       ctx.db.table("tasks").count({ projectId: input.id }),
       ctx.db.table("projectFiles").count({ projectId: input.id }),
+      // Before 20261230130000 lands there is no table, and no meeting to name.
+      ctx.db.table("projectMeetings").count({ projectId: input.id }).catch((error: unknown) => {
+        if (isImprovementWorkflowUnavailable(error)) return 0;
+        throw error;
+      }),
     ]);
-    return { tasks, files };
+    return { tasks, files, meetings };
   },
 });
 
@@ -282,6 +288,7 @@ export const deleteProjectOp = defineOperation({
     // is why the console offers archiving first.
     await ctx.db.table("projects").delete(projectId);
     await removeFileObjects(ctx, files.map((file) => file.storagePath));
+    await purgeProjectFiles(ctx, projectId);
     return { tasks };
   },
 });

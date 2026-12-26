@@ -5,6 +5,8 @@ import type {
   InsightsFilter,
   InsightsMessage,
   OrgWebsiteSource,
+  ResponseTarget,
+  ResponseTargetKind,
 } from "../types";
 
 /**
@@ -82,7 +84,7 @@ export function fixtureConversations(): InboxConversation[] {
       subjectType: "member",
       subjectId: "staff-1",
       createdAt: "2026-06-02T10:00:00.000Z",
-      metadata: { userRole: "student", language: "en" },
+      metadata: { userRole: "student", language: "en", csatScore: 1 },
       feedback: 1,
     }),
     conv({
@@ -90,6 +92,7 @@ export function fixtureConversations(): InboxConversation[] {
       subjectId: "u1",
       createdAt: "2026-06-02T09:00:00.000Z",
       metadata: {
+        csatScore: 2,
         launchUrl: "https://www.campus.edu/a",
         userRole: "student",
         language: "en",
@@ -123,7 +126,7 @@ export function fixtureConversations(): InboxConversation[] {
       assistantId: "a2",
       subjectId: "u1",
       createdAt: "2026-06-09T14:00:00.000Z",
-      metadata: { userRole: "staff", language: "it", userEmail: "u1@uni.it" },
+      metadata: { userRole: "staff", language: "it", userEmail: "u1@uni.it", csatScore: 5 },
     }),
     conv({
       assistantId: "a1",
@@ -143,14 +146,14 @@ export function fixtureConversations(): InboxConversation[] {
       assistantId: "a1",
       subjectId: "u5",
       createdAt: "2026-06-11T10:00:00.000Z",
-      metadata: { userRole: "student", language: "en" },
+      metadata: { userRole: "student", language: "en", csatScore: 4 },
       notificationOnly: false,
     }),
     conv({
       assistantId: "a2",
       subjectId: "u6",
       createdAt: "2026-06-12T10:00:00.000Z",
-      metadata: { userRole: "guest", language: "es" },
+      metadata: { userRole: "guest", language: "es", csatScore: 2 },
       notificationOnly: true,
     }),
     // #956 coverage, in the shared fixture so both implementations must agree
@@ -206,6 +209,14 @@ export function fixtureConversations(): InboxConversation[] {
         preflight: { spokenLanguage: "en", escalationIntent: false },
       },
     }),
+    // An email a person answers: in no number on either side.
+    conv({
+      assistantId: "a1",
+      subjectId: "u10",
+      createdAt: "2026-06-14T09:00:00.000Z",
+      metadata: { origin: "email", language: "de", escalated: true, csatScore: 5 },
+      feedback: 1,
+    }),
   ];
 }
 
@@ -252,6 +263,33 @@ export function fixtureMessages(convs: InboxConversation[]): InsightsMessage[] {
     );
   }
   return out;
+}
+
+/**
+ * Clocks on the first, second, third and sixth conversation: met, missed,
+ * running late, still in time, and a met one on the staff conversation, which
+ * must not count. The two running ones are decades from any real `now()`.
+ */
+export function fixtureResponseTargets(
+  convs: InboxConversation[]
+): Pick<ResponseTarget, "conversationId" | "kind" | "startedAt" | "warnAt" | "dueAt" | "doneAt">[] {
+  const row = (index: number, kind: ResponseTargetKind, dueAt: string, doneAt: string | null) => ({
+    conversationId: convs[index].id,
+    kind,
+    startedAt: convs[index].createdAt,
+    warnAt: dueAt,
+    dueAt,
+    doneAt,
+  });
+  return [
+    row(0, "first_reply", "2026-06-02T11:00:00.000Z", "2026-06-02T10:30:00.000Z"),
+    row(1, "first_reply", "2026-06-02T10:00:00.000Z", "2026-06-02T10:00:00.000Z"),
+    row(1, "solve", "2026-06-03T10:00:00.000Z", "2026-06-02T12:00:00.000Z"),
+    row(2, "first_reply", "2026-06-02T19:00:00.000Z", "2026-06-02T19:00:01.000Z"),
+    row(2, "solve", "2000-01-01T00:00:00.000Z", null),
+    row(5, "first_reply", "2000-01-01T00:00:00.000Z", null),
+    row(5, "solve", "2100-01-01T00:00:00.000Z", null),
+  ];
 }
 
 export const FILTER_CASES: InsightsFilter[] = [

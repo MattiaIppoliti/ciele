@@ -86,6 +86,13 @@ describe("projectFlowCanvas", () => {
     expect(node.status).toBe("needs_setup");
   });
 
+  it("flags an event trigger without its event", () => {
+    const status = (over: Partial<FlowDraft>) =>
+      projectFlowCanvas(draft({ trigger: "internal_event", actions: ["improvement"], ...over }), { isDefaultFlow: false }).nodes[0]!.status;
+    expect(status({})).toBe("needs_setup");
+    expect(status({ internalEvent: { type: "feedback.negative" } })).toBe("ok");
+  });
+
   it("omits the Conditions node for proactive triggers and Default behavior", () => {
     const proactive = projectFlowCanvas(
       draft({ trigger: "chat_open", actions: ["notification"], settings: {} }),

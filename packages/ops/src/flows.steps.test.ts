@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { BranchRule, FlowActionStep } from "@agent-hub/core";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb } from "@agent-hub/db";
-import { createFlowOp, draftFlowOp, getFlowOp, updateFlowOp } from "./flows";
+import { createFlowOp, draftFlowOp, getFlowOp, proposeFlowOp, updateFlowOp } from "./flows";
+import { publishAssistantOp } from "./publish";
 import type { OperationContext } from "./operation";
 
 function fixture() {
@@ -67,5 +69,53 @@ describe("independent Flow action instances", () => {
     expect(persisted?.[1]).not.toHaveProperty("copiedFromId");
     expect((await getFlowOp.run(ctx, { id: flow.id })).actionSettings.steps?.[1].settings.api_request?.auth)
       .toEqual({ type: "bearer", hasToken: true });
+  });
+});
+
+describe("the Paths of a Branch", () => {
+  const branch = (rules: BranchRule[]): FlowActionStep => ({ id: "b", action: "branch", settings: { branch: { paths: [{ id: "staff", label: "Staff", rules }] } } });
+  const good = branch([{ id: "r", kind: "value", variable: "user.email", operator: "contains", value: "@example.com" }]);
+  const say = (id: string, pathId: string): FlowActionStep => ({ id, action: "custom_message", settings: {}, customMessage: "Hi", path: { branchId: "b", pathId } });
+  const chain = (...steps: FlowActionStep[]) => ({ actions: steps.map((step) => step.action), actionSettings: { steps } });
+  const whole = chain(good, say("s", "staff"), say("o", "else"));
+
+  it("saves, drafts and proposes a Flow that takes Paths", async () => {
+    const { db, ctx } = fixture();
+    const assistant = await db.createAssistant(DEMO_ORG.id, { title: "Paths" });
+    const flow = await createFlowOp.run(ctx, { assistantId: assistant.id, input: { name: "Paths", ...whole } });
+    expect((await db.getFlow(flow.id))?.actionSettings.steps?.map((step) => step.path?.pathId)).toEqual([undefined, "staff", "else"]);
+    expect((await draftFlowOp.run(ctx, { summary: "Paths", patch: whole })).patch.actionSettings?.steps).toHaveLength(3);
+    await proposeFlowOp.run(ctx, { assistantId: assistant.id, rationale: "Paths", flow: { name: "Paths", ...whole } });
+  });
+
+  it.each([
+    ["Add at least one rule to Staff.", chain(branch([]), say("s", "staff"))],
+    ["A step belongs to a path that does not exist.", chain(good, say("s", "gone"))],
+  ])("refuses the same broken Flow everywhere: %s", async (message, broken) => {
+    const { db, ctx } = fixture();
+    const assistant = await db.createAssistant(DEMO_ORG.id, { title: "Broken" });
+    const flow = await createFlowOp.run(ctx, { assistantId: assistant.id, input: { name: "Broken", ...whole } });
+    for (const attempt of [
+      () => createFlowOp.run(ctx, { assistantId: assistant.id, input: { name: "Broken", ...broken } }),
+      () => updateFlowOp.run(ctx, { id: flow.id, patch: broken }),
+      () => draftFlowOp.run(ctx, { summary: "Broken", patch: broken }),
+      () => proposeFlowOp.run(ctx, { assistantId: assistant.id, rationale: "Broken", flow: { name: "Broken", ...broken } }),
+    ]) await expect(attempt()).rejects.toThrow(message);
+    await db.updateFlow(flow.id, broken);
+    await expect(publishAssistantOp.run({ ...ctx, role: "owner" }, { assistantId: assistant.id })).rejects.toThrow(message);
+  });
+
+  it("refuses a calendar that does not exist, and a trigger that cannot branch", async () => {
+    const { db, ctx } = fixture();
+    const assistant = await db.createAssistant(DEMO_ORG.id, { title: "Refused" });
+    const gone = chain(branch([{ id: "r", kind: "business_hours", businessHoursId: "gone", match: "open" }]));
+    await expect(createFlowOp.run(ctx, { assistantId: assistant.id, input: { name: "Hours", ...gone } })).rejects.toMatchObject({ code: "not_found" });
+    const flow = await createFlowOp.run(ctx, { assistantId: assistant.id, input: { name: "Paths", ...whole } });
+    await expect(updateFlowOp.run(ctx, { id: flow.id, patch: { trigger: "chat_open" } })).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("asks the Flows Agent for the steps of a Branch", async () => {
+    const { ctx } = fixture();
+    await expect(draftFlowOp.run(ctx, { summary: "Branch", patch: { actions: ["branch", "custom_message"] } })).rejects.toThrow(/actionSettings\.steps/);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { WaitingConversation } from "@ciele/ops";
 import { Headphones } from "lucide-react";
@@ -7,6 +8,11 @@ import { RollInText } from "@/components/motion/roll-in-text";
 import { listWaitingConversationsAction } from "@/app/(admin)/inbox/operator-actions";
 import { startPolling } from "@/lib/poll-loop";
 import { waitedLabel } from "@/lib/inbox/waiting";
+
+const ResponseTargetChip = dynamic(
+  () => import("@/components/inbox/response-target-chip").then((module) => module.ResponseTargetChip),
+  { loading: () => null },
+);
 
 const REFRESH_MS = 10_000;
 
@@ -67,6 +73,7 @@ export function WaitingQueue({
                     .join(" · ")}
                 />
               </span>
+              {row.target && <ResponseTargetChip targets={[row.target]} now={now} />}
             </button>
           </li>
         ))}

@@ -68,6 +68,7 @@ describe("harness authorization", () => {
         await expect(pg.query("select public.read_flow_continuation('unknown')")).rejects.toThrow(/permission denied/);
         await expect(pg.query("select public.close_flow_gate_admission('unknown',null)")).rejects.toThrow(/permission denied/);
         await expect(pg.query("select public.recover_flow_continuations(500)")).rejects.toThrow(/permission denied/);
+        await expect(pg.query("select public.settle_flow_wait('unknown','x','x')")).rejects.toThrow(/permission denied/);
         await expect(pg.query("select public.open_flow_gate('review','{}','{}')")).rejects.toThrow(/permission denied/);
       } finally { await pg.exec("reset role"); }
     });

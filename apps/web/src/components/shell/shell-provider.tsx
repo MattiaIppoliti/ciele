@@ -35,6 +35,7 @@ import { TopBarSlotsProvider } from "@/components/shell/top-bar-slots";
 import { SETTINGS_SEARCH_EVENT, requestCreate, resolveHotkey, type PendingSequence } from "@/components/shell/shell-hotkeys";
 import { ShortcutsDialog } from "@/components/shell/shortcuts-dialog";
 import { isTypingTarget } from "@/lib/typing-target";
+import { useHomePath } from "@/components/start-page-provider";
 import { guardNavigation } from "@/components/ui/use-unsaved-changes";
 import { isSettingsPath } from "@/components/settings/settings-nav";
 
@@ -223,6 +224,7 @@ export function ShellProvider({
   }, [rail.occupant, play]);
 
   const router = useRouter();
+  const home = useHomePath();
 
   // `D` is only meaningful where the page has a programmatic surface at all.
   const pageHasApiDomains = panelDomainsForPath(pathname).length > 0;
@@ -261,7 +263,7 @@ export function ShellProvider({
       // Also keeps the browser's own answer (Cmd+O's "open file") away.
       event.preventDefault();
       if (typeof command === "object") {
-        const { href } = navItem(command.go);
+        const href = command.go === "home" ? home : navItem(command.go).href;
         // A form with unsaved edits asks first, as it does for a sidebar link.
         guardNavigation(href, () => router.push(href));
       }
@@ -292,7 +294,7 @@ export function ShellProvider({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pageHasApiDomains, inSettings, router]);
+  }, [pageHasApiDomains, inSettings, router, home]);
 
   const assistantId = assistantIdFromPath(pathname);
   const setSnippetVariables = useCallback(

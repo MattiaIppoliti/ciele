@@ -42,11 +42,13 @@ import {
 import { allTasksOp, myTasksOp, projectWorkspaceOp, workActivityOp, workDirectoryOp } from "./work-reads";
 import {
   createProjectFileOp,
+  deleteProjectFileOp,
   discardProjectFileUploadOp,
   listProjectFilesOp,
   prepareProjectFileOp,
   renameProjectFileOp,
 } from "./project-files";
+import { deleteFromTrashOp, listTrashOp, restoreFromTrashOp } from "./trash";
 
 /**
  * The work domain's operations (#1062) over the mock Db. The cases worth
@@ -709,5 +711,30 @@ describe("Project files (#1068)", () => {
 
     await deleteProjectOp.run(editor, { id: p.id });
     expect(removed).toEqual([[attached.storagePath], [loose.storagePath]]);
+  });
+
+  it("moves a deleted file to the Trash, seen only by whoever can write in its Project", async () => {
+    const removed: string[][] = [];
+    const editor = withFiles(EDITOR, "editor", removed);
+    const p = await createProjectOp.run(editor, { name: "Quiet", description: "", visibility: "private" });
+    const file = await upload(editor, p.id, "salaries.xlsx");
+    const { trashId } = await deleteProjectFileOp.run(editor, { id: file.id });
+    expect(await listProjectFilesOp.run(editor, { projectId: p.id })).toEqual([]);
+    expect(removed).toEqual([]);
+
+    const stranger = as(OTHER_EDITOR, "editor");
+    expect((await listTrashOp.run(stranger, {})).map((item) => item.name)).not.toContain("salaries.xlsx");
+    await expect(restoreFromTrashOp.run(stranger, { id: trashId })).rejects.toMatchObject({ code: "not_found" });
+    await expect(deleteFromTrashOp.run(stranger, { id: trashId })).rejects.toMatchObject({ code: "not_found" });
+
+    expect((await listTrashOp.run(editor, {})).find((item) => item.id === trashId)?.parentName).toBe("Quiet");
+    await restoreFromTrashOp.run(editor, { id: trashId });
+    expect((await listProjectFilesOp.run(editor, { projectId: p.id })).map((row) => row.storagePath)).toEqual([file.storagePath]);
+
+    // Deleting the Project takes what it had in the Trash, bytes included.
+    await deleteProjectFileOp.run(editor, { id: file.id });
+    await deleteProjectOp.run(editor, { id: p.id });
+    expect(removed.flat()).toEqual([file.storagePath]);
+    expect((await getMockDb().listTrash(DEMO_ORG.id)).some((item) => item.entityId === file.id)).toBe(false);
   });
 });

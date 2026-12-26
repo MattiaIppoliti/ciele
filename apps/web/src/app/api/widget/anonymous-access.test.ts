@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   resolveWidgetContext: vi.fn(),
   escalateConversation: vi.fn(),
+  wakeEventFlows: vi.fn(),
   listEscalationDesks: vi.fn(),
   recordObjectAccess: vi.fn(),
   extractSourceText: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("@/lib/widget-db", async (importOriginal) => ({
   resolveWidgetContext: mocks.resolveWidgetContext,
 }));
 vi.mock("@/lib/escalation", () => ({ escalateConversation: mocks.escalateConversation }));
+vi.mock("@/lib/event-flows", () => ({ wakeEventFlows: mocks.wakeEventFlows }));
 vi.mock("@/lib/escalation-desks", () => ({ listEscalationDesks: mocks.listEscalationDesks }));
 vi.mock("@ciele/ops", () => ({ desksWithAvailableOperator: vi.fn() }));
 vi.mock("@agent-hub/agent", () => ({
@@ -96,6 +98,7 @@ describe("an Assistant that requires sign-in", () => {
     }
     expect(mocks.listEscalationDesks).not.toHaveBeenCalled();
     expect(mocks.escalateConversation).not.toHaveBeenCalled();
+    expect(mocks.wakeEventFlows).not.toHaveBeenCalled();
   });
 
   it("serves a signed-in Visitor", async () => {
@@ -103,6 +106,7 @@ describe("an Assistant that requires sign-in", () => {
     expect((await helpDesks(request("help-desks", { cookie }), { params })).status).toBe(200);
     expect((await submit("v1", cookie)).status).toBe(200);
     expect(mocks.escalateConversation.mock.calls[0][0].subject).toMatchObject({ type: "sso", id: "sub-1" });
+    expect(mocks.wakeEventFlows).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an original with the uniform 404 and records the refusal", async () => {

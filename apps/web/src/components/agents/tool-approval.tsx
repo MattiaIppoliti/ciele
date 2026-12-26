@@ -22,6 +22,8 @@ export interface ToolApprovalProps {
   status?: ToolApprovalStatus;
   onApprove?: () => void;
   onDeny?: () => void;
+  approveLabel?: string;
+  denyLabel?: string;
   className?: string;
 }
 
@@ -54,6 +56,8 @@ export function ToolApproval({
   status = "pending",
   onApprove,
   onDeny,
+  approveLabel = "Allow once",
+  denyLabel = "Deny",
   className,
 }: ToolApprovalProps) {
   const reduce = useReducedMotion() ?? false;
@@ -111,10 +115,10 @@ export function ToolApproval({
             className="flex flex-wrap items-center gap-2 border-t border-border/60 px-4 py-3"
           >
             <Button type="button" size="sm" onClick={onApprove}>
-              Allow once
+              {approveLabel}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={onDeny}>
-              Deny
+              {denyLabel}
             </Button>
           </motion.div>
         ) : null}

@@ -1,0 +1,80 @@
+---
+title: Meetings
+description: Add the transcript of a meeting to a Project, then get a summary, decisions, and Tasks.
+---
+
+A meeting is a record in a Project. It holds a title, a date, the people, a summary, and the decisions. It can also hold a transcript and link to the Tasks that came from it.
+
+Ciele does not record meetings. Use the transcript or the notes that you already have.
+
+## Before you record
+
+Your call tool makes the recording or the transcript. Do these steps before the meeting:
+
+- Tell all the people that you will record or transcribe the meeting. Say what you will do with the text.
+- Make sure that all the people agree. The law depends on the country of each person.
+- Tell people from outside your Organization too.
+
+Before you add a transcript, know who gets it:
+
+- Everyone who can see the Project can read the transcript. For an Organization-wide Project, this is every member.
+- To write the summary or suggest Tasks, Ciele sends the full transcript to an AI provider. This is the provider of your Organization or the platform.
+- A meeting has no Assistant, so PII masking does not apply. The model reads names, phone numbers, and other personal data as they are.
+
+Remove the text that the Project does not need before you save the transcript.
+
+## Add a meeting
+
+1. Open the Project and select the **Meetings** tab.
+2. Select **New meeting**.
+3. Type a title and select the date.
+4. Select the members who were there in **People**. Type the names of other people in **Other people**.
+5. Paste the transcript or your notes, or select **Upload file**.
+6. Select **Add meeting**.
+
+You can upload a TXT, MD, VTT, SRT, DOCX, or PDF file of up to 4 MB. Ciele removes the times from VTT and SRT files and keeps the names of the speakers. Ciele does not keep the file. The limit is 200,000 characters of text.
+
+The transcript is optional. To add one later, open the menu of the meeting and select **Add transcript**.
+
+## Get the summary and the decisions
+
+1. Open the meeting.
+2. Select **Write summary and decisions**. A long transcript can take two minutes.
+3. Read the result and correct it. To change it, select the pencil next to **Summary** or **Decisions**.
+
+The summary has up to 5,000 characters and the list has up to 20 decisions. A model can make mistakes, so compare the result with the transcript.
+
+You can also type the summary and the decisions yourself. If you select **Write again**, the new text replaces the summary and the decisions.
+
+This uses the AI connections of your Organization or the platform, and never your personal subscription. [Insights](/operations/insights) shows the cost as **Meeting notes**.
+
+## Add decisions to the Project
+
+1. In the **Decisions** card, select **Add to project decisions**.
+2. Clear the check box of a decision that you do not want to add.
+3. Select **Add to project decisions**.
+
+Ciele adds each decision with the date of the meeting. It does not add a decision that is already there. [Teammates](/teammates) that are attached to the Project read its decisions document.
+
+## Create Tasks from a meeting
+
+Select **Suggest tasks** in the **Tasks** card. Ciele reads the transcript and shows a list for you to review. See [Suggest Tasks with AI](/work/tasks#suggest-tasks-with-ai).
+
+The meeting lists the Tasks that you create from it. Each Task shows the meeting in its fields.
+
+## Delete a meeting or its transcript
+
+Open the menu of the meeting.
+
+- Select **Delete transcript** to delete only the transcript. The summary, the decisions, and the Tasks stay.
+- Select **Delete** to delete the meeting, with its summary, decisions, and transcript. The Tasks stay and lose the link.
+
+You cannot undo these actions. A deleted meeting does not go to [Trash](/organization/trash).
+
+Your [data retention](/organization/data-retention) settings can also delete transcripts. The period starts on the day when you added the transcript, not on the date of the meeting.
+
+Text that you copied out of the meeting stays after you delete it. This includes the Tasks and the decisions that you added to the Project.
+
+## Who can do what
+
+Everyone who can see the Project can read its meetings. Editors, Admins, and Owners can add, change, and delete them.

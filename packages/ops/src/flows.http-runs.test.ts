@@ -44,15 +44,19 @@ describe("flows.http.runs", () => {
     await new Promise((resolve) => setTimeout(resolve, 3));
     await record(500, "api_request");
 
-    const runs = await listHttpFlowRunsOp.run(ctx(db), { flowId: flow.id, limit: 20 });
+    const runs = await listHttpFlowRunsOp.run(ctx(db), { flowId: flow.id, limit: 20, offset: 0 });
     expect(runs.map((run) => run.status)).toEqual([500, 200]);
     expect(runs[0]).toMatchObject({ failedAction: "api_request", failedMessage: "boom" });
 
+    const older = await listHttpFlowRunsOp.run(ctx(db), { flowId: flow.id, limit: 20, offset: 1 });
+    expect(older.map((run) => run.status)).toEqual([200]);
+    expect(await listHttpFlowRunsOp.run(ctx(db), { flowId: flow.id, limit: 20, offset: 0, state: "waiting" })).toEqual([]);
+
     await expect(
-      listHttpFlowRunsOp.run(ctx(db, { organizationId: "other-org" }), { flowId: flow.id, limit: 20 })
+      listHttpFlowRunsOp.run(ctx(db, { organizationId: "other-org" }), { flowId: flow.id, limit: 20, offset: 0 })
     ).rejects.toMatchObject({ code: "not_found" });
     await expect(
-      listHttpFlowRunsOp.run(ctx(db), { flowId: "nope", limit: 20 })
+      listHttpFlowRunsOp.run(ctx(db), { flowId: "nope", limit: 20, offset: 0 })
     ).rejects.toMatchObject({ code: "not_found" });
   });
 });

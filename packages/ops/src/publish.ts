@@ -7,6 +7,10 @@ import {
   connectorConnectionIssue,
   connectorSettingsIssue,
   flowActionSteps,
+  flowPathIssue,
+  internalEventIssue,
+  createTaskSettingsIssue,
+  isOrganizationProject,
 } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
@@ -48,6 +52,40 @@ export async function assertConnectorFlowsPublishable(
   }
 }
 
+/** Publish refuses the broken Branch a save refuses, whatever wrote the Flow. */
+export function assertFlowPathsPublishable(flows: readonly Flow[]): void {
+  for (const flow of flows) {
+    const issue = flow.enabled ? flowPathIssue(flow, flow.trigger ?? "message") : null;
+    if (issue) throw new OperationError("invalid_input", `Flow "${flow.name}": ${issue}`);
+  }
+}
+
+/**
+ * Create task writes for the whole Organization, so its Project has to be
+ * active and visible to all of it. The host checks again before every Task.
+ */
+export async function assertTaskFlowsPublishable(ctx: OperationContext, flows: readonly Flow[]): Promise<void> {
+  for (const flow of flows.filter((candidate) => candidate.enabled)) {
+    for (const { action, settings } of flowActionSteps(flow)) {
+      if (action !== "create_task") continue;
+      const issue = createTaskSettingsIssue(settings.create_task);
+      if (issue) throw new OperationError("invalid_input", `Flow "${flow.name}": ${issue}`);
+      const project = await ctx.db.table("projects").get(settings.create_task!.projectId!);
+      if (!isOrganizationProject(project, ctx.organizationId)) {
+        throw new OperationError("invalid_input", `Flow "${flow.name}": Choose an active project that everyone in the organization can see`);
+      }
+    }
+  }
+}
+
+/** Publish refuses a Flow that waits for no event, or that would start itself. */
+export function assertEventFlowsPublishable(flows: readonly Flow[]): void {
+  for (const flow of flows) {
+    const issue = flow.enabled && flow.trigger === "internal_event" ? internalEventIssue(flow.triggerSettings, flow.actions) : null;
+    if (issue) throw new OperationError("invalid_input", `Flow "${flow.name}": ${issue}`);
+  }
+}
+
 /**
  * The Publish domain (#623). Publications are immutable snapshots
  * (`buildPublicationConfig` decides what freezes); the widget cache learns
@@ -84,6 +122,9 @@ export const publishAssistantOp = defineOperation({
       ctx.db.listCollections(assistantId),
       ctx.db.listAssistantSkills(assistantId),
     ]);
+    assertFlowPathsPublishable(flows);
+    assertEventFlowsPublishable(flows);
+    await assertTaskFlowsPublishable(ctx, flows);
     await assertConnectorFlowsPublishable(ctx, flows);
     await assertHumanReviewFlowsPublishable(ctx, flows);
     await assertMcpToolsPublishable(ctx, assistant.tools);
@@ -129,6 +170,8 @@ export const republishOp = defineOperation({
     if (!old || old.assistantId !== assistantId) {
       throw new OperationError("not_found", "Publication not found");
     }
+    assertFlowPathsPublishable(old.config.flows);
+    assertEventFlowsPublishable(old.config.flows);
     await assertMcpToolsPublishable(ctx, old.config.assistant.tools);
     const publication = await ctx.db.createPublication(assistantId, old.config, ctx.userId || null);
     await ctx.ports?.invalidatePublication?.(assistantId);

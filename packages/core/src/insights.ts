@@ -11,7 +11,10 @@ import type {
   InsightsOverview,
   InsightsStats,
   OrgWebsiteSource,
+  ResponseTarget,
+  ResponseTargetKind,
 } from "./types";
+import { responseTargetState } from "./response-targets";
 
 /**
  * Pure Insights KPI computation (see CLAUDE.md §8): filtering + the Overview
@@ -112,6 +115,22 @@ function meanSeconds(values: number[]): number | null {
   return Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
 }
 
+/** The share of end of chat ratings that are 4 or 5, whole percent. */
+function satisfiedPercent(scores: number[]): number | null {
+  if (scores.length === 0) return null;
+  return Math.round((scores.filter((score) => score >= 4).length / scores.length) * 100);
+}
+
+type CountedTarget = Pick<ResponseTarget, "conversationId" | "kind" | "warnAt" | "dueAt" | "doneAt">;
+
+/** Counted: ended, or running and already late. One still in time says nothing yet. */
+function targetsMet(targets: CountedTarget[], kind: ResponseTargetKind, now: Date): [number, number, number | null] {
+  const states = targets.filter((t) => t.kind === kind).map((t) => responseTargetState(t, now));
+  const met = states.filter((state) => state === "on_time").length;
+  const counted = met + states.filter((state) => state === "missed" || state === "late").length;
+  return [counted, met, counted > 0 ? Math.round((met / counted) * 100) : null];
+}
+
 /** Applies the conversation-level filters (date range + segment facets). */
 export function filterConversations(
   conversations: InboxConversation[],
@@ -124,6 +143,8 @@ export function filterConversations(
     // distort customer analytics. Mirrors the
     // subject_type condition in the SQL get_insights_overview.
     if (c.subjectType === "member") return false;
+    // People answer email, so it says nothing about the AI. Same rule in SQL.
+    if (c.metadata.origin === "email") return false;
     const created = new Date(c.createdAt);
     if (from && created < from) return false;
     if (to && created > to) return false;
@@ -172,7 +193,9 @@ export function computeInsightsStats(
   filtered: InboxConversation[],
   filteredMessages: InsightsMessage[],
   proactiveMessages?: InsightsMessage[],
-  lastMessageAt: Map<string, number> = lastMessageTimes(filteredMessages)
+  lastMessageAt: Map<string, number> = lastMessageTimes(filteredMessages),
+  responseTargets: CountedTarget[] = [],
+  now: Date = new Date()
 ): InsightsStats {
   const total = filtered.length;
   const escalated = filtered.filter((c) => c.metadata.escalated).length;
@@ -219,6 +242,11 @@ export function computeInsightsStats(
   // This measures how often people want out, not how often they said so.
   const wantedHuman = filtered.filter((c) => c.metadata.preflight?.escalationIntent).length;
   const withPreflight = filtered.filter((c) => c.metadata.preflight !== undefined).length;
+  const scores = filtered.flatMap((c) => c.metadata.csatScore ?? []);
+  const ids = new Set(filtered.map((c) => c.id));
+  const targets = responseTargets.filter((t) => ids.has(t.conversationId));
+  const [firstReplyTargets, firstReplyTargetsMet, firstReplyOnTime] = targetsMet(targets, "first_reply", now);
+  const [solveTargets, solveTargetsMet, solvedOnTime] = targetsMet(targets, "solve", now);
   return {
     total,
     escalated,
@@ -248,6 +276,14 @@ export function computeInsightsStats(
     avgConversationSeconds: meanSeconds(
       filtered.map((c) => durationSeconds(c, lastMessageAt)).filter((d): d is number => d !== null)
     ),
+    csatPercent: satisfiedPercent(scores),
+    csatRatings: scores.length,
+    firstReplyTargets,
+    firstReplyTargetsMet,
+    firstReplyOnTime,
+    solveTargets,
+    solveTargetsMet,
+    solvedOnTime,
   };
 }
 
@@ -319,6 +355,7 @@ export function computeInsightsChart(
   const negative = zeros();
   const users = keys.map(() => new Set<string>());
   const durations = keys.map((): number[] => []);
+  const scores = keys.map((): number[] => []);
 
   for (const c of filtered) {
     const i = index.get(keyOf(c.createdAt));
@@ -328,6 +365,7 @@ export function computeInsightsChart(
     users[i].add(userKey(c));
     const duration = durationSeconds(c, lastMessageAt);
     if (duration !== null) durations[i].push(duration);
+    if (c.metadata.csatScore !== undefined) scores[i].push(c.metadata.csatScore);
   }
   for (const m of filteredMessages) {
     const i = index.get(keyOf(m.createdAt));
@@ -376,6 +414,8 @@ export function computeInsightsChart(
     ),
     "Positive vote": positive,
     "Negative vote": negative,
+    // Percent, by when the conversation started.
+    CSAT: scores.map((s) => satisfiedPercent(s) ?? 0),
   };
 
   return {
@@ -480,7 +520,9 @@ export function computeInsightsOverview(
   messages: InsightsMessage[],
   assistants: Pick<Assistant, "id" | "title">[],
   channels: OrgWebsiteSource[],
-  filters: InsightsFilter
+  filters: InsightsFilter,
+  responseTargets: CountedTarget[] = [],
+  now: Date = new Date()
 ): InsightsOverview {
   // #546: a Conversation the Visitor never joined is not a Conversation here.
   // Applied first, so every aggregate below, including the role options, sees
@@ -514,7 +556,7 @@ export function computeInsightsOverview(
     }, new Map<string, string>());
 
   return {
-    stats: computeInsightsStats(filtered, filteredMessages, proactiveMessages, lastMessageAt),
+    stats: computeInsightsStats(filtered, filteredMessages, proactiveMessages, lastMessageAt, responseTargets, now),
     chart: computeInsightsChart(filtered, filteredMessages, range, proactiveMessages, lastMessageAt),
     assistantBreakdown: computeBreakdown(
       filtered,

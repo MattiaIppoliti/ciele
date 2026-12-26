@@ -144,7 +144,7 @@ function transcriptOf(messages: readonly Pick<StoredMessage, "role" | "content">
  * Conversation saw; where both mask, the job masks everything either would.
  * A read that fails throws: "could not tell" must never read as "off".
  */
-async function assistantMaskingDetectors(
+export async function assistantMaskingDetectors(
   db: Db,
   assistantId: string | null | undefined
 ): Promise<PiiDetector[] | null> {

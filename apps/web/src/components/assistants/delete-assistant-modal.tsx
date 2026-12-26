@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { TriangleAlert } from "lucide-react";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { deleteAssistantAction } from "@/app/actions";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 import { isRedirectError } from "@/components/ui/confirm-delete-modal";
@@ -16,7 +17,7 @@ import { canAutoFocus } from "@/lib/auto-focus";
 /**
  * Three-step delete confirmation (warning -> name -> slide) in the same
  * bottom-anchored morphing modal used by Publish. The assistant name must
- * match before the irreversible slider is shown.
+ * match before the slider is shown: its Conversations do not come back.
  */
 export function DeleteAssistantModal({
   assistantId,
@@ -58,8 +59,9 @@ export function DeleteAssistantModal({
    */
   async function handleDelete() {
     setBusy(true);
+    let trashId: string;
     try {
-      await deleteAssistantAction(assistantId);
+      trashId = await deleteAssistantAction(assistantId);
     } catch (error) {
       setBusy(false);
       // A server action's redirect() arrives as a throw the router must see.
@@ -67,7 +69,7 @@ export function DeleteAssistantModal({
       toast.error(actionErrorMessage(error, "The assistant was not deleted. Try again."));
       throw error;
     }
-    toast.success("Assistant deleted");
+    toastTrashed("Assistant", [trashId]);
     onClose();
     onDeleted();
   }
@@ -86,7 +88,9 @@ export function DeleteAssistantModal({
           <ModalHeader icon={TriangleAlert}>Delete &ldquo;{assistantTitle}&rdquo;?</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-              This permanently removes the assistant and cannot be undone.
+              The widget stops now. You can restore the assistant from Trash for
+              30 days. Its conversations are deleted now and can&apos;t be
+              restored.
             </p>
           </DialogBody>
           <DialogFooter className="flex justify-end gap-2">
@@ -147,7 +151,7 @@ export function DeleteAssistantModal({
           <ModalHeader icon={Trash2}>Confirm deletion</ModalHeader>
           <DialogBody>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed break-words">
-              Slide to permanently delete &ldquo;{assistantTitle}&rdquo;.
+              Slide to delete &ldquo;{assistantTitle}&rdquo;.
             </p>
             <div className="flex justify-center">
               <SlideToConfirm

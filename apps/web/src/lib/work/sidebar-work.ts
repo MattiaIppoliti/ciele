@@ -1,4 +1,5 @@
-import { isOverdue } from "@agent-hub/core";
+import { cache } from "react";
+import { isOverdue, type Task } from "@agent-hub/core";
 import { todayUtc, workDirectoryOp } from "@ciele/ops";
 import { runOperation } from "@/lib/operations";
 import { requirePageMember } from "@/lib/authz";
@@ -15,6 +16,28 @@ export interface SidebarWork {
 
 const EMPTY: SidebarWork = { myTasksDue: 0, unreadNotifications: 0, starredProjects: [] };
 
+/** People, Labels and Projects the viewer can see, once per request. */
+export const workDirectory = cache(() => runOperation(workDirectoryOp, {}));
+
+/**
+ * My open Tasks in the Projects I can see, once per request: the sidebar's
+ * badge and the Dashboard's My Tasks card. It throws, so a failed read is
+ * never shown as an empty list; the callers decide.
+ */
+export const myOpenTasks = cache(async (): Promise<Task[]> => {
+  const { session, db } = await requirePageMember();
+  const [directory, mine] = await Promise.all([
+    workDirectory(),
+    db.table("tasks").list({ assigneeMemberId: session.userId, archivedAt: null }),
+  ]);
+  const visible = new Set(directory.projects.map((project) => project.id));
+  return mine.filter((task) => visible.has(task.projectId) && task.status !== "done");
+});
+
+/** Due today or overdue: what the badge counts. */
+export const isDue = (task: Pick<Task, "dueDate" | "status">, today: string): boolean =>
+  Boolean(task.dueDate) && (task.dueDate === today || isOverdue(task, today));
+
 /**
  * Best effort by design: the sidebar renders on every console page, so a
  * failure here (the deploy window before the work migration lands, a Viewer
@@ -23,17 +46,13 @@ const EMPTY: SidebarWork = { myTasksDue: 0, unreadNotifications: 0, starredProje
  */
 export async function sidebarWork(): Promise<SidebarWork> {
   try {
-    const { session, db } = await requirePageMember();
     const today = todayUtc();
-    const [directory, unreadNotifications] = await Promise.all([
-      runOperation(workDirectoryOp, {}),
+    const [directory, mine, unreadNotifications] = await Promise.all([
+      workDirectory(),
+      myOpenTasks(),
       unreadNotificationCount().catch(() => 0),
     ]);
-    const visible = new Set(directory.projects.map((p) => p.id));
-    const mine = await db.table("tasks").list({ assigneeMemberId: session.userId, archivedAt: null });
-    const myTasksDue = mine.filter(
-      (task) => visible.has(task.projectId) && task.status !== "done" && task.dueDate && (task.dueDate === today || isOverdue(task, today))
-    ).length;
+    const myTasksDue = mine.filter((task) => isDue(task, today)).length;
     const starred = new Set(directory.favorites.flatMap((f) => (f.projectId ? [f.projectId] : [])));
     return {
       myTasksDue,

@@ -186,6 +186,11 @@ notification banner fans out *upward* out of its own footprint, so it has to sit
 ingestion activity card or it expands over it. A third occupant joins the dock rather than
 declaring its own `fixed bottom-*`.
 
+The banner shows **Member Notifications only**; an Alert reaches it as one. `/api/notifications/pulse`
+answers the newest row's id and nothing else, and a new id refreshes the shell, which is also what
+moves the badge. Who hears what is decided by triggers on `member_notifications`: a writer inserts the
+row (`lib/work-notify.ts`) and calls `wakeMemberMail()`, and never sends an email itself.
+
 Below `sm` the banner rests as its count and label alone (`compactBelowSm` on `NotificationStack`,
 the classes in `components/motion/notification-stack-compact.ts`): the resting card covered the
 bottom third of a phone. A tap or focus fans the whole stack out, and a press outside it puts it
@@ -344,13 +349,23 @@ the middleware lets a signed-in visitor onto `/login*` for that notice only (`si
 
 `NEXT_PUBLIC_CIELE_DEMO=1` with no Supabase env turns the console into the public demo: no sign in,
 the sample company Acme (`packages/db/src/public-demo-seed.ts`), no model and no outgoing call.
-Everything it adds is in `src/lib/demo/`. Three rules:
+Everything it adds is in `src/lib/demo/`. Four rules:
 
 - **It never writes.** All visitors share one process, so `readOnlyDb` and `demoDecision` (called by
   the middleware) refuse every mutation with "Demo: changes are not saved". A new Server Action that
   bypasses `orgMutation` and the `Db` seam calls `refuseInPublicDemo()` first.
 - **Chats are scripted.** `scripts.ts` holds one answer per preset message and the generic answers
-  for typed text. Numbers in a script must match the seed.
+  for typed text. Numbers in a script must match the seed. `answers.ts` holds the Inbox draft, the
+  summary and the suggested Tasks, reached through `/api/demo/answer` (the middleware rewrites to it),
+  and `flow-test.ts` the Flow Test; each says `SAMPLE_NOTE` where a person reads it.
+- **It ships with the product.** Vercel republishes demo.ciele.app on every push to `main`, so a
+  feature brings its demo in the same pull request: sample rows for Acme in `public-demo-seed.ts`,
+  and a scripted answer when it answers with AI. Two tests hold this:
+  `packages/db/src/public-demo-seed.test.ts` (a new store collection with no rows) and
+  `lib/demo/coverage.test.ts` (a new writing route the gate refuses). **They cannot see a new field on
+  a row that exists** (a status, a note, a rating): seed it by hand and look at the page with
+  `NEXT_PUBLIC_CIELE_DEMO=1 pnpm exec next dev`. After each publication `scripts/check-demo.mjs`
+  opens every page.
 - `NEXT_PUBLIC_DEMO_URL` belongs on the main deployment: it shows "Try the live demo" on the home page.
 
 ## Mutations

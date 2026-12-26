@@ -282,6 +282,7 @@ const SUMMARY_COLUMNS = [
   "id", "assistant", "user", "role", "title", "collection", "messages",
   "notificationOnly", "workflows", "feedback", "escalated", "language",
   "location", "city", "os", "browser", "ip", "createdAt",
+  "status", "priority", "labels", "assignee",
 ] as const;
 
 /**
@@ -290,7 +291,16 @@ const SUMMARY_COLUMNS = [
  * neutralises any text cell that would run there as a formula (a title or an
  * email is text a Visitor typed).
  */
-export function conversationSummaryCsv(conversations: readonly InboxConversation[]): string {
+export function conversationSummaryCsv(
+  conversations: readonly InboxConversation[],
+  /** The names behind the Label and Member ids; an id with no name is left out. */
+  names: { labels: readonly { id: string; name: string }[]; people: readonly { userId: string; name: string }[] } = {
+    labels: [],
+    people: [],
+  }
+): string {
+  const labelNames = new Map(names.labels.map((label) => [label.id, label.name]));
+  const personNames = new Map(names.people.map((person) => [person.userId, person.name]));
   const rows = conversations.map((c) => ({
     id: c.id,
     assistant: c.assistantTitle,
@@ -310,6 +320,10 @@ export function conversationSummaryCsv(conversations: readonly InboxConversation
     browser: c.metadata.browser ?? "",
     ip: c.metadata.ip ?? "",
     createdAt: c.createdAt,
+    status: c.triage?.status ?? "",
+    priority: c.triage && c.triage.priority !== "none" ? c.triage.priority : "",
+    labels: (c.triage?.labelIds ?? []).flatMap((id) => labelNames.get(id) ?? []).join("; "),
+    assignee: personNames.get(c.triage?.assigneeMemberId ?? "") ?? "",
   }));
   return recordsToCsv(rows, SUMMARY_COLUMNS);
 }

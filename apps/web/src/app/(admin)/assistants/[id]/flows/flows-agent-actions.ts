@@ -3,7 +3,7 @@
 import {
   adoptFlowsAgentThreadOp,
   listFlowsAgentThreadOp,
-  listHttpFlowRunsOp,
+  listFlowsOp,
   readFlowsAgentConversationOp,
 } from "@ciele/ops";
 import { runOperation } from "@/lib/operations";
@@ -34,7 +34,10 @@ export async function adoptFlowsAgentThreadAction(assistantId: string, flowId: s
   return runOperation(adoptFlowsAgentThreadOp, { assistantId, flowId });
 }
 
-/** The latest inbound runs of an HTTP-triggered Flow (#843), for the trigger's panel. */
-export async function httpFlowRunsAction(flowId: string) {
-  return runOperation(listHttpFlowRunsOp, { flowId, limit: 20 });
+/** The Flows of one Assistant that a new Flow can be copied from, for the gallery. */
+export async function listFlowsToCopyAction(assistantId: string) {
+  const flows = await runOperation(listFlowsOp, { assistantId });
+  return flows
+    .filter((flow) => !flow.builtIn && !flow.isDefault)
+    .map(({ id, name, trigger, actions }) => ({ id, name, trigger, actions }));
 }

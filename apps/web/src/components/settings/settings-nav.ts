@@ -1,4 +1,4 @@
-import type { Capability } from "@agent-hub/core";
+import { TRASH_CAPABILITY, type Capability } from "@agent-hub/core";
 import { can, canManageMembers, type Access } from "@/lib/rbac";
 import type { ApiV1Domain } from "@/lib/api-v1/meta";
 import { ScanTextIcon } from "@/components/ui/icons/scan-text";
@@ -13,11 +13,13 @@ import {
   Gauge,
   Globe,
   KeyRound,
+  Lock,
   MessageSquareText,
   PanelLeft,
   SlidersHorizontal,
   Sparkles,
   ShieldCheck,
+  Trash2,
   Users,
   Webhook,
   Plug,
@@ -40,9 +42,10 @@ export type SettingsGroupId = "mine" | "admin" | "features";
 
 /**
  * What opens a tab: the Capability of the operations behind it,
- * `administrator` (the Owner/Admin tier), or `member` for a Member's own.
+ * `administrator` (the Owner/Admin tier), or `member` for a Member's own. A
+ * list opens the tab to whoever holds any one of them.
  */
-export type SettingsTabRule = Capability | "administrator" | "member";
+export type SettingsTabRule = Capability | readonly Capability[] | "administrator" | "member";
 
 export interface SettingsTab {
   label: string;
@@ -65,6 +68,8 @@ function settingsTabs<const Tab extends Omit<SettingsTab, "href">>(tabs: readonl
  */
 export const SETTINGS_TABS = settingsTabs([
   { group: "mine", label: "Profile", slug: "profile", icon: Fingerprint, opens: "member" },
+  // Sign-in is the person's own, so no Role can open anybody else's.
+  { group: "mine", label: "Security", slug: "security", icon: Lock, opens: "member" },
   { group: "mine", label: "Preferences", slug: "preferences", icon: SlidersHorizontal, opens: "member" },
   { group: "mine", label: "Sidebar", slug: "sidebar", icon: PanelLeft, opens: "member" },
   { group: "mine", label: "Notifications", slug: "notifications", icon: BellDot, opens: "member" },
@@ -78,6 +83,8 @@ export const SETTINGS_TABS = settingsTabs([
   { group: "admin", label: "API Keys", slug: "api-keys", icon: KeyRound, opens: "apiKeys:manage" },
   { group: "admin", label: "Audit log", slug: "audit-log", icon: ScrollText, opens: "audit:view" },
   { group: "admin", label: "Data retention", slug: "data-retention", icon: Database, opens: "organization:edit" },
+  // Its items each ask for the Capability that deletes their kind.
+  { group: "admin", label: "Trash", slug: "trash", icon: Trash2, opens: [...new Set(Object.values(TRASH_CAPABILITY))] },
   { group: "admin", label: "Usage", slug: "usage", icon: Gauge, opens: "usage:view" },
   { group: "admin", label: "Billing", slug: "billing", icon: CreditCard, opens: "billing:manage" },
 
@@ -156,7 +163,8 @@ export function settingsTabLabel(pathname: string): string | null {
 export function settingsTabOpens(slug: SettingsSlug, access: Access): boolean {
   const opens: SettingsTabRule = SETTINGS_TABS.find((tab) => tab.slug === slug)!.opens;
   if (opens === "member") return true;
-  return opens === "administrator" ? canManageMembers(access.role) : can(access, opens);
+  if (opens === "administrator") return canManageMembers(access.role);
+  return typeof opens === "string" ? can(access, opens) : opens.some((capability) => can(access, capability));
 }
 
 /** The list as this Member sees it: a group with nothing to open is left out. */

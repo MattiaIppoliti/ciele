@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { GLOBAL_NAV, SETUP_SECTIONS } from "@/components/shell/nav";
+import { SETUP_SECTIONS } from "@/components/shell/nav";
+import { SIDEBAR_GROUPS, sidebarItemLabel } from "@/components/shell/sidebar-preferences";
 import {
-  PREVIEW_GLOBAL_NAV,
+  PREVIEW_NAV_GROUPS,
   PREVIEW_SETUP_SECTIONS,
 } from "@/components/home/preview-nav";
 import { GLOBAL_VIEWS } from "@/components/home/preview-model";
@@ -18,28 +19,24 @@ import { GLOBAL_VIEWS } from "@/components/home/preview-model";
  * choice each side may legitimately make differently.
  */
 describe("marketing app mock navigation", () => {
-  it("draws the console's global nav, in order", () => {
-    expect(PREVIEW_GLOBAL_NAV.map((item) => item.label)).toEqual(
-      GLOBAL_NAV.map((item) => item.label)
+  it("draws the console's sidebar groups, in order", () => {
+    expect(
+      PREVIEW_NAV_GROUPS.map((group) => ({ label: group.label, items: group.items.map((item) => item.label) }))
+    ).toEqual(
+      SIDEBAR_GROUPS.map((group) => ({ label: group.label, items: group.items.map(sidebarItemLabel) }))
     );
   });
 
-  it("has a pane behind every nav row above the divider", () => {
+  it("has a pane behind every nav row that is not decorative", () => {
     // The sidebar casts a clicked label straight to GlobalView, and the pane
     // registry is a Record over that type. A label drawn in the nav but
     // missing from GLOBAL_VIEWS therefore renders `undefined` when clicked
     // (React #130), and the idle showcase skips it. Teammates and Library
     // shipped exactly that way once; this pins the two lists together.
     expect(GLOBAL_VIEWS).toEqual(
-      PREVIEW_GLOBAL_NAV.filter((item) => !item.bottom).map((i) => i.label)
-    );
-  });
-
-  it("keeps the same items below the sidebar divider", () => {
-    // The mock renders `bottom` items in their own group after a rule, as the
-    // console does; drifting here would draw Alerts and Settings inline.
-    expect(PREVIEW_GLOBAL_NAV.filter((item) => item.bottom).map((i) => i.label)).toEqual(
-      GLOBAL_NAV.filter((item) => item.bottom).map((i) => i.label)
+      PREVIEW_NAV_GROUPS.flatMap((group) => group.items)
+        .filter((item) => !item.decorative)
+        .map((item) => item.label)
     );
   });
 
@@ -57,7 +54,7 @@ describe("marketing app mock navigation", () => {
   it("carries no routing, the mock never navigates", () => {
     // If an href ever appears here, the mock has started duplicating the
     // console's routing instead of illustrating it.
-    for (const item of [...PREVIEW_GLOBAL_NAV, ...PREVIEW_SETUP_SECTIONS]) {
+    for (const item of [...PREVIEW_NAV_GROUPS.flatMap((group) => group.items), ...PREVIEW_SETUP_SECTIONS]) {
       expect(item).not.toHaveProperty("href");
     }
   });

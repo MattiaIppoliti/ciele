@@ -39,6 +39,6 @@ export async function drainDueExportJobs(input?: {
       limit: input?.limit ?? EXPORT_JOB_BATCH_SIZE,
     }
   );
-  await runDueJobs({ db }, { kinds: ["notify_export_ready"], limit: 5 });
+  await runDueJobs({ db }, { kinds: ["notify_export_ready", "deliver_member_mail"], limit: 5 });
   return result;
 }

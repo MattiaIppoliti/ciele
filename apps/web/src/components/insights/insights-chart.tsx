@@ -95,7 +95,7 @@ function elapsedLabel(since: number, nowMs: number): string {
 }
 
 function metricUnit(key: string) {
-  if (key === "Resolution rate" || key === "Answer rating") return "Percent";
+  if (key === "Resolution rate" || key === "Answer rating" || key === "CSAT") return "Percent";
   if (key === "Avg. conversation time") return "Seconds";
   return key.includes(" / ") ? "Per conversation / user" : "Counts";
 }

@@ -14,6 +14,18 @@ describe("the public demo's perimeter", () => {
     expect(demoDecision("POST", "/api/preview/chat", true)).toEqual({ kind: "turn", surface: "assistant", id: "" });
   });
 
+  it("answers a draft, a summary and suggested tasks from a script", () => {
+    expect(demoDecision("POST", "/api/inbox/conversations/c1/draft", true)).toEqual({ kind: "answer", surface: "draft", id: "c1" });
+    expect(demoDecision("POST", "/api/inbox/conversations/c1/summary", true)).toEqual({ kind: "answer", surface: "summary", id: "c1" });
+    expect(demoDecision("POST", "/api/work/suggestions", true)).toEqual({ kind: "answer", surface: "tasks", id: "" });
+    expect(demoDecision("POST", "/api/demo/answer", true)).toEqual(refused);
+  });
+
+  it("takes a rating and a presence beat and keeps neither", () => {
+    expect(demoDecision("POST", "/api/widget/a1/satisfaction", true)).toEqual({ kind: "respond", status: 204, body: null });
+    expect(demoDecision("POST", "/api/presence", true)).toEqual({ kind: "respond", status: 200, body: { others: [] } });
+  });
+
   it("opens on Ciele AI once, and leaves Assistants reachable after", () => {
     expect(demoDecision("GET", "/", false)).toEqual({ kind: "redirect", path: "/teammates" });
     expect(demoDecision("GET", "/", true)).toEqual({ kind: "next" });
@@ -27,7 +39,7 @@ describe("the public demo's perimeter", () => {
   });
 
   it("closes the surfaces the demo has none of, reads included", () => {
-    for (const path of ["/api/v1/assistants", "/api/mcp", "/api/cron/run-jobs", "/api/slack/events", "/api/webhooks/stripe"]) {
+    for (const path of ["/api/v1/assistants", "/api/mcp", "/api/cron/run-jobs", "/api/slack/events", "/api/email/inbound", "/api/webhooks/stripe"]) {
       expect(demoDecision("GET", path, true)).toEqual(refused);
       expect(demoDecision("POST", path, true)).toEqual(refused);
     }
@@ -43,6 +55,10 @@ describe("the public demo's perimeter", () => {
 
   it("confirms an escalation without delivering it", () => {
     expect(demoDecision("POST", "/api/widget/a1/escalation", true)).toEqual({ kind: "respond", status: 200, body: {} });
+    expect(demoDecision("POST", "/api/work/meetings/mtg-launch/notes", true)).toMatchObject({
+      status: 200, body: { summary: expect.any(String), decisions: expect.any(Array) },
+    });
+    expect(demoDecision("POST", "/api/work/meetings/constructor/notes", true)).toMatchObject({ status: 404 });
     expect(demoDecision("POST", "/api/widget/a1/feedback", true)).toEqual({ kind: "respond", status: 204, body: null });
   });
 });

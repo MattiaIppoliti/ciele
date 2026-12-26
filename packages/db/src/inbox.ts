@@ -1,4 +1,4 @@
-import type { InboxConversation, InboxQuery } from "@agent-hub/core";
+import { NO_TRIAGE, type InboxConversation, type InboxQuery } from "@agent-hub/core";
 
 export const DEFAULT_INBOX_PAGE_SIZE = 50;
 export const MAX_INBOX_PAGE_SIZE = 100;
@@ -103,6 +103,11 @@ export function inboxConversationMatches(
   if (query.feedback === "neutral" && !conversation.hasNeutralFeedback) return false;
   if (query.escalation === "escalated" && !conversation.metadata.escalated) return false;
   if (query.escalation === "not_escalated" && conversation.metadata.escalated) return false;
+  const triage = conversation.triage ?? NO_TRIAGE;
+  if (query.status && (triage.status ?? "none") !== query.status) return false;
+  if (query.priority && triage.priority !== query.priority) return false;
+  if (query.assigneeId && (triage.assigneeMemberId ?? "none") !== query.assigneeId) return false;
+  if (query.labelId && !triage.labelIds.includes(query.labelId)) return false;
   if ((query.staff ?? "") === "" && conversation.subjectType === "member") return false;
   if (query.staff === "only" && conversation.subjectType !== "member") return false;
   return true;

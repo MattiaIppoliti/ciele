@@ -148,6 +148,11 @@ const STAGE_LABELS: Record<string, string> = {
   memory_extract: "Memory extraction",
   agent_memory: "Agent memory",
   decide: "Decide",
+  escalation_summary: "Escalation summary",
+  operator_draft: "Operator draft",
+  conversation_summary: "Conversation summary",
+  meeting_notes: "Meeting notes",
+  task_suggestion: "Task suggestions",
 };
 export function StageBars({ stages }: { stages: DashboardStageRow[] }) {
   return (

@@ -47,6 +47,25 @@ create table if not exists auth.users (
   raw_app_meta_data jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+-- GoTrue's own, reduced to the columns 20261229120000 reads.
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now(),
+  refreshed_at timestamp without time zone,
+  not_after timestamptz,
+  aal text,
+  user_agent text,
+  ip inet
+);
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  friendly_name text,
+  factor_type text not null default 'totp',
+  status text not null default 'unverified',
+  created_at timestamptz not null default now()
+);
 -- Mirrors GoTrue's auth.uid(): the caller identity, read from a session GUC.
 create or replace function auth.uid() returns uuid
 language sql stable as $$

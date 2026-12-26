@@ -2,12 +2,14 @@
 
 import { RollInText } from "@/components/motion/roll-in-text";
 
+import dynamic from "next/dynamic";
 import { useId, useRef, useState, useTransition } from "react";
 import { IntentLink } from "@/components/ui/intent-link";
 import { studyModeFlow, type Flow, type FlowTrust, type StudyModeSettings } from "@agent-hub/core";
 import {
   Eye,
   GripVertical,
+  History,
   Lock,
   Pencil,
   Plus,
@@ -29,31 +31,15 @@ import {
   SortableItem,
   SortableList,
 } from "@/components/ui/sortable-list";
-import { FLOW_ACTIONS, FLOW_TRIGGER_LABELS } from "@/lib/flow-actions";
+import { FLOW_TRIGGER_LABELS } from "@/lib/flow-actions";
+import { ActionChips } from "@/components/assistant/flow-action-chips";
 import { TrustBadge } from "@/components/assistant/trust-badge";
 import { moveOrderedId } from "@/lib/list-order";
 
-function ActionChips({ flow }: { flow: Flow }) {
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {flow.actions.map((action, index) => {
-        const meta = FLOW_ACTIONS[action];
-        if (!meta) return null;
-        const Icon = meta.icon;
-        return (
-          <Badge
-            key={`${action}:${index}`}
-            variant="outline"
-            className="text-foreground/80 h-7 rounded-md px-2.5 font-medium"
-          >
-            <AnimatedIcon icon={Icon} size={14} />
-            {meta.label}
-          </Badge>
-        );
-      })}
-    </div>
-  );
-}
+// Loaded when first opened: it carries the template catalogue.
+const NewFlowDialog = dynamic(() =>
+  import("@/components/assistant/new-flow-dialog").then((m) => m.NewFlowDialog)
+);
 
 export function FlowsList({
   assistantId,
@@ -61,6 +47,7 @@ export function FlowsList({
   trust,
   studyMode,
   canEdit,
+  assistants,
 }: {
   assistantId: string;
   flows: Flow[];
@@ -73,7 +60,11 @@ export function FlowsList({
    * to look, which is how the builder itself treats the same Member.
    */
   canEdit: boolean;
+  /** The Assistants a Flow can be copied from, this one included. */
+  assistants: { id: string; title: string }[];
 }) {
+  // `null` until the gallery is first opened, so its code is not fetched before.
+  const [galleryOpen, setGalleryOpen] = useState<boolean | null>(null);
   const studyFlow = studyModeFlow({ id: assistantId, tools: { studyMode } });
   const [isPending, startTransition] = useTransition();
   const propOrderable = flows.filter((f) => !f.isDefault);
@@ -168,12 +159,20 @@ export function FlowsList({
         <SlotPortal id={TOP_BAR_SLOT}>
           <Button
             size="sm"
-            render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
-            nativeButton={false}
+            type="button"
+            onClick={() => setGalleryOpen(true)}
           >
             <AnimatedIcon icon={Plus} size={16} /> New flow
           </Button>
         </SlotPortal>
+      )}
+      {galleryOpen !== null && (
+        <NewFlowDialog
+          open={galleryOpen}
+          onOpenChange={setGalleryOpen}
+          assistantId={assistantId}
+          assistants={assistants}
+        />
       )}
 
       <div className="mt-8 space-y-4">
@@ -274,9 +273,20 @@ export function FlowsList({
               <p className="text-muted-foreground mt-1 truncate text-sm">
                 {flow.description}
               </p>
-              <ActionChips flow={flow} />
+              <ActionChips actions={flow.actions} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
+              <Hint label="Runs">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Runs of ${flow.name}`}
+                  render={<IntentLink href={`/assistants/${assistantId}/flows/${flow.id}/runs`} />}
+                  nativeButton={false}
+                >
+                  <History className="size-4" />
+                </Button>
+              </Hint>
               <Hint label={canEdit ? "Edit flow" : "View flow"}>
                 <Button
                   variant="ghost"
@@ -304,7 +314,7 @@ export function FlowsList({
         </SortableList>
 
         {canEdit && (
-          <Button variant="secondary" render={<IntentLink href={`/assistants/${assistantId}/flows/new`} />}
+          <Button variant="secondary" type="button" onClick={() => setGalleryOpen(true)}
 
             className="flex w-full"
           >
@@ -333,8 +343,20 @@ export function FlowsList({
               <p className="text-muted-foreground mt-1 text-sm">
                 {defaultFlow.description}
               </p>
-              <ActionChips flow={defaultFlow} />
+              <ActionChips actions={defaultFlow.actions} />
             </div>
+            <Hint label="Runs">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Runs of the default behavior"
+                className="shrink-0"
+                render={<IntentLink href={`/assistants/${assistantId}/flows/${defaultFlow.id}/runs`} />}
+                nativeButton={false}
+              >
+                <History className="size-4" />
+              </Button>
+            </Hint>
             <Hint label={canEdit ? "Edit default behavior" : "View default behavior"}>
               <Button
                 variant="ghost"

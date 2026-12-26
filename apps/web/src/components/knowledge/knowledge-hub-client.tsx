@@ -78,6 +78,7 @@ import {
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
+  RESTORABLE,
   KNOWLEDGE_TAB_LABELS,
   directAccessSummary,
   type HubSearchParams,
@@ -87,6 +88,7 @@ import {
 import { libraryDocumentsHref } from "@/lib/source-documents";
 import { countLabel, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { copyToClipboard } from "@/lib/clipboard";
 import { downloadFile } from "@/lib/download";
 import type { Dates } from "@/lib/date-format";
@@ -206,15 +208,19 @@ export function KnowledgeHubClient({
   /** The table is paged on the server, so sort and filter live in the URL. */
   const direction = filters.ascending ? "asc" : "desc";
 
+  /** What an application sync wrote is deleted for good: the next sync brings it back. */
+  const restoreNote = tab === "applications" ? "" : ` ${RESTORABLE}`;
+  /** "FAQ" or "12 FAQs", as the toast starts. */
+  const countLabelOf = (count: number) => {
+    const noun = TAB_ROW_NOUN[tab];
+    return count === 1 ? noun.charAt(0).toUpperCase() + noun.slice(1) : countLabel(count, noun);
+  };
+
   function confirmRowDelete(item: OrgKnowledgeSourceListItem) {
     confirmDelete({
       title: `Delete “${item.name}”?`,
-      description:
-        "Every linked assistant loses this source and its content.",
-      onConfirm: async () => {
-        await deleteOrgSourceAction(item.id);
-        toast.success("Deleted.");
-      },
+      description: `Every linked assistant loses this source and its content.${restoreNote}`,
+      onConfirm: async () => toastTrashed(countLabelOf(1), [await deleteOrgSourceAction(item.id)]),
     });
   }
 
@@ -417,13 +423,14 @@ export function KnowledgeHubClient({
                   const one = ids.length === 1;
                   confirmDelete({
                     title: `Delete ${countLabel(ids.length, TAB_ROW_NOUN[tab])}?`,
-                    description: one
-                      ? "Every linked assistant loses this source and its content."
-                      : "Every linked assistant loses these sources and their content.",
+                    description: `${
+                      one
+                        ? "Every linked assistant loses this source and its content."
+                        : "Every linked assistant loses these sources and their content."
+                    }${restoreNote}`,
                     onConfirm: async () => {
-                      await deleteOrgSourcesAction(ids);
+                      toastTrashed(countLabelOf(ids.length), await deleteOrgSourcesAction(ids));
                       selection.clear();
-                      toast.success("Deleted.");
                     },
                   });
                 }}
@@ -793,17 +800,7 @@ export function KnowledgeHubClient({
                               size="icon"
                               data-destructive=""
                               title="Delete" aria-label={`Delete ${item.name}`}
-                              onClick={() =>
-                                confirmDelete({
-                                  title: `Delete “${item.name}”?`,
-                                  description:
-                                    "Every linked assistant loses this source and its content.",
-                                  onConfirm: async () => {
-                                    await deleteOrgSourceAction(item.id);
-                                    toast.success("Deleted.");
-                                  },
-                                })
-                              }
+                              onClick={() => confirmRowDelete(item)}
                             >
                               <Trash2 className="size-4" />
                             </Button>

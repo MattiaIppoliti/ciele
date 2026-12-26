@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   List,
   ListFilter,
+  NotebookText,
   Paperclip,
   Lock,
   Plus,
@@ -70,6 +71,7 @@ export const PROJECT_VIEWS = [
   { slug: "table", label: "Table", icon: Table2 },
   { slug: "calendar", label: "Calendar", icon: CalendarDays },
   { slug: "timeline", label: "Timeline", icon: ChartGantt },
+  { slug: "meetings", label: "Meetings", icon: NotebookText },
   { slug: "files", label: "Files", icon: Paperclip },
   { slug: "activity", label: "Activity", icon: Activity },
 ] as const;

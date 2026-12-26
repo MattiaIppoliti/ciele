@@ -29,6 +29,7 @@ import { useSetTopBarSlot } from "@/components/shell/top-bar-slots";
 import { Button, Input, Label } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import {
   deleteTeammateAction,
   readTeammateMemoryAction,
@@ -47,6 +48,8 @@ import {
   type MemberOption,
 } from "@/components/teammates/teammate-editors-picker";
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
+import { StartersField } from "@/components/teammates/starters-field";
+import { filledStarters } from "@/lib/teammates/starters";
 import { VisibilityPicker } from "@/components/teammates/visibility-picker";
 import { ProjectSection } from "@/components/teammates/project-section";
 import { RoutinesPanel } from "@/components/teammates/routines-panel";
@@ -143,6 +146,9 @@ export function TeammateSettingsForm({
   const [editorIds, setEditorIds] = useState(teammate.editorIds);
   const [visibility, setVisibility] = useState(teammate.visibility);
   const [avatarSeed, setAvatarSeed] = useState(teammate.avatarSeed);
+  const [starters, setStarters] = useState<string[]>(teammate.starters ?? []);
+  const startersDirty =
+    JSON.stringify(filledStarters(starters)) !== JSON.stringify(teammate.starters ?? []);
   const [grants, setGrants] = useState<TeammateGovernanceState>(governance);
   const [projectId, setProjectId] = useState(teammate.projectId);
   const [allowedModels, setAllowedModels] = useState<ModelRef[]>(
@@ -217,6 +223,10 @@ export function TeammateSettingsForm({
           visibility,
           avatarSeed,
           projectId,
+          // Only when it moved: the column is newer than the rest of the row.
+          ...(startersDirty
+            ? { starters: starters.some((row) => row.trim()) ? filledStarters(starters) : null }
+            : {}),
           ...modelPatch,
           ...(allowedModelsDirty ? { allowedModels } : {}),
           // Only when it moved: see the Assistant's General form.
@@ -265,6 +275,7 @@ export function TeammateSettingsForm({
     visibility !== teammate.visibility ||
     avatarSeed !== teammate.avatarSeed ||
     projectId !== teammate.projectId ||
+    startersDirty ||
     allowedModelsDirty ||
     modelDirty ||
     modelSourceDirty ||
@@ -321,7 +332,7 @@ export function TeammateSettingsForm({
     confirmDelete({
       title: `Delete ${teammate.name}?`,
       description:
-        "Your conversations with it stay readable, but nobody can chat with it again.",
+        "Past conversations stay readable, but nobody can chat with it. You can restore it from Trash for 30 days.",
       confirmLabel: "Delete teammate",
       onConfirm: removeNow,
     });
@@ -330,7 +341,7 @@ export function TeammateSettingsForm({
   function removeNow() {
     startTransition(async () => {
       try {
-        await deleteTeammateAction(teammate.id);
+        toastTrashed("Teammate", [await deleteTeammateAction(teammate.id)]);
         router.push("/teammates");
       } catch (error) {
         toast.error(actionErrorMessage(error, "Could not delete"));
@@ -427,6 +438,10 @@ export function TeammateSettingsForm({
         onSourcesChange={setSourceIds}
       />
       )}
+      </TimelineSection>
+
+      <TimelineSection title="Starters" boxed>
+        <StartersField value={starters} onChange={setStarters} />
       </TimelineSection>
 
       {runtime.harness.kind === "ciele" && <TimelineSection title="Models" boxed>
@@ -537,7 +552,13 @@ export function TeammateSettingsForm({
           </TimelineSection>
 
           <TimelineSection title="Routines" boxed>
-            <RoutinesPanel routines={routines} teammateId={teammate.id} canEdit />
+            <RoutinesPanel
+              routines={routines}
+              teammateId={teammate.id}
+              canEdit
+              governance={governance}
+              offerTemplates={teammateRuntimeConfig(teammate).harness.kind === "ciele"}
+            />
           </TimelineSection>
           <TimelineSection title="Execution" boxed>
             <TeammateExecutionSettings teammateId={teammate.id} value={runtime} onChange={setRuntime} canGrant={canGrant} options={executionOptions} />

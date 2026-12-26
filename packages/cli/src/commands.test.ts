@@ -239,12 +239,13 @@ describe("flow authoring and operator commands", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("runs reads an HTTP flow's inbound calls", async () => {
+  it("runs reads a flow's recent runs", async () => {
     const { deps, calls } = harness(() => ({ json: { data: [] } }));
-    expect(await runCli(["flows", "runs", "f1", "--limit", "5"], deps)).toBe(EXIT.ok);
+    expect(await runCli(["flows", "runs", "f1", "--limit", "5", "--state", "failed"], deps)).toBe(EXIT.ok);
     expect(calls[0]).toMatchObject({ method: "GET" });
     expect(calls[0].url).toContain("/flows/f1/runs");
     expect(calls[0].url).toContain("limit=5");
+    expect(calls[0].url).toContain("state=failed");
   });
 });
 
@@ -828,6 +829,16 @@ describe("help desk commands", () => {
     ).toBe(EXIT.ok);
     expect(calls[1].url).toBe("http://self.host/api/v1/help-desks/desk-1/channels");
     expect(JSON.parse(calls[1].body!)).toMatchObject({ kind: "email" });
+
+    const update = (...flags: string[]) => runCli(["help-desks", "update", "desk-1", ...flags], deps);
+    expect(await update("--first-reply-minutes", "15", "--solve-minutes", "none", "--target-hours", "bh-1")).toBe(EXIT.ok);
+    expect(JSON.parse(calls[2].body!)).toEqual({
+      firstReplyTargetMinutes: 15,
+      solveTargetMinutes: null,
+      targetBusinessHoursId: "bh-1",
+    });
+    expect(await update("--solve-minutes", "soon")).toBe(EXIT.usage);
+    expect(calls).toHaveLength(3);
   });
 });
 

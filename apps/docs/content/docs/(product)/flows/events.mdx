@@ -1,0 +1,86 @@
+---
+title: Event Flows
+description: Run a Flow in the background when something happens in Ciele.
+---
+
+An event Flow starts from something that happens in Ciele, for example a low rating. It runs in the background. No Visitor sees it, and it writes no message in a conversation.
+
+Use it to tell a team, to call another system, or to add a Task to a Project.
+
+## Create an event Flow
+
+1. Open an Assistant and select **Flows**.
+2. Select **New flow**, then **Empty flow**.
+3. Select the trigger **When an event happens**.
+4. Under **Event**, select what starts the Flow.
+5. Add the actions, then save the Flow.
+6. Publish the Assistant.
+
+An event Flow has no conditions. You need permission to edit Flows. You also need permission to publish the Assistant.
+
+## Events
+
+| Event | When it runs |
+| --- | --- |
+| A conversation is escalated | One time, when a Visitor first asks for a person. |
+| A visitor gives a low rating | One time for each conversation, a few minutes after the rating. |
+| An answer gets a thumbs down | It can run several times in one conversation. |
+| A conversation is closed | Each time. It runs again if the conversation is reopened and closed again. |
+| A conversation is assigned | Each time it gets a new assignee, also when a person takes a conversation over. |
+| A response target is missed | One time for each missed target. The value `{{event.target}}` is `first_reply` or `solve`. |
+| An improvement is created | Only for an Improvement that belongs to this Assistant. |
+| A knowledge sync fails | One time for each outage, for knowledge that this Assistant uses. |
+
+For a low rating, **Rating is at most** sets the highest score that counts. The default is 2 of 5. Ciele reads the score again just before the Flow runs. If the Visitor changed it to a higher score by then, the Flow does not run.
+
+Conversations in the Preview and Teammate chats start no event Flow.
+
+## Actions
+
+An event Flow can use these actions:
+
+- API request
+- Connector
+- Send email
+- Improvement
+- [Create task](/flows/actions#create-task)
+- Branch
+
+A Flow that starts from **An improvement is created** cannot contain the Improvement action. It would start itself.
+
+A Connector action uses a connection of the Organization. A personal connection of a member is refused.
+
+## Values you can use
+
+The trigger settings list the values of the selected event, with a copy button for each. Put them in any field that accepts template variables.
+
+| Value | Content |
+| --- | --- |
+| `{{workflow.message}}` | A ready sentence about the event, with a link. |
+| `{{workflow.name}}` | The name of the Flow. |
+| `{{event.type}}` | The type of the event, for example `conversation.rated`. |
+| `{{event.createdAt}}` | When the event happened. |
+| `{{event.url}}` | A link to the page in Ciele that the event is about. |
+| `{{event.inboxUrl}}` | A link to the conversation. Only for events about a conversation. |
+
+Each event adds its own values, such as `{{event.score}}` for a low rating. An event never contains what a Visitor wrote. Open the link to read it.
+
+## Timing
+
+A Flow for an escalation starts within seconds. So does a Flow for a conversation that a member closes, assigns or takes over in the Inbox. A missed target is usually found within a minute while a member has Ciele open. The other events wait for the next background check. A self-hosted installation checks every five minutes. The default hosted schedule checks one time a day. See [Configure the worker](/webhooks#configure-the-worker) for a shorter interval.
+
+## Stop an event Flow
+
+Turn the Flow off to stop it at once. You do not have to publish again. Deleting the Flow or unpublishing the Assistant also stops it.
+
+When you turn the Flow on again, it runs as it was last published. Other changes need a new Publication.
+
+## Failures and limits
+
+- Ciele never repeats a step, because an email or a call cannot be taken back.
+- If a step fails, the next steps still run. The [Alert](/operations/alerts) **Flow failed** stays until the next good run.
+- A Flow runs at most 100 times in one hour. Ciele skips the events above this limit and shows the Alert **Flow skipped events**.
+
+Select **See all runs** in the trigger settings to read each run and its steps. See [Runs](/flows/testing-and-runs#read-the-runs-of-a-flow).
+
+To send the same events to your own system without a Flow, use [Webhooks](/webhooks).

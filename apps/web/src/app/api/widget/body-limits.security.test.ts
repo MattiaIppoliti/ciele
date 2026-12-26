@@ -18,6 +18,7 @@ vi.mock("@/lib/widget-db", async (importOriginal) => ({
   resolveWidgetContext: mocks.resolveWidgetContext,
 }));
 vi.mock("@/lib/escalation", () => ({ escalateConversation: mocks.escalateConversation }));
+vi.mock("@/lib/event-flows", () => ({ wakeEventFlows: () => {} }));
 vi.mock("@/lib/runtime-db", () => ({ getRuntimeDb: (db: unknown) => db }));
 vi.mock("@agent-hub/agent", () => ({
   NDJSON_HEADERS: { "Content-Type": "application/x-ndjson" },

@@ -41,9 +41,10 @@ button is there on every page. You can also press `⌘O` on a Mac, or `Ctrl+O` o
 
 A new chat shows the message box in the middle of the page. Below the box, the name of the Teammate
 opens a list of your Teammates. Select a Teammate to open a new chat with it. The text in the box
-goes with you. **History** opens your past conversations with this Teammate. The Skills of your
-Organization show below the box. Select a Skill to write its first line in the box. When you send
-the first message, the box moves to the bottom of the chat.
+goes with you. **History** opens your past conversations with this Teammate. The
+[Starters](#starters) of the Teammate show below the box, and then the Skills of your Organization,
+four in total. Select one to write its line in the box. When you send the first message, the box
+moves to the bottom of the chat.
 
 The message box keeps the text that you did not send, in this browser, for each conversation. If you
 send a message while a Teammate answers, the message waits above the box. It goes when the answer
@@ -85,7 +86,40 @@ Open **Chat** and select **New** under **AI Teammates**. You need the Editor rol
 The creation form opens in the central panel. It uses the same section timeline as **Configure**.
 Select **Create teammate** in the top bar or at the end of the form.
 
-Each Teammate has three parts.
+### Start from a template
+
+The form starts with **Start from a template**. A template fills in the form, and you can change
+everything it writes. Nothing is created until you select **Create teammate**. Select
+**Empty teammate** to write the role yourself.
+
+| Template | What it is for | Actions it suggests | Routines it suggests |
+| --- | --- | --- | --- |
+| **Support lead** | Follows open conversations and files answers that need work. | Improvements and Inbox | Weekly digest of open conversations, Daily triage |
+| **Knowledge keeper** | Finds what your Library does not answer and drafts the missing FAQs. | Improvements and Knowledge | Knowledge gaps report |
+| **Sales assistant** | Prepares replies, offers and calls from your product knowledge. | Inbox, read only | None |
+| **Project coordinator** | Keeps Tasks moving and reminds people about due dates. | Tasks | Overdue Tasks reminder |
+| **Onboarding buddy** | Answers a new colleague's first questions. | None | None |
+| **Copywriter** | Writes and edits customer-facing copy in your team's voice. | None | None |
+| **Analyst** | Explains what your numbers mean and what they leave out. | None | None |
+
+A template writes the name, the title, the Standing role, the Starters, the actions and the Routines. If you
+change the template, the text that you typed stays. A template never selects knowledge, so select it
+yourself.
+
+Only a member who can allow actions sees the suggested actions. They are already selected, so clear
+the ones that you do not want. You cannot select an action that your own Role does not let you allow.
+Other members create a Teammate that can answer questions. An admin can allow actions later in
+**Configure**.
+
+The suggested [Routines](#start-a-routine-from-a-template) are also selected. You can change the text and the
+schedule, or clear a Routine. A Routine is created only if the selected actions include what it needs.
+
+If Ciele cannot save every part, the Teammate still exists. **Configure** then opens, and a message
+tells you to check the actions, the Routines or the Project.
+
+### The parts of a Teammate
+
+Each Teammate has three main parts.
 
 - **Name and title.** The name starts every chat. The title says what the Teammate does.
 - **Standing role.** Write what the Teammate is for, in your own words. Brief it like a colleague.
@@ -101,11 +135,21 @@ Ciele draws the avatar. Each Teammate gets a figure generated from its identity.
 on the roster, in the chat header and in a transcript, and you upload nothing.
 
 The drawing is deterministic, not random: the same Teammate always gets the same face. Select
-**Change colour** in **Configure** to get a different one, and the face then survives a rename.
+**Change colour** when you create the Teammate, or later in **Configure**, to get a different one.
+The face then survives a rename.
 
 Members work the same way. Anybody who has not uploaded a photo gets a generated figure. It shows
 in the member list, in the sidebar and beside an Improvement they are assigned. A row is then
 recognisable at a glance, and a real photo always wins over the generated figure.
+
+## Starters
+
+A **Starter** is a short line below the empty chat of a Teammate. Select one to write it in the
+message box. Ciele does not send it, so you can complete the line first.
+
+Write the Starters in the creation form, or in **Configure** under **Starters**. A Teammate has a
+maximum of 4, and each one has a maximum of 200 characters. Everyone who can open the Teammate sees
+them. The other Skills of your Organization stay available when you type `/`.
 
 ## Knowledge scope
 
@@ -216,9 +260,10 @@ grant every domain.
 | **Improvements** | Read the board, move items, and draft Suggested Fixes for flagged answers. |
 | **Knowledge** | Read the Library, and add or correct FAQs. It never deletes a Source. |
 | **Inbox** | Read Visitor conversations and pin them. It never deletes one. |
+| **Tasks** | Read the Tasks of your Projects, create and update them, and comment. It never deletes or archives one. |
 | **Flows** | Read an Assistant's Flows and hand back drafts and proposals to the Flow Canvas. It never saves a Flow. The console grants this to the Flows Agent it creates. See [Flow Canvas](/flows/canvas). |
 
-Open **Configure** to set the grants. Only an admin sees the controls. Every other member sees one
+Set the grants when you create the Teammate, or later in **Configure**. Only an admin sees the controls. Every other member sees one
 sentence that says what the Teammate can do. The permissions of an agent are not a secret from the
 people who work with it.
 
@@ -442,6 +487,27 @@ Each routine has an instruction and a schedule. The schedule is a preset:
 The hour is UTC. Ciele runs each routine one time per period. If the schedule
 is late, the routine still runs one time, and it does not run twice to catch up.
 
+### Start a routine from a template
+
+Four ready routines are in **Start from a template**, above the instruction. Select one to fill in the
+instruction and the schedule. Then change what you want and select **Add routine**.
+
+| Routine | What it writes | Schedule | What the Teammate needs |
+| --- | --- | --- | --- |
+| **Weekly digest of open conversations** | The totals of the week, then the open conversations that waited longest. | Every Monday | Inbox |
+| **Daily triage** | The answers that Visitors rated down, filed as Improvements. | Every day | Improvements, with **Read and change** |
+| **Knowledge gaps report** | The questions that your Assistants did not answer well, by topic. | Every Monday | Improvements |
+| **Overdue Tasks reminder** | The overdue Tasks by assignee, with a comment on the Tasks that need a new date. | Every day | Tasks |
+
+You cannot select a routine if the Teammate does not have the actions it needs. An admin can allow
+them under **Actions**. Save the actions first, because a routine uses the saved actions.
+
+The result appears in your own chat with the Teammate. Routines run without you and use your
+Organization's AI credits.
+
+The **Overdue Tasks reminder** does not read private Projects. It asks for a maximum of 10 comments
+in one run. It does not ask again for a Task that got a comment from this Teammate in the last 7 days.
+
 <Callout title="The hour depends on your scheduler">
 A self-hosted Ciele checks for due routines every hour, and runs each one at the
 hour you chose. On Vercel, the Hobby plan permits one check each day. All
@@ -461,10 +527,16 @@ Every run adds a conversation to the thread of the person who created the
 routine. The card at the top of the list says **Routine**, so you can see which
 work was unattended. Each action shows as a card, the same as in a chat.
 
+### When a run needs approval
+
+When a routine tries an action that needs approval, the action stops. Each Owner and Admin gets a
+[Member Notification](/work/comments-and-notifications) and can approve or reject the action there.
+
 ### When a run fails
 
 A failed run creates an **Alert**. The alert says which routine failed and why.
-The next successful run clears it. A quiet failure is the risk with unattended
+The person who created the routine gets a Member Notification and an email.
+The next successful run clears the Alert. A quiet failure is the risk with unattended
 work, so Ciele makes the failure loud.
 
 If you delete the Teammate, its routines stop. This is not a failure, and it
@@ -475,9 +547,8 @@ creates no alert.
 The most useful routine scans the answers your visitors rated down and files
 the new problems on the **Improvements** board.
 
-Give the Teammate the **Improvements** grant, then add a routine like this:
-
-> Every morning, triage yesterday's thumbs-down and file what is new.
+Give the Teammate the **Improvements** grant with **Read and change**. Then add the **Daily triage**
+routine from the template.
 
 Each run:
 
@@ -503,7 +574,8 @@ You can delete only your own Teammate conversations. Row actions wait while that
 
 ## Conversations
 
-Each member has a private thread with each Teammate. Select a conversation under **Conversations**
+Each member has a private thread with each Teammate. Nobody else can read it, unless you
+[share the chat](#share-a-chat). Select a conversation under **Conversations**
 in the sidebar to open it again. You can also select **View history** in the chat header. In a new
 chat, select **History** below the message box.
 
@@ -514,6 +586,37 @@ back.
 Teammate conversations stay out of the Inbox, because the Inbox is the queue for Visitor
 conversations. They also stay out of Insights, because internal use must not change your widget
 metrics. Channels are in the Inbox, in their own list, for an Owner or an Admin.
+
+## Share a chat
+
+You can give your colleagues a link to one of your chats. The link opens a copy that they can only read.
+
+1. Open the chat and wait for the first answer.
+2. Select **Share chat** in the chat header.
+3. Select **Create link**. Ciele copies the link.
+
+A colleague needs the link, an account in your Organization, and a Role that can see Teammates. The
+link does not work for a person outside your Organization.
+
+<Callout type="warn" title="Read the chat before you share it">
+An answer can include information that a colleague cannot open. Ciele does not change the text of
+the answers.
+</Callout>
+
+The copy shows the messages and the sources that the reader can open. It does not show tool
+activity, reasoning or attached files. When a reply contained an action, a line tells the reader
+that the action is not shown.
+
+The link shows the chat up to the moment when you shared it. To add later messages, select
+**Chat shared** in the header, and then select **Share newer messages**.
+
+To end the link, select **Stop sharing**. The link stops at once. A new link has a different
+address. The link also ends when you delete the chat, or when you leave the Organization.
+
+You cannot share a chat with a private Teammate. If you hide a Teammate later, its links show nothing
+until it is visible again. A shared chat has a link icon in your chat history.
+
+To work on a chat together, start a [channel](#channels) with the Teammate instead.
 
 ## Automation
 
@@ -626,7 +729,7 @@ can be viewed. Grant access in **Configure → Execution** and save the settings
 ## Delete a Teammate
 
 Right-click the Teammate in the sidebar and select **Delete**. You can also select **Configure**,
-then **Delete teammate**. The Teammate leaves every roster and nobody can chat with it again. You
+then **Delete teammate**. The Teammate leaves every roster and nobody can chat with it. It stays in [Trash](/organization/trash) for 30 days, and you can restore it from there. You
 cannot delete Ciele AI.
 
 Your past conversations with it stay readable. The record of the work remains.

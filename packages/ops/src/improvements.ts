@@ -32,7 +32,8 @@ import { OperationError, defineOperation } from "./operation";
  * this ships list / detail / update.
  */
 
-async function requireImprovement(
+/** An Improvement of the caller's Organization, or `not_found`. */
+export async function requireImprovement(
   ctx: OperationContext,
   id: string
 ): Promise<Improvement> {
@@ -141,7 +142,13 @@ export const updateImprovementOp = defineOperation({
       if (!project || project.organizationId !== ctx.organizationId || project.archived) throw new OperationError("invalid_input", "Project must be active and belong to the Organization");
     }
     const updated = await ctx.db.updateImprovement(id, patch);
-    await ctx.ports?.notifyImprovementUpdate?.({ before, updated, patch });
+    await ctx.ports?.notifyImprovementUpdate?.({
+      before,
+      updated,
+      patch,
+      actorId: ctx.userId || null,
+      teammateId: ctx.teammate?.id ?? null,
+    });
     return updated;
   },
 });
@@ -580,7 +587,7 @@ export const triageFeedbackOp = defineOperation({
 });
 
 /** The visitor's question before the flagged answer: what the item is about. */
-function lastVisitorQuestion(
+export function lastVisitorQuestion(
   messages: { id: string; role: string; content: unknown[] }[],
   flaggedId: string
 ): string {

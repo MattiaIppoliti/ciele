@@ -2,10 +2,10 @@ import type { AuditLogEntry } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 const directories: Record<string, string> = {
   exportSchedules: "/insights/exports",
-  assistantList: "/", helpDeskList: "/help-desks", aiSettings: "/settings/ai", crawlerSettings: "/settings/crawling",
+  assistantList: "/assistants", helpDeskList: "/help-desks", aiSettings: "/settings/ai", crawlerSettings: "/settings/crawling",
   members: "/settings/members", organization: "/settings/general", apiKeys: "/settings/api-keys", alerts: "/alerts",
-  improvementList: "/improvements", improvementTasks: "/improvements", inbox: "/inbox", quickTexts: "/settings/quick-texts",
-  webhookSettings: "/settings/webhooks", mcpSettings: "/settings/mcp-servers", businessHoursSettings: "/settings/business-hours",
+  improvementList: "/improvements", improvementTasks: "/improvements", inbox: "/inbox", inboxTriage: "/inbox", contact: "/contacts", quickTexts: "/settings/quick-texts",
+  trash: "/settings/trash", webhookSettings: "/settings/webhooks", mcpSettings: "/settings/mcp-servers", businessHoursSettings: "/settings/business-hours",
   knowledgeHub: "/library/websites", teammateList: "/teammates", channelList: "/teammates", projectList: "/projects",
   taskList: "/tasks", taskLabels: "/tasks", myNotifications: "/notifications", evaluations: "/eval", myMemory: "/settings/memory",
 };
@@ -22,6 +22,7 @@ export async function auditEntityLinks(db: Db, entries: AuditLogEntry[]): Promis
       if (entity.kind === "task" && await db.table("tasks").get(id)) path = `/tasks/${segment}`;
       if (entity.kind === "teammate" && await db.table("teammates").get(id)) path = `/teammates/${segment}`;
       if (entity.kind === "channel" && await db.table("teammateChannels").get(id)) path = `/teammates/channels/${segment}`;
+      if (entity.kind === "contact" && await db.getContactSummary(id)) path = `/contacts/${segment}`;
       if (entity.kind === "helpDesk" && await db.getHelpDesk(id)) path = `/help-desks/${segment}`;
       if (entity.kind === "improvement" && await db.getImprovement(id)) path = `/improvements/${segment}`;
       if (entity.kind === "applicationConnection" && await db.getApplicationConnection(id)) path = "/settings/applications";

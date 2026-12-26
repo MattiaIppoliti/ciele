@@ -16,6 +16,10 @@ export interface TeammateViewer {
   role: Role;
 }
 
+/** The most Starters a Teammate holds, and the most an empty chat shows. */
+export const TEAMMATE_STARTER_CAP = 4;
+export const TEAMMATE_STARTER_MAX_CHARS = 200;
+
 /** Owner and Admin administer the Organization; Editor and Viewer do not. */
 function isOrgAdmin(role: Role): boolean {
   return role === "owner" || role === "admin";

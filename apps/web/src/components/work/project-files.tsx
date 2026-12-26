@@ -46,6 +46,7 @@ import {
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { TableRowMenu } from "@/components/ui/table-menu";
 import { cn } from "@/lib/utils";
 import { agoText } from "@/lib/work/work-format";
@@ -335,12 +336,12 @@ function useFileDialogs(onChanged: () => void) {
   const remove = (file: ProjectFile) =>
     confirmDelete({
       title: `Delete ${file.name}?`,
-      description: "The file is removed from the project and from storage. This cannot be undone.",
+      description: "The file leaves the project. You can restore it from Trash for 30 days.",
       confirmLabel: "Delete file",
       onConfirm: async () => {
         const result = await deleteProjectFileAction(file.id);
         if (!result.ok) throw new Error(result.error);
-        toast.success("File deleted");
+        toastTrashed("File", [result.value.trashId]);
         onChanged();
       },
     });

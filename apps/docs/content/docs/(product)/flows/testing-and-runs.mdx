@@ -1,0 +1,101 @@
+---
+title: Test and runs
+description: Test a Flow before you publish it, then see each time it was used and which step failed.
+---
+
+## Test a Flow
+
+1. Open the Flow in the builder.
+2. Select **Test** in the header.
+3. Enter a sample. For a message Flow, type what a Visitor would write.
+4. Select **Run test**.
+
+The test runs the Flow as it is on the screen, including changes that you have not saved. It creates no conversation, no run and no numbers in Insights. You need permission to edit Flows.
+
+| Trigger | Sample |
+| --- | --- |
+| User sends a message | The message, the page URL, and the date and time. |
+| On page load, Time on page, Chat opens | The page URL. Time on page also takes the seconds on the page. |
+| On HTTP request | The method, the query string, the headers and the body. You do not need an API key. |
+| When an event happens | None. The test uses an example of the event. |
+
+### Read the result
+
+**Routing** shows if this Flow would run for the sample. If another Flow is higher in the list, the result names it. Select **Run the steps anyway** to test the steps without routing.
+
+**Steps** shows each step, its duration and one of these results:
+
+| Result | Meaning |
+| --- | --- |
+| Done | The step ran. |
+| Would run | The step has an effect, so the test only shows what it would send. |
+| Failed | The step ran and did not do its work. The reason is below it. |
+| Skipped | The step did not run. The reason is below it. |
+
+**Reply** shows what the Visitor would see. For an HTTP request, it shows the response that the caller would receive.
+
+### Run an action for real
+
+An action that sends or changes something does not run in a test. To run it, turn on its switch under **Actions with effects**. The email, request, record or Task is then real. All switches go off again after each test.
+
+A Human review and an HTTP webhook never wait in a test. The test continues as if the review was approved or the callback arrived. Later steps show the name of a value that only a real run can know.
+
+A Wait does not wait in a test either. The test shows the time and goes on.
+
+A Branch that lets the Visitor choose shows its question, and the test ends there. Use the Preview to try each button.
+
+### Limits of a test
+
+- A test stops after 60 seconds.
+- Answers use your AI provider and count toward your AI budget.
+- Guardrails and the tools of the Assistant are not part of a test. Use the Preview to check them.
+- Each test is recorded in the audit log.
+
+## Read the runs of a Flow
+
+1. Open an Assistant and select **Flows**.
+2. Select the **Runs** icon on a Flow. In the builder, select **Runs** in the header.
+
+The page lists the real runs of the last 30 days, newest first. Runs from the Preview and from Teammate chats are not included.
+
+| Column | What it shows |
+| --- | --- |
+| When | When the run started. |
+| Trigger | What started it. For an event Flow, the name of the event. |
+| Result | How it ended. For an HTTP request, also the method and the status the caller received. |
+| Duration | Working time. A Wait does not count, and neither does the time for a colleague or a callback. |
+| Conversation | **Open** goes to the conversation in the Inbox. A run without a conversation shows **None**. |
+
+You need permission to view Flows to read this page. You also need permission to view the Inbox to open a conversation.
+
+## Results
+
+| Result | Meaning |
+| --- | --- |
+| Completed | Every step ended without an error. |
+| Failed at a step | That step did not do its work. The Visitor can still have received a reply. |
+| Waiting for review | The Flow is paused at a Human review. |
+| Waiting for callback | The Flow is paused at an HTTP webhook. |
+| Waiting | The Flow is paused at a Wait. |
+| Waiting for the Visitor | The Flow asked the Visitor to choose a path. |
+| Stopped | The Flow ended early, for example after a rejected review or a timeout. |
+
+Use **Failed** and **Waiting** above the table to see only those runs.
+
+Select the arrow at the end of a row to see each step, its result, its duration and the reason for a failure. A Branch shows the path that the run took.
+
+A paused Flow keeps one row. When the Flow continues, the same row shows the steps that ran after the pause.
+
+## What a run keeps
+
+A run keeps the name, the result and the duration of each step, and a short reason for a failure. It does not keep the Visitor's message, the reply, or the data that a step sent or received. Read those in the conversation.
+
+Runs are deleted after 30 days. Deleting a conversation also deletes its runs.
+
+## Read runs from other tools
+
+| Tool | How |
+| --- | --- |
+| API | `GET /api/v1/flows/{id}/runs?state=failed` |
+| CLI | `ciele flows runs <flow-id> --state failed` |
+| MCP (`manage_flows`) | `runs` |

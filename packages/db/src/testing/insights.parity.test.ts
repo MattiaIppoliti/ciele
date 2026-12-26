@@ -7,6 +7,7 @@ import {
   FILTER_CASES,
   fixtureConversations,
   fixtureMessages,
+  fixtureResponseTargets,
 } from "@agent-hub/core/testing";
 import {
   createInsightsHarness,
@@ -60,12 +61,14 @@ function seedFor(
       // rather than being handed the oracle's answer (#546).
       proactive: m.proactive === true,
     })),
+    responseTargets: responseTargets.filter((t) => conversations.some((c) => c.id === t.conversationId)),
   };
 }
 
 let harness: InsightsHarness;
 const conversations = fixtureConversations();
 const messages = fixtureMessages(conversations);
+const responseTargets = fixtureResponseTargets(conversations);
 
 // Generous timeout like db-contract.suite.ts: the harness boots PGlite and
 // applies every migration, and parallel suites' boots contend for I/O.
@@ -80,10 +83,13 @@ it.each(FILTER_CASES.map((f, i) => [i, f] as const))(
   "case %i: real SQL matches the TS oracle (%o)",
   async (_i, filter) => {
     const expected = colorizeOverview(
-      computeInsightsOverview(conversations, messages, ASSISTANTS, CHANNELS, filter)
+      computeInsightsOverview(conversations, messages, ASSISTANTS, CHANNELS, filter, responseTargets)
     );
     const actual = await harness.run(seedFor(conversations, messages), filter);
     expect(actual).toEqual(expected);
+    if (_i === 0) {
+      expect(actual.stats).toMatchObject({ firstReplyTargets: 3, firstReplyTargetsMet: 1, firstReplyOnTime: 33, solveTargets: 2, solveTargetsMet: 1, solvedOnTime: 50 });
+    }
   },
   30000
 );
@@ -136,7 +142,8 @@ it(
         withInternalMessages,
         ASSISTANTS,
         CHANNELS,
-        filter
+        filter,
+        responseTargets
       )
     );
     const actual = await harness.run(
@@ -181,7 +188,7 @@ it(
     const withOperator = [...messages, ...operatorMessages];
 
     const expected = colorizeOverview(
-      computeInsightsOverview(conversations, withOperator, ASSISTANTS, CHANNELS, filter)
+      computeInsightsOverview(conversations, withOperator, ASSISTANTS, CHANNELS, filter, responseTargets)
     );
     const actual = await harness.run(seedFor(conversations, withOperator), filter);
     expect(actual).toEqual(expected);

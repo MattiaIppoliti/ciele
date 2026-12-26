@@ -1,4 +1,4 @@
-import { MAX_CHANNEL_FORM_FIELDS, defaultChannelAvailability, ticketingLegacyAlertKey, ticketingTargetIssue } from "@agent-hub/core";
+import { MAX_CHANNEL_FORM_FIELDS, MAX_RESPONSE_TARGET_MINUTES, defaultChannelAvailability, ticketingLegacyAlertKey, ticketingTargetIssue } from "@agent-hub/core";
 import type {
   HelpDesk,
   SupportChannel,
@@ -10,6 +10,7 @@ import type {
 } from "@agent-hub/core";
 import { z } from "zod";
 import { OperationError, defineOperation, type OperationContext } from "./operation";
+import { moveToTrash } from "./trash";
 
 import { requireBusinessHours } from "./business-hours";
 
@@ -107,10 +108,22 @@ export const helpDeskInputSchema = z.object({
   description: z.string().trim().max(2_000).optional(),
 });
 
+/** Counted minutes; null turns the target off. */
+const responseTargetMinutes = z
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_RESPONSE_TARGET_MINUTES)
+  .nullable()
+  .optional();
+
 export const helpDeskPatchSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().trim().max(2_000).optional(),
   autoGenerateImprovements: z.boolean().optional(),
+  firstReplyTargetMinutes: responseTargetMinutes,
+  solveTargetMinutes: responseTargetMinutes,
+  targetBusinessHoursId: idSchema.nullable().optional(),
 });
 
 async function requireHelpDesk(
@@ -200,6 +213,7 @@ export const updateHelpDeskOp = defineOperation({
   ],
   run: async (ctx, { id, patch }) => {
     await requireHelpDesk(ctx, id);
+    if (patch.targetBusinessHoursId) await requireBusinessHours(ctx, patch.targetBusinessHoursId);
     return publicHelpDesk(await ctx.db.updateHelpDesk(id, patch));
   },
 });
@@ -209,10 +223,10 @@ export const deleteHelpDeskOp = defineOperation({
   capability: "helpDesks:edit",
   effect: "consequential",
   input: z.object({ id: idSchema }),
-  entities: () => [{ kind: "helpDeskList" as const }],
-  run: async (ctx, { id }) => {
+  entities: () => [{ kind: "helpDeskList" as const }, { kind: "trash" as const }],
+  run: async (ctx, { id }): Promise<{ trashId: string }> => {
     await requireHelpDesk(ctx, id);
-    await ctx.db.deleteHelpDesk(id);
+    return { trashId: await moveToTrash(ctx, "help_desk", id) };
   },
 });
 

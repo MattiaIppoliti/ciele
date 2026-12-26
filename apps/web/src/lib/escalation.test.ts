@@ -733,6 +733,8 @@ describe("escalateConversation, Create a ticket channel (#1088, #1089)", () => {
     expect(beforeCompletion).not.toBe(true);
     expect((await db.getConversation(conversation.id))?.metadata?.escalated).not.toBe(true);
     expect(ticketFiler).toHaveBeenCalledTimes(1);
+    // Nothing was filed, so nobody became a Contact either.
+    expect(await db.table("contactConversations").list({ conversationId: conversation.id }, { orderBy: "firstSeenAt", limit: 1 })).toEqual([]);
   });
 
   it("tells the Visitor nothing was filed, leaves the Conversation unflagged, and raises an Alert", async () => {
@@ -874,6 +876,35 @@ describe("the Live operator channel (#1083)", () => {
       operatorRequestFields: [{ label: "Topic", value: "Billing" }],
     });
     expect((await db.listImprovements(DEMO_ORG.id)).length).toBe(before + 1);
+  });
+
+  it("starts the desk's response targets, and no other channel does", async () => {
+    const { assistant, desk, live, conversation } = await liveFixture();
+    await db.updateHelpDesk(desk.id, { firstReplyTargetMinutes: 5, solveTargetMinutes: 60 });
+    const phone = await db.createSupportChannel(desk.id, { kind: "phone", name: "Call", config: { phoneNumber: "1" } });
+    const request = { visitorId: "visitor-1", conversationId: conversation.id, helpDeskId: desk.id };
+    const clocks = () => db.listResponseTargets(DEMO_ORG.id, { conversationIds: [conversation.id] });
+
+    expect((await run(assistant, { ...request, contactChannelId: phone.id })).kind).toBe("ok");
+    expect(await clocks()).toEqual([]);
+
+    expect((await run(assistant, { ...request, channelId: live.id })).kind).toBe("ok");
+    expect((await clocks()).map((target) => target.kind).sort()).toEqual(["first_reply", "solve"]);
+  });
+
+  it("lets the Visitor wait although the targets could not start", async () => {
+    const { assistant, desk, live, conversation } = await liveFixture();
+    await db.updateHelpDesk(desk.id, { firstReplyTargetMinutes: 5 });
+    const start = vi.spyOn(db, "startResponseTargets").mockRejectedValue(new Error("down"));
+    const outcome = await run(assistant, {
+      visitorId: "visitor-1",
+      conversationId: conversation.id,
+      helpDeskId: desk.id,
+      channelId: live.id,
+    });
+    expect(start).toHaveBeenCalledOnce();
+    start.mockRestore();
+    expect(outcome).toMatchObject({ kind: "ok", waiting: { conversationId: conversation.id } });
   });
 
   it("does not restart a wait that is still on when the request is retried", async () => {
@@ -1060,5 +1091,54 @@ describe("the Chat summary (#1081)", () => {
     });
     expect(summarise).not.toHaveBeenCalled();
     expect(sent[0]!.body).not.toContain("Summary");
+  });
+});
+
+describe("the Contact behind a submitted form", () => {
+  const contactOf = async (conversationId: string) => {
+    const [link] = await db.table("contactConversations").list({ conversationId }, { orderBy: "firstSeenAt", limit: 1 });
+    return link ? (await db.getContactSummary(link.contactId))?.contact ?? null : null;
+  };
+  const submit = async (transport: EmailTransport, override?: Db) => {
+    const { assistant, desk, channel, conversation } = await fixture();
+    const outcome = await run(
+      assistant,
+      { visitorId: "visitor-1", conversationId: conversation.id, helpDeskId: desk.id, channelId: channel.id, fields: FILLED },
+      { transport, ...(override ? { db: override } : {}) }
+    );
+    return { outcome, conversation };
+  };
+
+  it("links the Conversation to the typed email, and leaves the Visitor's identity alone", async () => {
+    const { outcome, conversation } = await submit(async () => ({ delivered: true }) as const);
+    expect(outcome.kind).toBe("ok");
+    expect(await contactOf(conversation.id)).toMatchObject({ email: FILLED.email });
+    expect((await db.getConversation(conversation.id))?.metadata.userEmail).toBeUndefined();
+  });
+
+  it("links nothing when the submission failed", async () => {
+    const { assistant, desk, conversation } = await fixture();
+    const endpoint = await db.createSupportChannel(desk.id, {
+      kind: "api_endpoint", name: "Endpoint", config: { url: "https://desk.example.com/hook" }, form: FORM,
+    });
+    const outcome = await escalateConversation({
+      db, assistantId: assistant.id, assistant,
+      request: { visitorId: "visitor-1", conversationId: conversation.id, helpDeskId: desk.id, channelId: endpoint.id, fields: FILLED },
+      endpointTransport: async () => ({ ok: false, error: "down" }) as never,
+    });
+    expect(outcome.kind).toBe("endpoint_failed");
+    expect(await contactOf(conversation.id)).toBeNull();
+  });
+
+  it("never fails the escalation over a Contact", async () => {
+    const failing = new Proxy(db, {
+      get: (target, key) =>
+        key === "identifyConversationContact"
+          ? async () => { throw new Error("no table yet"); }
+          : Reflect.get(target, key),
+    }) as Db;
+    const { outcome, conversation } = await submit(async () => ({ delivered: true }) as const, failing);
+    expect(outcome.kind).toBe("ok");
+    expect(await contactOf(conversation.id)).toBeNull();
   });
 });

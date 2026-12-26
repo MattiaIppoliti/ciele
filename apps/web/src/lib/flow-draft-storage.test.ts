@@ -39,6 +39,13 @@ describe("where a draft lives", () => {
     expect(flowDraftKey("m2", "a1", "f1")).toBe("flow-draft:m2:a1:f1");
     expect(flowDraftKey("m1", "a1", null)).toBe("flow-draft:m1:a1:new");
   });
+
+  it("keeps the empty Flow, each template and each copy apart", () => {
+    const keys = [null, "new:template:welcome", "new:template:upset-visitor", "new:from:f1", "f1"].map(
+      (id) => flowDraftKey("m1", "a1", id)
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+  });
 });
 
 describe("writing a draft", () => {

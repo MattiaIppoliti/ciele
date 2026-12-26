@@ -50,7 +50,9 @@ export interface RestoredDraft {
 /**
  * Where one Member's draft of one Flow lives. A new Flow has no id, so it keys
  * on `new`: there is one unsaved new Flow per Assistant at a time, and coming
- * back to "New flow" should find the one you were writing.
+ * back to "New flow" should find the one you were writing. One opened from
+ * a template or a copy keys on `new:<starting point>`, so it neither replaces
+ * that one nor is replaced by it.
  */
 export function flowDraftKey(
   memberId: string,
@@ -121,6 +123,7 @@ function isFlowDraft(value: unknown): value is FlowDraft {
     typeof draft.dwell.seconds === "number" &&
     Array.isArray(draft.httpMethods) &&
     draft.httpMethods.every((method) => HTTP_FLOW_METHODS.includes(method as HttpFlowMethod)) &&
+    (draft.internalEvent === undefined || (typeof draft.internalEvent === "object" && draft.internalEvent !== null)) &&
     (draft.conditionLogic === "all" || draft.conditionLogic === "any") &&
     Array.isArray(draft.conditions) &&
     Array.isArray(draft.actions) &&
@@ -145,9 +148,16 @@ function validActionSteps(value: unknown, actions: unknown[]): boolean {
       Array.isArray(step.settings) || "steps" in step.settings) return false;
     if ("customMessage" in step && step.customMessage !== undefined && typeof step.customMessage !== "string") return false;
     if ("copiedFromId" in step && step.copiedFromId !== undefined && typeof step.copiedFromId !== "string") return false;
+    if ("path" in step && step.path !== undefined && !validStepPath(step.path)) return false;
     ids.add(step.id);
     return true;
   });
+}
+
+function validStepPath(path: unknown): boolean {
+  return typeof path === "object" && path !== null &&
+    "branchId" in path && typeof path.branchId === "string" &&
+    "pathId" in path && typeof path.pathId === "string";
 }
 
 /** "Draft saved 3 minutes ago", for the header's quiet reassurance. */

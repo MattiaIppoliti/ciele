@@ -1,5 +1,4 @@
 import {
-  Archive,
   Bell,
   BookText,
   ChartLine,
@@ -8,8 +7,12 @@ import {
   ListChecks,
   UsersRound,
   Compass,
+  ContactRound,
   FlaskConical,
+  LayoutDashboard,
   LayoutGrid,
+  LifeBuoy,
+  Mailbox,
   Bot,
   Lock,
   MessageCircle,
@@ -46,28 +49,60 @@ import {
 export interface PreviewNavItem {
   label: string;
   icon: LucideIcon;
-  /** Drawn below the divider at the bottom of the sidebar, as in the console. */
-  bottom?: boolean;
+  /** The count at the row's end, as the console draws work that is waiting. */
+  badge?: number;
+  /** The count is a problem to fix (Alerts): drawn in red. */
+  urgent?: boolean;
+  /** Drawn but inert: the mock has no pane behind it. */
+  decorative?: boolean;
 }
 
-export const PREVIEW_GLOBAL_NAV: PreviewNavItem[] = [
-  { label: "Assistants", icon: LayoutGrid },
-  { label: "Help Desks", icon: UsersRound },
-  { label: "Inbox", icon: Archive },
-  { label: "Teammates", icon: Bot },
-  { label: "Improvements", icon: FlaskConical },
-  { label: "Insights", icon: ChartLine },
-  { label: "Eval", icon: Telescope },
-  { label: "Library", icon: BookText },
-  { label: "My Tasks", icon: CircleCheckBig },
-  { label: "Notifications", icon: Bell },
-  { label: "Projects", icon: FolderKanban },
-  { label: "All tasks", icon: ListChecks },
-  { label: "Alerts", icon: Cctv, bottom: true },
-  { label: "Settings", icon: Settings, bottom: true },
+export interface PreviewNavGroup {
+  label: string;
+  items: PreviewNavItem[];
+}
+
+export const PREVIEW_NAV_GROUPS: PreviewNavGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      { label: "Dashboard", icon: LayoutDashboard },
+      { label: "Assistants", icon: LayoutGrid },
+      { label: "Help Desks", icon: UsersRound },
+      { label: "Inbox", icon: Mailbox },
+      { label: "Contacts", icon: ContactRound },
+      { label: "Teammates", icon: Bot },
+      { label: "Library", icon: BookText },
+    ],
+  },
+  {
+    label: "Observability",
+    items: [
+      { label: "Improvements", icon: FlaskConical },
+      { label: "Insights", icon: ChartLine },
+      { label: "Eval", icon: Telescope },
+    ],
+  },
+  {
+    label: "Work",
+    items: [
+      { label: "My Tasks", icon: CircleCheckBig, badge: 2 },
+      { label: "Notifications", icon: Bell, badge: 2 },
+      { label: "Projects", icon: FolderKanban },
+      { label: "All tasks", icon: ListChecks },
+    ],
+  },
+  {
+    label: "Options",
+    items: [
+      { label: "Alerts", icon: Cctv, badge: 1, urgent: true, decorative: true },
+      { label: "Support", icon: LifeBuoy, decorative: true },
+      { label: "Settings", icon: Settings, decorative: true },
+    ],
+  },
 ];
 
-/** One SETUP row. `slug` keys the faked pane behind it, not a route. */
+/** One SETUP row, folded under Assistants. `slug` keys the faked pane behind it, not a route. */
 export interface PreviewSetupSection {
   label: string;
   slug: string;

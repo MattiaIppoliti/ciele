@@ -52,6 +52,12 @@ export const alertKeys = {
    * about the decision model, not about any tenant.
    */
   preflightDrift: () => "preflight-drift",
+  /** A Flow started by internal events: its last run failed. */
+  eventFlow: (flowId: string) => `event-flow:${flowId}`,
+  /** The same Flow ran too often and skipped events. */
+  eventFlowLimit: (flowId: string) => `event-flow-limit:${flowId}`,
+  /** An Assistant's email address got more mail than its limits allow. */
+  inboundEmail: (addressId: string) => `inbound-email:${addressId}`,
   /** Standing-goal verification failures. */
   goal: (goalId: string) => `goal:${goalId}`,
   /**

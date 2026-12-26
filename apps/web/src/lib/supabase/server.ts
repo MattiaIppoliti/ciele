@@ -1,17 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { deviceHeaders } from "@/lib/device-label";
 import { withTransientRetry } from "./transient-retry";
 
 export async function createSupabaseServerClient(): Promise<SupabaseClient> {
-  const cookieStore = await cookies();
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       // Every read a page render makes goes through here, which is the one
       // place that can absorb the transient 401 (see transient-retry.ts).
-      global: { fetch: withTransientRetry(fetch) },
+      global: { fetch: withTransientRetry(fetch), headers: deviceHeaders(requestHeaders) },
       cookies: {
         getAll() {
           return cookieStore.getAll();

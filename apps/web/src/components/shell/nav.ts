@@ -8,8 +8,10 @@ import {
   FolderKanban,
   ListChecks,
   ChartLine,
+  ContactRound,
   Compass,
   FlaskConical,
+  LayoutDashboard,
   LayoutGrid,
   Lock,
   MessageCircle,
@@ -47,9 +49,11 @@ export interface AssistantSummary {
 
 /** A nav entry's stable name. Code picks entries by this, never by label. */
 export type NavId =
+  | "dashboard"
   | "assistants"
   | "help-desks"
   | "inbox"
+  | "contacts"
   | "teammates"
   | "improvements"
   | "insights"
@@ -93,13 +97,16 @@ export interface GlobalNavItem {
 }
 
 export const GLOBAL_NAV: GlobalNavItem[] = [
+  // The cards each Member arranges. No Capability: every card asks for its own
+  // page's. No API domain, it is a person's layout.
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
   {
     id: "assistants", capability: "assistants:view",
     label: "Assistants",
     icon: LayoutGrid,
-    href: "/",
+    href: "/assistants",
+    // An Assistant's own pages belong to SETUP, not to the list.
     exact: true,
-    also: ["/assistants"],
     apiDomains: ["assistants"],
   },
   {
@@ -120,6 +127,8 @@ export const GLOBAL_NAV: GlobalNavItem[] = [
     also: ["/reviews"],
     apiDomains: ["inbox", "reviews"],
   },
+  // The people behind Visitor Conversations. No API domain: console only.
+  { id: "contacts", capability: "inbox:view", label: "Contacts", icon: ContactRound, href: "/contacts" },
   // The org's internal AI colleagues (#768).
   {
     id: "teammates", capability: "teammates:view",
@@ -206,13 +215,15 @@ export const GLOBAL_NAV: GlobalNavItem[] = [
 ];
 
 /**
- * What a Support Agent works with (#1086): the Inbox, the Help Desks they
+ * What a Support Agent works with (#1086): the Dashboard, the Inbox, Contacts, the Help Desks they
  * staff, their own notifications and tasks, and their own settings. Every
  * other entry configures Assistants, knowledge, Flows or the Organization, so
  * it is hidden from them.
  */
 const SUPPORT_AGENT_NAV: ReadonlySet<NavId> = new Set<NavId>([
+  "dashboard",
   "inbox",
+  "contacts",
   "help-desks",
   "my-tasks",
   "notifications",
@@ -240,7 +251,7 @@ export function navVisibleTo(access: NavAccess, item: GlobalNavItem): boolean {
  * go back to. Everyone can open Settings, so it is never the answer.
  */
 export function firstPageItem(access: NavAccess): GlobalNavItem {
-  // Notifications needs no Capability, so there is always one.
+  // The Dashboard needs no Capability, so there is always one.
   return GLOBAL_NAV.find((item) => item.id !== "settings" && navVisibleTo(access, item)) ?? navItem("notifications");
 }
 
@@ -251,8 +262,10 @@ export const firstPageFor = (access: NavAccess): string => firstPageItem(access)
  * their Role does not reach shows the permission page instead (ADR-0028).
  */
 export function mayOpenPath(access: NavAccess, pathname: string): boolean {
+  // It only leads to the start page, which is judged by its own path.
+  if (pathname === "/") return true;
   if (access.role === "support_agent" && !supportAgentMayOpen(pathname)) return false;
-  if (pathname === "/" || assistantIdFromPath(pathname)) {
+  if (assistantIdFromPath(pathname)) {
     return capabilitiesAllow(access.capabilities, "assistants:view");
   }
   // Exports lists the audit log's files too, and their Capability opens it.
@@ -267,7 +280,7 @@ export function mayOpenPath(access: NavAccess, pathname: string): boolean {
  * Reviews decision page rides with the Inbox it belongs to.
  */
 export function supportAgentMayOpen(pathname: string): boolean {
-  if (pathname === "/" || assistantIdFromPath(pathname)) return false;
+  if (assistantIdFromPath(pathname)) return false;
   const item = navItemForPath(pathname);
   if (item) return SUPPORT_AGENT_NAV.has(item.id);
   return isUnder(pathname, "/settings");
@@ -280,9 +293,8 @@ export function navItem(id: NavId): GlobalNavItem {
   return item;
 }
 
-/** `/inbox` and `/inbox/x`, never `/inbox-x`. `/` is under nothing but itself. */
+/** `/inbox` and `/inbox/x`, never `/inbox-x`. */
 function isUnder(pathname: string, prefix: string): boolean {
-  if (prefix === "/") return pathname === "/";
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 

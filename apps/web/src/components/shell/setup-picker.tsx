@@ -199,7 +199,7 @@ export function SetupPicker({
               <RollingNumber value={active.length} />
             </span>
           </h2>
-          <CieleButton variant="ghost" size="icon-sm" render={<Link href="/" />}
+          <CieleButton variant="ghost" size="icon-sm" render={<Link href="/assistants" />}
 
             aria-label="Create a new assistant"
             className="border-border/50 text-muted-foreground hover:bg-muted/50 flex size-9 items-center justify-center rounded-full border transition-colors"

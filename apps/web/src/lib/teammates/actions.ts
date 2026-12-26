@@ -74,7 +74,7 @@ export async function resolveTeammateActions(args: {
       // The unpinned client, the same way /api/v1 does: ports need more surface
       // than the pinned view exposes, and the operation, not the port, is the
       // guard.
-      ports: webOperationPorts(serviceDb, { organizationId, actorEmail, memberId: userId || undefined }),
+      ports: webOperationPorts(serviceDb, { organizationId, memberId: userId || undefined }),
     },
   });
 

@@ -69,6 +69,25 @@ interface Candidate {
 }
 
 /**
+ * The people an `@query` offers: matched on the start of any name part or of
+ * the email, never the writer. The caller passes only those who can read the
+ * text being written.
+ */
+export function matchMentionPeople<T extends Pick<Candidate, "userId" | "name" | "email">>(
+  people: readonly T[],
+  query: string,
+  writerId: string,
+  limit = 8
+): T[] {
+  const q = query.toLowerCase();
+  const starts = (value: string) => value.toLowerCase().split(/[\s.@_-]+/).some((part) => part.startsWith(q));
+  return people
+    .filter((person) => person.userId !== writerId)
+    .filter((person) => !q || starts(person.name) || person.email.toLowerCase().startsWith(q))
+    .slice(0, limit);
+}
+
+/**
  * Who a comment on this Project can mention: the Members who can read it,
  * matched on a name or an email that starts with the query, never the writer.
  */
@@ -80,11 +99,8 @@ export function mentionCandidates<T extends Candidate>(
   writerId: string,
   limit = 8
 ): T[] {
-  const q = query.toLowerCase();
-  const starts = (value: string) => value.toLowerCase().split(/[\s.@_-]+/).some((part) => part.startsWith(q));
-  return people
-    .filter((person) => person.userId !== writerId)
-    .filter((person) => canReadProject(project, memberIds, { userId: person.userId, role: person.role }))
-    .filter((person) => !q || starts(person.name) || person.email.toLowerCase().startsWith(q))
-    .slice(0, limit);
+  const readers = people.filter((person) =>
+    canReadProject(project, memberIds, { userId: person.userId, role: person.role })
+  );
+  return matchMentionPeople(readers, query, writerId, limit);
 }

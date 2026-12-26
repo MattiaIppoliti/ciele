@@ -19,7 +19,8 @@ import { sourceAssistantIds } from "@/lib/source-links";
  */
 export async function runOperation<In, Out>(
   op: Operation<In, Out>,
-  rawInput: In
+  rawInput: In,
+  options: { signal?: AbortSignal } = {}
 ): Promise<Out> {
   if (op.effect !== "read") refuseInPublicDemo();
   // An Organization-level operation is refused before its input is read. An
@@ -37,6 +38,7 @@ export async function runOperation<In, Out>(
     userId: session.userId,
     role: session.role ?? "viewer",
     capabilities,
+    signal: options.signal,
     actorEmail: session.email,
     actorName: profileName(session.profile) ?? null,
     db,
@@ -45,7 +47,6 @@ export async function runOperation<In, Out>(
     ports: webOperationPorts(db, {
       organizationId: session.organization.id,
       memberId: session.userId,
-      actorEmail: session.email,
     }),
   };
   return withDiagnosticContext({ surface: "console" }, async () => {

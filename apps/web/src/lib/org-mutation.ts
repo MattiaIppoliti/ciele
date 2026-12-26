@@ -68,12 +68,12 @@ interface EntityRule<K extends EntityKind> {
 const ENTITY_RULES: { [K in EntityKind]: EntityRule<K> } = {
   exportSchedules: { paths: () => [{ path: "/insights/exports" }], insights: false },
   applicationConnection: { paths: () => [{ path: "/settings/applications" }], insights: false },
-  assistantList: { paths: () => [{ path: "/" }], insights: true },
+  assistantList: { paths: () => [{ path: "/assistants" }], insights: true },
   // Deleting an Assistant takes its Conversations with it, and the filter
   // options list the Assistants that exist.
   assistant: {
     paths: (entity) => [
-      { path: "/" },
+      { path: "/assistants" },
       { path: `/assistants/${entity.id}`, scope: "layout" },
     ],
     insights: true,
@@ -123,10 +123,13 @@ const ENTITY_RULES: { [K in EntityKind]: EntityRule<K> } = {
   // Feedback on a message, a deleted Conversation, an escalation: all of it
   // is what the overview counts.
   inbox: { paths: () => [{ path: "/inbox" }], insights: true },
+  inboxTriage: { paths: () => [{ path: "/inbox" }], insights: false },
+  contact: { paths: (entity) => [{ path: "/contacts" }, { path: `/contacts/${entity.id}` }], insights: false },
   // The settings tab that manages them; the Inbox reads them on demand (#1085).
   quickTexts: { paths: () => [{ path: "/settings/quick-texts" }], insights: false },
   businessHoursSettings: { paths: () => [{ path: "/settings/business-hours" }, { path: "/help-desks" }], insights: false },
   mcpSettings: { paths: () => [{ path: "/settings/mcp-servers" }], insights: false },
+  trash: { paths: () => [{ path: "/settings/trash" }], insights: false },
   webhookSettings: { paths: () => [{ path: "/settings/webhooks" }], insights: false },
   // The conversation rail lives in `/teammates`'s layout, so it has to be the
   // layout that expires: a Member who creates a teammate from inside another

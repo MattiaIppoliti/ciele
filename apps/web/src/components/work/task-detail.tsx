@@ -658,6 +658,26 @@ function TaskProperties({
           </PropertyField>
         )
       )}
+      {detail.conversation && (
+        <PropertyField label="Conversation">
+          <Link
+            href={`/inbox?conversation=${encodeURIComponent(detail.conversation.id)}`}
+            className="press-text text-brand-ink text-sm underline-offset-2 hover:underline"
+          >
+            Open conversation
+          </Link>
+        </PropertyField>
+      )}
+      {detail.meeting && (
+        <PropertyField label="Meeting">
+          <Link
+            href={`/projects/${detail.meeting.projectId}/meetings/${detail.meeting.id}`}
+            className="press-text text-brand-ink min-w-0 truncate text-sm underline-offset-2 hover:underline"
+          >
+            {detail.meeting.title}
+          </Link>
+        </PropertyField>
+      )}
     </div>
     </SpringDependency.Provider>
   );

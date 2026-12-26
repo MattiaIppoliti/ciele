@@ -1,28 +1,26 @@
 ﻿import type { Alert, MemberNotificationKind } from "@agent-hub/core";
 
 /**
- * The bottom-right notification banner shows operational **alerts** read from
- * the server and **mentions** that point to unread group messages. This module
- * holds the pure projection and ordering. The banner lives in
+ * The bottom-right notification banner shows new **Member Notifications** and
+ * **mentions** that point to unread group messages. This module holds the pure
+ * projection and ordering. The banner lives in
  * `components/notifications/notification-center.tsx`.
  */
 
 export type NotificationStatus = "success" | "error" | "warning" | "info";
 
 /**
- * `mention` is the third stream (#778): somebody named this Member in a group.
- * Server-rendered like an alert and, like one, it does not clear itself, but it
- * is nobody else's business and it is not an operational fault, so it never
- * reaches `/alerts`. Opening the group is what clears it.
+ * `mention`: somebody named this Member in a group (#778). It does not clear
+ * itself, opening the group does. `work`: a Member Notification (#1067).
  */
-export type NotificationSource = "alert" | "mention" | "work";
+export type NotificationSource = "mention" | "work";
 
 export interface AppNotification {
   id: string;
   status: NotificationStatus;
   title: string;
   description?: string;
-  /** Small right-aligned label on the card (alert type, elapsed time, …). */
+  /** Small right-aligned label on the card (the kind, elapsed time, …). */
   tag?: string;
   /** Epoch ms, newest sorts first. */
   createdAt: number;
@@ -39,28 +37,6 @@ const ALERT_STATUS: Record<Alert["type"], NotificationStatus> = {
   knowledge: "warning",
   system: "warning",
 };
-
-const ALERT_TAGS: Record<Alert["type"], string> = {
-  integration: "Integration",
-  provider: "AI Provider",
-  crawl: "Crawl",
-  ingestion: "Ingestion",
-  knowledge: "Knowledge",
-  system: "System",
-};
-
-/** Projects a server Alert onto the banner's notification shape. */
-export function alertNotification(alert: Alert): AppNotification {
-  return {
-    id: `alert:${alert.id}`,
-    status: ALERT_STATUS[alert.type],
-    title: alert.title,
-    description: alert.detail,
-    tag: ALERT_TAGS[alert.type],
-    createdAt: Date.parse(alert.detectedAt),
-    source: "alert",
-  };
-}
 
 /**
  * Somebody named this Member in a group, as one card.
@@ -89,31 +65,48 @@ export function mentionNotification(mention: {
 const WORK_TAGS: Record<MemberNotificationKind, string> = {
   assigned: "Assigned",
   conversation_assigned: "Waiting Visitor",
+  conversation_given: "Assigned",
+  response_target_due_soon: "Due soon",
+  response_target_missed: "Late",
   mentioned: "Mention",
+  conversation_mentioned: "Mention",
   commented: "Comment",
   status_changed: "Update",
+  improvement_assigned: "Assigned",
+  improvement_closed: "Update",
+  approval_requested: "Approval",
+  alert_raised: "Alert",
+  export_ready: "Export",
 };
 
 interface WorkCardInput {
   id: string;
   kind: MemberNotificationKind;
   createdAt: string;
-  /** "Ada assigned you WEB-12", from `notificationText`. */
+  /** "Ada assigned you WEB-12", from core's `notificationLine`. */
   text: string;
-  taskTitle: string;
+  /** The second line, when it adds something to the first. */
+  detail?: string;
   excerpt: string | null;
+  alertType?: Alert["type"];
+}
+
+function workStatus({ kind, alertType }: Pick<WorkCardInput, "kind" | "alertType">): NotificationStatus {
+  if (alertType) return ALERT_STATUS[alertType];
+  if (kind === "response_target_missed") return "error";
+  return kind === "response_target_due_soon" ? "warning" : "info";
 }
 
 /**
- * A Member Notification (#1067), the third stream: one card per row, keyed by
- * the row, so marking it read on the Notifications page is what clears it.
+ * Member Notifications (#1067), one card per line of the Notifications page,
+ * keyed by the line's newest row, so marking it read there is what clears it.
  */
 export function workNotification(item: WorkCardInput): AppNotification {
   return {
     id: `work:${item.id}`,
-    status: "info",
+    status: workStatus(item),
     title: item.text,
-    description: item.excerpt ? `“${item.excerpt}”` : item.taskTitle,
+    description: item.excerpt ? `“${item.excerpt}”` : item.detail,
     tag: WORK_TAGS[item.kind],
     createdAt: Date.parse(item.createdAt),
     source: "work",
@@ -121,9 +114,18 @@ export function workNotification(item: WorkCardInput): AppNotification {
 }
 
 /**
- * The cards the banner renders: newest first, dismissed ids dropped, capped at
- * `limit`. Alerts win ties because they need an operator's attention.
+ * Whether a card's link is the page already open: the same path, and every
+ * query the link names. `notes` only opens a sheet on that page.
  */
+export function isOnPage(href: string | null, pathname: string, search: string): boolean {
+  if (!href) return false;
+  const [path, query] = href.split("?");
+  if (path !== pathname) return false;
+  const here = new URLSearchParams(search);
+  return [...new URLSearchParams(query)].every(([key, value]) => key === "notes" || here.get(key) === value);
+}
+
+/** The cards the banner renders: newest first, dismissed ids dropped, capped at `limit`. */
 export function visibleNotifications(
   notifications: AppNotification[],
   { limit, dismissed }: { limit: number; dismissed?: ReadonlySet<string> },
@@ -131,10 +133,6 @@ export function visibleNotifications(
   return notifications
     .filter((n) => !dismissed?.has(n.id))
     .slice()
-    .sort((a, b) => {
-      if (b.createdAt !== a.createdAt) return b.createdAt - a.createdAt;
-      if (a.source === b.source) return 0;
-      return a.source === "alert" ? -1 : 1;
-    })
+    .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, limit);
 }

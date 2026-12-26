@@ -72,6 +72,8 @@ function below(pathname: string): Step[] {
   switch (root) {
     case "help-desks":
       return second ? [{ label: "Desk" }] : [];
+    case "contacts":
+      return second ? [{ label: "Contact" }] : [];
     case "improvements":
       return second ? [{ label: "Improvement" }] : [];
     // The work section (#1053). A Project's view is its tab, not a crumb; the
@@ -112,6 +114,7 @@ function below(pathname: string): Step[] {
       const slug = parts[2];
       const rest = parts.slice(3);
       if (slug === "flows" && rest[0]) {
+        if (rest[1] === "runs") return [{ label: "Flow", href: `/${parts.slice(0, 4).join("/")}` }, { label: "Runs" }];
         return [{ label: rest[0] === "new" ? "New flow" : "Flow" }];
       }
       if (slug === "tools" && rest[0] === "skills" && rest[1]) {

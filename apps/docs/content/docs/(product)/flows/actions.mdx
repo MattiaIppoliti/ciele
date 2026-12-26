@@ -17,11 +17,14 @@ Message Flow actions run in order. Non-generative actions use the configured con
 | API request | No | Calls an HTTP endpoint, entered as a URL or named in a Swagger/OpenAPI definition, and maps its result. |
 | Send email | No | Sends mail through the configured Resend transport. |
 | Improvement | No | Creates an Improvement for the applicable answer. |
+| Create task | No | Adds a Task to a Project. Only for Flows that run without a Visitor. See [Create task](#create-task). |
 | Handover | Depends on target | Continues one time in another published Assistant. |
 | HTTP webhook | No | Subscribes to a system and waits for its callback. See [HTTP and webhooks](/flows/http). |
 | Response | No | Answers the inbound HTTP request that started the Flow. See [HTTP and webhooks](/flows/http). |
 | Connector | No | Runs one action in ServiceNow, Salesforce, Slack, OneDrive, or Google Drive through a connected application. See [Connector](/flows/connector). |
 | Human review | No | Stops the Flow until a colleague approves by email or Slack. See [Human review](/flows/human-review). |
+| Branch | No | Runs the steps of one path. See [Branch](#branch). |
+| Wait | No | Pauses the Flow for a set time, then runs the next steps. See [Wait](#wait). |
 
 The built-in Basic Interaction Flow also uses **Basic reply**. Help Desk recommendation uses a runtime action that the direct action picker does not show.
 
@@ -97,6 +100,20 @@ When the transport is not configured, the action reports that it did not send th
 
 The action creates an Improvement task. It does not add visible reply text by itself.
 
+## Create task
+
+Create task adds a Task to a Project. It is available on **When an event happens** and **On HTTP request**.
+
+| Field | Content |
+| --- | --- |
+| Project | Where the Task goes. Only active Projects that everyone in the organization can see are listed. |
+| Title | Up to 500 characters. It accepts template variables and starts with `{{workflow.message}}`. |
+| Priority | **No priority** at first. |
+
+The description says what started the Flow, with a link for an event. For an HTTP request it is the request body. The Task has no assignee and no author. When the event is about a Conversation, the Task links to it.
+
+If the Project is archived or becomes private, you cannot publish the Assistant. A published Flow then records a failed step and creates no Task.
+
 ## Handover
 
 Select another Assistant in the same Organization. The target must have a current Publication.
@@ -112,6 +129,77 @@ Results become `{{connector.*}}` template variables for later actions. See [Conn
 ## Human review
 
 Name the reviewers, the channel, and the inputs they fill. The Flow stops at this action and continues only on approval. The reviewer's inputs become `{{review.*}}` template variables. See [Human review](/flows/human-review).
+
+## Branch
+
+A branch splits the Flow into paths. Each path has rules and its own steps. Ciele reads the paths from top to bottom and takes the first one whose rules match. **Otherwise** runs when no path matches.
+
+1. Add **Branch** to the Flow.
+2. Enter a **Path name** for the first path.
+3. Leave **Decide by** on **Rules** and set the rules of the path. With more than one rule, select **All rules match** or **Any rule matches**.
+4. Select **Add path** for each further path. A branch has up to four paths and **Otherwise**.
+5. Add the steps of each path. A path can stay empty.
+
+A rule compares a value or asks for business hours:
+
+| Rule | What it reads |
+| --- | --- |
+| Value | A template variable, or a value that an earlier step saved. For example, a value from the **Response mapping** of an API request. |
+| Business hours | If a business hours schedule is open or closed when the Flow reaches the branch. |
+
+Text comparisons ignore uppercase and lowercase. **Is greater than** and **Is less than** compare numbers, and do not match when a value is not a number. A value that does not exist is empty.
+
+**Runs in** on a step moves it to another path. Select **Every path** for a step that runs after the branch, whichever path the Flow took.
+
+### Let the Visitor choose
+
+Set **Decide by** to **The Visitor's choice** and write a **Question**. The Visitor reads the question word for word, with one button for each path. The Flow then stops.
+
+A click continues the path of that button. The same words typed by the Visitor do too, in uppercase or lowercase. The Flow continues as it was when the question was sent, also if you edit it in between.
+
+Any other message closes the question, and the Assistant answers it as usual. A button of a closed question then sends ordinary text.
+
+This choice needs two to four paths with different names. It has no **Otherwise**, and it works only in a Flow that starts with a message. If the Flow is turned off or the Assistant is unpublished, the question closes too.
+
+### Limits of a branch
+
+- A path cannot contain another branch.
+- A Flow supports up to 20 steps, and the steps in all paths count.
+- A proactive Flow cannot use a branch.
+
+If the path has nothing to say, the Visitor reads "Is there anything else I can help you with?". The Preview and the [runs](/flows/testing-and-runs#read-the-runs-of-a-flow) show the path that the Flow took.
+
+## Wait
+
+A wait pauses the Flow and then runs the steps after it. Use it to ask how things went, or to give another system time to finish.
+
+1. Add **Wait** to the Flow.
+2. Enter a time from one minute to seven days, in minutes, hours or days.
+3. Decide if the Flow must stop when the Visitor writes again. **Stop if the Visitor writes again** is on at first.
+
+The Flow goes on at the first check after this time, and never before it. With the chat open, that takes a few seconds. If the Visitor has left, it can be up to one day later. A self-hosted installation checks every five minutes.
+
+The next steps run with the Flow as it was when the wait started, also if you edit it in between. Their messages are added to the same conversation. A Visitor who left reads them when they open that conversation again.
+
+### When a wait stops the Flow
+
+The Flow ends without a message in these cases:
+
+- The Flow is turned off or deleted, or the Assistant is unpublished.
+- A colleague has taken over the conversation, or the Visitor waits for one.
+- The Visitor wrote again, and **Stop if the Visitor writes again** is on.
+
+A change in the last moment before the Flow goes on can come too late to stop it.
+
+### Limits of a wait
+
+- A Flow can hold up to three waits. Select **Copy step** to add another one in the same place.
+- Only a Flow that starts with a message can use a wait.
+- The Preview does not wait. It shows a card with the time and goes on.
+- After a handover, the other Assistant cannot wait. Its Flow stops at the wait.
+- In Slack and in answers through the API, the Visitor does not receive what the Flow says after a wait. The Inbox shows it.
+
+In the Inbox, the transcript shows **Waiting until** with the time, then **Waited** or **Wait stopped**.
 
 ## Action order
 

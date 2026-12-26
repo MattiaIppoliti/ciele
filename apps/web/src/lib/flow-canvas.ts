@@ -1,20 +1,19 @@
-import type { ConnectorProvider, FlowAction, FlowTrigger } from "@agent-hub/core";
+import type { BranchPath, ConnectorProvider, FlowAction, FlowStepPath, FlowTrigger } from "@agent-hub/core";
 import {
   CONNECTOR_PROVIDERS,
   CONNECTOR_PROVIDER_LABELS,
   actionAllowedForTrigger,
+  branchPathOptions,
   connectorAction,
   connectorRunsInternalOnly,
-  isHttpTrigger,
-  isProactiveTrigger,
+  internalEventIssue,
+  samePath,
 } from "@agent-hub/core";
 
 import {
   FLOW_ACTIONS,
-  FLOW_ACTION_PICKER,
-  HTTP_FLOW_ACTION_PICKER,
   FLOW_TRIGGER_LABELS,
-  PROACTIVE_FLOW_ACTION_PICKER,
+  actionPickerFor,
 } from "@/lib/flow-actions";
 import {
   flowConditionPicker,
@@ -22,7 +21,7 @@ import {
   type FlowConditionKind,
   type FlowConditionKindMeta,
 } from "@/lib/flow-conditions";
-import { draftActionSteps } from "./flow-action-editor";
+import { draftActionSteps, siblingSteps } from "./flow-action-editor";
 import { actionConfigured, triggerHasConditions, type FlowDraft } from "@/lib/flow-editor";
 import { countLabel } from "@/lib/pagination";
 
@@ -42,7 +41,8 @@ import { countLabel } from "@/lib/pagination";
  * is a thin adapter over these functions.
  */
 
-export type FlowCanvasNodeKind = "trigger" | "conditions" | "action";
+/** `path` heads one Path of a Branch, with the steps of that Path behind it. */
+export type FlowCanvasNodeKind = "trigger" | "conditions" | "action" | "path";
 
 /**
  * - `ok`: configured, nothing to do.
@@ -58,13 +58,19 @@ export interface FlowCanvasNode {
   kind: FlowCanvasNodeKind;
   /** Set for `action` nodes only. */
   action?: FlowAction;
-  /** Position among action occurrences, independent of the node kind prefix. */
+  /** Position among the action occurrences of the same Path. */
   actionIndex?: number;
+  /** How many steps share that Path. */
+  siblings?: number;
+  /** The Path a step or a `path` node belongs to; absent runs on every Path. */
+  path?: FlowStepPath;
   title: string;
   subtitle: string;
   status: FlowCanvasNodeStatus;
   /** Position along the chain, 0 = the trigger. */
   index: number;
+  /** Displacement across the chain, in lanes; a Branch centres its Paths on 0. */
+  lane?: number;
 }
 
 export interface FlowCanvasEdge {
@@ -85,6 +91,16 @@ export function actionNodeId(action: FlowAction): string {
   return `action:${action}`;
 }
 
+export function pathNodeId({ branchId, pathId }: FlowStepPath): string {
+  return `${branchId}/path/${pathId}`;
+}
+
+function pathSubtitle(path: BranchPath | undefined): string {
+  if (!path) return "When no path matches";
+  const count = path.rules?.length ?? 0;
+  return count > 1 ? `${count} rules, ${path.logic === "any" ? "any" : "all"} must match` : "When its rule matches";
+}
+
 /** The action an `action:*` node id names, or null for the two step nodes. */
 export function actionFromNodeId(id: string): FlowAction | null {
   return id.startsWith("action:") ? (id.slice("action:".length) as FlowAction) : null;
@@ -92,7 +108,8 @@ export function actionFromNodeId(id: string): FlowAction | null {
 
 /**
  * The draft as a chain: Trigger → Conditions (message-triggered, non-default
- * flows only) → one node per Response action in `actions[]` order.
+ * flows only) → one node per Response action in `actions[]` order. A Branch
+ * opens one lane per Path, and the lanes meet again at the next shared step.
  */
 export function projectFlowCanvas(
   draft: FlowDraft,
@@ -121,7 +138,8 @@ export function projectFlowCanvas(
       ? "ok"
       : trigger === null
         ? "needs_setup"
-        : trigger === "time_on_page" && dwellSeconds <= 0
+        : (trigger === "time_on_page" && dwellSeconds <= 0) ||
+            (trigger === "internal_event" && internalEventIssue({ internalEvent: draft.internalEvent }, draft.actions))
           ? "needs_setup"
           : "ok",
     index: 0,
@@ -153,7 +171,12 @@ export function projectFlowCanvas(
     });
   }
 
-  for (const [actionIndex, step] of draftActionSteps(draft).entries()) {
+  const edges: FlowCanvasEdge[] = [];
+  const connect = (source: string, target: string) => edges.push({ id: `${source}->${target}`, source, target });
+  for (let i = 1; i < nodes.length; i += 1) connect(nodes[i - 1]!.id, nodes[i]!.id);
+
+  const steps = draftActionSteps(draft);
+  const actionNode = (step: (typeof steps)[number], actionIndex: number, siblings: number, index: number, lane?: number) => {
     const action = step.action;
     const meta = FLOW_ACTIONS[action];
     const fits = trigger === null || actionAllowedForTrigger(action, trigger);
@@ -167,6 +190,9 @@ export function projectFlowCanvas(
       kind: "action",
       action,
       actionIndex,
+      siblings,
+      ...(step.path && { path: step.path }),
+      ...(lane !== undefined && { lane }),
       title: catalogued ? catalogued.title : meta.label,
       subtitle: !fits
         ? "This trigger cannot run it"
@@ -178,15 +204,53 @@ export function projectFlowCanvas(
         : action === "connector" && provider && connectorRunsInternalOnly(provider)
           ? "preview_only"
           : "ok",
-      index: nodes.length,
+      index,
     });
-  }
+  };
 
-  const edges: FlowCanvasEdge[] = [];
-  for (let i = 1; i < nodes.length; i += 1) {
-    const source = nodes[i - 1]!.id;
-    const target = nodes[i]!.id;
-    edges.push({ id: `${source}->${target}`, source, target });
+  const shared = siblingSteps(steps);
+  // The nodes the next shared step follows: one, or the end of every lane.
+  let ends = [nodes[nodes.length - 1]!.id];
+  let index = nodes.length;
+  for (const [at, step] of shared.entries()) {
+    actionNode(step, at, shared.length, index);
+    for (const end of ends) connect(end, step.id);
+    ends = [step.id];
+    index += 1;
+    if (step.action !== "branch") continue;
+    const paths = branchPathOptions(step.settings.branch);
+    ends = [];
+    let longest = 0;
+    for (const [order, { id: pathId, label }] of paths.entries()) {
+      const path = { branchId: step.id, pathId };
+      const lane = order - (paths.length - 1) / 2;
+      const inside = siblingSteps(steps, path);
+      const head = pathNodeId(path);
+      nodes.push({
+        id: head,
+        kind: "path",
+        path,
+        title: label || "Path",
+        subtitle: inside.length
+          ? step.settings.branch?.mode === "choice"
+            ? "When the Visitor picks it"
+            : pathSubtitle(step.settings.branch?.paths.find((candidate) => candidate.id === pathId))
+          : "Nothing runs in this path.",
+        status: "ok",
+        index,
+        lane,
+      });
+      connect(step.id, head);
+      let end = head;
+      for (const [position, child] of inside.entries()) {
+        actionNode(child, position, inside.length, index + 1 + position, lane);
+        connect(end, child.id);
+        end = child.id;
+      }
+      ends.push(end);
+      longest = Math.max(longest, inside.length);
+    }
+    index += 1 + longest;
   }
   return { nodes, edges };
 }
@@ -220,19 +284,28 @@ export const CANVAS_ORIGIN: CanvasPoint = { x: 48, y: 120 };
  */
 export type CanvasDirection = "horizontal" | "vertical";
 
+/** The gap between two lanes of a vertical chain. */
+const CANVAS_LANE_GAP = 40;
+
+/** From one lane to the next, across the chain. */
+function laneSize(direction: CanvasDirection): number {
+  return direction === "vertical" ? CANVAS_NODE_WIDTH + CANVAS_LANE_GAP : CANVAS_NODE_HEIGHT + CANVAS_ROW_GAP;
+}
+
 /** Derived chain position for a node at `index`, before any offset. */
 export function derivedPosition(
   index: number,
-  direction: CanvasDirection = "horizontal"
+  direction: CanvasDirection = "horizontal",
+  lane = 0
 ): CanvasPoint {
   return direction === "vertical"
     ? {
-        x: CANVAS_ORIGIN.x,
+        x: CANVAS_ORIGIN.x + lane * laneSize(direction),
         y: CANVAS_ORIGIN.y + index * (CANVAS_NODE_HEIGHT + CANVAS_ROW_GAP),
       }
     : {
         x: CANVAS_ORIGIN.x + index * (CANVAS_NODE_WIDTH + CANVAS_NODE_GAP),
-        y: CANVAS_ORIGIN.y,
+        y: CANVAS_ORIGIN.y + lane * laneSize(direction),
       };
 }
 
@@ -256,7 +329,7 @@ export function layoutFlowCanvas(
 ): Record<string, CanvasPoint> {
   const positions: Record<string, CanvasPoint> = {};
   for (const node of nodes) {
-    const base = derivedPosition(node.index, direction);
+    const base = derivedPosition(node.index, direction, node.lane);
     const offset = offsets[node.id];
     positions[node.id] = offset
       ? { x: base.x + offset.x, y: base.y + offset.y }
@@ -271,7 +344,7 @@ export function offsetFor(
   dragged: CanvasPoint,
   direction: CanvasDirection = "horizontal"
 ): CanvasPoint {
-  const base = derivedPosition(node.index, direction);
+  const base = derivedPosition(node.index, direction, node.lane);
   return { x: dragged.x - base.x, y: dragged.y - base.y };
 }
 
@@ -279,7 +352,8 @@ export function offsetFor(
  * The action index a point on the canvas lands at: the number of action nodes
  * (other than `except`) whose *drawn* centre lies before `at` along the chain's
  * own axis. Drawn, not derived, so a neighbour the Member nudged is judged
- * where they see it.
+ * where they see it. Only the steps of `path` count, because a step moves among
+ * those of its own Path.
  */
 export function dropIndexAt(
   nodes: FlowCanvasNode[],
@@ -287,16 +361,43 @@ export function dropIndexAt(
   at: number,
   except: FlowAction | null = null,
   direction: CanvasDirection = "horizontal",
-  exceptId?: string
+  exceptId?: string,
+  path?: FlowStepPath
 ): number {
   let index = 0;
   const half = nodeExtent(direction) / 2;
   for (const node of nodes) {
-    if (node.kind !== "action" || node.id === exceptId || (exceptId === undefined && node.action === except)) continue;
-    const position = positions[node.id] ?? derivedPosition(node.index, direction);
+    if (node.kind !== "action" || !samePath(node.path, path) || node.id === exceptId || (exceptId === undefined && node.action === except)) continue;
+    const position = positions[node.id] ?? derivedPosition(node.index, direction, node.lane);
     if (along(position, direction) + half < at) index += 1;
   }
   return index;
+}
+
+/**
+ * The Path under a point: the lane it falls in, between the head of that lane
+ * and where the lanes of its Branch meet again. Absent is the shared chain.
+ */
+export function dropPathAt(
+  nodes: FlowCanvasNode[],
+  positions: Record<string, CanvasPoint>,
+  point: CanvasPoint,
+  direction: CanvasDirection = "horizontal"
+): FlowStepPath | undefined {
+  const across = (at: CanvasPoint) => (direction === "vertical" ? at.x : at.y);
+  const width = direction === "vertical" ? CANVAS_NODE_WIDTH : CANVAS_NODE_HEIGHT;
+  const step = along(derivedPosition(1, direction), direction) - along(derivedPosition(0, direction), direction);
+  return nodes.find((head) => {
+    if (head.kind !== "path") return false;
+    const lanes = nodes.filter((node) => node.path?.branchId === head.path?.branchId);
+    const end = Math.max(...lanes.map((node) => along(positions[node.id]!, direction))) + step;
+    const start = along(positions[head.id]!, direction);
+    return (
+      along(point, direction) >= start &&
+      along(point, direction) < end &&
+      Math.abs(across(point) - across(positions[head.id]!) - width / 2) <= laneSize(direction) / 2
+    );
+  })?.path;
 }
 
 /**
@@ -373,20 +474,19 @@ export interface FlowCanvasPalette {
  * consults, so the canvas can never add an action the save would refuse.
  */
 export function paletteForDraft(
-  draft: Pick<FlowDraft, "trigger" | "actions">,
-  options: { isDefaultFlow: boolean }
+  draft: Pick<FlowDraft, "trigger" | "actions"> & Partial<Pick<FlowDraft, "settings" | "customMessage">>,
+  options: { isDefaultFlow: boolean },
+  path?: FlowStepPath
 ): FlowCanvasPalette {
   const { trigger } = draft;
-  const proactive = trigger !== null && isProactiveTrigger(trigger);
-  const inbound = trigger !== null && isHttpTrigger(trigger);
-  const catalogue: FlowAction[] = proactive
-    ? PROACTIVE_FLOW_ACTION_PICKER
-    : inbound
-      ? HTTP_FLOW_ACTION_PICKER
-      : FLOW_ACTION_PICKER;
-  const allowed = catalogue.filter(
+  const present = siblingSteps(
+    draftActionSteps({ actions: draft.actions, settings: draft.settings ?? {}, customMessage: draft.customMessage ?? "" }),
+    path
+  );
+  const allowed = actionPickerFor(trigger).filter(
     (action) =>
-      !draft.actions.includes(action) &&
+      !present.some((step) => step.action === action) &&
+      !(path && action === "branch") &&
       (trigger === null || actionAllowedForTrigger(action, trigger))
   );
   // An inbound Flow is named by its URL, not chosen by a classifier, so there
@@ -637,4 +737,5 @@ export const CANVAS_TRIGGERS: FlowTrigger[] = [
   "time_on_page",
   "chat_open",
   "http_request",
+  "internal_event",
 ];

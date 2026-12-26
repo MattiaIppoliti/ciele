@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AI_OPERATOR, type Conversation, type StoredMessage } from "@agent-hub/core";
 import {
+  flowWaitDue,
+  openWaits,
   LIVE_LINGER_POLL_MS,
   LIVE_POLL_MS,
   mergeById,
@@ -106,6 +108,34 @@ describe("nextLivePollDelay", () => {
   it("makes no requests from an idle Widget", () => {
     expect(nextLivePollDelay({ state: null, lastVisitorMessageAt: null, now })).toBeNull();
     expect(nextLivePollDelay({ state: "ai", lastVisitorMessageAt: null, now })).toBeNull();
+  });
+});
+
+describe("a timed Wait of a Flow", () => {
+  const now = NOW.getTime();
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  const wait = (waitId: string | null, resumeAt: string | null) => ({ role: "bot", parts: [{ type: "text" }, { type: "wait", waitId, resumeAt }] });
+  const delay = (...waits: string[]) => nextLivePollDelay({ state: "ai", lastVisitorMessageAt: null, now, waits });
+
+  it("checks when the time comes, then quickly, then slowly, then not at all", () => {
+    expect(delay(at(90_000))).toBe(90_000);
+    expect(delay(at(0))).toBe(LIVE_POLL_MS);
+    expect(delay(at(-2 * 60_000))).toBe(LIVE_LINGER_POLL_MS);
+    expect(delay(at(-6 * 60_000))).toBeNull();
+    expect(delay(at(-6 * 60_000), at(90_000))).toBe(90_000);
+    expect(nextLivePollDelay({ state: "ai", lastVisitorMessageAt: now, now, waits: [at(90_000)] })).toBe(LIVE_LINGER_POLL_MS);
+  });
+
+  it("follows the waits that are still open", () => {
+    expect(openWaits([wait("a", at(1)), wait("b", at(2)), wait(null, null), { role: "user" }, { role: "bot", parts: [], resumedWait: "a" }])).toEqual([at(2)]);
+  });
+
+  it("runs the job only for a timed Wait that is over", () => {
+    const pending = (pendingWait: Conversation["metadata"]["pendingWait"]) => ({ ...conversation(null as never), metadata: { pendingWait } });
+    expect(flowWaitDue(pending({ id: "a", until: "time", resumeAt: at(-1) }), NOW)).toBe(true);
+    expect(flowWaitDue(pending({ id: "a", until: "time", resumeAt: at(1) }), NOW)).toBe(false);
+    expect(flowWaitDue(pending({ id: "a", until: "choice" }), NOW)).toBe(false);
+    expect(flowWaitDue(null, NOW)).toBe(false);
   });
 });
 

@@ -19,6 +19,8 @@ const member = (role: Role | null, userId = DEMO_MEMBER.userId): TeammateToolset
   userId,
   role,
   db: createOrgPinnedDb(getMockDb(), DEMO_ORG.id),
+  // The host's: the Trash is not on the org-pinned Db.
+  ports: { trash: getMockDb() },
 });
 
 const ownerCtx = (): OperationContext => ({ ...member("owner"), role: "owner" });

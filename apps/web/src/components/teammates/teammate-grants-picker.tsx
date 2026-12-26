@@ -38,10 +38,16 @@ export function TeammateGrantsPicker({
   value,
   onChange,
   canGrant,
+  grantable,
 }: {
   value: TeammateGovernanceState;
   onChange: (next: TeammateGovernanceState) => void;
   canGrant: boolean;
+  /**
+   * The domains this Member's own Role may hand on, at each limit. Given, the
+   * others cannot be ticked, because the save would refuse them.
+   */
+  grantable?: Readonly<Record<TeammateActionCeiling, readonly TeammateGrantDomain[]>>;
 }) {
   const blocked = bypassBlockedReason(value.domains);
   const ceilingId = useId();
@@ -49,12 +55,16 @@ export function TeammateGrantsPicker({
 
   function toggleDomain(domain: TeammateGrantDomain) {
     const held = value.domains.includes(domain);
-    const domains = held
-      ? value.domains.filter((d) => d !== domain)
-      : [...value.domains, domain];
+    set(
+      held ? value.domains.filter((d) => d !== domain) : [...value.domains, domain],
+      value.ceiling
+    );
+  }
+
+  function set(domains: TeammateGrantDomain[], ceiling: TeammateActionCeiling) {
     onChange({
       domains,
-      ceiling: value.ceiling,
+      ceiling,
       // Revoking a domain the bypass depends on takes the bypass with it, so
       // the stored state can never be a permission pointing at nothing.
       approvalBypass:
@@ -76,13 +86,16 @@ export function TeammateGrantsPicker({
           <div className="space-y-2">
             {GRANT_DOMAIN_COPY.map((copy) => {
               const checked = value.domains.includes(copy.domain);
+              const refused = grantable && !checked && !grantable[value.ceiling].includes(copy.domain);
               return (
                 <label
                   key={copy.domain}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
+                  className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
                     checked
-                      ? "border-primary ring-primary/30 ring-1"
-                      : "hover:bg-muted/50"
+                      ? "border-primary ring-primary/30 cursor-pointer ring-1"
+                      : refused
+                        ? "cursor-not-allowed"
+                        : "hover:bg-muted/50 cursor-pointer"
                   }`}
                 >
                   {/* The same Checkbox the Knowledge picker above it uses: two
@@ -90,6 +103,7 @@ export function TeammateGrantsPicker({
                   <Checkbox
                     className="mt-0.5"
                     checked={checked}
+                    disabled={refused}
                     onCheckedChange={() => toggleDomain(copy.domain)}
                   />
                   <span className="space-y-0.5">
@@ -99,6 +113,9 @@ export function TeammateGrantsPicker({
                     <span className="text-muted-foreground block text-xs">
                       {copy.detail}
                     </span>
+                    {refused && (
+                      <span className="block text-xs">Your Role does not let you allow this.</span>
+                    )}
                   </span>
                 </label>
               );
@@ -120,7 +137,13 @@ export function TeammateGrantsPicker({
                   key={copy.ceiling}
                   type="button"
                   onClick={() =>
-                    onChange({ ...value, ceiling: copy.ceiling })
+                    // Read and change asks more of the granter than Read only.
+                    set(
+                      grantable
+                        ? value.domains.filter((domain) => grantable[copy.ceiling].includes(domain))
+                        : value.domains,
+                      copy.ceiling
+                    )
                   }
                   role="radio"
                   aria-checked={value.ceiling === copy.ceiling}

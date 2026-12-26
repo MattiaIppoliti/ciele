@@ -2,7 +2,7 @@ import { redactFlowsSecrets } from "@agent-hub/core";
 import { notFound } from "next/navigation";
 import { FlowsList } from "@/components/assistant/flows-list";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { requireAssistantPageAccess } from "@/lib/authz";
+import { requireAssistantPageAccess, requirePageMember } from "@/lib/authz";
 import { can } from "@/lib/rbac";
 import { getAssistantCached } from "../get-assistant";
 
@@ -12,14 +12,16 @@ export default async function FlowsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const { reads } = await requirePageMember();
   // The Member's Capabilities on this Assistant, which a Role there can
   // raise or lower: the list shows only the controls the server would accept.
   const { db, access } = await requireAssistantPageAccess(id);
   const assistant = await getAssistantCached(id);
   if (!assistant) notFound();
-  const [flows, trust] = await Promise.all([
+  const [flows, trust, assistants] = await Promise.all([
     db.listFlows(id).then(redactFlowsSecrets),
     db.listFlowTrust(id),
+    reads.assistantShellSummaries(),
   ]);
 
   return (
@@ -34,6 +36,7 @@ export default async function FlowsPage({
         trust={trust}
         studyMode={assistant.tools.studyMode}
         canEdit={can(access, "flows:edit")}
+        assistants={assistants.map((candidate) => ({ id: candidate.id, title: candidate.title }))}
       />
     </div>
   );

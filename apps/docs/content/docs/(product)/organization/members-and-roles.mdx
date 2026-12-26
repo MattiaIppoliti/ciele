@@ -13,10 +13,10 @@ A Role is a set of capabilities. A capability is one thing that a member can do,
 | Data Viewer | Reads Insights and the Assistants that Insights shows. |
 | Support Agent | Reads like a Viewer. Also takes over Conversations, replies to Visitors, uses Quick Texts and staffs Help Desks as an operator. |
 | Editor | Changes Assistant content and configuration. |
-| Admin | Publishes Assistants and manages members, Roles, API keys and integrations. |
+| Admin | Publishes Assistants and manages members, Roles, API keys and integrations. Merges and erases [Contacts](/operations/contacts). |
 | Owner | Has all capabilities. Manages owners and personal AI subscriptions. |
 
-The navigation of a Support Agent shows only **Inbox**, **Help Desks**, **My Tasks**, **Notifications** and **Settings**. If a Support Agent opens a different page with a direct link, Ciele shows a permission message.
+The navigation of a Support Agent shows only **Inbox**, **Contacts**, **Help Desks**, **My Tasks**, **Notifications** and **Settings**. If a Support Agent opens a different page with a direct link, Ciele shows a permission message.
 
 ## Edit and create Roles
 
@@ -114,6 +114,43 @@ The page for the new password opens only from the link in the message. After you
 In **Settings > Members**, select a Role in the **Role** column. The list shows the Roles that you can give. Only an Owner can make a member an Owner or change an Owner.
 
 A member cannot edit or remove their own row from the member list. Use another authorized member for that operation.
+
+## Require two-factor sign-in
+
+An Organization can require [two-factor sign-in](/organization/account-security) of all members.
+
+1. Turn on two-factor sign-in for yourself.
+2. Open **Settings > General**.
+3. In **Security**, turn on **Require two-factor sign-in**.
+4. Read how many members must set it up, then select **Require it**.
+
+The requirement applies immediately. Members without two-factor sign-in must set it up before they can open a page or save a change. Unsaved work on an open page can be lost, so tell your members first.
+
+The requirement does not change API keys, the CLI or MCP clients. They keep working without a code.
+
+You need the **Edit Organization settings** capability. The audit log records each change.
+
+## Reset two-factor sign-in
+
+Reset two-factor sign-in for a member who has no phone and no recovery codes. You need the **Manage members** capability.
+
+<Callout type="warn" title="Check who asks">
+Speak to the member first. After the reset, their password alone is sufficient to sign in.
+</Callout>
+
+1. Open **Settings > Members**.
+2. Open the menu of the member and select **Reset two-factor sign-in**.
+3. Select **Reset**.
+
+Ciele removes the apps and the recovery codes of the member. It also signs them out on all devices and sends them an email. The audit log records the reset.
+
+These limits apply:
+
+- Only an Owner can reset an Owner.
+- You cannot reset your own. Use **Settings > Security**.
+- You cannot reset a member who also belongs to another Organization. That member needs a recovery code, or the help of the person who operates the deployment.
+
+An Organization with one Owner has nobody to reset that Owner. That Owner must keep the recovery codes safe.
 
 ## API-key Roles
 

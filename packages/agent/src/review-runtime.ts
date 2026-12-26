@@ -24,6 +24,7 @@ import {
   type ApplicationHttpClient,
 } from "./application-provider-http";
 import { connectorAlertKey } from "./connector-request";
+import { stopFlowRun } from "./flow-run";
 import { resumeGateTurn } from "./resume-gate-turn";
 import { gateTokens } from "./gate-token";
 import { getRuntimeHost } from "./host";
@@ -497,6 +498,7 @@ export async function resumeReviewedConversation(
       content: closed,
       flowId: review.flowId,
     });
+    await stopFlowRun(db, continuation, review.status === "rejected" ? "The review was rejected." : "The review expired.");
   }
 
   const now = (deps.now ?? (() => new Date()))().toISOString();

@@ -79,6 +79,7 @@ export default async function WidgetPage({
         skills={skills}
         attachmentsEnabled={assistant.attachmentsEnabled ?? false}
         voiceEnabled={assistant.voice?.enabled ?? false}
+        satisfactionSurvey={assistant.satisfactionSurvey ?? false}
         studyMode={assistant.tools?.studyMode}
       />
     </Suspense>

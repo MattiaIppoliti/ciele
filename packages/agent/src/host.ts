@@ -27,6 +27,7 @@
  * `interface.test.ts`; the getter stays internal, because nothing outside the
  * runtime reads these ports.
  */
+import type { TaskPriority } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
 import { outsidePiiMasking } from "./pii-masking";
 
@@ -137,6 +138,27 @@ export interface RuntimeHost {
    * guarantees the work, this port only brings it forward.
    */
   getSystemDb(): Db | null;
+
+  /**
+   * Creates the Task a Flow's Create task step asks for, and throws when it
+   * cannot. The host owns it because Tasks live in the operations layer, which
+   * this package does not depend on, and because the host must check again that
+   * the Project is active, in this Organization and visible to all of it.
+   *
+   * Default: **null**. The step then records that Tasks are not available.
+   */
+  createFlowTask: ((task: FlowTaskInput) => Promise<void>) | null;
+}
+
+/** What a Flow's Create task step hands to the host. */
+export interface FlowTaskInput {
+  organizationId: string;
+  projectId: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  /** The Conversation the event was about, when it had one. */
+  conversationId?: string;
 }
 
 /**
@@ -176,6 +198,7 @@ const DEFAULTS: RuntimeHost = {
   approvalGateEnabled: () => false,
   // No system Db: drain on the caller's, as before. Cron is the guarantee.
   getSystemDb: () => null,
+  createFlowTask: null,
 };
 
 /**

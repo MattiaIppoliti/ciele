@@ -46,6 +46,7 @@ export function buildPublicationConfig(
       ...(assistant.modelSource ? { modelSource: assistant.modelSource } : {}),
       allowedModels: assistant.allowedModels ?? [],
       attachmentsEnabled: assistant.attachmentsEnabled ?? false,
+      ...(assistant.satisfactionSurvey ? { satisfactionSurvey: true } : {}),
       ...(assistant.voice ? { voice: structuredClone(assistant.voice) } : {}),
       style: assistant.style,
       allowedDomains: assistant.allowedDomains,

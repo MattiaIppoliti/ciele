@@ -40,7 +40,7 @@ describe("orgMutation", () => {
     // Observable Db state, not call ordering.
     const listed = await db.listAssistants(DEMO_ORG.id);
     expect(listed.some((a) => a.id === assistant.id)).toBe(true);
-    expect(revalidatePathMock).toHaveBeenCalledExactlyOnceWith("/", undefined);
+    expect(revalidatePathMock).toHaveBeenCalledExactlyOnceWith("/assistants", undefined);
   });
 
   it("asks for the capability on the Assistant the mutation names", async () => {
@@ -120,7 +120,7 @@ describe("orgMutation", () => {
       async () => null
     );
     expect(revalidatePathMock.mock.calls).toEqual([
-      ["/", undefined],
+      ["/assistants", undefined],
       ["/assistants/as_1", "layout"],
     ]);
   });
@@ -137,10 +137,10 @@ describe("orgMutation", () => {
       },
       async () => null
     );
-    // "/" appears in two entities but revalidates once, and so does the
+    // "/assistants" appears in two entities but revalidates once, and so does the
     // assistant's layout, which both the assistant and its flows expire.
     expect(revalidatePathMock.mock.calls).toEqual([
-      ["/", undefined],
+      ["/assistants", undefined],
       ["/assistants/as_1", "layout"],
     ]);
   });
@@ -156,7 +156,7 @@ describe("orgMutation", () => {
       async () => ({ id: "as_new" })
     );
     expect(revalidatePathMock.mock.calls).toEqual([
-      ["/", undefined],
+      ["/assistants", undefined],
       ["/assistants/as_new", "layout"],
     ]);
   });
@@ -194,6 +194,8 @@ describe("orgMutation", () => {
     [{ kind: "improvementList" }, [["/improvements", undefined]]],
     [{ kind: "improvement", id: "IMP_1" }, [["/improvements/IMP_1", undefined]]],
     [{ kind: "inbox" }, [["/inbox", undefined]]],
+    [{ kind: "inboxTriage" }, [["/inbox", undefined]]],
+    [{ kind: "contact", id: "c-1" }, [["/contacts", undefined], ["/contacts/c-1", undefined]]],
     // Every SETUP section is a nested route (/assistants/as_1/knowledge, …),
     // which a page revalidation of the editor root never reaches, so both
     // editor kinds expire the whole subtree.

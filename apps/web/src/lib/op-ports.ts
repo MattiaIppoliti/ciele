@@ -7,8 +7,9 @@ import {
   type UsageSpenders,
   type UsageSurface,
 } from "@agent-hub/core";
+import { reportError } from "@agent-hub/diagnostics";
 import { withMemberAssistantAccess, type Db } from "@agent-hub/db";
-import type { OperationPorts } from "@ciele/ops";
+import { listMembersWhoCan, type OperationPorts } from "@ciele/ops";
 import {
   embedConcept,
   scheduleImprovementReplay,
@@ -16,9 +17,6 @@ import {
   enqueueStaleDocumentMemoryExtractions,
   persistConcept,
   restartWebsiteCrawl,
-  brandMemberEmail,
-  sendEmail,
-  type EmailMessage,
   summariseDocument,
   validateProviderApiKey,
   verifyApifyToken,
@@ -29,9 +27,14 @@ import {
   getEnterpriseCapabilities,
   enqueueApplicationSyncJob,
   evaluateCase,
+  dbConnectorRuntime,
+  runFlowTest,
   checkOpenAiCompatibleBaseUrl,
   validateOutboundWebhookUrl,
   runDueJobs,
+  emailFileUrl,
+  inboundEmailConfig,
+  sendConversationEmail,
 } from "@agent-hub/agent";
 import {
   availableEvaluationModels,
@@ -39,8 +42,8 @@ import {
 } from "@/lib/evaluation-models";
 import { actionRefusal } from "@/lib/action-error";
 import { listPlatformEvalModels } from "@/lib/platform";
-import { improvementAssignedEmail, improvementClosedEmail } from "@/lib/notify";
-import { raiseWorkNotifications, recordWorkActivity } from "@/lib/work-notify";
+import { wakeMemberMail } from "@/lib/member-mail";
+import { improvementNotices, raiseMemberNotifications, recordWorkActivity } from "@/lib/work-notify";
 import { getWidgetDb, invalidatePublication } from "@/lib/widget-db";
 import { orgOwnedRows } from "@/lib/org-owned-rows";
 import { sourceAssistantIds } from "@/lib/source-links";
@@ -64,7 +67,6 @@ export function webOperationPorts(
   db: Db,
   opts: {
     organizationId: string;
-    actorEmail: string;
     /**
      * Server Actions keep the default `updateTag` path (read-your-own-writes);
      * Route Handlers must pass the `revalidateTag`-based variant, Next
@@ -101,8 +103,18 @@ export function webOperationPorts(
     const current = await own.row<{ organizationId: string }>((system) => system.table(table).get(id));
     return current ? getWidgetDb() : null;
   };
+  const email = inboundEmailConfig();
   return {
     sourceAssistantIds,
+    ...(isSupabaseServiceConfigured()
+      ? {
+          twoFactor: {
+            usedBy: async (userIds) => (await import("@/lib/two-factor")).twoFactorUsers(userIds),
+            reset: async (member) =>
+              (await import("@/lib/two-factor")).resetMemberTwoFactor(opts.organizationId, member),
+          },
+        }
+      : {}),
     remoteMcp: {
       discover: async ({ url, encryptedToken }) => {
         const { discoverRemoteMcpTools } = await import("@agent-hub/agent");
@@ -272,6 +284,70 @@ export function webOperationPorts(
       });
     },
     /**
+     * The Operator Draft. The transcript and the search stay on the Member's
+     * own Db; the reservation, the slot and the usage row need the system Db.
+     */
+    draftOperatorReply: async ({ conversation, memberId: holder, started, signal }) => {
+      const [{ draftOperatorReply }, { getRuntimeDb }] = await Promise.all([
+        import("@agent-hub/agent"),
+        import("@/lib/runtime-db"),
+      ]);
+      const assistant = conversation.assistantId ? await db.getAssistant(conversation.assistantId) : null;
+      if (!assistant) throw new Error("Assistant not found");
+      own.assert("draftOperatorReply", assistant);
+      return draftOperatorReply({
+        db: readDb,
+        systemDb: getRuntimeDb(db),
+        conversation,
+        assistant,
+        memberId: holder,
+        started,
+        signal: signal ?? AbortSignal.timeout(45_000),
+      });
+    },
+    /**
+     * The Conversation Summary. The system Db, because the budget reservation
+     * and the usage row are service role only; the operation stores the text.
+     */
+    summariseConversation: async (input) => {
+      const { summariseConversation } = await import("@agent-hub/agent");
+      return summariseConversation({ ...input, db: getWidgetDb(), organizationId: opts.organizationId });
+    },
+    /** Tasks suggested for review. The system Db for the same reason; nothing is stored. */
+    suggestTasks: async (input) => {
+      const { suggestTasks } = await import("@agent-hub/agent");
+      return suggestTasks({ ...input, db: getWidgetDb(), organizationId: opts.organizationId });
+    },
+    /** A Meeting's summary and decisions. The system Db for the same reason. */
+    writeMeetingNotes: async (input) => {
+      const { writeMeetingNotes } = await import("@agent-hub/agent");
+      return writeMeetingNotes({ ...input, db: getWidgetDb(), organizationId: opts.organizationId });
+    },
+    // Email as Conversations: undefined where the deployment did not set it up,
+    // and then no surface offers it. No Member may write its tables.
+    inboundEmail: email
+      ? {
+          domain: email.domain,
+          createAddress: async (row) => {
+            own.assert("inboundEmail", row);
+            return getWidgetDb().table("emailAddresses").insert(row);
+          },
+          updateAddress: async (id, patch) => {
+            own.assert("inboundEmail", await own.row((system) => system.table("emailAddresses").get(id)));
+            return getWidgetDb().table("emailAddresses").update(id, patch);
+          },
+          send: async (messageId) => {
+            const message = await getWidgetDb().getMessage(messageId);
+            own.assert(
+              "inboundEmail",
+              message && (await own.row((system) => system.table("emailThreads").get(message.conversationId)))
+            );
+            return sendConversationEmail({ db: getWidgetDb(), config: email, messageId });
+          },
+          fileUrl: (file) => emailFileUrl(email, file),
+        }
+      : undefined,
+    /**
      * The Improvements board's dedup and priority decisions (#959). Bound here
      * because `ops` cannot reach a model; the answers come back raw and the
      * derivations that read them live in `@agent-hub/core`, so the weights and
@@ -438,13 +514,33 @@ export function webOperationPorts(
     workLog: {
       recordActivity: (rows) =>
         recordWorkActivity(getWidgetDb(), own.only(rows)),
-      notify: (rows) =>
-        raiseWorkNotifications(
-          getWidgetDb(),
-          own.only(rows),
-          sendEmail
-        ),
+      notify: async (rows) => {
+        await raiseMemberNotifications(getWidgetDb(), own.only(rows));
+        wakeMemberMail();
+      },
     },
+    membersWhoCan: (assistantId, capability) =>
+      listMembersWhoCan(getWidgetDb(), opts.organizationId, assistantId, capability),
+    // The Trash's table and functions are service role only: a snapshot can
+    // hold a sealed secret. Always this Organization, whatever was passed.
+    trash: {
+      moveToTrash: (_organizationId, kind, id, member) =>
+        getWidgetDb().moveToTrash(opts.organizationId, kind, id, member),
+      listTrash: () => getWidgetDb().listTrash(opts.organizationId),
+      restoreFromTrash: (_organizationId, id) => getWidgetDb().restoreFromTrash(opts.organizationId, id),
+      purgeTrash: async (item, limit) => {
+        if (!item) throw new Error("An operation purges one item of the Trash, never all of it");
+        return getWidgetDb().purgeTrash({ organizationId: opts.organizationId, id: item.id }, limit);
+      },
+    },
+    wakeReindex: () =>
+      after(async () => {
+        try {
+          await runDueJobs({ db: getWidgetDb() }, { kinds: ["reindex_source"], limit: 2 });
+        } catch (error) {
+          reportError("trash.reindex", error);
+        }
+      }),
     // Work files sit under `org/{organizationId}/projects/...`; only this
     // Organization's prefix is removed, whatever path a row carried.
     workFiles: {
@@ -467,48 +563,33 @@ export function webOperationPorts(
         await getWidgetDb().updateImprovement(improvementId, { status });
       },
     },
-    notifyImprovementUpdate: async ({ before, updated, patch }) => {
-      const sendBranded = async (message: EmailMessage) => {
-        const brand = await getWidgetDb().getOrganizationBrand(opts.organizationId).catch(() => null);
-        await sendEmail(brandMemberEmail(message, brand, { text: message.body }));
-      };
-      const key = `IMP-${updated.seq}`;
-      const members = await db.listMembers(opts.organizationId);
-      const emailOf = (userId: string | null) =>
-        userId
-          ? (members.find((m) => m.userId === userId)?.email ?? null)
-          : null;
-
-      if (
-        patch.assigneeId !== undefined &&
-        patch.assigneeId !== before.assigneeId &&
-        updated.assigneeId
-      ) {
-        const to = emailOf(updated.assigneeId);
-        if (to)
-          await sendBranded(
-            improvementAssignedEmail({
-              to,
-              key,
-              title: updated.title,
-              actorEmail: opts.actorEmail,
-            })
-          );
-      }
-
-      if (patch.status === "done" && before.status !== "done") {
-        const to = emailOf(updated.createdBy);
-        if (to)
-          await sendBranded(
-            improvementClosedEmail({
-              to,
-              key,
-              title: updated.title,
-              actorEmail: opts.actorEmail,
-            })
-          );
+    // The Improvement is saved by now: a notice that cannot be written is
+    // reported and never turns the save into an error.
+    notifyImprovementUpdate: async (change) => {
+      try {
+        const system = getWidgetDb();
+        const members = await system.listMembers(opts.organizationId);
+        await raiseMemberNotifications(system, improvementNotices(change, members.map((member) => member.userId)));
+        wakeMemberMail();
+      } catch (error) {
+        reportError("notifications.improvement", error, { organizationId: opts.organizationId });
       }
     },
+    flowTest: async ({ flow, execute, ...test }) =>
+      runFlowTest({
+        ...test,
+        db,
+        systemDb: getWidgetDb(),
+        draft: flow,
+        execute: new Set(execute),
+        connections: await db.listProviderConnections(opts.organizationId),
+        // As the builder's Run node: the system Db stores a refreshed token. An
+        // inbound or event Flow has no Member, so it never uses a personal connection.
+        connectorRuntime: dbConnectorRuntime(getWidgetDb(), opts.organizationId, {
+          allowPersonal: flow.trigger !== "http_request" && flow.trigger !== "internal_event",
+          memberId: opts.memberId ?? null,
+        }),
+      }),
     evaluation: {
       async prepare({ assistant, stage }) {
         const [flows, connections, platformModels] = await Promise.all([

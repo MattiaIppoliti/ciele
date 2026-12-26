@@ -13,11 +13,14 @@ export const assistantBundleSchema = z.object({
   collections: z.array(z.string().min(1)).max(500),
   apiIntegration: apiIntegrationInputSchema.omit({ credential: true }).nullable(),
 }).refine(bundle => new TextEncoder().encode(JSON.stringify(bundle)).byteLength <= ASSISTANT_BUNDLE_MAX_BYTES, "The Assistant bundle must be 5 MB or smaller") satisfies z.ZodType<AssistantBundle>;
-type ReferenceKind = "desk" | "connection" | "assistant" | "schedule" | "mcp";
-const referenceKeys: Record<string, ReferenceKind> = { helpDeskId: "desk", connectionId: "connection", senderConnectionId: "connection", assistantId: "assistant", businessHoursId: "schedule", serverId: "mcp" };
-/** Data-only traversal: unknown future fields remain portable, sealed slots do not. */
-function portableValue(value: unknown, resolve: (kind: ReferenceKind, id: string) => string | undefined): unknown {
-  if (Array.isArray(value)) return value.map(item => portableValue(item, resolve));
+export type ReferenceKind = "desk" | "connection" | "assistant" | "schedule" | "mcp" | "project";
+const referenceKeys: Record<string, ReferenceKind> = { helpDeskId: "desk", connectionId: "connection", senderConnectionId: "connection", assistantId: "assistant", businessHoursId: "schedule", serverId: "mcp", projectId: "project" };
+/**
+ * Data-only traversal: unknown future fields remain portable, sealed slots do not.
+ * Also what a copy of one Flow goes through, in the console's `flow-seed.ts`.
+ */
+export function portableFlowValue(value: unknown, resolve: (kind: ReferenceKind, id: string) => string | undefined): unknown {
+  if (Array.isArray(value)) return value.map(item => portableFlowValue(item, resolve));
   if (typeof value === "string" && /^https?:\/\//i.test(value)) {
     try {
       const url = new URL(value); let changed = Boolean(url.username || url.password);
@@ -33,14 +36,14 @@ function portableValue(value: unknown, resolve: (kind: ReferenceKind, id: string
     if (["bearer", "api_key", "basic"].includes("type" in value ? String(value.type) : "") && ["token", "key", "password", "username"].includes(key)) continue;
     if (key === "remoteMcp" && Array.isArray(item)) {
       result[key] = item.flatMap(tool => {
-        const mapped = portableValue(tool, resolve);
+        const mapped = portableFlowValue(tool, resolve);
         return mapped && typeof mapped === "object" && "serverId" in mapped && typeof mapped.serverId === "string" ? [mapped] : [];
       });
       continue;
     }
     const kind = referenceKeys[key];
     if (kind && typeof item === "string" && item) { const mapped = resolve(kind, item); if (mapped) result[key] = mapped; }
-    else result[key] = portableValue(item, resolve);
+    else result[key] = portableFlowValue(item, resolve);
   }
   return result;
 }
@@ -55,6 +58,8 @@ async function targetReferences(ctx: OperationContext) {
     assistant: assistants.map(row => ({ id: row.id, name: row.title })),
     schedule: schedules.map(row => ({ id: row.id, name: row.name })),
     mcp: servers.map(row => ({ id: row.id, name: row.name })),
+    // Never named: the Project of a Create task step is chosen again after an import.
+    project: [] as { id: string; name: string }[],
   };
 }
 export const exportAssistantBundleOp = defineOperation({
@@ -67,15 +72,15 @@ export const exportAssistantBundleOp = defineOperation({
     const snapshot = buildPublicationConfig(assistant, flows, collections, skills);
     const { id: _id, organizationId: _org, ...configuration } = snapshot.assistant;
     const named = (kind: ReferenceKind, id: string) => kind === "assistant" && id === assistantId ? "@self" : refs[kind].find(row => row.id === id)?.name;
-    const projected = portableValue(configuration, named);
+    const projected = portableFlowValue(configuration, named);
     if (!projected || typeof projected !== "object" || Array.isArray(projected)) throw new OperationError("invalid_input", "Invalid Assistant configuration");
     const settings = configuration.helpDeskSettings;
     const portableAssistant = { ...projected, helpDeskSettings: { ...settings, ...(settings.selectedIds ? { selectedIds: settings.selectedIds.flatMap(id => named("desk", id) ?? []) } : {}) } };
     const apiIntegration = integration ? { name: integration.name, baseUrl: integration.baseUrl, authType: integration.authType, authHeaderName: integration.authHeaderName, authUsername: "", endpoints: integration.endpoints.map(endpoint => ({ ...endpoint, params: endpoint.params?.map(({ value: _value, ...param }) => param) })) } : null;
-    return assistantBundleSchema.parse({ bundleVersion: 1, assistant: portableAssistant, collections: snapshot.collections.map(row => row.name), skills: snapshot.skills?.map(({ id: _skillId, ...rest }) => rest) ?? [], apiIntegration: portableValue(apiIntegration, named),
+    return assistantBundleSchema.parse({ bundleVersion: 1, assistant: portableAssistant, collections: snapshot.collections.map(row => row.name), skills: snapshot.skills?.map(({ id: _skillId, ...rest }) => rest) ?? [], apiIntegration: portableFlowValue(apiIntegration, named),
       flows: sortFlows(snapshot.flows).map(flow => {
         const redacted = redactFlowSecrets(flow);
-        return { name: flow.name, description: flow.description, enabled: flow.enabled, builtIn: flow.builtIn, isDefault: flow.isDefault, trigger: flow.trigger, triggerSettings: flow.triggerSettings, conditionLogic: flow.conditionLogic, conditions: portableValue(flow.conditions, named), actions: flow.actions, actionSettings: portableValue(redacted.actionSettings, named), customMessage: flow.customMessage };
+        return { name: flow.name, description: flow.description, enabled: flow.enabled, builtIn: flow.builtIn, isDefault: flow.isDefault, trigger: flow.trigger, triggerSettings: flow.triggerSettings, conditionLogic: flow.conditionLogic, conditions: portableFlowValue(flow.conditions, named), actions: flow.actions, actionSettings: portableFlowValue(redacted.actionSettings, named), customMessage: flow.customMessage };
       }),
     });
   },
@@ -96,7 +101,7 @@ export const importAssistantBundleOp = defineOperation({
       return kind === "schedule" ? `@unresolved:${name}` : undefined;
     };
     try {
-    const patch = assistantPatchSchema.parse(portableValue(bundle.assistant, resolve));
+    const patch = assistantPatchSchema.parse(portableFlowValue(bundle.assistant, resolve));
     const desks = bundle.assistant.helpDeskSettings?.selectedIds?.flatMap(name => resolve("desk", name) ?? []);
     if (desks) patch.helpDeskSettings = { ...patch.helpDeskSettings, selectedIds: desks };
       await ctx.db.updateAssistant(assistant.id, patch);
@@ -105,7 +110,7 @@ export const importAssistantBundleOp = defineOperation({
       const ordered: string[] = [];
       for (const flow of bundle.flows) {
         const before = report.length;
-        const source = flowInputSchema.parse(portableValue(flow, resolve));
+        const source = flowInputSchema.parse(portableFlowValue(flow, resolve));
         const unresolved = report.length > before;
         if (unresolved) report.push(`Flow "${flow.name}" is disabled until its references are configured.`);
         const settings = JSON.stringify(source.actionSettings ?? {});

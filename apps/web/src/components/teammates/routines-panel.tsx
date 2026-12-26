@@ -4,10 +4,10 @@ import { RollInText } from "@/components/motion/roll-in-text";
 
 import { EmptyState } from "@/components/ui/empty-state";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { RoutineCadence, TeammateRoutine } from "@agent-hub/core";
-import { ROUTINE_CADENCES, TEAMMATE_ROUTINE_CAP } from "@agent-hub/core";
-import { Button, Input, Label } from "@agent-hub/ui";
+import { TEAMMATE_ROUTINE_CAP } from "@agent-hub/core";
+import { Button, Label } from "@agent-hub/ui";
 import { IconSchedule } from "@pixilui/icons/react/schedule";
 import { StateIcon, type IconState } from "@/components/ui/state-icon";
 import { Plus, Trash2 } from "lucide-react";
@@ -16,7 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import {
-  CADENCE_LABELS,
   capReason,
   scheduleLine,
   statusLine,
@@ -27,7 +26,10 @@ import {
   updateRoutineAction,
 } from "@/app/(admin)/teammates/actions";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { onRadioKeyDown } from "@/lib/radio-keys";
+import { TemplateGrid, TemplateTile } from "@/components/ui/template-tile";
+import { RoutineSchedule } from "@/components/teammates/routine-schedule";
+import type { TeammateGovernanceState } from "@/components/teammates/teammate-grants-picker";
+import { ROUTINE_TEMPLATES, routineBlockedReason } from "@/lib/teammates/templates";
 
 const NOOP_SUBSCRIBE = () => () => {};
 /** The current minute: stable between renders, so the store never loops. */
@@ -57,16 +59,23 @@ export function RoutinesPanel({
   routines,
   teammateId,
   canEdit,
+  governance,
+  offerTemplates = true,
 }: {
   routines: TeammateRoutine[];
   teammateId: string;
   canEdit: boolean;
+  /** What is allowed now, as saved: a Routine runs on that, not on the form. */
+  governance: Pick<TeammateGovernanceState, "domains" | "ceiling">;
+  /** False for an external harness, which ignores Ciele's actions. */
+  offerTemplates?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [cadence, setCadence] = useState<RoutineCadence>("daily");
   const [hour, setHour] = useState(8);
   const [isPending, startTransition] = useTransition();
+  const instructionField = useRef<HTMLTextAreaElement>(null);
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
   // One moment for every row, read only after hydration: the server's clock and
   // the browser's disagree, and "in 3 hours" rendered on both is a hydration
@@ -192,7 +201,32 @@ export function RoutinesPanel({
 
       {adding && canEdit && (
         <div className="space-y-3 rounded-lg border p-3">
+          {offerTemplates && (
+            <>
+              <h3 className="text-sm font-medium">Start from a template</h3>
+              <TemplateGrid label="Routine templates">
+                {ROUTINE_TEMPLATES.map((template) => {
+                  const needs = routineBlockedReason(template, governance);
+                  return (
+                    <TemplateTile
+                      key={template.id}
+                      name={template.title}
+                      summary={template.summary}
+                      disabledReason={needs && `${needs}. An admin can allow it under Actions.`}
+                      onSelect={() => {
+                        setInstruction(template.instruction);
+                        setCadence(template.cadence);
+                        setHour(template.hour);
+                        instructionField.current?.focus();
+                      }}
+                    />
+                  );
+                })}
+              </TemplateGrid>
+            </>
+          )}
           <Textarea
+            ref={instructionField}
             value={instruction}
             rows={3}
             placeholder="Every morning, triage yesterday's negative feedback and file what is new."
@@ -200,43 +234,14 @@ export function RoutinesPanel({
             onChange={(e) => setInstruction(e.target.value.slice(0, 2000))}
           />
           <div className="flex flex-wrap items-end gap-2">
-            <div role="radiogroup" aria-label="How often" className="flex gap-2">
-              {ROUTINE_CADENCES.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  onClick={() => setCadence(option)}
-                  aria-checked={cadence === option}
-                  tabIndex={cadence === option ? 0 : -1}
-                  onKeyDown={onRadioKeyDown}
-                  data-foley-toggle="switch"
-                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                    cadence === option
-                      ? "border-primary ring-primary/30 ring-1"
-                      : "hover:bg-muted/50"
-                  }`}
-                >
-                  {CADENCE_LABELS[option]}
-                </button>
-              ))}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="routine-hour" className="text-xs">
-                Hour (UTC)
-              </Label>
-              <Input
-                id="routine-hour"
-                type="number"
-                min={0}
-                max={23}
-                value={hour}
-                className="w-24"
-                onChange={(e) =>
-                  setHour(Math.min(23, Math.max(0, Number(e.target.value) || 0)))
-                }
-              />
-            </div>
+            <RoutineSchedule
+              cadence={cadence}
+              hour={hour}
+              onChange={(next) => {
+                setCadence(next.cadence);
+                setHour(next.hour);
+              }}
+            />
             <Button
               size="sm"
               loading={isPending}

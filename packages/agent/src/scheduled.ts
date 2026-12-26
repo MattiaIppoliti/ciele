@@ -138,6 +138,16 @@ export interface FinalizeDueCrawlsReport {
   historySummaries: RunDueJobsResult;
   applicationSyncs: RunDueJobsResult & { enqueued: number };
   outboundWebhooks: RunDueJobsResult;
+  /** Emails of Member Notifications (`member-mail.ts`). */
+  memberMails: RunDueJobsResult;
+  /** Members told that a response target is close or missed. */
+  responseTargetNotices: { raised: number };
+  /** Flows that go on after a timed Wait. */
+  flowWaits: RunDueJobsResult;
+  /** Flows that an internal event started. */
+  eventFlows: RunDueJobsResult;
+  /** Sources restored from the Trash, made searchable again. */
+  reindexes: RunDueJobsResult;
   crawls: { swept: number; settled: number; results: FinalizedCrawlResult[] };
   backlog: Awaited<ReturnType<Db["getWorkQueueHealth"]>>;
   ledgerSweep: Awaited<ReturnType<Db["sweepRuntimeLedgers"]>>;
@@ -205,6 +215,7 @@ function alertOnOldQueueWork(
  */
 const JOB_QUEUES = [
   { key: "jobs", kind: "ingest_source", suffix: "", limit: 10 },
+  { key: "reindexes", kind: "reindex_source", suffix: "-reindex", limit: 2 },
   { key: "improvementReplays", kind: "replay_improvement", suffix: "-improvement-replay", limit: 2 },
   { key: "proposals", kind: "draft_improvement_proposal", suffix: "-proposals", limit: 10 },
   { key: "goalProposals", kind: "draft_goal_proposal", suffix: "-goal-proposals", limit: 5 },
@@ -214,7 +225,10 @@ const JOB_QUEUES = [
   { key: "historySummaries", kind: "summarize_conversation", suffix: "-history-summary", limit: 20 },
   { key: "applicationSyncs", kind: "sync_application_import", suffix: "-application-sync", limit: 10 },
   // Five windows of five 10-second requests fit within the worker's 300-second budget.
+  { key: "memberMails", kind: "deliver_member_mail", suffix: "-member-mail", limit: 20 },
   { key: "outboundWebhooks", kind: "deliver_outbound_webhook", suffix: "-outbound-webhooks", limit: 5 },
+  { key: "flowWaits", kind: "resume_flow_wait", suffix: "-flow-waits", limit: 10 },
+  { key: "eventFlows", kind: "run_event_flow", suffix: "-event-flows", limit: 5 },
 ] as const;
 
 /**
@@ -274,6 +288,13 @@ export async function finalizeDueCrawls(
     { db },
     options.now
   );
+  // Before the queues, so its emails leave with this tick. Never the tick's failure.
+  const targetNoticesRaised = await db
+    .raiseResponseTargetNotices(null, observedAt.toISOString())
+    .catch((error: unknown) => {
+      reportError("notifications.response_targets", error);
+      return 0;
+    });
   const effects = { claimed: 0, succeeded: 0, failed: 0, superseded: 0 };
   const emptyJobs = (): RunDueJobsResult => ({
     claimed: 0,
@@ -377,6 +398,11 @@ export async function finalizeDueCrawls(
     memories: totals.memories,
     agentMemories: totals.agentMemories,
     outboundWebhooks: totals.outboundWebhooks,
+    memberMails: totals.memberMails,
+    responseTargetNotices: { raised: targetNoticesRaised },
+    flowWaits: totals.flowWaits,
+    eventFlows: totals.eventFlows,
+    reindexes: totals.reindexes,
     historySummaries: totals.historySummaries,
     applicationSyncs: {
       ...totals.applicationSyncs,
@@ -616,6 +642,43 @@ export async function sweepExpiredObjectAccess(
   return { objectAccess: { purged } };
 }
 
+/** Deletes one item's uploads from Storage; the host knows the buckets. */
+export type RemoveTrashObjects = (paths: string[]) => Promise<void>;
+
+export interface SweepTrashReport {
+  trash: { removed: number; files: number };
+}
+
+/** Items one tick deletes for good, in batches; the rest waits for the next night. */
+const TRASH_BATCH = 200;
+const TRASH_BATCHES = 25;
+
+/**
+ * Deletes for good what has been in the Trash for 30 days, and the uploads it
+ * still held. The rows go first: a file that could not be removed is a stray
+ * object, a row without its file would offer a restore that is broken.
+ */
+export async function sweepExpiredTrash(
+  deps: ScheduledDeps,
+  removeObjects: RemoveTrashObjects = async () => {}
+): Promise<SweepTrashReport> {
+  const trash = { removed: 0, files: 0 };
+  for (let batch = 0; batch < TRASH_BATCHES; batch += 1) {
+    const { removed, objectPaths } = await deps.db.purgeTrash(null, TRASH_BATCH);
+    trash.removed += removed;
+    if (objectPaths.length > 0) {
+      try {
+        await removeObjects(objectPaths);
+        trash.files += objectPaths.length;
+      } catch (error) {
+        reportError("trash.remove_objects", error);
+      }
+    }
+    if (removed < TRASH_BATCH) break;
+  }
+  return { trash };
+}
+
 /**
  * How long a Member Notification is kept (#1048, #1067). It points into a Task
  * whose own history keeps everything it said, so an old one carries nothing
@@ -641,6 +704,34 @@ export async function sweepExpiredMemberNotifications(
   return { memberNotifications: { purged } };
 }
 
+/** How long a Flow Run is kept, the window HTTP runs always had. */
+export const FLOW_RUN_RETENTION_DAYS = 30;
+
+export interface SweepFlowRunsReport {
+  flowRuns: { purged: number };
+}
+
+/**
+ * Deletes Flow Runs past the window, every organization at once. Every chat
+ * turn writes one, so a fixed batch a day would never catch up: this repeats
+ * until a batch comes back short.
+ */
+export async function sweepExpiredFlowRuns(
+  deps: ScheduledDeps,
+  options: { now?: Date; limit?: number; maxBatches?: number } = {}
+): Promise<SweepFlowRunsReport> {
+  const now = options.now ?? new Date();
+  const limit = options.limit ?? 5000;
+  const cutoff = new Date(now.getTime() - FLOW_RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  let purged = 0;
+  for (let batch = 0; batch < (options.maxBatches ?? 200); batch += 1) {
+    const count = await deps.db.purgeExpiredFlowRuns(cutoff, limit);
+    purged += count;
+    if (count < limit) break;
+  }
+  return { flowRuns: { purged } };
+}
+
 /**
  * How long a deleted Task comment waits before it is gone for good (#1055).
  * Undo works for ten minutes; the day after is the margin a support request
@@ -650,17 +741,25 @@ export const DELETED_COMMENT_GRACE_DAYS = 1;
 
 export interface SweepDeletedCommentsReport {
   deletedComments: { purged: number };
+  deletedNotes: { purged: number };
 }
 
-/** Hard-deletes Task comments deleted more than a day ago, every organization at once. */
+/**
+ * Hard-deletes Task comments, and Internal Notes on Conversations, deleted
+ * more than a day ago, every organization at once.
+ */
 export async function sweepDeletedTaskComments(
   deps: ScheduledDeps,
   options: { now?: Date; limit?: number } = {}
 ): Promise<SweepDeletedCommentsReport> {
   const now = options.now ?? new Date();
   const cutoff = new Date(now.getTime() - DELETED_COMMENT_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const purged = await deps.db.purgeDeletedTaskComments(cutoff, options.limit ?? 5000);
-  return { deletedComments: { purged } };
+  const limit = options.limit ?? 5000;
+  const [comments, notes] = await Promise.all([
+    deps.db.purgeDeletedTaskComments(cutoff, limit),
+    deps.db.purgeDeletedConversationNotes(cutoff, limit),
+  ]);
+  return { deletedComments: { purged: comments }, deletedNotes: { purged: notes } };
 }
 
 /** One organization's outcome in a transcript-retention tick (#801, CYB-12). */
@@ -759,12 +858,15 @@ export async function sweepExpiredTranscripts(
     now: options.now ?? new Date(),
     policy: "transcripts",
     errorLabel: "transcript sweep failed",
-    // The Conversations, then the Visitor memories distilled from them, then
-    // the Work Activity log (#1051), all under the same window; the audit row
-    // counts them together.
+    // The Conversations, then the Contacts left with none, then the Visitor
+    // memories distilled from them, then the Work Activity log (#1051), all
+    // under the same window; the audit row counts them together.
     run: async (organizationId, cutoff) =>
       (await drainRetentionBatches((limit) =>
         db.deleteExpiredConversations(organizationId, cutoff, limit)
+      )) +
+      (await drainRetentionBatches((limit) =>
+        db.deleteExpiredContacts(organizationId, cutoff, limit)
       )) +
       (await drainRetentionBatches((limit) =>
         db.deleteExpiredMemories(organizationId, cutoff, limit)

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ConversationOperator, StoredMessage } from "@agent-hub/core";
-import { effectiveOperatorState } from "@agent-hub/core";
+import type { Conversation, ConversationOperator, StoredMessage } from "@agent-hub/core";
+import { conversationPresenceSentence, effectiveOperatorState } from "@agent-hub/core";
 import { Button } from "@agent-hub/ui";
 import { Headphones } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -16,6 +16,8 @@ import {
 } from "@/app/(admin)/inbox/operator-actions";
 import { startPolling } from "@/lib/poll-loop";
 import { LIVE_POLL_MS } from "@/lib/widget-live";
+import { answeringLine, correspondentOf, type ReadEmails } from "@/lib/inbox/email";
+import { usePresence } from "@/lib/presence/use-presence";
 import { ReplyBox } from "@/components/inbox/reply-box";
 
 /** A call that never reached the server. Without it the buttons stay disabled. */
@@ -32,11 +34,22 @@ export function OperatorPanel({
   canOperate,
   currentUserId,
   onMessages,
+  onOperator,
+  onConversation,
+  byEmail,
+  emails,
 }: {
   conversationId: string;
   canOperate: boolean;
   currentUserId: string;
   onMessages: (messages: StoredMessage[]) => void;
+  /** A stable setter: who answers, as this panel last read it. */
+  onOperator: (operator: ConversationOperator | null) => void;
+  /** What a takeover or a release left, which also changes the triage. */
+  onConversation: (conversation: Conversation) => void;
+  /** The Conversation came by email, so a reply leaves as one. */
+  byEmail: boolean;
+  emails: ReadEmails | null;
 }) {
   const [operator, setOperator] = useState<ConversationOperator | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +59,9 @@ export function OperatorPanel({
     onMessagesRef.current = onMessages;
   }, [onMessages]);
 
+  useEffect(() => onOperator(operator), [operator, onOperator]);
+
+  const company = conversationPresenceSentence(usePresence("conversation", conversationId));
   const state = effectiveOperatorState(operator, new Date());
   const holdsIt = state === "held" && operator?.memberId === currentUserId;
 
@@ -80,6 +96,7 @@ export function OperatorPanel({
     setBusy(false);
     if (!result.ok) return void toast.error(result.error);
     setOperator(result.value.conversation.operator ?? null);
+    onConversation(result.value.conversation);
     onMessagesRef.current([result.value.line]);
   }
 
@@ -89,6 +106,7 @@ export function OperatorPanel({
     setBusy(false);
     if (!result.ok) return void toast.error(result.error);
     setOperator(result.value.conversation.operator ?? null);
+    onConversation(result.value.conversation);
     onMessagesRef.current([result.value.line]);
   }
 
@@ -101,10 +119,20 @@ export function OperatorPanel({
       return false;
     }
     onMessagesRef.current([result.value]);
+    // The text is saved either way; the message below offers Try again.
+    if (result.value.emailStatus === "failed") toast.error("Your reply is saved, but it was not sent.");
     return true;
   }
 
   if (!operator) return null;
+
+  const read = byEmail && emails?.conversationId === conversationId ? emails : null;
+  const correspondent = correspondentOf(read);
+  const emailNote =
+    read &&
+    (read.canSend
+      ? `Sent by email${correspondent ? ` to ${correspondent}` : ""}.`
+      : "Email is not set up here, so a reply cannot be sent.");
 
   return (
     // A sticky bottom bar: it publishes its height, or the notification banner
@@ -115,13 +143,15 @@ export function OperatorPanel({
         <span className="text-muted-foreground min-w-0 flex-1">
           <RollInText
             text={
-              state === "held"
-                ? holdsIt
-                  ? "You are answering this conversation. The assistant is paused."
-                  : `${operator.memberName ?? "A Member"} is answering this conversation.`
-                : state === "waiting"
-                  ? "The Visitor is waiting for a person."
-                  : "The assistant is answering this conversation."
+              byEmail
+                ? answeringLine(state, holdsIt, operator.memberName)
+                : state === "held"
+                  ? holdsIt
+                    ? "You are answering this conversation. The assistant is paused."
+                    : `${operator.memberName ?? "A Member"} is answering this conversation.`
+                  : state === "waiting"
+                    ? "The Visitor is waiting for a person."
+                    : "The assistant is answering this conversation."
             }
           />
         </span>
@@ -136,9 +166,15 @@ export function OperatorPanel({
           </Button>
         )}
       </div>
+      {company && (
+        <p className="text-muted-foreground text-xs">
+          <RollInText text={company} />
+        </p>
+      )}
       {holdsIt && (
         <ReplyBox conversationId={conversationId} busy={busy} onSend={send} />
       )}
+      {holdsIt && emailNote && <p className="text-muted-foreground text-xs">{emailNote}</p>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { raiseOrAttachImprovement, type Db } from "@agent-hub/db";
 import type { ActionEffect } from "./types";
 import { sendEmail } from "./email";
+import { recordEffectOutcome } from "./flow-run";
 
 async function applyEffect(
   effect: ActionEffect,
@@ -21,6 +22,8 @@ async function applyEffect(
         conversationId: ctx.conversationId,
       });
       return;
+    case "create_task":
+      throw new Error("A Conversation Turn does not create Tasks");
     case "send_email": {
       const delivery = await sendEmail(effect, { idempotencyKey });
       if (!delivery.delivered) throw new Error(`Email ${delivery.reason}`);
@@ -49,14 +52,18 @@ export async function applyEffects(
       await applyEffect(effect, ctx);
     } catch (error) {
       console.error(`[effects] ${effect.kind} failed:`, error);
+      await recordEffectOutcome(ctx.db, effect, false);
     }
   }
 }
 
 function storedActionEffect(value: unknown): ActionEffect {
   const effect = value as Partial<ActionEffect> | null;
+  const run = typeof effect?.run?.id === "string" && typeof effect.run.path === "string"
+    ? { run: { id: effect.run.id, path: effect.run.path } }
+    : {};
   if (effect?.kind === "create_improvement" && typeof effect.title === "string") {
-    return { kind: effect.kind, title: effect.title };
+    return { kind: effect.kind, title: effect.title, ...run };
   }
   if (
     effect?.kind === "send_email" &&
@@ -70,6 +77,7 @@ function storedActionEffect(value: unknown): ActionEffect {
       subject: effect.subject,
       body: effect.body,
       ...(typeof effect.replyTo === "string" ? { replyTo: effect.replyTo } : {}),
+      ...run,
     };
   }
   throw new Error("Invalid deferred turn effect payload");
@@ -90,9 +98,11 @@ export async function drainTurnEffects(
   });
   const report = { claimed: effects.length, succeeded: 0, failed: 0, superseded: 0 };
   for (const row of effects) {
+    let effect: ActionEffect | null = null;
     try {
+      effect = storedActionEffect(row.payload);
       await applyEffect(
-        storedActionEffect(row.payload),
+        effect,
         {
           db,
           organizationId: row.organizationId,
@@ -108,6 +118,8 @@ export async function drainTurnEffects(
         succeeded: true,
       });
       report[settled ? "succeeded" : "superseded"] += 1;
+      // Only a retry can have a failure to clear.
+      if (settled && row.attempts > 1) await recordEffectOutcome(db, effect, true);
     } catch (error) {
       const settled = await db.settleTurnEffect({
         id: row.id,
@@ -117,6 +129,7 @@ export async function drainTurnEffects(
         error: error instanceof Error ? error.message : "Effect failed",
       });
       report[settled ? "failed" : "superseded"] += 1;
+      if (settled && effect) await recordEffectOutcome(db, effect, false);
     }
   }
   return report;

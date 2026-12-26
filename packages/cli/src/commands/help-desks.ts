@@ -3,6 +3,16 @@ import { EXIT } from "../index.ts";
 import { table } from "../output.ts";
 import { jsonFile, str, usage, type CommandContext, emitJson, confirmed } from "./shared.ts";
 
+const UPDATE_USAGE =
+  "help-desks update <id> [--name|--description|--auto-improvements true|false|--first-reply-minutes <n|none>|--solve-minutes <n|none>|--target-hours <businessHoursId|none>]";
+
+/** `none` turns a response target off; anything but a whole number is NaN. */
+function minutesOrNone(flag: CommandContext["flags"][string]): number | null | undefined {
+  if (flag === undefined) return undefined;
+  if (flag === "none") return null;
+  return typeof flag === "string" && /^\d+$/.test(flag) ? Number(flag) : NaN;
+}
+
 export async function helpDesks(verb: string | undefined, ctx: CommandContext) {
   const { client, flags, rest, emit, deps } = ctx;
   switch (verb) {
@@ -35,20 +45,24 @@ export async function helpDesks(verb: string | undefined, ctx: CommandContext) {
       return EXIT.ok;
     }
     case "update": {
-      if (!rest[0]) return usage(deps, "help-desks update <id> [--name|--description|--auto-improvements]");
+      if (!rest[0]) return usage(deps, UPDATE_USAGE);
       const auto = str(flags["auto-improvements"]);
+      const targetHours = str(flags["target-hours"]);
       const patch = {
         name: str(flags.name),
         description: str(flags.description),
         autoGenerateImprovements:
           auto === undefined ? undefined : auto === "true" ? true : auto === "false" ? false : undefined,
+        firstReplyTargetMinutes: minutesOrNone(flags["first-reply-minutes"]),
+        solveTargetMinutes: minutesOrNone(flags["solve-minutes"]),
+        targetBusinessHoursId: targetHours === "none" ? null : targetHours,
       };
       if (
-        patch.name === undefined &&
-        patch.description === undefined &&
-        patch.autoGenerateImprovements === undefined
+        Object.values(patch).every((value) => value === undefined) ||
+        Number.isNaN(patch.firstReplyTargetMinutes) ||
+        Number.isNaN(patch.solveTargetMinutes)
       ) {
-        return usage(deps, "help-desks update <id> [--name|--description|--auto-improvements true|false]");
+        return usage(deps, UPDATE_USAGE);
       }
       const desk = await client.helpDesks.update(rest[0], patch);
       emit(`Updated ${desk.id}`, desk);

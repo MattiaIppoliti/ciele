@@ -14,6 +14,9 @@ export const DEFAULT_WAIT_TIMEOUT_MINUTES = 5;
 /** The longest wait a channel may configure, in minutes. */
 export const MAX_WAIT_TIMEOUT_MINUTES = 60;
 
+/** The longest reply a Member can send, and the longest draft one is offered. */
+export const OPERATOR_REPLY_MAX_CHARS = 4_000;
+
 /** A Conversation nobody took over: answered by the AI. */
 export const AI_OPERATOR: ConversationOperator = {
   state: "ai",

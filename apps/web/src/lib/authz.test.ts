@@ -11,7 +11,7 @@ import type { Session } from "@/lib/auth";
 const {
   countActiveAlertsMock,
   getSessionMock,
-  listActiveAlertsMock,
+  getSessionStateMock,
   listAssistantShellSummariesMock,
   listAssistantsMock,
   reactCacheMock,
@@ -44,7 +44,7 @@ const {
   })(),
   countActiveAlertsMock: vi.fn(),
   getSessionMock: vi.fn(),
-  listActiveAlertsMock: vi.fn(),
+  getSessionStateMock: vi.fn(),
   listAssistantShellSummariesMock: vi.fn(),
   listAssistantsMock: vi.fn(),
   redirectMock: vi.fn((path: string) => {
@@ -52,11 +52,10 @@ const {
   }),
 }));
 
-vi.mock("@/lib/auth", () => ({ getSession: getSessionMock }));
+vi.mock("@/lib/auth", () => ({ getSession: getSessionMock, getSessionState: getSessionStateMock }));
 vi.mock("@/lib/data", () => ({
   getDb: async () => ({
     countActiveAlerts: countActiveAlertsMock,
-    listActiveAlerts: listActiveAlertsMock,
     listAssistantShellSummaries: listAssistantShellSummariesMock,
     listAssistants: listAssistantsMock,
   }),
@@ -68,7 +67,7 @@ vi.mock("react", async (importOriginal) => ({
 }));
 
 import { capabilitiesForLadderRole } from "@agent-hub/core";
-import { requireMember } from "./authz";
+import { requireMember, requirePageMember } from "./authz";
 
 function session(role: Session["role"], withOrg = true, capabilities?: string[]): Session {
   return {
@@ -84,10 +83,27 @@ function session(role: Session["role"], withOrg = true, capabilities?: string[])
 beforeEach(() => {
   resetReactCacheMock();
   countActiveAlertsMock.mockReset().mockResolvedValue(2);
-  listActiveAlertsMock.mockReset().mockResolvedValue([]);
   listAssistantShellSummariesMock.mockReset().mockResolvedValue([]);
   getSessionMock.mockReset();
+  getSessionStateMock.mockReset().mockResolvedValue({ status: "signed_out" });
   listAssistantsMock.mockReset().mockResolvedValue([]);
+});
+
+/**
+ * A blocked person has a valid token, so /login sends them to `/` and `/` back
+ * here. Every redirect has to leave that circle at once.
+ */
+describe("a sign-in that is not finished", () => {
+  it.each([
+    ["session_ended", "/auth/ended"],
+    ["two_factor", "/two-factor"],
+    ["two_factor_setup", "/two-factor"],
+  ])("%s goes to %s from a page and from an action", async (block, path) => {
+    getSessionMock.mockResolvedValue(null);
+    getSessionStateMock.mockResolvedValue({ status: "blocked", block, userId: "user-1" });
+    await expect(requirePageMember()).rejects.toThrow(`REDIRECT:${path}`);
+    await expect(requireMember()).rejects.toThrow(`REDIRECT:${path}`);
+  });
 });
 
 describe("requireMember", () => {
@@ -159,19 +175,16 @@ describe("requireMember", () => {
 describe("requirePageMember", () => {
   it("redirects a session-less render to /onboarding", async () => {
     getSessionMock.mockResolvedValue(null);
-    const { requirePageMember } = await import("./authz");
     await expect(requirePageMember()).rejects.toThrow("REDIRECT:/onboarding");
   });
 
   it("redirects to /onboarding when the member has no organization", async () => {
     getSessionMock.mockResolvedValue(session("owner", false));
-    const { requirePageMember } = await import("./authz");
     await expect(requirePageMember()).rejects.toThrow("REDIRECT:/onboarding");
   });
 
   it("hands back session, organizationId, role and db", async () => {
     getSessionMock.mockResolvedValue(session("editor"));
-    const { requirePageMember } = await import("./authz");
     const ctx = await requirePageMember();
     expect(ctx.organizationId).toBe("org-1");
     expect(ctx.role).toBe("editor");
@@ -181,29 +194,24 @@ describe("requirePageMember", () => {
 
   it("keeps the shell's narrow Assistant read request-scoped", async () => {
     getSessionMock.mockResolvedValue(session("editor"));
-    const { requirePageMember } = await import("./authz");
     const ctx = await requirePageMember();
 
-    const [assistants, shellAssistants, alertCount, alerts] = await Promise.all([
+    const [assistants, shellAssistants, alertCount] = await Promise.all([
       ctx.reads.assistants(),
       ctx.reads.assistantShellSummaries(),
       ctx.reads.activeAlertCount(),
-      ctx.reads.activeAlerts(),
     ]);
 
     expect(assistants).toEqual([]);
     expect(shellAssistants).toEqual([]);
     expect(alertCount).toBe(2);
-    expect(alerts).toEqual([]);
     expect(listAssistantsMock).toHaveBeenCalledOnce();
     expect(listAssistantShellSummariesMock).toHaveBeenCalledOnce();
     expect(countActiveAlertsMock).toHaveBeenCalledOnce();
-    expect(listActiveAlertsMock).toHaveBeenCalledOnce();
   });
 
   it("shares one read coordinator between concurrent layout and page guards", async () => {
     getSessionMock.mockResolvedValue(session("editor"));
-    const { requirePageMember } = await import("./authz");
 
     const [layoutContext, pageContext] = await Promise.all([
       requirePageMember(),

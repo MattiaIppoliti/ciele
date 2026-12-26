@@ -534,7 +534,7 @@ describe("the clock and the continuation", () => {
   it("recovers a settled legacy gate into a clear halt without executing its tail", async () => {
     const db = getMockDb();
     const { review, conversation } = await seed(db);
-    const legacy = await db.table("reviewRequests").insert({ ...review });
+    const legacy = await db.table("reviewRequests").insert({ ...review, id: undefined });
     await db.decideReviewRequest(legacy.id, { status: "approved", decision: {}, decidedBy: null, decidedByName: null, decidedAt: NOW.toISOString() });
     await db.recoverFlowContinuations();
     const jobs = await db.claimBackgroundJobs({ kind: RESUME_REVIEW_KIND, workerId: "legacy", now: claimAt(), staleBefore: claimAt(), limit: 20 });

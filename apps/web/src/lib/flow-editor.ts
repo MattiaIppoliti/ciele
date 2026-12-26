@@ -10,10 +10,15 @@ import type {
 } from "@agent-hub/core";
 import {
   DEFAULT_DWELL_SECONDS,
+  branchSettingsIssue,
+  flowPathIssue,
+  waitSettingsIssue,
   connectorSettingsIssue,
   DEFAULT_HTTP_FLOW_METHODS,
   httpFlowMethods,
-  isHttpTrigger,
+  flowTriggerKind,
+  internalEventIssue,
+  createTaskSettingsIssue,
   httpWebhookSettingsIssue,
   humanReviewSettingsIssue,
   respondSettingsIssue,
@@ -57,6 +62,8 @@ export interface FlowDraft {
    * `dwell` is: it belongs to one trigger, and the editor edits it as a field.
    */
   httpMethods: HttpFlowMethod[];
+  /** "When an event happens": which event, and how low a rating has to be. */
+  internalEvent?: FlowTriggerSettings["internalEvent"];
   conditionLogic: FlowConditionLogic;
   conditions: FlowCondition[];
   actions: FlowAction[];
@@ -74,6 +81,7 @@ export function draftFromFlow(flow: Flow | null): FlowDraft {
     trigger: flow ? flow.trigger : null,
     dwell: initialDwell(flow?.triggerSettings),
     httpMethods: flow ? httpFlowMethods(flow) : DEFAULT_HTTP_FLOW_METHODS,
+    ...(flow?.triggerSettings?.internalEvent && { internalEvent: flow.triggerSettings.internalEvent }),
     conditionLogic: flow?.conditionLogic ?? "any",
     conditions: flow?.conditions ?? [],
     actions: flow?.actions ?? [],
@@ -86,14 +94,15 @@ export function draftFromFlow(flow: Flow | null): FlowDraft {
  * Whether a Flow on this trigger has a Conditions step at all.
  *
  * Only a message-triggered Flow does. A proactive Flow fires on a widget event
- * (#541) and an inbound Flow is named by its URL (#843): in neither case does a
+ * (#541), an inbound Flow is named by its URL (#843) and an event Flow names
+ * its event: in none of these does a
  * classifier pick the Flow, so there is nothing for a condition to narrow, and
  * the runtime (`packages/core/src/http-flow.ts`, the proactive funnel) never
  * evaluates one. The canvas, the palette, the trigger switch and the save
  * payload all ask this one function, so they cannot disagree about it.
  */
 export function triggerHasConditions(trigger: FlowTrigger | null): boolean {
-  return trigger === null || !(isProactiveTrigger(trigger) || isHttpTrigger(trigger));
+  return trigger === null || flowTriggerKind(trigger) === "message";
 }
 
 /**
@@ -245,11 +254,14 @@ export function actionConfigured(
   }
   if (action === "respond") return respondSettingsIssue(settings.respond) === null;
   if (action === "send_email") return Boolean(settings.send_email?.to?.trim());
+  if (action === "create_task") return createTaskSettingsIssue(settings.create_task) === null;
   if (action === "handover") return Boolean(settings.handover?.assistantId);
   // The catalogue decides (#839): a catalogued action, a connection, and its
   // required fields. The connection's health is Publish's question, not the
   // editor's, a saved Flow may outlive the connection it names.
   if (action === "connector") return connectorSettingsIssue(settings.connector) === null;
+  if (action === "wait") return waitSettingsIssue(settings.wait) === null;
+  if (action === "branch") return branchSettingsIssue(settings.branch) === null;
   // Same rule Publish applies (#841), minus roster and sender health.
   if (action === "human_review") return humanReviewSettingsIssue(settings.human_review) === null;
   if (action === "follow_up_questions") {
@@ -265,12 +277,8 @@ export interface FlowDraftStatus {
   triggerOk: boolean;
   /** A proactive trigger collapses Conditions and the Response step (#541). */
   proactive: boolean;
-  /**
-   * An inbound-HTTP trigger (#843). Like a proactive one it has no conditions,
-   * because the caller named the Flow by its URL rather than being routed to
-   * it, but unlike one it has a whole catalogue of actions.
-   */
-  inbound: boolean;
+  /** What stops an event Flow: no event chosen, or a Flow that starts itself. */
+  eventIssue: string | null;
   configuredActions: boolean;
   /** Why a filled-in action still cannot run, the first one, null when none. */
   actionIssue: string | null;
@@ -300,9 +308,10 @@ export function flowDraftStatus(
   // A zero dwell would make "Time on page" indistinguishable from "On page
   // load", which is a trigger the admin could have picked instead.
   const dwellOk = trigger !== "time_on_page" || dwellSeconds > 0;
-  const triggerOk = options.isDefaultFlow || (trigger !== null && dwellOk);
+  const eventIssue =
+    trigger === "internal_event" ? internalEventIssue({ internalEvent: draft.internalEvent }, actions) : null;
+  const triggerOk = options.isDefaultFlow || (trigger !== null && dwellOk && eventIssue === null);
   const proactive = trigger !== null && isProactiveTrigger(trigger);
-  const inbound = trigger !== null && isHttpTrigger(trigger);
   const steps = draftActionSteps(draft);
   const configuredActions = steps.every((step) =>
     actionConfigured(step.action, step.settings, step.customMessage ?? "")
@@ -317,7 +326,13 @@ export function flowDraftStatus(
   // trigger may not run, so the editor must never offer to save that pair, a
   // refused save has to be a disabled button with a reason, never a 500.
   const actionsMatchTrigger = actionsFitTrigger(actions, trigger);
-  const responseOk = actions.length > 0 && actions.length <= 20 && configuredActions && actionsMatchTrigger;
+  // The rule the save, the Flows Agent and Publish apply.
+  const pathIssue = flowPathIssue(
+    { actions, actionSettings: draft.settings, customMessage: draft.customMessage },
+    trigger ?? "message"
+  );
+  const responseOk =
+    actions.length > 0 && actions.length <= 20 && configuredActions && actionsMatchTrigger && pathIssue === null;
   const nameOk = name.trim().length > 0;
   // An incomplete objective condition would reach the runtime as a condition
   // the gate has to ignore, refuse it here instead (spec #550).
@@ -326,6 +341,8 @@ export function flowDraftStatus(
 
   const disabledHint = !dwellOk
     ? "Set how long the user must stay on the page"
+    : eventIssue
+      ? eventIssue
     : !triggerOk
       ? `Set a trigger to enable ${saveLabel}`
       : actions.length === 0
@@ -339,6 +356,8 @@ export function flowDraftStatus(
             )
               .discarded.map((action) => FLOW_ACTIONS[action].label)
               .join(", ")}`
+          : pathIssue
+            ? pathIssue
           : !configuredActions
             ? actionIssue ?? "Complete the required settings for every response action"
             : !conditionsOk
@@ -351,7 +370,7 @@ export function flowDraftStatus(
     dwellOk,
     triggerOk,
     proactive,
-    inbound,
+    eventIssue,
     configuredActions,
     actionIssue,
     actionsMatchTrigger,
@@ -404,7 +423,7 @@ export function triggerChangePlan(
  */
 export function applyTriggerChange(draft: FlowDraft, next: FlowTrigger): FlowDraft {
   const { kept } = partitionActionsForTrigger(draft.actions, next);
-  const dropsMessage = isProactiveTrigger(next) || isHttpTrigger(next);
+  const dropsMessage = !triggerHasConditions(next);
   const settings = kept.includes("notification")
     ? draft.settings
     : { ...draft.settings, notification: undefined };
@@ -458,7 +477,9 @@ export function flowSavePayload(
           }
         : draft.trigger === "http_request"
           ? { httpRequest: { methods: draft.httpMethods } }
-          : {},
+          : draft.trigger === "internal_event" && draft.internalEvent
+            ? { internalEvent: draft.internalEvent }
+            : {},
     conditionLogic: draft.conditionLogic,
     conditions: cleanedConditions,
     actions: draft.actions,

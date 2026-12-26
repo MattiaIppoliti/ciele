@@ -223,9 +223,22 @@ describe("source removal choice (unlink vs delete)", () => {
       mode: "delete",
       name: "Docs site",
       description:
-        "The website and every page crawled from it go. This cannot be undone.",
+        "The website and every page crawled from it go. You can restore from Trash for 30 days.",
       confirmLabel: "Delete website",
     });
+  });
+
+  it("says it can be restored, whether it is shared or not", () => {
+    for (const sharedWith of [[], ["Support bot"]]) {
+      const { description } = sourceRemovalChoice({
+        name: "Opening hours?",
+        sharedWith,
+        deleteLabel: "Delete FAQ",
+        deleteEffect: "The question and its answer are deleted.",
+      });
+      expect(description).toContain("You can restore from Trash for 30 days.");
+      expect(description).not.toContain("cannot be undone");
+    }
   });
 
   it("unlinks by default when shared, naming who keeps it", () => {
@@ -241,7 +254,7 @@ describe("source removal choice (unlink vs delete)", () => {
     expect(choice.description).toBe(
       "It stays in the Library and keeps answering for Alpha desk, Support bot and Zeta. " +
         "Deleting it for the whole organization instead removes it everywhere: " +
-        "the website and every page crawled from it go."
+        "the website and every page crawled from it go. You can restore from Trash for 30 days."
     );
   });
 
@@ -288,7 +301,7 @@ describe("bulkRemovalChoice", () => {
     expect(choice.description).toBe(
       "They stay in the Library, and the 1 shared with other assistants keep " +
         "answering there. Deleting them for the whole organization instead " +
-        "removes them everywhere: the questions and their answers go."
+        "removes them everywhere: the questions and their answers go. You can restore from Trash for 30 days."
     );
   });
 

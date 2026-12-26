@@ -26,6 +26,8 @@ function task(overrides: Partial<Task> & Pick<Task, "id" | "seq">): Task {
     recurrence: null,
     rank: "a",
     improvementId: "imp",
+    conversationId: null,
+    meetingId: null,
     completedAt: null,
     archivedAt: null,
     createdBy: null,

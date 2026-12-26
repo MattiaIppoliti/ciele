@@ -549,6 +549,7 @@ describe("runDueJobs (generic ledger)", () => {
     const kinds = claim.mock.calls.map((call) => call[0].kind).sort();
     expect(kinds).toEqual([
       "answer_slack_mention",
+      "deliver_member_mail",
       "deliver_outbound_webhook",
       "deliver_review_request",
       "distill_agent_memory",
@@ -560,10 +561,14 @@ describe("runDueJobs (generic ledger)", () => {
       "ingest_source",
       "notify_export_ready",
       "promote_memories",
+      // A Source restored from the Trash, made searchable again.
+      "reindex_source",
       // One bounded synthetic replay of an Improvement's question.
       "replay_improvement",
+      "resume_flow_wait",
       "resume_reviewed_conversation",
       "resume_webhook_conversation",
+      "run_event_flow",
       "score_assistant_answer",
       "summarize_conversation",
       "sync_application_import",

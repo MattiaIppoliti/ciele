@@ -128,6 +128,20 @@ it("persists the assignment atomically and exposes its notification only to the 
   await expect(actingAs(editor, "insert into public.member_notifications(id,organization_id,recipient_id,kind,conversation_id) values('forged',$1,$2,'conversation_assigned',$3)", [orgId, editor, conversation.id])).rejects.toThrow(/row-level security/i);
 });
 
+it("does not count a held email as live chat load", async () => {
+  await pg.query(`insert into public.help_desk_operators(id,organization_id,help_desk_id,member_id,capacity) values('email-staff',$1,'desk-1',$2,1) on conflict(help_desk_id,member_id) do update set capacity=1`, [orgId, colleague]);
+  await pg.query("insert into public.operator_presence(id,organization_id,member_id,status,updated_at) values('email-presence',$1,$2,'available',now()) on conflict(organization_id,member_id) do update set status='available',updated_at=now()", [orgId, colleague]);
+  await pg.query("insert into public.assistants(id,title,organization_id) values('email-load','A',$1)", [orgId]);
+  await pg.query("insert into public.conversations(id,assistant_id,subject_type,subject_id,metadata,operator_state,operator_member_id) values('email-held','email-load','visitor','e','{\"origin\":\"email\"}','held',$1)", [colleague]);
+  await pg.query("insert into public.conversations(id,assistant_id,subject_type,subject_id,operator_state,waiting_since,waiting_help_desk_id) values('email-wait','email-load','visitor','w','waiting',now(),'desk-1')");
+  const assign = () => pg.query("update public.conversations set assigned_member_id=$1,assigned_at=now() where id='email-wait' returning id", [colleague]);
+  await pg.query("update public.conversations set metadata='{}' where id='email-held'");
+  expect((await assign()).rows).toHaveLength(0);
+  await pg.query("update public.conversations set metadata='{\"origin\":\"email\"}' where id='email-held'");
+  expect((await assign()).rows).toHaveLength(1);
+  await pg.query("delete from public.conversations where id in ('email-held','email-wait')");
+});
+
 it("checks capacity atomically when separate waiting rows race for the last slot", async () => {
   const db = createSupabaseDb(createPgliteSupabaseClient(pg, { id: editor, email: "editor@desk-test.example" }));
   await pg.query("insert into public.operator_presence(id,organization_id,member_id,status) values('race-presence',$1,$2,'available') on conflict(organization_id,member_id) do update set status='available',updated_at=now()", [orgId, colleague]);

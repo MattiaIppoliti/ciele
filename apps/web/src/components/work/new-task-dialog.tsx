@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 import {
   Button,
@@ -12,7 +13,7 @@ import {
   DialogTitle,
   Input,
 } from "@agent-hub/ui";
-import { Link2 } from "lucide-react";
+import { Link2, MessageSquare } from "lucide-react";
 import type { Task, TaskPriority, TaskStatus } from "@agent-hub/core";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@agent-hub/core";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +29,11 @@ import { useWorkDirectory } from "./work-directory";
 import { PillButton, WorkAvatar } from "./work-ui";
 import { useDates } from "@/components/date-format-provider";
 
+const SuggestTasksDialog = dynamic(
+  () => import("./suggest-tasks-dialog").then((module) => module.SuggestTasksDialog),
+  { loading: () => null }
+);
+
 /**
  * New task (#1053): the page's committing action and `N`. A title is all it
  * needs; the pills set the rest, prefilled from where it was opened. "Create
@@ -39,6 +45,7 @@ export function NewTaskDialog({
   projectId,
   defaults = {},
   resolves,
+  fromConversation,
   onCreated,
 }: {
   open: boolean;
@@ -47,6 +54,7 @@ export function NewTaskDialog({
   projectId?: string;
   defaults?: {
     title?: string;
+    description?: string;
     /** The picker's first choice, kept only when it is a Project the viewer can see and not archived. */
     projectId?: string | null;
     status?: TaskStatus;
@@ -56,6 +64,8 @@ export function NewTaskDialog({
   };
   /** The Improvement every Task created here resolves (ADR-0027 rule 2). */
   resolves?: { id: string; seq: number };
+  /** The Conversation every Task created here came from. */
+  fromConversation?: { id: string };
   onCreated?: (task: Task) => void;
 }) {
   const dates = useDates();
@@ -69,20 +79,22 @@ export function NewTaskDialog({
     projectId ?? (preferred && !preferred.archived ? preferred.id : undefined) ?? firstOpen?.id ?? ""
   );
   const [title, setTitle] = useState(defaults.title ?? "");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(defaults.description ?? "");
   const [status, setStatus] = useState<TaskStatus>(defaults.status ?? "to_do");
   const [priority, setPriority] = useState<TaskPriority>(defaults.priority ?? "none");
   const [assignee, setAssignee] = useState<string | null>(defaults.assigneeMemberId ?? null);
   const [dueDate, setDueDate] = useState<string | null>(defaults.dueDate ?? null);
   const [more, setMore] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const chosen = dir.project(project);
   const person = dir.person(assignee);
 
-  // Only what was typed: the pills start prefilled, and so may the title.
+  // Only what was typed: the pills start prefilled, and so may the two texts.
   const typedTitle = title.trim() !== "" && title !== (defaults.title ?? "");
+  const typedDescription = description.trim() !== "" && description !== (defaults.description ?? "");
   const { requestClose, confirmDeleteModal } = useDiscardGuard({
     open,
-    dirty: typedTitle || description.trim() !== "",
+    dirty: typedTitle || typedDescription,
     pending,
     onClose,
     description: "This task has not been created yet.",
@@ -101,6 +113,7 @@ export function NewTaskDialog({
           assigneeMemberId: assignee,
           dueDate,
           ...(resolves ? { improvementId: resolves.id } : {}),
+          ...(fromConversation ? { conversationId: fromConversation.id } : {}),
         })
       );
       if (!result.ok) return toast.error(result.error);
@@ -111,6 +124,22 @@ export function NewTaskDialog({
       if (!more) onClose();
     });
   };
+
+  if (open && suggesting) {
+    return (
+      <SuggestTasksDialog
+        // What was typed is the first text to read, and stays in the form behind.
+        source={{ source: "text", text: typedDescription ? description : "", ...(projectId ? { projectId } : {}) }}
+        projectId={projectId}
+        preferredProjectId={project}
+        onClose={(created) => {
+          setSuggesting(false);
+          if (created || !(typedTitle || typedDescription)) onClose();
+        }}
+        onCreated={onCreated}
+      />
+    );
+  }
 
   return (
     <>
@@ -198,6 +227,12 @@ export function NewTaskDialog({
                     Resolves <span className="font-mono text-xs">IMP-{resolves.seq}</span>
                   </span>
                 )}
+                {fromConversation && (
+                  <span className="text-muted-foreground inline-flex h-7 items-center gap-1.5 px-1.5 text-sm">
+                    <MessageSquare aria-hidden className="size-3.5" />
+                    From this conversation
+                  </span>
+                )}
               </div>
             </DialogSection>
           </DialogBody>
@@ -206,6 +241,11 @@ export function NewTaskDialog({
               <Switch checked={more} onCheckedChange={setMore} aria-label="Create more" />
               Create more
             </label>
+            {!resolves && !fromConversation && (
+              <Button type="button" variant="ghost" onClick={() => setSuggesting(true)} disabled={pending}>
+                Suggest from text
+              </Button>
+            )}
             <Button type="button" variant="ghost" onClick={requestClose} disabled={pending}>
               Cancel
             </Button>

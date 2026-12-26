@@ -79,6 +79,13 @@ describe("buildPublicationConfig", () => {
     expect(config.assistant).not.toHaveProperty("updatedAt");
   });
 
+  it("carries the satisfaction rating only when it is on", () => {
+    const config = buildPublicationConfig(makeAssistant({ satisfactionSurvey: true }), [], []);
+    expect(config.assistant.satisfactionSurvey).toBe(true);
+    const off = buildPublicationConfig(makeAssistant({ satisfactionSurvey: false }), [], []);
+    expect(off.assistant).not.toHaveProperty("satisfactionSurvey");
+  });
+
   it("freezes the PII masking guardrail with its detectors (#1078)", () => {
     const masking = { ...defaultGuardrail("pii_masking", "p"), detectors: ["email" as const, "iban" as const] };
     const assistant = makeAssistant({ guardrails: [masking] });

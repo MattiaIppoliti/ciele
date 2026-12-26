@@ -13,6 +13,7 @@ distance and cold functions.
 | Workload | Budget | Where it is checked |
 |---|---:|---|
 | Shared admin shell | 300 KB gzip or less | `next build` (`scripts/check-admin-bundle.mjs`), fails CI |
+| Dashboard route increment | 50 KB gzip or less | same |
 | Inbox route increment | 50 KB gzip or less | same |
 | Improvements route increment | 35 KB gzip or less | same |
 | Insights route increment | 50 KB gzip or less | same |

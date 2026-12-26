@@ -65,9 +65,21 @@ Use the pagination parameters shown on each operation. Cursor-based lists return
 
 Mutation routes can accept an `Idempotency-Key` header. Reuse the same value only when you retry the same logical operation.
 
+## Flow steps
+
+`actions` lists the actions of a Flow in order. `actionSettings.steps` holds the same list with the settings of each step, and must have the same order.
+
+A Flow with a `branch` action needs `actionSettings.steps`. A step inside a path has a `path` field with `branchId` and `pathId`. The path ID `else` means **Otherwise**. The steps of a branch follow it directly, one path after the other.
+
+The `branch` settings hold `paths`, each with an `id`, a `label`, `logic` (`all` or `any`) and `rules`. With `mode` set to `choice` the Visitor decides, and the settings need a `question`. See [Branch](/flows/actions#branch).
+
+The `wait` settings hold an `amount` and a `unit` (`minutes`, `hours` or `days`), from one minute to seven days. Set `stopIfVisitorWrites` to `false` to go on after a new message. See [Wait](/flows/actions#wait).
+
 ## Common domains
 
 These are examples. The [API reference](/api-reference) lists the complete, current operation set.
+
+A deleted Assistant, Flow, Help Desk, Source or Teammate stays in [Trash](/organization/trash) for 30 days. Restore it in the console: the API has no operation for it.
 
 - Assistants: list, read, create, update, duplicate, and delete.
 - Flows: list, read, create, update, reorder, and delete.

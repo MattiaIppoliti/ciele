@@ -71,11 +71,11 @@ The **Conversation data** tab of an Email, API endpoint or Create a ticket chann
 - An email escalation shows the summary above the form fields. If **Full chat history** is also on, the transcript comes after the form fields.
 - An API endpoint escalation sends the summary in the `summary` field of the payload.
 - A Create a ticket escalation appends the summary to the ticket description, followed by the transcript when requested.
-- The Inbox details of the Conversation show the summary.
+- The Inbox details of the Conversation show the summary as **Summary sent**.
 
 Ciele uses the AI Provider connections of the Organization for the summary, never the personal subscription of a Member. Ciele records the call in the AI usage of the Organization. If the Visitor sends the same escalation again, Ciele uses the same summary and does not call the model again.
 
-If Ciele cannot write the summary, the escalation still goes out. The email shows the line "Summary unavailable". The API payload has `summary` set to `null` and `summaryNote` set to "Summary unavailable". An escalation before the Visitor sends a message has no summary.
+If Ciele cannot write the summary, the escalation still goes out. This also applies when a blocking AI budget is reached. The email shows the line "Summary unavailable". The API payload has `summary` set to `null` and `summaryNote` set to "Summary unavailable". An escalation before the Visitor sends a message has no summary.
 
 ## Live operator channel
 
@@ -113,6 +113,37 @@ If no operator is free, the Conversation stays in the Waiting list without an as
 
 Ciele records the escalation on the Conversation like the other channel types. The Inbox details show the channel name and the form values. If the Help Desk creates Improvements on escalation, this channel does that too.
 
+## Response targets
+
+Response targets tell you if your team answers in time. They measure only Visitors who select a **Live operator** channel. Email, phone, ticket and API requests are not measured, because the replies happen outside Ciele.
+
+A Help Desk with a Live operator channel has a **Response targets** section. Every target is off until you enter a time.
+
+| Field | What it measures |
+| --- | --- |
+| **First reply within** | From when a Visitor starts to wait until a person writes the first message. |
+| **Solve within** | From the same moment until the Conversation is closed. |
+| **Count time** | **All the time**, or one [Business hours](/organization) schedule. With a schedule, closed hours and holidays do not count. |
+
+Enter a time between 1 minute and 168 hours. Then select **Save targets**. Changes apply to new requests only.
+
+### How Ciele measures a request
+
+- Ciele sets the due time when the Visitor starts to wait. Later changes to the Help Desk or the schedule do not move it.
+- **Take over** alone is not a reply. The first message from any member is.
+- If the wait timeout passes, the target continues. It becomes late unless a member still replies.
+- If the Visitor asks again before a reply, the first start stays.
+- If you close a Conversation before the first reply is due, that target is not counted. If you close it later, the target is missed.
+- If a closed Conversation opens again, a finished target does not start again.
+
+The [Inbox](/operations/inbox) shows the time that is left. [Insights](/operations/insights) shows how many requests met their target.
+
+### Who gets a notification
+
+Ciele sends a [Member Notification](/work/comments-and-notifications) and an email when a target is close to its due time. It sends one more when the target is late.
+
+They go to the assignee of the Conversation, or to the operator who holds it. If there is no such member, they go to all operators of the Help Desk.
+
 ## Escalation selection
 
 An Assistant can show an always-available **Contact support** action. Ciele can recommend a connected Help Desk from its description and Conversation context.
@@ -135,7 +166,11 @@ A Help Desk with no active channel does not show in this list.
 6. Connect the Help Desk to an Assistant.
 7. Test the escalation in Preview.
 
-### Console presence
+### Delete a Help Desk
+
+A deleted Help Desk stops at once. It stays in [Trash](/organization/trash) for 30 days with its channels, forms and operators. A deleted channel does not go to **Trash**.
+
+### Available status
 
 The console renews **Available** while the signed-in operator remains connected. Closing every console tab or losing the session makes the operator **Away** within two minutes.
 

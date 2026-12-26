@@ -1,6 +1,7 @@
 "use server";
 
 import type {
+  ConversationShare,
   FeedbackReactionId,
   MemoryDocument,
   RoutineCadence,
@@ -13,14 +14,17 @@ import type {
   TeammateRoutinePatch,
 } from "@agent-hub/core";
 import {
+  createChatShareOp,
   createRoutineOp,
-  createTeammateOp,
   configureTeammateRuntimeOp,
+  deleteChatShareOp,
   deleteRoutineOp,
   deleteTeammateOp,
   getTeammateMemoryOp,
+  provisionTeammateOp,
   hideTeammateOp,
   readTeammateConversationOp,
+  refreshChatShareOp,
   setTeammateMessageFeedbackOp,
   setTeammateGrantsOp,
   decideActionApprovalOp,
@@ -30,6 +34,7 @@ import {
   updateTeammateOp,
   writeTeammateMemoryOp,
   type MemoryDocumentView,
+  type ProvisionedTeammate,
   type TeammateGovernance,
 } from "@ciele/ops";
 import { runOperation } from "@/lib/operations";
@@ -40,16 +45,16 @@ import { runOperation } from "@/lib/operations";
  * of any of these would do exactly the same thing.
  */
 
-export async function createTeammateAction(input: {
-  name: string;
-  title?: string;
-  roleDescription?: string;
-  visibility?: "org" | "private";
-  collectionIds?: string[];
-  /** The other half of the Knowledge Scope: individual Library items. */
-  sourceIds?: string[];
-}): Promise<Teammate> {
-  return runOperation(createTeammateOp, input);
+/**
+ * The create form's one write: the Teammate, then its grants, then its
+ * Routines. A step that did not run comes back in `partial`, so the form can
+ * leave for Configure instead of creating a second Teammate on a retry.
+ */
+export async function provisionTeammateAction(
+  input: Parameters<typeof provisionTeammateOp.run>[1]
+): Promise<Pick<ProvisionedTeammate, "teammate" | "partial">> {
+  const { teammate, partial } = await runOperation(provisionTeammateOp, input);
+  return { teammate, partial };
 }
 
 export async function updateTeammateAction(
@@ -63,8 +68,8 @@ export async function configureTeammateRuntimeAction(id: string, config: Teammat
   return runOperation(configureTeammateRuntimeOp, { id, config });
 }
 
-export async function deleteTeammateAction(id: string): Promise<void> {
-  await runOperation(deleteTeammateOp, { id });
+export async function deleteTeammateAction(id: string): Promise<string> {
+  return (await runOperation(deleteTeammateOp, { id })).trashId;
 }
 
 /**
@@ -206,4 +211,24 @@ export async function setTeammateMessageFeedbackAction(
   reaction: FeedbackReactionId | null,
 ) {
   return runOperation(setTeammateMessageFeedbackOp, { id, messageId, reaction });
+}
+
+/** Which of the Member's own chats, and with which Teammate. */
+interface ChatRef {
+  id: string;
+  conversationId: string;
+}
+
+/** The chat's link, made on the first call and the same one after that. */
+export async function createChatShareAction(chat: ChatRef): Promise<ConversationShare> {
+  return runOperation(createChatShareOp, chat);
+}
+
+/** Adds the messages written since the chat was shared. */
+export async function refreshChatShareAction(chat: ChatRef): Promise<ConversationShare> {
+  return runOperation(refreshChatShareOp, chat);
+}
+
+export async function deleteChatShareAction(chat: ChatRef): Promise<void> {
+  await runOperation(deleteChatShareOp, chat);
 }

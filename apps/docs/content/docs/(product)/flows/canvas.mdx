@@ -18,7 +18,9 @@ Your unsaved changes are kept in this browser as a draft, in both views. The hea
 
 The draft is yours alone: it is not sent to the server, so nobody else sees it and nothing runs from it. Saving the Flow, or deleting it, clears the draft. Undoing back to where you started clears it too, because there is nothing left to keep.
 
-Select **Discard** next to **Draft saved** to go back to the saved Flow. Select **Undo** to get the changes back.
+An empty new Flow, each template and each copied Flow keep separate drafts.
+
+Select **Discard** next to **Draft saved** to go back to the saved Flow. In a new Flow, it goes back to the template, the copy or the empty Flow you started from. Select **Undo** to get the changes back.
 
 ## Read the chain
 
@@ -29,12 +31,15 @@ The canvas draws the Flow from left to right:
 | Start | The trigger. Shows the trigger name. For Time on page, shows the delay. |
 | Conditions | The optional conditions and their logic. Not shown for proactive triggers or the Default behavior. |
 | Action | One response action, in the order the Flow runs them. |
+| Path | The start of one path of a [Branch](/flows/actions#branch). The steps of the path follow it. |
 
-A **Needs setup** badge marks a node with missing required settings. The Flow cannot be saved until every badge is gone.
+The paths of a branch are drawn side by side. They join again at the first step that runs in every path.
+
+A **Needs setup** badge marks a node with missing required settings. The Form shows the same badge on the action. The Flow cannot be saved until every badge is gone.
 
 ## Start an empty Flow
 
-A new Flow opens as a blank canvas with one box in the middle: **What should this flow do?** Type a description and press Enter to let the Flows Agent draft the Flow. Or select **build it by hand** to place the Start node and add steps yourself. The nodes appear as soon as the Flow has a trigger or an action.
+Select **New flow**, then **Empty flow**. It opens as a blank canvas with one box in the middle: **What should this flow do?** Type a description and press Enter to let the Flows Agent draft the Flow. Or select **build it by hand** to place the Start node and add steps yourself. The nodes appear as soon as the Flow has a trigger or an action.
 
 ## Add a node
 
@@ -44,7 +49,7 @@ There are two ways to add a step.
 
 **From the bottom bar.** Select **Add a step** in the bar at the bottom of the canvas. Search the list, or filter it with the **Trigger**, **Action** and **Connector** chips. Drag a row onto the canvas to insert it between two steps instead of adding it at the end.
 
-Both offer only the steps the current trigger can run, and neither shows a step the Flow already has. A trigger appears only while the Flow has none. To replace one, select the Start node and change it there. The console then tells you what that removes.
+Both offer only the steps the current trigger can run, and neither shows a step that is already in the Flow. A path of a branch counts on its own: add or drop a step on a path to put it there. A trigger appears only while the Flow has none. To replace one, select the Start node and change it there. The console then tells you what that removes.
 
 ## Ask from the canvas
 
@@ -55,7 +60,7 @@ Once the Flow has a step, the bar at the bottom carries a box for the Flows Agen
 Select a node. A panel floats over the right of the canvas with two tabs:
 
 - **Configure** shows the same fields as the form for that step.
-- **Run node** runs the node alone. API request sends a test request with sample values. Search knowledge opens the Preview so you can ask a question.
+- **Run node** runs the node alone. API request sends a test request with sample values. Search knowledge opens the Preview so you can ask a question. To run the whole Flow, select **Test** in the header. See [Test a Flow](/flows/testing-and-runs#test-a-flow).
 
 Its header carries three controls. The three dots hold **Reset position**, **Open preview**, and **Remove step**. The arrows grow the panel to fill the window, and bring it back. The cross closes the panel. When the panel fills the window, the cross leaves full screen first.
 
@@ -77,6 +82,7 @@ With a mouse, the two buttons at the bottom of the canvas choose what dragging o
 
 - Drag an action node past its neighbor to change the order of the actions. The order is the order the Flow runs them.
 - To move an action with the keyboard, open the step's three-dots menu and select **Move earlier** or **Move later**. Each action in the form view has the same two buttons.
+- A step moves among the steps of its own path. To move it to another path, open it and change **Runs in**.
 - Drag a node a short distance to tidy the picture. The position is stored only in your browser.
 - Use the controls at the bottom left to zoom and to fit the Flow in the window. While a step is selected they also carry that step's full-screen and three-dots controls.
 - **Tidy up** (`Shift`+`T`) drops every nudge and puts the chain back on the automatic layout.

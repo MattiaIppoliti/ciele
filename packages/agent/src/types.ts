@@ -28,6 +28,8 @@ import type {
   UsageOperationUnit,
   TurnOutcome,
   UsageProvider,
+  TaskPriority,
+  WaitUnit,
   WebhookSubscription,
   WebhookSubscriptionInput,
 } from "@agent-hub/core";
@@ -61,6 +63,18 @@ export type ChatReplyPart =
     }
   | { type: "follow_ups"; action: "follow_up_questions"; questions: string[] }
   /**
+   * A timed Wait in a Flow. It says when the Widget should look for the rest.
+   * In the Preview nothing waits, so it has no id and no time.
+   */
+  | {
+      type: "wait";
+      action: "wait";
+      waitId: string | null;
+      resumeAt: string | null;
+      amount: number;
+      unit: WaitUnit;
+    }
+  /**
    * Tool-call audit trail (#665): the turn's instrumented tool calls,
    * persisted with the assistant message so the Inbox transcript shows how
    * the answer was produced. Appended by the Conversation Turn from the
@@ -74,7 +88,7 @@ export type ChatReplyPart =
   | {
       type: "button";
       /** `notification` when the button came from a proactive nudge (#544). */
-      action: "show_button" | "notification";
+      action: "show_button" | "notification" | "branch";
       label: string;
       buttonType: "external_link" | "send_text" | "faq";
       url?: string;
@@ -550,15 +564,20 @@ export interface HistoryMessage {
  * only fire on a committed turn. Handlers stay pure: they describe the effect,
  * they never perform it. See docs/ARCHITECTURE.md §5.1.
  */
-export type ActionEffect =
+export type ActionEffect = (
   | { kind: "create_improvement"; title: string }
+  | { kind: "create_task"; projectId: string; title: string; description: string; priority: TaskPriority }
   | {
       kind: "send_email";
       to: string;
       subject: string;
       body: string;
       replyTo?: string;
-    };
+    }
+) & {
+  /** The Flow Run step that asked for it, so a failed delivery marks that step. */
+  run?: { id: string; path: string };
+};
 
 /** Everything a Flow Action handler needs; the engine builds one per turn. */
 /**
@@ -686,15 +705,29 @@ export interface WebhookRuntime {
   callbackUrl(subscription: Pick<WebhookSubscription, "id" | "expiresAt">): string;
 }
 
+/** Pauses a Flow in the Conversation of this turn: until `resumeAt`, or for the Visitor's choice without one. */
+export interface WaitRuntime {
+  open(checkpoint: import("./flow-continuation").GateCheckpointInput & { resumeAt?: string }): Promise<{ id: string }>;
+}
+
 export interface ActionContext {
+  /** The Flow Run being recorded; absent when nothing records this run. */
+  runId?: string;
+  /** Runs a step in place of its handler: how a Flow Test describes an effect instead of causing it. */
+  interceptStep?: (ctx: ActionContext, action: import("@agent-hub/core").FlowAction, handler: ActionHandler) => Promise<ActionResult>;
   checkContinuation?: () => Promise<void>;
   chooseStudyFormat?: (formats: import("@agent-hub/core").StudyFormat[], topic: string) => Promise<import("@agent-hub/core").StudyFormat>;
   /** Stable key rooted in the durable turn claim, unique to this action slot. */
   idempotencyKey?: string;
   /** Position of the running action in the Flow; the review gate stores it as its cursor. */
   actionIndex?: number;
+  /** The Path each Branch of this run took; a gate saves it with its checkpoint. */
+  takenPaths?: import("@agent-hub/core").TakenPaths;
+  /** What a Branch on business hours reads: the live calendars, and the clock of a Flow Test. */
+  branchClock?: Pick<import("@agent-hub/core").FlowRoutingContext, "businessHours" | "now">;
   reviewRuntime?: ReviewRuntime;
   webhookRuntime?: WebhookRuntime;
+  waitRuntime?: WaitRuntime;
   /**
    * Counts a non-model operation (#854): an outbound API request, an email.
    * Priced at zero, so nothing reads it back except the Usage breakdown; it
@@ -869,6 +902,15 @@ export interface ActionResult {
   parts: ChatReplyPart[];
   effects?: ActionEffect[];
   halt?: boolean;
+  /**
+   * How the step ended when it did not simply succeed and did not throw: most
+   * failures are answered with a polite sentence and return normally. `detail`
+   * is a fixed sentence or a code, never Visitor text, a body, a URL or an
+   * address (`FlowRunStep.detail`).
+   */
+  step?: { state: "succeeded" | "failed" | "skipped" | "waiting"; detail?: string };
+  /** The Path a Branch chose; the dispatch loops skip the steps of the others. */
+  path?: { id: string; label: string };
   /** Handover target Assistant id, the turn continues there (one hop). */
   handoverTo?: string;
   /**

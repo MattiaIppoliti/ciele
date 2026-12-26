@@ -111,7 +111,7 @@ export function ScopeSwitcher() {
         </div>
         <HoverHighlight className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
           <IntentLink
-            href="/"
+            href="/assistants"
             onClick={close}
             aria-current={!scoped ? "page" : undefined}
             data-highlight-row
@@ -174,7 +174,7 @@ export function ScopeSwitcher() {
         <>
           <div className="bg-border h-5 w-px shrink-0" />
           <Hint label="Back to all assistants">
-            <CieleButton variant="ghost" size="icon-sm" render={<IntentLink href="/" />}
+            <CieleButton variant="ghost" size="icon-sm" render={<IntentLink href="/assistants" />}
 
               aria-label="Back to all assistants"
               className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"

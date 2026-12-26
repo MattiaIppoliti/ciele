@@ -174,7 +174,7 @@ describe("pageContent", () => {
   ];
 
   it("fills card-grid pages with the records they list", () => {
-    expect(pageContent("/", records).cards).toEqual([
+    expect(pageContent("/assistants", records).cards).toEqual([
       { title: "Alex", text: "Personal assistant", href: "/x/a1" },
       { title: "Ciele", text: "", href: "/x/a2" },
     ]);
@@ -207,7 +207,7 @@ describe("pageContent", () => {
 
   it("caps the cards at four and leaves other pages empty", () => {
     const many = Array.from({ length: 6 }, (_, i) => record({ key: `a${i}`, kind: "assistant" }));
-    expect(pageContent("/", many).cards).toHaveLength(4);
+    expect(pageContent("/assistants", many).cards).toHaveLength(4);
     expect(pageContent("/alerts", records)).toEqual({
       cards: [],
       lanes: [],

@@ -31,7 +31,8 @@ import type {
   Flow,
   FlowInput,
   FlowPatch,
-  HttpFlowRun,
+  FlowRun,
+  FlowRunState,
   ImprovementPatch,
   ImprovementQuery,
   ImprovementStatus,
@@ -216,12 +217,14 @@ export interface ApiTaskDetail {
   blockedBy: Task[];
   blocking: Task[];
   improvement: { id: string; seq: number; title: string; status: string } | null;
+  /** The Conversation it came from, only when the key can read it. */
+  conversation: { id: string } | null;
   memberIds: string[];
 }
 
 /** `POST /tasks`: a title and a Project, everything else optional. */
 export type ApiTaskInput = { projectId: string; title: string; labelIds?: string[] } & Partial<
-  Pick<Task, "description" | "status" | "priority" | "assigneeMemberId" | "startDate" | "dueDate" | "estimateMinutes" | "recurrence" | "parentId">
+  Pick<Task, "description" | "status" | "priority" | "assigneeMemberId" | "startDate" | "dueDate" | "estimateMinutes" | "recurrence" | "parentId" | "conversationId">
 >;
 
 /** `PATCH /tasks/{id}`. */
@@ -247,6 +250,7 @@ export interface ApiTaskListParams {
   dueTo?: string;
   q?: string;
   improvementId?: string;
+  conversationId?: string;
   includeArchived?: boolean;
   limit?: number;
   cursor?: string;
@@ -587,13 +591,14 @@ export class CieleClient {
         { body: input }
       ),
 
-    /** Recent inbound runs of an HTTP-triggered Flow (#843). */
+    /** Recent runs of a Flow, newest first, whatever started them. */
     runs: (
       flowId: string,
-      limit?: number
-    ): Promise<{ data: HttpFlowRun[] }> =>
+      limit?: number,
+      options: { offset?: number; state?: FlowRunState } = {}
+    ): Promise<{ data: FlowRun[] }> =>
       this.request("GET", p`/flows/${flowId}/runs`, {
-        query: { limit },
+        query: { limit, ...options },
       }),
 
     /** The key holder's own Flows Agent thread; no `flowId` = the new-Flow canvas. */
@@ -1115,6 +1120,7 @@ export class CieleClient {
           dueTo: params.dueTo,
           q: params.q,
           improvementId: params.improvementId,
+          conversationId: params.conversationId,
           includeArchived: params.includeArchived ? "true" : undefined,
           limit: params.limit,
           cursor: params.cursor,
@@ -1208,6 +1214,9 @@ export class CieleClient {
         name?: string;
         description?: string;
         autoGenerateImprovements?: boolean;
+        firstReplyTargetMinutes?: number | null;
+        solveTargetMinutes?: number | null;
+        targetBusinessHoursId?: string | null;
       }
     ): Promise<ApiHelpDesk> =>
       this.request("PATCH", p`/help-desks/${id}`, { body: patch }),

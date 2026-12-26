@@ -38,6 +38,12 @@ docker compose -f deploy/docker-compose.yml logs migrate
 docker compose -f deploy/docker-compose.yml logs app
 ```
 
+## Sign-in check
+
+A migration adds a sign-in check to the data API. The data API runs it before each request from a member. You do not set it up.
+
+If you run your own PostgREST, set `PGRST_DB_PRE_REQUEST` to `private.check_session` after the migration. Without it, **Settings → Security** shows **Not available yet.**
+
 ## Verify the result
 
 1. Sign in to the administrator console.

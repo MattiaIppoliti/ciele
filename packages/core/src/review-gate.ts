@@ -1,5 +1,6 @@
 import { connectorAction } from "./connector-catalog";
 import { flowActionSteps } from "./flow-actions";
+import { samePath } from "./flow-paths";
 import type { FlowAction, FlowActionSettings, FlowActionStep } from "./types";
 
 /**
@@ -23,29 +24,44 @@ export function withReviewBeforeConnectorWrites(
   return withReviewBeforeConnectorWriteSteps(actions, settings).actions;
 }
 
-/** Keeps independently configured instances aligned when an agent adds the gate. */
+/**
+ * Keeps independently configured instances aligned when an agent adds the gate.
+ *
+ * A review covers the writes after it in its own Path, and one outside every
+ * Path covers all that follow. One in a sibling Path covers nothing here.
+ */
 export function withReviewBeforeConnectorWriteSteps(
   actions: readonly FlowAction[],
   settings: FlowActionSettings | undefined
 ): { actions: FlowAction[]; actionSettings: FlowActionSettings | undefined } {
   const steps = flowActionSteps({ actions: [...actions], actionSettings: settings ?? {}, customMessage: "" });
-  const index = steps.findIndex((step) =>
-    step.action === "connector" && connectorAction(step.settings.connector?.action)?.effect !== "read"
-  );
-  if (index < 0 || steps.slice(0, index).some((step) => step.action === "human_review")) {
-    return { actions: [...actions], actionSettings: settings };
+  const isWrite = (step: FlowActionStep) =>
+    step.action === "connector" && connectorAction(step.settings.connector?.action)?.effect !== "read";
+  let changed = false;
+  for (;;) {
+    const index = steps.findIndex((write, at) => isWrite(write) && !steps.slice(0, at).some((step) =>
+      step.action === "human_review" && (!step.path || samePath(step.path, write.path))));
+    if (index < 0) break;
+    changed = true;
+    const path = steps[index]!.path;
+    // Move one existing gate, preserving its configuration and any other copied gates.
+    const existing = steps.findIndex((step) => step.action === "human_review" && samePath(step.path, path));
+    if (existing >= 0) {
+      steps.splice(index, 0, ...steps.splice(existing, 1));
+      continue;
+    }
+    let id = "action:human_review";
+    for (let suffix = 1; steps.some((step) => step.id === id); suffix += 1) id = `action:human_review:${suffix}`;
+    steps.splice(index, 0, {
+      id,
+      action: "human_review",
+      settings: settings?.human_review ? { human_review: settings.human_review } : {},
+      ...(path ? { path } : {}),
+    });
   }
-  const existing = steps.find((step) => step.action === "human_review");
-  let id = "action:human_review";
-  for (let suffix = 1; !existing && steps.some((step) => step.id === id); suffix += 1) {
-    id = `action:human_review:${suffix}`;
-  }
-  const gate: FlowActionStep = existing ?? { id, action: "human_review", settings: settings?.human_review ? { human_review: settings.human_review } : {} };
-  // Move one existing gate, preserving its configuration and any other copied gates.
-  const reordered = steps.filter((step) => step !== existing);
-  reordered.splice(index, 0, gate);
+  if (!changed) return { actions: [...actions], actionSettings: settings };
   return {
-    actions: reordered.map((step) => step.action),
-    actionSettings: settings?.steps ? { ...settings, steps: reordered } : settings,
+    actions: steps.map((step) => step.action),
+    actionSettings: settings?.steps ? { ...settings, steps } : settings,
   };
 }

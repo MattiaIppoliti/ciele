@@ -14,6 +14,7 @@ import type {
 import { runAssistantChat } from "./engine";
 import { buildKnowledgeSearcher } from "./retrieval";
 import type { KnowledgeDocumentReader } from "./knowledge-document-reader";
+import type { FlowRunDraft } from "./flow-run";
 import type { TurnSession } from "./session";
 import type { KeyResolution } from "./models";
 
@@ -68,6 +69,8 @@ export interface HandoverContinuationInput {
   effectKeyPrefix: string;
   /** Caller-owned accounting survives an absorbed continuation failure. */
   usageSink?: UsageEvent[];
+  /** The target's Flow is a run of its own, under the target's Publication. */
+  runSink?: FlowRunDraft[];
 }
 
 export interface HandoverContinuation {
@@ -140,6 +143,7 @@ export async function runHandoverContinuation(
       conversationId: input.conversationId,
     });
     const usageSink: UsageEvent[] = [];
+    const runSink: FlowRunDraft[] = [];
     let continuation: RunResult;
     try {
       continuation = await runAssistantChat({
@@ -167,8 +171,10 @@ export async function runHandoverContinuation(
         keyResolution: input.keyResolution,
         effectKeyPrefix: `${input.effectKeyPrefix}:handover:${target.id}`,
         usageSink,
+        runSink: input.runSink ? runSink : undefined,
       });
     } finally {
+      input.runSink?.push(...runSink.map((run) => ({ ...run, publicationId: publication.id })));
       input.usageSink?.push(...usageSink);
     }
     return {

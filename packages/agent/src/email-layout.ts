@@ -166,12 +166,13 @@ const https = (url: string | null) => (url?.startsWith("https://") ? url : null)
 /**
  * A Member's email in their Organization's look: the same subject and text
  * part, plus HTML saying the same. Returned untouched while branding is off.
- * `text` is the sentence before the link, `cta` the link itself.
+ * `text` is the sentence before the link, `cta` the link itself, and
+ * `paragraphs` replaces `text` in the body when the mail says several things.
  */
 export function brandMemberEmail(
   message: EmailMessage,
   brand: OrganizationBrand | null,
-  content: { text: string; cta?: { label: string; url: string } }
+  content: { text: string; paragraphs?: string[]; cta?: { label: string; url: string } }
 ): EmailMessage {
   if (!brand?.branding.enabled) return message;
   const wide = brand.branding.wideLogoPath ? https(publicAssetUrl(brand.branding.wideLogoPath)) : null;
@@ -180,7 +181,7 @@ export function brandMemberEmail(
     html: renderBrandedEmail({
       preheader: content.text,
       heading: message.subject,
-      paragraphs: [content.text],
+      paragraphs: content.paragraphs ?? [content.text],
       cta: content.cta,
       brand: {
         name: brand.name,

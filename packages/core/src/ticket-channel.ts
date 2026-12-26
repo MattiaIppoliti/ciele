@@ -34,6 +34,25 @@ function byLabel(fields: ChannelFormField[], pattern: RegExp): ChannelFormField 
   return fields.find((field) => pattern.test(field.label.trim()));
 }
 
+/** The fields that say who filled a form in, by reply-to, type and label. */
+function requesterFields(form: ChannelFormField[], values: Record<string, string>) {
+  const visible = form.filter((field) => field.showInForm !== false && field.type !== "file");
+  const value = (field: ChannelFormField | undefined) => (field ? (values[field.id] ?? "").trim() : "");
+  const emailField =
+    visible.find((field) => field.useAsReplyTo && value(field)) ??
+    visible.find((field) => field.type === "user_email");
+  return { visible, value, emailField, nameField: byLabel(visible, /^(full )?name$/i) };
+}
+
+/** Who filled a form in, as they typed it. Empty strings when they did not say. */
+export function requesterFromForm(
+  form: ChannelFormField[],
+  values: Record<string, string>
+): { email: string; name: string } {
+  const { value, emailField, nameField } = requesterFields(form, values);
+  return { email: value(emailField), name: value(nameField) };
+}
+
 /**
  * The ticket a form submission describes. Fields are recognised by label
  * first ("Subject", "Description", "Name") and by type second, because an
@@ -54,14 +73,7 @@ export function ticketFromForm(
     transcript?: string;
   }
 ): TicketDraft {
-  const visible = form.filter((field) => field.showInForm !== false && field.type !== "file");
-  const value = (field: ChannelFormField | undefined) =>
-    field ? (values[field.id] ?? "").trim() : "";
-
-  const emailField =
-    visible.find((field) => field.useAsReplyTo && value(field)) ??
-    visible.find((field) => field.type === "user_email");
-  const nameField = byLabel(visible, /^(full )?name$/i);
+  const { visible, value, emailField, nameField } = requesterFields(form, values);
   const subjectField =
     byLabel(visible, /^subject$/i) ??
     visible.find(

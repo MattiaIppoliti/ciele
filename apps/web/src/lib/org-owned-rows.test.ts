@@ -44,7 +44,7 @@ describe("orgOwnedRows", () => {
 /** Every port that touches the system Db, called for a row it does not own. */
 describe("the operation ports, on another Organization's rows", () => {
   const portsFor = (organizationId: string) =>
-    webOperationPorts(system, { organizationId, actorEmail: "" });
+    webOperationPorts(system, { organizationId });
 
   it("neither reads nor moves a foreign Improvement", async () => {
     const improvement = await system.createImprovement(DEMO_ORG.id, { title: "Ours" });

@@ -11,6 +11,7 @@ import type { SidebarPreferences } from "@agent-hub/core";
 import type { NavAccess } from "@/components/shell/nav";
 import { Dialog, DialogContent, DialogTitle } from "@agent-hub/ui";
 import { useShell } from "@/components/shell/shell-provider";
+import { useHomePath } from "@/components/start-page-provider";
 import { SETTINGS_HOME } from "@/components/settings/settings-nav";
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { isPlainClick } from "@/lib/plain-click";
@@ -56,7 +57,8 @@ export function MobileNavigation({ access, sidebar }: { access: NavAccess; sideb
   const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams();
-  const requested = pathname === "/" && query.get("navigation") === "home";
+  const home = useHomePath();
+  const requested = pathname === home && query.get("navigation") === "home";
   const touch = useTouchNavigation();
   const open = touch && (navDrawerOpen || requested);
   const actions = useRef<BaseDialog.Root.Actions>(null);
@@ -88,7 +90,7 @@ export function MobileNavigation({ access, sidebar }: { access: NavAccess; sideb
       viewport?.removeEventListener("scroll", measure);
     };
   }, [open]);
-  const close = () => { setNavDrawerOpen(false); if (requested) router.replace("/"); };
+  const close = () => { setNavDrawerOpen(false); if (requested) router.replace(home); };
   const requestClose = () => actions.current?.close();
   return <>
     {!open && <MobileDock onHome={() => setNavDrawerOpen(true)} />}

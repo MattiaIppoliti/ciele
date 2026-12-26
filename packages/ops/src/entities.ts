@@ -47,8 +47,14 @@ export type MutatedEntity =
   | { kind: "improvementTasks" }
   /** The conversation Inbox. */
   | { kind: "inbox" }
+  /** How Conversations are sorted. Not `inbox`: Insights does not read it. */
+  | { kind: "inboxTriage" }
+  /** One Contact: the list and its page. */
+  | { kind: "contact"; id: string }
   /** The Organization's Quick Texts (#1085): their settings page. */
   | { kind: "quickTexts" }
+  /** Settings → Trash. */
+  | { kind: "trash" }
   | { kind: "webhookSettings" }
   | { kind: "mcpSettings" }
   | { kind: "businessHoursSettings" }

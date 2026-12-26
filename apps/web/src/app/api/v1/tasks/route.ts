@@ -7,7 +7,7 @@ import { runApiOperation } from "@/lib/api-v1/run";
  * Tasks (#1069): the work inside Projects. A key reads only the Projects its
  * Member can read, so a private Project's Tasks are absent rather than refused.
  *
- * `GET /tasks?projectId=&assignee=&status=to_do,in_progress&label=&dueFrom=&dueTo=&q=&improvementId=&includeArchived=true&limit=&cursor=`
+ * `GET /tasks?projectId=&assignee=&status=to_do,in_progress&label=&dueFrom=&dueTo=&q=&improvementId=&conversationId=&includeArchived=true&limit=&cursor=`
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -23,6 +23,7 @@ export async function GET(request: Request) {
     dueTo: text("dueTo"),
     q: text("q"),
     improvementId: text("improvementId"),
+    conversationId: text("conversationId"),
     includeArchived: params.get("includeArchived") === "true" || undefined,
     limit: limit ? Number(limit) : undefined,
     cursor: text("cursor"),

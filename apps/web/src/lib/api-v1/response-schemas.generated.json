@@ -1900,6 +1900,18 @@
                   }
                 ]
               },
+              "satisfactionSurvey": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              },
               "voice": {
                 "type": "object",
                 "properties": {
@@ -2371,6 +2383,10 @@
                     {
                       "type": "string",
                       "const": "http_request"
+                    },
+                    {
+                      "type": "string",
+                      "const": "internal_event"
                     }
                   ]
                 },
@@ -2388,6 +2404,13 @@
                       "type": "object",
                       "properties": {
                         "methods": {}
+                      }
+                    },
+                    "internalEvent": {
+                      "type": "object",
+                      "properties": {
+                        "type": {},
+                        "maxScore": {}
                       }
                     }
                   }
@@ -2419,6 +2442,9 @@
                   "type": "array",
                   "items": {
                     "oneOf": [
+                      {},
+                      {},
+                      {},
                       {},
                       {},
                       {},
@@ -2506,6 +2532,14 @@
                         "to": {}
                       }
                     },
+                    "create_task": {
+                      "type": "object",
+                      "properties": {
+                        "projectId": {},
+                        "title": {},
+                        "priority": {}
+                      }
+                    },
                     "handover": {
                       "type": "object",
                       "properties": {
@@ -2557,6 +2591,29 @@
                         "headers": {},
                         "bodyTemplate": {}
                       }
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {},
+                        "question": {},
+                        "paths": {}
+                      },
+                      "required": [
+                        "paths"
+                      ]
+                    },
+                    "wait": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {},
+                        "unit": {},
+                        "stopIfVisitorWrites": {}
+                      },
+                      "required": [
+                        "amount",
+                        "unit"
+                      ]
                     },
                     "follow_up_questions": {
                       "type": "object",
@@ -2944,9 +3001,45 @@
                   }
                 ]
               },
+              "pendingWait": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "oneOf": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "resumeAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until"
+                    ]
+                  }
+                ]
+              },
               "origin": {
-                "type": "string",
-                "const": "slack"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "slack"
+                  },
+                  {
+                    "type": "string",
+                    "const": "email"
+                  }
+                ]
               },
               "userName": {
                 "type": "string"
@@ -2993,6 +3086,9 @@
                   }
                 ]
               },
+              "escalatedAt": {
+                "type": "string"
+              },
               "feedbackText": {
                 "type": "string"
               },
@@ -3034,6 +3130,49 @@
               },
               "escalationSummaryKey": {
                 "type": "string"
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "wants": {
+                    "type": "string"
+                  },
+                  "answered": {
+                    "type": "string"
+                  },
+                  "open": {
+                    "type": "string"
+                  },
+                  "throughMessageId": {
+                    "type": "string"
+                  },
+                  "generatedAt": {
+                    "type": "string"
+                  },
+                  "modelId": {
+                    "type": "string"
+                  },
+                  "partial": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "wants",
+                  "answered",
+                  "open",
+                  "throughMessageId",
+                  "generatedAt",
+                  "modelId"
+                ]
               },
               "operatorRequestFields": {
                 "type": "array",
@@ -3273,6 +3412,116 @@
               "waitTimeoutMinutes",
               "assignedMemberId",
               "assignedAt"
+            ]
+          },
+          "triage": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "open"
+                  },
+                  {
+                    "type": "string",
+                    "const": "closed"
+                  }
+                ]
+              },
+              "openedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "closedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
+              },
+              "labelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assigneeMemberId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedBy": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "openedAt",
+              "closedAt",
+              "priority",
+              "labelIds",
+              "assigneeMemberId",
+              "assignedAt",
+              "assignedBy"
             ]
           },
           "createdAt": {
@@ -3702,9 +3951,36 @@
                     }
                   ]
                 },
+                "pendingWait": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {},
+                        "until": {},
+                        "resumeAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "until"
+                      ]
+                    }
+                  ]
+                },
                 "origin": {
-                  "type": "string",
-                  "const": "slack"
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "slack"
+                    },
+                    {
+                      "type": "string",
+                      "const": "email"
+                    }
+                  ]
                 },
                 "userName": {
                   "type": "string"
@@ -3751,6 +4027,9 @@
                     }
                   ]
                 },
+                "escalatedAt": {
+                  "type": "string"
+                },
                 "feedbackText": {
                   "type": "string"
                 },
@@ -3792,6 +4071,43 @@
                 },
                 "escalationSummaryKey": {
                   "type": "string"
+                },
+                "summary": {
+                  "type": "object",
+                  "properties": {
+                    "wants": {
+                      "type": "string"
+                    },
+                    "answered": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "string"
+                    },
+                    "throughMessageId": {
+                      "type": "string"
+                    },
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "modelId": {
+                      "type": "string"
+                    },
+                    "partial": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "wants",
+                    "answered",
+                    "open",
+                    "throughMessageId",
+                    "generatedAt",
+                    "modelId"
+                  ]
                 },
                 "operatorRequestFields": {
                   "type": "array",
@@ -4023,6 +4339,116 @@
                 "assignedAt"
               ]
             },
+            "triage": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "const": "open"
+                    },
+                    {
+                      "type": "string",
+                      "const": "closed"
+                    }
+                  ]
+                },
+                "openedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "priority": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "none"
+                    },
+                    {
+                      "type": "string",
+                      "const": "urgent"
+                    },
+                    {
+                      "type": "string",
+                      "const": "high"
+                    },
+                    {
+                      "type": "string",
+                      "const": "medium"
+                    },
+                    {
+                      "type": "string",
+                      "const": "low"
+                    }
+                  ]
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "assigneeMemberId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedBy": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "openedAt",
+                "closedAt",
+                "priority",
+                "labelIds",
+                "assigneeMemberId",
+                "assignedAt",
+                "assignedBy"
+              ]
+            },
             "createdAt": {
               "type": "string"
             },
@@ -4105,6 +4531,10 @@
                 {
                   "type": "string",
                   "const": "http_request"
+                },
+                {
+                  "type": "string",
+                  "const": "internal_event"
                 }
               ]
             },
@@ -4128,6 +4558,31 @@
                     "methods": {
                       "type": "array",
                       "items": {}
+                    }
+                  }
+                },
+                "internalEvent": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "maxScore": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
                     }
                   }
                 }
@@ -4258,6 +4713,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "create_task"
+                  },
+                  {
+                    "type": "string",
                     "const": "handover"
                   },
                   {
@@ -4283,6 +4742,14 @@
                   {
                     "type": "string",
                     "const": "respond"
+                  },
+                  {
+                    "type": "string",
+                    "const": "branch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "wait"
                   }
                 ]
               }
@@ -4299,7 +4766,8 @@
                       "action": {},
                       "settings": {},
                       "customMessage": {},
-                      "copiedFromId": {}
+                      "copiedFromId": {},
+                      "path": {}
                     },
                     "required": [
                       "id",
@@ -4479,6 +4947,26 @@
                     }
                   }
                 },
+                "create_task": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
+                    }
+                  }
+                },
                 "handover": {
                   "type": "object",
                   "properties": {
@@ -4617,6 +5105,52 @@
                       "type": "string"
                     }
                   }
+                },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "paths"
+                  ]
+                },
+                "wait": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "stopIfVisitorWrites": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "unit"
+                  ]
                 },
                 "follow_up_questions": {
                   "type": "object",
@@ -4744,6 +5278,10 @@
                 {
                   "type": "string",
                   "const": "http_request"
+                },
+                {
+                  "type": "string",
+                  "const": "internal_event"
                 }
               ]
             },
@@ -4767,6 +5305,31 @@
                     "methods": {
                       "type": "array",
                       "items": {}
+                    }
+                  }
+                },
+                "internalEvent": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "maxScore": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
                     }
                   }
                 }
@@ -4897,6 +5460,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "create_task"
+                  },
+                  {
+                    "type": "string",
                     "const": "handover"
                   },
                   {
@@ -4922,6 +5489,14 @@
                   {
                     "type": "string",
                     "const": "respond"
+                  },
+                  {
+                    "type": "string",
+                    "const": "branch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "wait"
                   }
                 ]
               }
@@ -4938,7 +5513,8 @@
                       "action": {},
                       "settings": {},
                       "customMessage": {},
-                      "copiedFromId": {}
+                      "copiedFromId": {},
+                      "path": {}
                     },
                     "required": [
                       "id",
@@ -5118,6 +5694,26 @@
                     }
                   }
                 },
+                "create_task": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
+                    }
+                  }
+                },
                 "handover": {
                   "type": "object",
                   "properties": {
@@ -5257,6 +5853,52 @@
                     }
                   }
                 },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "paths"
+                  ]
+                },
+                "wait": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "stopIfVisitorWrites": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "unit"
+                  ]
+                },
                 "follow_up_questions": {
                   "type": "object",
                   "properties": {
@@ -5378,6 +6020,10 @@
           {
             "type": "string",
             "const": "http_request"
+          },
+          {
+            "type": "string",
+            "const": "internal_event"
           }
         ]
       },
@@ -5424,6 +6070,67 @@
                     }
                   ]
                 }
+              }
+            }
+          },
+          "internalEvent": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "conversation.escalated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.rated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.closed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.assigned"
+                  },
+                  {
+                    "type": "string",
+                    "const": "response_target.missed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "improvement.created"
+                  },
+                  {
+                    "type": "string",
+                    "const": "feedback.negative"
+                  },
+                  {
+                    "type": "string",
+                    "const": "knowledge.sync_failed"
+                  }
+                ]
+              },
+              "maxScore": {
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  },
+                  {
+                    "type": "number",
+                    "const": 4
+                  },
+                  {
+                    "type": "number",
+                    "const": 3
+                  }
+                ]
               }
             }
           }
@@ -5633,6 +6340,10 @@
             },
             {
               "type": "string",
+              "const": "create_task"
+            },
+            {
+              "type": "string",
               "const": "handover"
             },
             {
@@ -5658,6 +6369,14 @@
             {
               "type": "string",
               "const": "respond"
+            },
+            {
+              "type": "string",
+              "const": "branch"
+            },
+            {
+              "type": "string",
+              "const": "wait"
             }
           ]
         }
@@ -5713,6 +6432,10 @@
                     },
                     {
                       "type": "string",
+                      "const": "create_task"
+                    },
+                    {
+                      "type": "string",
                       "const": "handover"
                     },
                     {
@@ -5738,6 +6461,14 @@
                     {
                       "type": "string",
                       "const": "respond"
+                    },
+                    {
+                      "type": "string",
+                      "const": "branch"
+                    },
+                    {
+                      "type": "string",
+                      "const": "wait"
                     }
                   ]
                 },
@@ -5804,6 +6535,14 @@
                       "type": "object",
                       "properties": {
                         "to": {}
+                      }
+                    },
+                    "create_task": {
+                      "type": "object",
+                      "properties": {
+                        "projectId": {},
+                        "title": {},
+                        "priority": {}
                       }
                     },
                     "handover": {
@@ -5873,6 +6612,29 @@
                         "headers": {},
                         "bodyTemplate": {}
                       }
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {},
+                        "question": {},
+                        "paths": {}
+                      },
+                      "required": [
+                        "paths"
+                      ]
+                    },
+                    "wait": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {},
+                        "unit": {},
+                        "stopIfVisitorWrites": {}
+                      },
+                      "required": [
+                        "amount",
+                        "unit"
+                      ]
                     }
                   }
                 },
@@ -5881,6 +6643,21 @@
                 },
                 "copiedFromId": {
                   "type": "string"
+                },
+                "path": {
+                  "type": "object",
+                  "properties": {
+                    "branchId": {
+                      "type": "string"
+                    },
+                    "pathId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "branchId",
+                    "pathId"
+                  ]
                 }
               },
               "required": [
@@ -6279,6 +7056,41 @@
             "properties": {
               "to": {
                 "type": "string"
+              }
+            }
+          },
+          "create_task": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
               }
             }
           },
@@ -6732,6 +7544,97 @@
               }
             }
           },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  {
+                    "type": "string",
+                    "const": "rules"
+                  }
+                ]
+              },
+              "question": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "logic": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "paths"
+            ]
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "minutes"
+                  },
+                  {
+                    "type": "string",
+                    "const": "hours"
+                  },
+                  {
+                    "type": "string",
+                    "const": "days"
+                  }
+                ]
+              },
+              "stopIfVisitorWrites": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ]
+          },
           "follow_up_questions": {
             "type": "object",
             "properties": {
@@ -6739,11 +7642,11 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "const": "ai_generated"
+                    "const": "manual"
                   },
                   {
                     "type": "string",
-                    "const": "manual"
+                    "const": "ai_generated"
                   }
                 ]
               },
@@ -6880,6 +7783,10 @@
               {
                 "type": "string",
                 "const": "http_request"
+              },
+              {
+                "type": "string",
+                "const": "internal_event"
               }
             ]
           },
@@ -6911,6 +7818,67 @@
                         {}
                       ]
                     }
+                  }
+                }
+              },
+              "internalEvent": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "conversation.escalated"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.rated"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.closed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.assigned"
+                      },
+                      {
+                        "type": "string",
+                        "const": "response_target.missed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "improvement.created"
+                      },
+                      {
+                        "type": "string",
+                        "const": "feedback.negative"
+                      },
+                      {
+                        "type": "string",
+                        "const": "knowledge.sync_failed"
+                      }
+                    ]
+                  },
+                  "maxScore": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      },
+                      {
+                        "type": "number",
+                        "const": 4
+                      },
+                      {
+                        "type": "number",
+                        "const": 3
+                      }
+                    ]
                   }
                 }
               }
@@ -7093,6 +8061,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "create_task"
+                },
+                {
+                  "type": "string",
                   "const": "handover"
                 },
                 {
@@ -7118,6 +8090,14 @@
                 {
                   "type": "string",
                   "const": "respond"
+                },
+                {
+                  "type": "string",
+                  "const": "branch"
+                },
+                {
+                  "type": "string",
+                  "const": "wait"
                 }
               ]
             }
@@ -7150,6 +8130,9 @@
                         {},
                         {},
                         {},
+                        {},
+                        {},
+                        {},
                         {}
                       ]
                     },
@@ -7162,13 +8145,16 @@
                         "iframe": {},
                         "api_request": {},
                         "send_email": {},
+                        "create_task": {},
                         "handover": {},
                         "basic_reply": {},
                         "notification": {},
                         "connector": {},
                         "human_review": {},
                         "http_webhook": {},
-                        "respond": {}
+                        "respond": {},
+                        "branch": {},
+                        "wait": {}
                       }
                     },
                     "customMessage": {
@@ -7176,6 +8162,17 @@
                     },
                     "copiedFromId": {
                       "type": "string"
+                    },
+                    "path": {
+                      "type": "object",
+                      "properties": {
+                        "branchId": {},
+                        "pathId": {}
+                      },
+                      "required": [
+                        "branchId",
+                        "pathId"
+                      ]
                     }
                   },
                   "required": [
@@ -7522,6 +8519,41 @@
                   }
                 }
               },
+              "create_task": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "none"
+                      },
+                      {
+                        "type": "string",
+                        "const": "urgent"
+                      },
+                      {
+                        "type": "string",
+                        "const": "high"
+                      },
+                      {
+                        "type": "string",
+                        "const": "medium"
+                      },
+                      {
+                        "type": "string",
+                        "const": "low"
+                      }
+                    ]
+                  }
+                }
+              },
               "handover": {
                 "type": "object",
                 "properties": {
@@ -7781,6 +8813,85 @@
                   }
                 }
               },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "choice"
+                      },
+                      {
+                        "type": "string",
+                        "const": "rules"
+                      }
+                    ]
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {},
+                        "label": {},
+                        "logic": {},
+                        "rules": {}
+                      },
+                      "required": [
+                        "id",
+                        "label"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "paths"
+                ]
+              },
+              "wait": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "minutes"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hours"
+                      },
+                      {
+                        "type": "string",
+                        "const": "days"
+                      }
+                    ]
+                  },
+                  "stopIfVisitorWrites": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "unit"
+                ]
+              },
               "follow_up_questions": {
                 "type": "object",
                 "properties": {
@@ -7788,11 +8899,11 @@
                     "oneOf": [
                       {
                         "type": "string",
-                        "const": "ai_generated"
+                        "const": "manual"
                       },
                       {
                         "type": "string",
-                        "const": "manual"
+                        "const": "ai_generated"
                       }
                     ]
                   },
@@ -10237,6 +11348,19 @@
             "avatarSeed": {
               "type": "string"
             },
+            "starters": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
             "ownerId": {
               "type": "string"
             },
@@ -10927,6 +12051,19 @@
             },
             "avatarSeed": {
               "type": "string"
+            },
+            "starters": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "ownerId": {
               "type": "string"
@@ -11923,9 +13060,51 @@
               }
             ]
           },
+          "pendingWait": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "choice"
+                      },
+                      {
+                        "type": "string",
+                        "const": "time"
+                      }
+                    ]
+                  },
+                  "resumeAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "until"
+                ]
+              }
+            ]
+          },
           "origin": {
-            "type": "string",
-            "const": "slack"
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "slack"
+              },
+              {
+                "type": "string",
+                "const": "email"
+              }
+            ]
           },
           "userName": {
             "type": "string"
@@ -11972,6 +13151,9 @@
               }
             ]
           },
+          "escalatedAt": {
+            "type": "string"
+          },
           "feedbackText": {
             "type": "string"
           },
@@ -12013,6 +13195,49 @@
           },
           "escalationSummaryKey": {
             "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "wants": {
+                "type": "string"
+              },
+              "answered": {
+                "type": "string"
+              },
+              "open": {
+                "type": "string"
+              },
+              "throughMessageId": {
+                "type": "string"
+              },
+              "generatedAt": {
+                "type": "string"
+              },
+              "modelId": {
+                "type": "string"
+              },
+              "partial": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "wants",
+              "answered",
+              "open",
+              "throughMessageId",
+              "generatedAt",
+              "modelId"
+            ]
           },
           "operatorRequestFields": {
             "type": "array",
@@ -12254,6 +13479,116 @@
           "assignedAt"
         ]
       },
+      "triage": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "const": "open"
+              },
+              {
+                "type": "string",
+                "const": "closed"
+              }
+            ]
+          },
+          "openedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "closedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "string",
+                "const": "urgent"
+              },
+              {
+                "type": "string",
+                "const": "high"
+              },
+              {
+                "type": "string",
+                "const": "medium"
+              },
+              {
+                "type": "string",
+                "const": "low"
+              }
+            ]
+          },
+          "labelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assigneeMemberId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "assignedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "assignedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "openedAt",
+          "closedAt",
+          "priority",
+          "labelIds",
+          "assigneeMemberId",
+          "assignedAt",
+          "assignedBy"
+        ]
+      },
       "createdAt": {
         "type": "string"
       },
@@ -12467,9 +13802,45 @@
                   }
                 ]
               },
+              "pendingWait": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "oneOf": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "resumeAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until"
+                    ]
+                  }
+                ]
+              },
               "origin": {
-                "type": "string",
-                "const": "slack"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "slack"
+                  },
+                  {
+                    "type": "string",
+                    "const": "email"
+                  }
+                ]
               },
               "userName": {
                 "type": "string"
@@ -12516,6 +13887,9 @@
                   }
                 ]
               },
+              "escalatedAt": {
+                "type": "string"
+              },
               "feedbackText": {
                 "type": "string"
               },
@@ -12557,6 +13931,49 @@
               },
               "escalationSummaryKey": {
                 "type": "string"
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "wants": {
+                    "type": "string"
+                  },
+                  "answered": {
+                    "type": "string"
+                  },
+                  "open": {
+                    "type": "string"
+                  },
+                  "throughMessageId": {
+                    "type": "string"
+                  },
+                  "generatedAt": {
+                    "type": "string"
+                  },
+                  "modelId": {
+                    "type": "string"
+                  },
+                  "partial": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "wants",
+                  "answered",
+                  "open",
+                  "throughMessageId",
+                  "generatedAt",
+                  "modelId"
+                ]
               },
               "operatorRequestFields": {
                 "type": "array",
@@ -12796,6 +14213,116 @@
               "waitTimeoutMinutes",
               "assignedMemberId",
               "assignedAt"
+            ]
+          },
+          "triage": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "open"
+                  },
+                  {
+                    "type": "string",
+                    "const": "closed"
+                  }
+                ]
+              },
+              "openedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "closedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
+              },
+              "labelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assigneeMemberId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedBy": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "openedAt",
+              "closedAt",
+              "priority",
+              "labelIds",
+              "assigneeMemberId",
+              "assignedAt",
+              "assignedBy"
             ]
           },
           "createdAt": {
@@ -13204,9 +14731,51 @@
               }
             ]
           },
+          "pendingWait": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "choice"
+                      },
+                      {
+                        "type": "string",
+                        "const": "time"
+                      }
+                    ]
+                  },
+                  "resumeAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "until"
+                ]
+              }
+            ]
+          },
           "origin": {
-            "type": "string",
-            "const": "slack"
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "slack"
+              },
+              {
+                "type": "string",
+                "const": "email"
+              }
+            ]
           },
           "userName": {
             "type": "string"
@@ -13253,6 +14822,9 @@
               }
             ]
           },
+          "escalatedAt": {
+            "type": "string"
+          },
           "feedbackText": {
             "type": "string"
           },
@@ -13294,6 +14866,49 @@
           },
           "escalationSummaryKey": {
             "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "wants": {
+                "type": "string"
+              },
+              "answered": {
+                "type": "string"
+              },
+              "open": {
+                "type": "string"
+              },
+              "throughMessageId": {
+                "type": "string"
+              },
+              "generatedAt": {
+                "type": "string"
+              },
+              "modelId": {
+                "type": "string"
+              },
+              "partial": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "wants",
+              "answered",
+              "open",
+              "throughMessageId",
+              "generatedAt",
+              "modelId"
+            ]
           },
           "operatorRequestFields": {
             "type": "array",
@@ -13533,6 +15148,116 @@
           "waitTimeoutMinutes",
           "assignedMemberId",
           "assignedAt"
+        ]
+      },
+      "triage": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "const": "open"
+              },
+              {
+                "type": "string",
+                "const": "closed"
+              }
+            ]
+          },
+          "openedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "closedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "string",
+                "const": "urgent"
+              },
+              {
+                "type": "string",
+                "const": "high"
+              },
+              {
+                "type": "string",
+                "const": "medium"
+              },
+              {
+                "type": "string",
+                "const": "low"
+              }
+            ]
+          },
+          "labelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assigneeMemberId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "assignedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "assignedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "openedAt",
+          "closedAt",
+          "priority",
+          "labelIds",
+          "assigneeMemberId",
+          "assignedAt",
+          "assignedBy"
         ]
       },
       "createdAt": {
@@ -13915,9 +15640,36 @@
                     }
                   ]
                 },
+                "pendingWait": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {},
+                        "until": {},
+                        "resumeAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "until"
+                      ]
+                    }
+                  ]
+                },
                 "origin": {
-                  "type": "string",
-                  "const": "slack"
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "slack"
+                    },
+                    {
+                      "type": "string",
+                      "const": "email"
+                    }
+                  ]
                 },
                 "userName": {
                   "type": "string"
@@ -13964,6 +15716,9 @@
                     }
                   ]
                 },
+                "escalatedAt": {
+                  "type": "string"
+                },
                 "feedbackText": {
                   "type": "string"
                 },
@@ -14005,6 +15760,43 @@
                 },
                 "escalationSummaryKey": {
                   "type": "string"
+                },
+                "summary": {
+                  "type": "object",
+                  "properties": {
+                    "wants": {
+                      "type": "string"
+                    },
+                    "answered": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "string"
+                    },
+                    "throughMessageId": {
+                      "type": "string"
+                    },
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "modelId": {
+                      "type": "string"
+                    },
+                    "partial": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "wants",
+                    "answered",
+                    "open",
+                    "throughMessageId",
+                    "generatedAt",
+                    "modelId"
+                  ]
                 },
                 "operatorRequestFields": {
                   "type": "array",
@@ -14285,6 +16077,116 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "triage": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "const": "open"
+                    },
+                    {
+                      "type": "string",
+                      "const": "closed"
+                    }
+                  ]
+                },
+                "openedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "priority": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "none"
+                    },
+                    {
+                      "type": "string",
+                      "const": "urgent"
+                    },
+                    {
+                      "type": "string",
+                      "const": "high"
+                    },
+                    {
+                      "type": "string",
+                      "const": "medium"
+                    },
+                    {
+                      "type": "string",
+                      "const": "low"
+                    }
+                  ]
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "assigneeMemberId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedBy": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "openedAt",
+                "closedAt",
+                "priority",
+                "labelIds",
+                "assigneeMemberId",
+                "assignedAt",
+                "assignedBy"
               ]
             }
           },
@@ -14814,6 +16716,10 @@
           {
             "type": "string",
             "const": "http_request"
+          },
+          {
+            "type": "string",
+            "const": "internal_event"
           }
         ]
       },
@@ -14860,6 +16766,67 @@
                     }
                   ]
                 }
+              }
+            }
+          },
+          "internalEvent": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "conversation.escalated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.rated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.closed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.assigned"
+                  },
+                  {
+                    "type": "string",
+                    "const": "response_target.missed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "improvement.created"
+                  },
+                  {
+                    "type": "string",
+                    "const": "feedback.negative"
+                  },
+                  {
+                    "type": "string",
+                    "const": "knowledge.sync_failed"
+                  }
+                ]
+              },
+              "maxScore": {
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  },
+                  {
+                    "type": "number",
+                    "const": 4
+                  },
+                  {
+                    "type": "number",
+                    "const": 3
+                  }
+                ]
               }
             }
           }
@@ -15069,6 +17036,10 @@
             },
             {
               "type": "string",
+              "const": "create_task"
+            },
+            {
+              "type": "string",
               "const": "handover"
             },
             {
@@ -15094,6 +17065,14 @@
             {
               "type": "string",
               "const": "respond"
+            },
+            {
+              "type": "string",
+              "const": "branch"
+            },
+            {
+              "type": "string",
+              "const": "wait"
             }
           ]
         }
@@ -15149,6 +17128,10 @@
                     },
                     {
                       "type": "string",
+                      "const": "create_task"
+                    },
+                    {
+                      "type": "string",
                       "const": "handover"
                     },
                     {
@@ -15174,6 +17157,14 @@
                     {
                       "type": "string",
                       "const": "respond"
+                    },
+                    {
+                      "type": "string",
+                      "const": "branch"
+                    },
+                    {
+                      "type": "string",
+                      "const": "wait"
                     }
                   ]
                 },
@@ -15240,6 +17231,14 @@
                       "type": "object",
                       "properties": {
                         "to": {}
+                      }
+                    },
+                    "create_task": {
+                      "type": "object",
+                      "properties": {
+                        "projectId": {},
+                        "title": {},
+                        "priority": {}
                       }
                     },
                     "handover": {
@@ -15309,6 +17308,29 @@
                         "headers": {},
                         "bodyTemplate": {}
                       }
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {},
+                        "question": {},
+                        "paths": {}
+                      },
+                      "required": [
+                        "paths"
+                      ]
+                    },
+                    "wait": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {},
+                        "unit": {},
+                        "stopIfVisitorWrites": {}
+                      },
+                      "required": [
+                        "amount",
+                        "unit"
+                      ]
                     }
                   }
                 },
@@ -15317,6 +17339,21 @@
                 },
                 "copiedFromId": {
                   "type": "string"
+                },
+                "path": {
+                  "type": "object",
+                  "properties": {
+                    "branchId": {
+                      "type": "string"
+                    },
+                    "pathId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "branchId",
+                    "pathId"
+                  ]
                 }
               },
               "required": [
@@ -15715,6 +17752,41 @@
             "properties": {
               "to": {
                 "type": "string"
+              }
+            }
+          },
+          "create_task": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
               }
             }
           },
@@ -16168,6 +18240,97 @@
               }
             }
           },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  {
+                    "type": "string",
+                    "const": "rules"
+                  }
+                ]
+              },
+              "question": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "logic": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "paths"
+            ]
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "minutes"
+                  },
+                  {
+                    "type": "string",
+                    "const": "hours"
+                  },
+                  {
+                    "type": "string",
+                    "const": "days"
+                  }
+                ]
+              },
+              "stopIfVisitorWrites": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ]
+          },
           "follow_up_questions": {
             "type": "object",
             "properties": {
@@ -16175,11 +18338,11 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "const": "ai_generated"
+                    "const": "manual"
                   },
                   {
                     "type": "string",
-                    "const": "manual"
+                    "const": "ai_generated"
                   }
                 ]
               },
@@ -16331,6 +18494,10 @@
           {
             "type": "string",
             "const": "http_request"
+          },
+          {
+            "type": "string",
+            "const": "internal_event"
           }
         ]
       },
@@ -16377,6 +18544,67 @@
                     }
                   ]
                 }
+              }
+            }
+          },
+          "internalEvent": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "conversation.escalated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.rated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.closed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.assigned"
+                  },
+                  {
+                    "type": "string",
+                    "const": "response_target.missed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "improvement.created"
+                  },
+                  {
+                    "type": "string",
+                    "const": "feedback.negative"
+                  },
+                  {
+                    "type": "string",
+                    "const": "knowledge.sync_failed"
+                  }
+                ]
+              },
+              "maxScore": {
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  },
+                  {
+                    "type": "number",
+                    "const": 4
+                  },
+                  {
+                    "type": "number",
+                    "const": 3
+                  }
+                ]
               }
             }
           }
@@ -16586,6 +18814,10 @@
             },
             {
               "type": "string",
+              "const": "create_task"
+            },
+            {
+              "type": "string",
               "const": "handover"
             },
             {
@@ -16611,6 +18843,14 @@
             {
               "type": "string",
               "const": "respond"
+            },
+            {
+              "type": "string",
+              "const": "branch"
+            },
+            {
+              "type": "string",
+              "const": "wait"
             }
           ]
         }
@@ -16666,6 +18906,10 @@
                     },
                     {
                       "type": "string",
+                      "const": "create_task"
+                    },
+                    {
+                      "type": "string",
                       "const": "handover"
                     },
                     {
@@ -16691,6 +18935,14 @@
                     {
                       "type": "string",
                       "const": "respond"
+                    },
+                    {
+                      "type": "string",
+                      "const": "branch"
+                    },
+                    {
+                      "type": "string",
+                      "const": "wait"
                     }
                   ]
                 },
@@ -16757,6 +19009,14 @@
                       "type": "object",
                       "properties": {
                         "to": {}
+                      }
+                    },
+                    "create_task": {
+                      "type": "object",
+                      "properties": {
+                        "projectId": {},
+                        "title": {},
+                        "priority": {}
                       }
                     },
                     "handover": {
@@ -16826,6 +19086,29 @@
                         "headers": {},
                         "bodyTemplate": {}
                       }
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {},
+                        "question": {},
+                        "paths": {}
+                      },
+                      "required": [
+                        "paths"
+                      ]
+                    },
+                    "wait": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {},
+                        "unit": {},
+                        "stopIfVisitorWrites": {}
+                      },
+                      "required": [
+                        "amount",
+                        "unit"
+                      ]
                     }
                   }
                 },
@@ -16834,6 +19117,21 @@
                 },
                 "copiedFromId": {
                   "type": "string"
+                },
+                "path": {
+                  "type": "object",
+                  "properties": {
+                    "branchId": {
+                      "type": "string"
+                    },
+                    "pathId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "branchId",
+                    "pathId"
+                  ]
                 }
               },
               "required": [
@@ -17232,6 +19530,41 @@
             "properties": {
               "to": {
                 "type": "string"
+              }
+            }
+          },
+          "create_task": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
               }
             }
           },
@@ -17685,6 +20018,97 @@
               }
             }
           },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  {
+                    "type": "string",
+                    "const": "rules"
+                  }
+                ]
+              },
+              "question": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "logic": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "paths"
+            ]
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "minutes"
+                  },
+                  {
+                    "type": "string",
+                    "const": "hours"
+                  },
+                  {
+                    "type": "string",
+                    "const": "days"
+                  }
+                ]
+              },
+              "stopIfVisitorWrites": {
+                "oneOf": [
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ]
+          },
           "follow_up_questions": {
             "type": "object",
             "properties": {
@@ -17692,11 +20116,11 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "const": "ai_generated"
+                    "const": "manual"
                   },
                   {
                     "type": "string",
-                    "const": "manual"
+                    "const": "ai_generated"
                   }
                 ]
               },
@@ -17830,11 +20254,131 @@
                 }
               ]
             },
+            "trigger": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "const": "message"
+                },
+                {
+                  "type": "string",
+                  "const": "page_load"
+                },
+                {
+                  "type": "string",
+                  "const": "time_on_page"
+                },
+                {
+                  "type": "string",
+                  "const": "chat_open"
+                },
+                {
+                  "type": "string",
+                  "const": "http_request"
+                },
+                {
+                  "type": "string",
+                  "const": "internal_event"
+                }
+              ]
+            },
+            "eventType": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "method": {
-              "type": "string"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "status": {
-              "type": "number"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "state": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "const": "waiting"
+                },
+                {
+                  "type": "string",
+                  "const": "succeeded"
+                },
+                {
+                  "type": "string",
+                  "const": "failed"
+                },
+                {
+                  "type": "string",
+                  "const": "stopped"
+                }
+              ]
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "stepId": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "oneOf": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "durationMs": {
+                    "type": "number"
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "type",
+                  "state",
+                  "durationMs"
+                ]
+              }
+            },
+            "conversationId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "ran": {
               "type": "array",
@@ -17878,6 +20422,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "create_task"
+                  },
+                  {
+                    "type": "string",
                     "const": "handover"
                   },
                   {
@@ -17903,6 +20451,14 @@
                   {
                     "type": "string",
                     "const": "respond"
+                  },
+                  {
+                    "type": "string",
+                    "const": "branch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "wait"
                   }
                 ]
               }
@@ -17932,6 +20488,16 @@
             },
             "createdAt": {
               "type": "string"
+            },
+            "finishedAt": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             }
           },
           "required": [
@@ -17940,13 +20506,19 @@
             "assistantId",
             "flowId",
             "publicationId",
+            "trigger",
+            "eventType",
             "method",
             "status",
+            "state",
+            "steps",
+            "conversationId",
             "ran",
             "failedAction",
             "failedMessage",
             "durationMs",
-            "createdAt"
+            "createdAt",
+            "finishedAt"
           ]
         }
       }
@@ -17984,6 +20556,10 @@
                 {
                   "type": "string",
                   "const": "http_request"
+                },
+                {
+                  "type": "string",
+                  "const": "internal_event"
                 }
               ]
             },
@@ -18000,6 +20576,10 @@
                 {
                   "type": "string",
                   "const": "http"
+                },
+                {
+                  "type": "string",
+                  "const": "event"
                 }
               ]
             },
@@ -18045,6 +20625,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "create_task"
+                  },
+                  {
+                    "type": "string",
                     "const": "handover"
                   },
                   {
@@ -18070,6 +20654,14 @@
                   {
                     "type": "string",
                     "const": "respond"
+                  },
+                  {
+                    "type": "string",
+                    "const": "branch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "wait"
                   }
                 ]
               }
@@ -18124,6 +20716,10 @@
             },
             {
               "type": "string",
+              "const": "create_task"
+            },
+            {
+              "type": "string",
               "const": "handover"
             },
             {
@@ -18149,7 +20745,73 @@
             {
               "type": "string",
               "const": "respond"
+            },
+            {
+              "type": "string",
+              "const": "branch"
+            },
+            {
+              "type": "string",
+              "const": "wait"
             }
+          ]
+        }
+      },
+      "events": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "const": "conversation.escalated"
+                },
+                {
+                  "type": "string",
+                  "const": "conversation.rated"
+                },
+                {
+                  "type": "string",
+                  "const": "conversation.closed"
+                },
+                {
+                  "type": "string",
+                  "const": "conversation.assigned"
+                },
+                {
+                  "type": "string",
+                  "const": "response_target.missed"
+                },
+                {
+                  "type": "string",
+                  "const": "improvement.created"
+                },
+                {
+                  "type": "string",
+                  "const": "feedback.negative"
+                },
+                {
+                  "type": "string",
+                  "const": "knowledge.sync_failed"
+                }
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "label",
+            "fields"
           ]
         }
       },
@@ -18203,6 +20865,7 @@
     "required": [
       "triggers",
       "actions",
+      "events",
       "conditionKinds",
       "conditionLogic",
       "actionsWithSettings",
@@ -18270,6 +20933,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "create_task"
+                },
+                {
+                  "type": "string",
                   "const": "handover"
                 },
                 {
@@ -18295,6 +20962,14 @@
                 {
                   "type": "string",
                   "const": "respond"
+                },
+                {
+                  "type": "string",
+                  "const": "branch"
+                },
+                {
+                  "type": "string",
+                  "const": "wait"
                 }
               ]
             }
@@ -18320,6 +20995,10 @@
               {
                 "type": "string",
                 "const": "http_request"
+              },
+              {
+                "type": "string",
+                "const": "internal_event"
               }
             ]
           },
@@ -18351,6 +21030,67 @@
                         {}
                       ]
                     }
+                  }
+                }
+              },
+              "internalEvent": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "conversation.escalated"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.rated"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.closed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "conversation.assigned"
+                      },
+                      {
+                        "type": "string",
+                        "const": "response_target.missed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "improvement.created"
+                      },
+                      {
+                        "type": "string",
+                        "const": "feedback.negative"
+                      },
+                      {
+                        "type": "string",
+                        "const": "knowledge.sync_failed"
+                      }
+                    ]
+                  },
+                  "maxScore": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      },
+                      {
+                        "type": "number",
+                        "const": 4
+                      },
+                      {
+                        "type": "number",
+                        "const": 3
+                      }
+                    ]
                   }
                 }
               }
@@ -18519,6 +21259,9 @@
                         {},
                         {},
                         {},
+                        {},
+                        {},
+                        {},
                         {}
                       ]
                     },
@@ -18531,13 +21274,16 @@
                         "iframe": {},
                         "api_request": {},
                         "send_email": {},
+                        "create_task": {},
                         "handover": {},
                         "basic_reply": {},
                         "notification": {},
                         "connector": {},
                         "human_review": {},
                         "http_webhook": {},
-                        "respond": {}
+                        "respond": {},
+                        "branch": {},
+                        "wait": {}
                       }
                     },
                     "customMessage": {
@@ -18545,6 +21291,17 @@
                     },
                     "copiedFromId": {
                       "type": "string"
+                    },
+                    "path": {
+                      "type": "object",
+                      "properties": {
+                        "branchId": {},
+                        "pathId": {}
+                      },
+                      "required": [
+                        "branchId",
+                        "pathId"
+                      ]
                     }
                   },
                   "required": [
@@ -18891,6 +21648,41 @@
                   }
                 }
               },
+              "create_task": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "none"
+                      },
+                      {
+                        "type": "string",
+                        "const": "urgent"
+                      },
+                      {
+                        "type": "string",
+                        "const": "high"
+                      },
+                      {
+                        "type": "string",
+                        "const": "medium"
+                      },
+                      {
+                        "type": "string",
+                        "const": "low"
+                      }
+                    ]
+                  }
+                }
+              },
               "handover": {
                 "type": "object",
                 "properties": {
@@ -19150,6 +21942,85 @@
                   }
                 }
               },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "choice"
+                      },
+                      {
+                        "type": "string",
+                        "const": "rules"
+                      }
+                    ]
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {},
+                        "label": {},
+                        "logic": {},
+                        "rules": {}
+                      },
+                      "required": [
+                        "id",
+                        "label"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "paths"
+                ]
+              },
+              "wait": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "const": "minutes"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hours"
+                      },
+                      {
+                        "type": "string",
+                        "const": "days"
+                      }
+                    ]
+                  },
+                  "stopIfVisitorWrites": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "unit"
+                ]
+              },
               "follow_up_questions": {
                 "type": "object",
                 "properties": {
@@ -19157,11 +22028,11 @@
                     "oneOf": [
                       {
                         "type": "string",
-                        "const": "ai_generated"
+                        "const": "manual"
                       },
                       {
                         "type": "string",
-                        "const": "manual"
+                        "const": "ai_generated"
                       }
                     ]
                   },
@@ -19259,6 +22130,9 @@
           "updatedAt": {
             "type": "string"
           },
+          "helpDeskId": {
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -19300,9 +22174,6 @@
                 "const": "live_operator"
               }
             ]
-          },
-          "helpDeskId": {
-            "type": "string"
           },
           "formTitle": {
             "type": "string"
@@ -19655,10 +22526,10 @@
           "name",
           "createdAt",
           "updatedAt",
+          "helpDeskId",
           "enabled",
           "position",
           "kind",
-          "helpDeskId",
           "formTitle",
           "form",
           "confirmationMessage",
@@ -19799,6 +22670,9 @@
                 "updatedAt": {
                   "type": "string"
                 },
+                "helpDeskId": {
+                  "type": "string"
+                },
                 "enabled": {
                   "type": "boolean"
                 },
@@ -19840,9 +22714,6 @@
                       "const": "live_operator"
                     }
                   ]
-                },
-                "helpDeskId": {
-                  "type": "string"
                 },
                 "formTitle": {
                   "type": "string"
@@ -19951,10 +22822,10 @@
                 "name",
                 "createdAt",
                 "updatedAt",
+                "helpDeskId",
                 "enabled",
                 "position",
                 "kind",
-                "helpDeskId",
                 "formTitle",
                 "form",
                 "confirmationMessage",
@@ -20027,6 +22898,9 @@
           "updatedAt": {
             "type": "string"
           },
+          "helpDeskId": {
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -20068,9 +22942,6 @@
                 "const": "live_operator"
               }
             ]
-          },
-          "helpDeskId": {
-            "type": "string"
           },
           "formTitle": {
             "type": "string"
@@ -20423,10 +23294,10 @@
           "name",
           "createdAt",
           "updatedAt",
+          "helpDeskId",
           "enabled",
           "position",
           "kind",
-          "helpDeskId",
           "formTitle",
           "form",
           "confirmationMessage",
@@ -20619,6 +23490,36 @@
                     ]
                   }
                 ]
+              },
+              "firstReplyTargetMinutes": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "solveTargetMinutes": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "targetBusinessHoursId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -20695,6 +23596,9 @@
                 "updatedAt": {
                   "type": "string"
                 },
+                "helpDeskId": {
+                  "type": "string"
+                },
                 "enabled": {
                   "type": "boolean"
                 },
@@ -20736,9 +23640,6 @@
                       "const": "live_operator"
                     }
                   ]
-                },
-                "helpDeskId": {
-                  "type": "string"
                 },
                 "formTitle": {
                   "type": "string"
@@ -20847,10 +23748,10 @@
                 "name",
                 "createdAt",
                 "updatedAt",
+                "helpDeskId",
                 "enabled",
                 "position",
                 "kind",
-                "helpDeskId",
                 "formTitle",
                 "form",
                 "confirmationMessage",
@@ -20976,6 +23877,36 @@
                   "connectionId",
                   "table"
                 ]
+              }
+            ]
+          },
+          "firstReplyTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "solveTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "targetBusinessHoursId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
               }
             ]
           }
@@ -21106,6 +24037,36 @@
                 ]
               }
             ]
+          },
+          "firstReplyTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "solveTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "targetBusinessHoursId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
@@ -21234,6 +24195,36 @@
                 ]
               }
             ]
+          },
+          "firstReplyTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "solveTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "targetBusinessHoursId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
@@ -21351,6 +24342,36 @@
                         "connectionId",
                         "table"
                       ]
+                    }
+                  ]
+                },
+                "firstReplyTargetMinutes": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "solveTargetMinutes": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "targetBusinessHoursId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
                     }
                   ]
                 }
@@ -21474,6 +24495,36 @@
                   "connectionId",
                   "table"
                 ]
+              }
+            ]
+          },
+          "firstReplyTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "solveTargetMinutes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "targetBusinessHoursId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
               }
             ]
           }
@@ -22055,9 +25106,17 @@
                         {}
                       ]
                     },
+                    "pendingWait": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
                     "origin": {
-                      "type": "string",
-                      "const": "slack"
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
                     },
                     "userName": {
                       "type": "string"
@@ -22097,6 +25156,9 @@
                         {},
                         {}
                       ]
+                    },
+                    "escalatedAt": {
+                      "type": "string"
                     },
                     "feedbackText": {
                       "type": "string"
@@ -22139,6 +25201,26 @@
                     },
                     "escalationSummaryKey": {
                       "type": "string"
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "wants": {},
+                        "answered": {},
+                        "open": {},
+                        "throughMessageId": {},
+                        "generatedAt": {},
+                        "modelId": {},
+                        "partial": {}
+                      },
+                      "required": [
+                        "wants",
+                        "answered",
+                        "open",
+                        "throughMessageId",
+                        "generatedAt",
+                        "modelId"
+                      ]
                     },
                     "operatorRequestFields": {
                       "type": "array",
@@ -22343,6 +25425,71 @@
                     {
                       "type": "string"
                     }
+                  ]
+                },
+                "triage": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "openedAt": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "closedAt": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "priority": {
+                      "oneOf": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ]
+                    },
+                    "labelIds": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "assigneeMemberId": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "assignedAt": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    },
+                    "assignedBy": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "openedAt",
+                    "closedAt",
+                    "priority",
+                    "labelIds",
+                    "assigneeMemberId",
+                    "assignedAt",
+                    "assignedBy"
                   ]
                 }
               },
@@ -24438,6 +27585,18 @@
       "auditRetentionDays": {
         "type": "number"
       },
+      "requireTwoFactor": {
+        "oneOf": [
+          {
+            "type": "boolean",
+            "const": false
+          },
+          {
+            "type": "boolean",
+            "const": true
+          }
+        ]
+      },
       "createdAt": {
         "type": "string"
       }
@@ -24569,6 +27728,18 @@
       },
       "auditRetentionDays": {
         "type": "number"
+      },
+      "requireTwoFactor": {
+        "oneOf": [
+          {
+            "type": "boolean",
+            "const": false
+          },
+          {
+            "type": "boolean",
+            "const": true
+          }
+        ]
       },
       "createdAt": {
         "type": "string"
@@ -28157,11 +31328,11 @@
           },
           {
             "type": "string",
-            "const": "ok"
+            "const": "failed"
           },
           {
             "type": "string",
-            "const": "failed"
+            "const": "ok"
           }
         ]
       },
@@ -30092,6 +33263,10 @@
               },
               {
                 "type": "string",
+                "const": "urgent"
+              },
+              {
+                "type": "string",
                 "const": "high"
               },
               {
@@ -30101,10 +33276,6 @@
               {
                 "type": "string",
                 "const": "low"
-              },
-              {
-                "type": "string",
-                "const": "urgent"
               }
             ]
           },
@@ -30194,6 +33365,26 @@
               }
             ]
           },
+          "conversationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "meetingId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "completedAt": {
             "oneOf": [
               {
@@ -30249,6 +33440,8 @@
           "recurrence",
           "rank",
           "improvementId",
+          "conversationId",
+          "meetingId",
           "completedAt",
           "archivedAt",
           "createdBy",
@@ -30475,6 +33668,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "urgent"
+                },
+                {
+                  "type": "string",
                   "const": "high"
                 },
                 {
@@ -30484,10 +33681,6 @@
                 {
                   "type": "string",
                   "const": "low"
-                },
-                {
-                  "type": "string",
-                  "const": "urgent"
                 }
               ]
             },
@@ -30577,6 +33770,26 @@
                 }
               ]
             },
+            "conversationId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "meetingId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "completedAt": {
               "oneOf": [
                 {
@@ -30632,6 +33845,8 @@
             "recurrence",
             "rank",
             "improvementId",
+            "conversationId",
+            "meetingId",
             "completedAt",
             "archivedAt",
             "createdBy",
@@ -30708,6 +33923,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
                     "const": "high"
                   },
                   {
@@ -30717,10 +33936,6 @@
                   {
                     "type": "string",
                     "const": "low"
-                  },
-                  {
-                    "type": "string",
-                    "const": "urgent"
                   }
                 ]
               },
@@ -30810,6 +34025,26 @@
                   }
                 ]
               },
+              "conversationId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "meetingId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
               "completedAt": {
                 "oneOf": [
                   {
@@ -30865,6 +34100,8 @@
               "recurrence",
               "rank",
               "improvementId",
+              "conversationId",
+              "meetingId",
               "completedAt",
               "archivedAt",
               "createdBy",
@@ -30945,6 +34182,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "urgent"
+                },
+                {
+                  "type": "string",
                   "const": "high"
                 },
                 {
@@ -30954,10 +34195,6 @@
                 {
                   "type": "string",
                   "const": "low"
-                },
-                {
-                  "type": "string",
-                  "const": "urgent"
                 }
               ]
             },
@@ -31047,6 +34284,26 @@
                 }
               ]
             },
+            "conversationId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "meetingId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "completedAt": {
               "oneOf": [
                 {
@@ -31102,6 +34359,8 @@
             "recurrence",
             "rank",
             "improvementId",
+            "conversationId",
+            "meetingId",
             "completedAt",
             "archivedAt",
             "createdBy",
@@ -31175,6 +34434,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "urgent"
+                },
+                {
+                  "type": "string",
                   "const": "high"
                 },
                 {
@@ -31184,10 +34447,6 @@
                 {
                   "type": "string",
                   "const": "low"
-                },
-                {
-                  "type": "string",
-                  "const": "urgent"
                 }
               ]
             },
@@ -31277,6 +34536,26 @@
                 }
               ]
             },
+            "conversationId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "meetingId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "completedAt": {
               "oneOf": [
                 {
@@ -31332,6 +34611,8 @@
             "recurrence",
             "rank",
             "improvementId",
+            "conversationId",
+            "meetingId",
             "completedAt",
             "archivedAt",
             "createdBy",
@@ -31370,6 +34651,50 @@
           }
         ]
       },
+      "conversation": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        ]
+      },
+      "meeting": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "projectId"
+            ]
+          }
+        ]
+      },
       "memberIds": {
         "type": "array",
         "items": {
@@ -31386,6 +34711,8 @@
       "blockedBy",
       "blocking",
       "improvement",
+      "conversation",
+      "meeting",
       "memberIds"
     ]
   },
@@ -31452,6 +34779,10 @@
           },
           {
             "type": "string",
+            "const": "urgent"
+          },
+          {
+            "type": "string",
             "const": "high"
           },
           {
@@ -31461,10 +34792,6 @@
           {
             "type": "string",
             "const": "low"
-          },
-          {
-            "type": "string",
-            "const": "urgent"
           }
         ]
       },
@@ -31554,6 +34881,26 @@
           }
         ]
       },
+      "conversationId": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "meetingId": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "completedAt": {
         "oneOf": [
           {
@@ -31609,6 +34956,8 @@
       "recurrence",
       "rank",
       "improvementId",
+      "conversationId",
+      "meetingId",
       "completedAt",
       "archivedAt",
       "createdBy",
@@ -31695,6 +35044,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "urgent"
+                },
+                {
+                  "type": "string",
                   "const": "high"
                 },
                 {
@@ -31704,10 +35057,6 @@
                 {
                   "type": "string",
                   "const": "low"
-                },
-                {
-                  "type": "string",
-                  "const": "urgent"
                 }
               ]
             },
@@ -31797,6 +35146,26 @@
                 }
               ]
             },
+            "conversationId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "meetingId": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "completedAt": {
               "oneOf": [
                 {
@@ -31852,6 +35221,8 @@
             "recurrence",
             "rank",
             "improvementId",
+            "conversationId",
+            "meetingId",
             "completedAt",
             "archivedAt",
             "createdBy",
@@ -31939,6 +35310,10 @@
           },
           {
             "type": "string",
+            "const": "urgent"
+          },
+          {
+            "type": "string",
             "const": "high"
           },
           {
@@ -31948,10 +35323,6 @@
           {
             "type": "string",
             "const": "low"
-          },
-          {
-            "type": "string",
-            "const": "urgent"
           }
         ]
       },
@@ -32041,6 +35412,26 @@
           }
         ]
       },
+      "conversationId": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "meetingId": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "completedAt": {
         "oneOf": [
           {
@@ -32096,6 +35487,8 @@
       "recurrence",
       "rank",
       "improvementId",
+      "conversationId",
+      "meetingId",
       "completedAt",
       "archivedAt",
       "createdBy",
@@ -32293,9 +35686,45 @@
                   }
                 ]
               },
+              "pendingWait": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "oneOf": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "resumeAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "until"
+                    ]
+                  }
+                ]
+              },
               "origin": {
-                "type": "string",
-                "const": "slack"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "slack"
+                  },
+                  {
+                    "type": "string",
+                    "const": "email"
+                  }
+                ]
               },
               "userName": {
                 "type": "string"
@@ -32342,6 +35771,9 @@
                   }
                 ]
               },
+              "escalatedAt": {
+                "type": "string"
+              },
               "feedbackText": {
                 "type": "string"
               },
@@ -32383,6 +35815,49 @@
               },
               "escalationSummaryKey": {
                 "type": "string"
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "wants": {
+                    "type": "string"
+                  },
+                  "answered": {
+                    "type": "string"
+                  },
+                  "open": {
+                    "type": "string"
+                  },
+                  "throughMessageId": {
+                    "type": "string"
+                  },
+                  "generatedAt": {
+                    "type": "string"
+                  },
+                  "modelId": {
+                    "type": "string"
+                  },
+                  "partial": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "wants",
+                  "answered",
+                  "open",
+                  "throughMessageId",
+                  "generatedAt",
+                  "modelId"
+                ]
               },
               "operatorRequestFields": {
                 "type": "array",
@@ -32622,6 +36097,116 @@
               "waitTimeoutMinutes",
               "assignedMemberId",
               "assignedAt"
+            ]
+          },
+          "triage": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "open"
+                  },
+                  {
+                    "type": "string",
+                    "const": "closed"
+                  }
+                ]
+              },
+              "openedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "closedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "priority": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "urgent"
+                  },
+                  {
+                    "type": "string",
+                    "const": "high"
+                  },
+                  {
+                    "type": "string",
+                    "const": "medium"
+                  },
+                  {
+                    "type": "string",
+                    "const": "low"
+                  }
+                ]
+              },
+              "labelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assigneeMemberId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "assignedBy": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "openedAt",
+              "closedAt",
+              "priority",
+              "labelIds",
+              "assigneeMemberId",
+              "assignedAt",
+              "assignedBy"
             ]
           },
           "createdAt": {
@@ -33051,9 +36636,36 @@
                     }
                   ]
                 },
+                "pendingWait": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {},
+                        "until": {},
+                        "resumeAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "until"
+                      ]
+                    }
+                  ]
+                },
                 "origin": {
-                  "type": "string",
-                  "const": "slack"
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "slack"
+                    },
+                    {
+                      "type": "string",
+                      "const": "email"
+                    }
+                  ]
                 },
                 "userName": {
                   "type": "string"
@@ -33100,6 +36712,9 @@
                     }
                   ]
                 },
+                "escalatedAt": {
+                  "type": "string"
+                },
                 "feedbackText": {
                   "type": "string"
                 },
@@ -33141,6 +36756,43 @@
                 },
                 "escalationSummaryKey": {
                   "type": "string"
+                },
+                "summary": {
+                  "type": "object",
+                  "properties": {
+                    "wants": {
+                      "type": "string"
+                    },
+                    "answered": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "string"
+                    },
+                    "throughMessageId": {
+                      "type": "string"
+                    },
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "modelId": {
+                      "type": "string"
+                    },
+                    "partial": {
+                      "oneOf": [
+                        {},
+                        {}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "wants",
+                    "answered",
+                    "open",
+                    "throughMessageId",
+                    "generatedAt",
+                    "modelId"
+                  ]
                 },
                 "operatorRequestFields": {
                   "type": "array",
@@ -33370,6 +37022,116 @@
                 "waitTimeoutMinutes",
                 "assignedMemberId",
                 "assignedAt"
+              ]
+            },
+            "triage": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "const": "open"
+                    },
+                    {
+                      "type": "string",
+                      "const": "closed"
+                    }
+                  ]
+                },
+                "openedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "priority": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "const": "none"
+                    },
+                    {
+                      "type": "string",
+                      "const": "urgent"
+                    },
+                    {
+                      "type": "string",
+                      "const": "high"
+                    },
+                    {
+                      "type": "string",
+                      "const": "medium"
+                    },
+                    {
+                      "type": "string",
+                      "const": "low"
+                    }
+                  ]
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "assigneeMemberId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedAt": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "assignedBy": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "openedAt",
+                "closedAt",
+                "priority",
+                "labelIds",
+                "assigneeMemberId",
+                "assignedAt",
+                "assignedBy"
               ]
             },
             "createdAt": {
@@ -33830,6 +37592,19 @@
       "avatarSeed": {
         "type": "string"
       },
+      "starters": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
       "ownerId": {
         "type": "string"
       },
@@ -34154,6 +37929,19 @@
       "avatarSeed": {
         "type": "string"
       },
+      "starters": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
       "ownerId": {
         "type": "string"
       },
@@ -34456,11 +38244,11 @@
                 },
                 {
                   "type": "string",
-                  "const": "ok"
+                  "const": "failed"
                 },
                 {
                   "type": "string",
-                  "const": "failed"
+                  "const": "ok"
                 }
               ]
             },
@@ -34560,11 +38348,11 @@
           },
           {
             "type": "string",
-            "const": "ok"
+            "const": "failed"
           },
           {
             "type": "string",
-            "const": "failed"
+            "const": "ok"
           }
         ]
       },
@@ -34785,6 +38573,19 @@
       },
       "avatarSeed": {
         "type": "string"
+      },
+      "starters": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "ownerId": {
         "type": "string"
@@ -35112,6 +38913,19 @@
           },
           "avatarSeed": {
             "type": "string"
+          },
+          "starters": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
           },
           "ownerId": {
             "type": "string"
@@ -35475,11 +39289,11 @@
                 },
                 {
                   "type": "string",
-                  "const": "ok"
+                  "const": "failed"
                 },
                 {
                   "type": "string",
-                  "const": "failed"
+                  "const": "ok"
                 }
               ]
             },
@@ -35631,6 +39445,19 @@
             },
             "avatarSeed": {
               "type": "string"
+            },
+            "starters": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "ownerId": {
               "type": "string"
@@ -35934,6 +39761,19 @@
       },
       "avatarSeed": {
         "type": "string"
+      },
+      "starters": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "ownerId": {
         "type": "string"
@@ -36436,6 +40276,180 @@
                     },
                     "type": {
                       "type": "string",
+                      "const": "conversation.rated"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "organizationId": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {},
+                        "assistantId": {},
+                        "assistantName": {},
+                        "score": {},
+                        "inboxUrl": {}
+                      },
+                      "required": [
+                        "conversationId",
+                        "assistantId",
+                        "assistantName",
+                        "score",
+                        "inboxUrl"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "organizationId",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "conversation.closed"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "organizationId": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {},
+                        "assistantId": {},
+                        "assistantName": {},
+                        "inboxUrl": {}
+                      },
+                      "required": [
+                        "conversationId",
+                        "assistantId",
+                        "assistantName",
+                        "inboxUrl"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "organizationId",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "conversation.assigned"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "organizationId": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {},
+                        "assistantId": {},
+                        "assistantName": {},
+                        "assigneeId": {},
+                        "assigneeName": {},
+                        "inboxUrl": {}
+                      },
+                      "required": [
+                        "conversationId",
+                        "assistantId",
+                        "assistantName",
+                        "assigneeId",
+                        "assigneeName",
+                        "inboxUrl"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "organizationId",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "response_target.missed"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "organizationId": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {},
+                        "assistantId": {},
+                        "assistantName": {},
+                        "helpDeskId": {},
+                        "helpDeskName": {},
+                        "target": {},
+                        "dueAt": {},
+                        "inboxUrl": {}
+                      },
+                      "required": [
+                        "conversationId",
+                        "assistantId",
+                        "assistantName",
+                        "helpDeskId",
+                        "helpDeskName",
+                        "target",
+                        "dueAt",
+                        "inboxUrl"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "organizationId",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
                       "const": "improvement.created"
                     },
                     "createdAt": {
@@ -36495,6 +40509,44 @@
                         "conversationId",
                         "messageId",
                         "assistantId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "organizationId",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "knowledge.sync_failed"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "organizationId": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sourceId": {},
+                        "importId": {},
+                        "name": {}
+                      },
+                      "required": [
+                        "sourceId",
+                        "importId",
+                        "name"
                       ]
                     }
                   },
@@ -36708,11 +40760,31 @@
             },
             {
               "type": "string",
+              "const": "conversation.rated"
+            },
+            {
+              "type": "string",
+              "const": "conversation.closed"
+            },
+            {
+              "type": "string",
+              "const": "conversation.assigned"
+            },
+            {
+              "type": "string",
+              "const": "response_target.missed"
+            },
+            {
+              "type": "string",
               "const": "improvement.created"
             },
             {
               "type": "string",
               "const": "feedback.negative"
+            },
+            {
+              "type": "string",
+              "const": "knowledge.sync_failed"
             },
             {
               "type": "string",
@@ -36794,11 +40866,31 @@
                   },
                   {
                     "type": "string",
+                    "const": "conversation.rated"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.closed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conversation.assigned"
+                  },
+                  {
+                    "type": "string",
+                    "const": "response_target.missed"
+                  },
+                  {
+                    "type": "string",
                     "const": "improvement.created"
                   },
                   {
                     "type": "string",
                     "const": "feedback.negative"
+                  },
+                  {
+                    "type": "string",
+                    "const": "knowledge.sync_failed"
                   },
                   {
                     "type": "string",
@@ -36871,11 +40963,31 @@
                 },
                 {
                   "type": "string",
+                  "const": "conversation.rated"
+                },
+                {
+                  "type": "string",
+                  "const": "conversation.closed"
+                },
+                {
+                  "type": "string",
+                  "const": "conversation.assigned"
+                },
+                {
+                  "type": "string",
+                  "const": "response_target.missed"
+                },
+                {
+                  "type": "string",
                   "const": "improvement.created"
                 },
                 {
                   "type": "string",
                   "const": "feedback.negative"
+                },
+                {
+                  "type": "string",
+                  "const": "knowledge.sync_failed"
                 },
                 {
                   "type": "string",

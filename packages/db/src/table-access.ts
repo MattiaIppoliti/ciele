@@ -8,8 +8,10 @@ import type {
   LocalConnectorDevice,
   LocalConnectorPairing,
   LocalInferenceJob,
+  ConversationNote,
   MemberNotification,
   NotificationPreferences,
+  WorkMemberNotification,
   Project,
   ProjectInput,
   ProjectMember,
@@ -17,7 +19,9 @@ import type {
   ProjectPatch,
   SavedView,
   Task,
+  MeetingTranscript,
   ProjectFile,
+  ProjectMeeting,
   TaskComment,
   TaskCommentReaction,
   TaskDependency,
@@ -36,8 +40,9 @@ import type {
   WebhookSubscription,
   WebhookSubscriptionInput,
   WebhookSubscriptionPatch,
-  HttpFlowRun,
-  HttpFlowRunInput,
+  FlowRun,
+  FlowRunInput,
+  FlowRunPatch,
   KnowledgeMemory,
   Skill,
   Teammate,
@@ -120,6 +125,13 @@ export interface DbTableMap {
     row: import("@agent-hub/core").ThreadPreference;
     insert: Omit<import("@agent-hub/core").ThreadPreference, "id" | "createdAt">;
     update: never;
+  };
+  /** A Member's links to their own chats; the database sets how far each one reaches. */
+  conversationShares: {
+    row: import("@agent-hub/core").ConversationShare;
+    insert: Pick<import("@agent-hub/core").ConversationShare, "organizationId" | "conversationId" | "memberId">;
+    /** An empty patch is "share the newer messages": any update moves the bound. */
+    update: Partial<Pick<import("@agent-hub/core").ConversationShare, "updatedAt">>;
   };
   flowContinuations: {
     row: import("@agent-hub/core").FlowContinuation;
@@ -245,11 +257,77 @@ export interface DbTableMap {
       Partial<Pick<ProjectFile, "taskId" | "contentType" | "uploadedBy">>;
     update: Partial<Pick<ProjectFile, "name">>;
   };
+  /** A Meeting's transcript is a table of its own, so a list never loads it. */
+  projectMeetings: {
+    row: ProjectMeeting;
+    insert: Pick<ProjectMeeting, "organizationId" | "projectId" | "title" | "metOn"> &
+      Partial<Pick<ProjectMeeting, "attendeeIds" | "guests" | "summary" | "decisions" | "notesModel" | "createdBy">>;
+    update: Partial<
+      Pick<ProjectMeeting, "title" | "metOn" | "attendeeIds" | "guests" | "summary" | "decisions" | "notesModel">
+    >;
+  };
+  meetingTranscripts: {
+    row: MeetingTranscript;
+    insert: Pick<MeetingTranscript, "organizationId" | "projectId" | "meetingId" | "body">;
+    /** `createdAt` moves with the body: a replaced transcript starts its retention window again. */
+    update: Pick<MeetingTranscript, "body" | "createdAt">;
+  };
   taskComments: {
     row: TaskComment;
     insert: Pick<TaskComment, "organizationId" | "projectId" | "taskId" | "body" | "mentions"> &
       Partial<Pick<TaskComment, "authorMemberId" | "authorTeammateId">>;
     update: Partial<Pick<TaskComment, "body" | "mentions" | "editedAt" | "deletedAt">>;
+  };
+  /**
+   * Internal Notes on a Conversation. Adding one moves neither the
+   * Conversation's `updatedAt`, its retention clock, nor its message count.
+   */
+  conversationNotes: {
+    row: ConversationNote;
+    insert: Pick<ConversationNote, "organizationId" | "conversationId" | "authorMemberId" | "body" | "mentions">;
+    update: Partial<Pick<ConversationNote, "body" | "mentions" | "editedAt" | "deletedAt">>;
+  };
+  /** The database makes a Contact and links it; a Member edits its name and fields. */
+  contacts: {
+    row: import("@agent-hub/core").Contact;
+    insert: never;
+    update: Partial<Pick<import("@agent-hub/core").Contact, "name" | "fields">>;
+  };
+  contactNotes: {
+    row: import("@agent-hub/core").ContactNote;
+    insert: Pick<import("@agent-hub/core").ContactNote, "organizationId" | "contactId" | "body"> & { authorMemberId: string };
+    update: Partial<Pick<import("@agent-hub/core").ContactNote, "body" | "editedAt">>;
+  };
+  /**
+   * Which Contact a Conversation belongs to. Keyed by the Conversation and with
+   * no `id` or `createdAt`, so read it with `list`, an `orderBy` and a `limit`.
+   */
+  contactConversations: {
+    row: import("@agent-hub/core").ContactConversation;
+    insert: never;
+    update: never;
+  };
+  emailAddresses: {
+    row: import("@agent-hub/core").EmailAddress;
+    insert: Pick<import("@agent-hub/core").EmailAddress, "organizationId" | "assistantId" | "localPart"> &
+      Partial<Pick<import("@agent-hub/core").EmailAddress, "enabled" | "createdBy">>;
+    update: Partial<Pick<import("@agent-hub/core").EmailAddress, "localPart" | "enabled">>;
+  };
+  /** Keyed by the Conversation's id. Written and read by the system Db alone. */
+  emailThreads: {
+    row: import("@agent-hub/core").EmailThread;
+    insert: Omit<import("@agent-hub/core").EmailThread, "createdAt">;
+    update: never;
+  };
+  /** Keyed by the message's id. Members read, the system Db writes. */
+  emailMessages: {
+    row: import("@agent-hub/core").ConversationEmail;
+    insert: Pick<
+      import("@agent-hub/core").ConversationEmail,
+      "id" | "organizationId" | "conversationId" | "addressId" | "correspondent" | "direction" | "status"
+    > &
+      Partial<import("@agent-hub/core").ConversationEmail>;
+    update: Partial<Pick<import("@agent-hub/core").ConversationEmail, "status" | "providerEmailId" | "rfcMessageId">>;
   };
   taskCommentReactions: {
     row: TaskCommentReaction;
@@ -265,16 +343,19 @@ export interface DbTableMap {
   };
   memberNotifications: {
     row: MemberNotification;
-    insert: (Pick<import("@agent-hub/core").WorkMemberNotification, "organizationId" | "recipientId" | "kind" | "projectId" | "taskId"> |
-      { organizationId: string; recipientId: string; kind: "conversation_assigned"; conversationId: string; projectId: null; taskId: null }) &
+    insert: (Pick<WorkMemberNotification, "organizationId" | "recipientId" | "kind" | "projectId" | "taskId"> |
+      { organizationId: string; recipientId: string; kind: "conversation_assigned"; conversationId: string; projectId: null; taskId: null } |
+      { organizationId: string; recipientId: string; kind: "conversation_given"; conversationId: string; projectId: null; taskId: null } |
+      { organizationId: string; recipientId: string; kind: "conversation_mentioned"; conversationId: string; noteId: string; projectId: null; taskId: null } |
+      { organizationId: string; recipientId: string; kind: "improvement_assigned" | "improvement_closed"; improvementId: string; projectId: null; taskId: null }) &
       Partial<Pick<MemberNotification, "commentId" | "actorMemberId" | "actorTeammateId">>;
     update: Partial<Pick<MemberNotification, "readAt" | "archivedAt" | "snoozedUntil">>;
   };
   notificationPreferences: {
     row: NotificationPreferences;
     insert: Pick<NotificationPreferences, "organizationId" | "userId"> &
-      Partial<Pick<NotificationPreferences, "emailAssigned" | "emailMentioned">>;
-    update: Partial<Pick<NotificationPreferences, "emailAssigned" | "emailMentioned">>;
+      Partial<Pick<NotificationPreferences, "channels" | "emailCadence">>;
+    update: Partial<Pick<NotificationPreferences, "channels" | "emailCadence">>;
   };
   /**
    * Routines (#772). The CRUD half is mechanical; what is NOT here is claiming
@@ -427,14 +508,14 @@ export interface DbTableMap {
     update: WebhookSubscriptionPatch;
   };
   /**
-   * Inbound runs of an HTTP-triggered Flow (#843). Written by the runtime once
-   * per call, read from the trigger's panel; never updated, so the update
-   * shape is empty.
+   * Flow Runs (#843, then every trigger): one row per real run, written by the
+   * runtime after the answer. Updated only when a paused run goes on. The table
+   * keeps the name it had while only HTTP requests wrote to it.
    */
   httpFlowRuns: {
-    row: HttpFlowRun;
-    insert: HttpFlowRunInput;
-    update: Record<never, never>;
+    row: FlowRun;
+    insert: FlowRunInput;
+    update: FlowRunPatch;
   };
   /**
    * Knowledge memories (#926). Mechanical in both directions, which is why it
@@ -526,6 +607,11 @@ export interface DbTableSpec<K extends DbTableName> {
    * hits a database one migration behind is retried under the old name.
    */
   renamedColumns?: Record<string, string>;
+  /**
+   * Fields of the newest migration that a row is still worth keeping without:
+   * an insert that hits a database one migration behind is retried without them.
+   */
+  lateFields?: readonly string[];
 }
 
 export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
@@ -555,6 +641,10 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
   threadPreferences: {
     table: "thread_preferences", id: "shortId", defaults: {},
     ascending: true, touchesUpdatedAt: false,
+  },
+  conversationShares: {
+    table: "conversation_shares", id: "uuid", defaults: {},
+    ascending: true, touchesUpdatedAt: true,
   },
   evaluationDatasets: {
     table: "evaluation_datasets",
@@ -610,10 +700,12 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
       projectId: null,
       systemKind: null,
       assistantId: null,
+      starters: null,
       deletedAt: null,
     },
     ascending: true,
     touchesUpdatedAt: true,
+    lateFields: ["starters"],
     // The Action Ceiling's column was capability_ceiling until 20261104150000.
     renamedColumns: { actionCeiling: "capability_ceiling" },
   },
@@ -664,12 +756,16 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
       estimateMinutes: null,
       recurrence: null,
       improvementId: null,
+      conversationId: null,
+      meetingId: null,
       completedAt: null,
       archivedAt: null,
       createdBy: null,
     },
     ascending: true,
     touchesUpdatedAt: true,
+    // 20261229140000_task_conversation.sql, 20261230130000_project_meetings.sql
+    lateFields: ["conversationId", "meetingId"],
   },
   taskDependencies: {
     table: "task_dependencies",
@@ -714,6 +810,20 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
     ascending: false,
     touchesUpdatedAt: true,
   },
+  projectMeetings: {
+    table: "project_meetings",
+    id: "shortId",
+    defaults: { attendeeIds: [], guests: "", summary: "", decisions: [], notesModel: null, createdBy: null },
+    ascending: false,
+    touchesUpdatedAt: true,
+  },
+  meetingTranscripts: {
+    table: "meeting_transcripts",
+    id: "shortId",
+    defaults: {},
+    ascending: false,
+    touchesUpdatedAt: false,
+  },
   taskComments: {
     table: "task_comments",
     id: "shortId",
@@ -725,6 +835,41 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
       deletedAt: null,
     },
     // Oldest first: a comment thread reads top to bottom.
+    ascending: true,
+    touchesUpdatedAt: false,
+  },
+  conversationNotes: {
+    table: "conversation_notes",
+    id: "shortId",
+    defaults: { mentions: [], editedAt: null, deletedAt: null },
+    // Oldest first, like a comment thread.
+    ascending: true,
+    touchesUpdatedAt: false,
+  },
+  contacts: { table: "contacts", id: "shortId", defaults: {}, ascending: false, touchesUpdatedAt: true },
+  // An insert may only name the columns its grant lists.
+  contactNotes: { table: "contact_notes", id: "shortId", defaults: { editedAt: null }, ascending: false, touchesUpdatedAt: false },
+  contactConversations: { table: "contact_conversations", id: "shortId", defaults: {}, ascending: false, touchesUpdatedAt: false },
+  emailAddresses: {
+    table: "email_addresses",
+    id: "shortId",
+    defaults: { enabled: true, createdBy: null },
+    ascending: true,
+    touchesUpdatedAt: true,
+  },
+  emailThreads: { table: "email_threads", id: "shortId", defaults: {}, ascending: false, touchesUpdatedAt: false },
+  emailMessages: {
+    table: "email_messages",
+    id: "shortId",
+    defaults: {
+      sender: null,
+      providerEmailId: null,
+      rfcMessageId: null,
+      quotedText: null,
+      automatic: false,
+      attachments: [],
+      authentication: null,
+    },
     ascending: true,
     touchesUpdatedAt: false,
   },
@@ -917,12 +1062,21 @@ export const DB_TABLE_SPECS: { [K in DbTableName]: DbTableSpec<K> } = {
     id: "shortId",
     defaults: {
       publicationId: null,
+      trigger: "http_request",
+      method: null,
+      status: null,
+      state: "succeeded",
+      steps: [],
+      conversationId: null,
       ran: [],
       failedAction: null,
       failedMessage: null,
+      finishedAt: null,
     },
     ascending: false,
     touchesUpdatedAt: false,
+    // 20261228130000_flow_runs.sql
+    lateFields: ["trigger", "state", "steps", "conversationId", "finishedAt"],
   },
   knowledgeMemories: {
     table: "knowledge_memories",

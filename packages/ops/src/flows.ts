@@ -1,9 +1,17 @@
 import { z } from "zod";
 import { requireBusinessHours } from "./business-hours";
-import type { Flow, FlowCondition, FlowAction, FlowActionSettings, FlowTrigger } from "@agent-hub/core";
+import type { Flow, FlowCondition, FlowAction, FlowActionSettings, FlowRun, FlowTrigger, FlowTriggerSettings } from "@agent-hub/core";
 import {
+  FLOW_EVENT_LABELS,
+  FLOW_EVENT_TYPES,
+  OUTBOUND_WEBHOOK_EVENTS,
+  internalEventIssue,
   isProactiveTrigger,
   actionAllowedForTrigger,
+  branchCalendarIds,
+  flowPathIssue,
+  flowForActionStep,
+  flowStepEffect,
   flowTriggerKind,
   mergeFlowSecrets,
   redactFlowSecrets,
@@ -21,6 +29,7 @@ import {
 } from "./flow-schema";
 import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
+import { moveToTrash } from "./trash";
 import { requireAssistant } from "./assistants";
 
 export { flowInputSchema, flowPatchSchema, flowTriggerSchema } from "./flow-schema";
@@ -64,8 +73,27 @@ function assertActionSteps(actions: FlowAction[] | undefined, settings: FlowActi
   }
 }
 
+/** A Branch every surface refuses for the same reason, and the calendars its rules read. */
+async function assertFlowPaths(
+  ctx: OperationContext,
+  trigger: FlowTrigger,
+  flow: { actions?: FlowAction[]; actionSettings?: FlowActionSettings }
+) {
+  const checked = { actions: flow.actions ?? [], actionSettings: flow.actionSettings ?? {}, customMessage: "" };
+  const issue = flowPathIssue(checked, trigger);
+  if (issue) throw new OperationError("invalid_input", issue);
+  for (const id of new Set(branchCalendarIds(checked))) await requireBusinessHours(ctx, id);
+}
+
+/** The event is chosen, and the Flow cannot start itself. */
+function assertInternalEvent(trigger: FlowTrigger, settings: FlowTriggerSettings | undefined, actions: readonly FlowAction[] | undefined) {
+  const issue = trigger === "internal_event" ? internalEventIssue(settings, actions ?? []) : null;
+  if (issue) throw new OperationError("invalid_input", issue);
+}
+
 async function assertFlowConditions(ctx: OperationContext, trigger: FlowTrigger, conditions: readonly FlowCondition[]) {
   if (isProactiveTrigger(trigger) && conditions.length) throw new OperationError("invalid_input", "Proactive Flows cannot have conditions");
+  if (flowTriggerKind(trigger) === "event" && conditions.length) throw new OperationError("invalid_input", "A Flow started by an event cannot have conditions");
   for (const condition of conditions) if (condition.kind === "schedule" && condition.mode === "business_hours") await requireBusinessHours(ctx, condition.businessHoursId);
 }
 
@@ -111,6 +139,12 @@ export const flowCatalogOp = defineOperation({
       ),
     })),
     actions: [...flowActionSchema.options],
+    /** What `triggerSettings.internalEvent.type` may be, and the `{{event.*}}` values each one carries. */
+    events: FLOW_EVENT_TYPES.map((type) => ({
+      type,
+      label: FLOW_EVENT_LABELS[type],
+      fields: Object.keys(OUTBOUND_WEBHOOK_EVENTS[type]),
+    })),
     conditionKinds: [...FLOW_CONDITION_KINDS],
     conditionLogic: [...flowConditionLogicSchema.options],
     /** The actions that carry configuration under `actionSettings`. */
@@ -118,6 +152,8 @@ export const flowCatalogOp = defineOperation({
     notes: [
       "url and schedule conditions are hard gates applied before intent classification; conversation_context is few-shot context for the classifier.",
       "actionSettings is keyed by action name. Its optional steps array carries independent settings for each action instance, in the same order as actions.",
+      "A branch step chooses one of its settings.branch.paths, or \"else\" (Otherwise). The steps of a path follow the branch directly in actionSettings.steps, each with path: { branchId, pathId }; a step without path runs whatever was chosen.",
+      "internal_event runs in the background for something that happens in the product: no Visitor, no conditions. It needs triggerSettings.internalEvent.type, and it starts once the assistant is published.",
       "Objects are loose: unknown keys pass through rather than being stripped, so an older client patching one field cannot drop a newer build's key.",
       "Field-by-field shapes are in GET /api/v1/openapi.json under POST /assistants/{id}/flows.",
     ],
@@ -157,6 +193,8 @@ export const createFlowOp = defineOperation({
     await assertFlowConditions(ctx, input.trigger ?? "message", input.conditions ?? []);
     assertTriggerActions(input.trigger ?? "message", input.actions);
     assertActionSteps(input.actions, input.actionSettings);
+    await assertFlowPaths(ctx, input.trigger ?? "message", input);
+    assertInternalEvent(input.trigger ?? "message", input.triggerSettings, input.actions);
     const normalized = input.actionSettings === undefined ? input : {
       ...input,
       actionSettings: mergeFlowSecrets(input.actionSettings, {}),
@@ -186,6 +224,17 @@ export const updateFlowOp = defineOperation({
         patch.actions ?? stored.actions
       );
     }
+    if (patch.trigger !== undefined || patch.actions !== undefined || patch.actionSettings !== undefined) {
+      await assertFlowPaths(ctx, patch.trigger ?? stored.trigger ?? "message", {
+        actions: patch.actions ?? stored.actions,
+        actionSettings: patch.actionSettings ?? stored.actionSettings,
+      });
+    }
+    assertInternalEvent(
+      patch.trigger ?? stored.trigger ?? "message",
+      patch.triggerSettings ?? stored.triggerSettings,
+      patch.actions ?? stored.actions
+    );
     // `stored` came back redacted-free from the Db, but the *caller's* copy did
     // not: reads project the api_request credentials out, so an editor that
     // round-trips the settings blob sends them back blank. Restore them rather
@@ -210,8 +259,9 @@ export const deleteFlowOp = defineOperation({
   assistant: async (ctx, input) => (await ctx.db.getFlow((input as { id: string }).id))?.assistantId ?? null,
   effect: "consequential",
   input: z.object({ id: z.string().min(1) }),
-  entities: (_input, result: Flow) => [
+  entities: (_input, result: Flow & { trashId: string }) => [
     { kind: "flows" as const, assistantId: result.assistantId },
+    { kind: "trash" as const },
   ],
   run: async (ctx, { id }) => {
     const flow = await requireFlow(ctx, id);
@@ -220,8 +270,7 @@ export const deleteFlowOp = defineOperation({
     if (flow.isDefault) {
       throw new OperationError("conflict", "Default behavior cannot be deleted");
     }
-    await ctx.db.deleteFlow(id);
-    return flow;
+    return { ...flow, trashId: await moveToTrash(ctx, "flow", id) };
   },
 });
 
@@ -261,12 +310,23 @@ export const draftFlowOp = defineOperation({
     if (patch.trigger !== undefined || patch.actions !== undefined) {
       assertTriggerActions(patch.trigger ?? currentTrigger ?? "message", patch.actions);
     }
+    // The open draft holds the Paths and this operation never sees it, so a
+    // patch that rewrites a chain with a Branch has to say where each step goes.
+    if (patch.actions?.includes("branch") && !patch.actionSettings?.steps) {
+      throw new OperationError("invalid_input", "A flow with a branch needs actionSettings.steps, with the path of each step.");
+    }
+    if (patch.actions !== undefined) await assertFlowPaths(ctx, patch.trigger ?? currentTrigger ?? "message", patch);
     // Human review before a Connector write (#841) is a rule the draft passes
     // through, not a sentence the model may forget. Applied only when the
     // patch carries the actions: a patch to settings alone leaves order alone.
-    // An inbound Flow cannot hold the gate, so the rule steps aside there.
+    // Only a message Flow can hold the gate, so the rule steps aside elsewhere.
     const trigger = patch.trigger ?? currentTrigger ?? "message";
-    const gate = patch.actions && trigger !== "http_request"
+    // The open draft holds what the patch leaves out, so only a pair this
+    // operation can see whole is judged here. The canvas and Save judge the rest.
+    if (patch.triggerSettings !== undefined || patch.trigger === "internal_event") {
+      assertInternalEvent(trigger, patch.triggerSettings, patch.actions);
+    }
+    const gate = patch.actions && flowTriggerKind(trigger) === "message"
       ? withReviewBeforeConnectorWriteSteps(patch.actions, patch.actionSettings)
       : undefined;
     const gated = gate ? {
@@ -294,7 +354,9 @@ export const proposeFlowOp = defineOperation({
     await assertFlowConditions(ctx, flow.trigger ?? "message", flow.conditions ?? []);
     assertTriggerActions(flow.trigger ?? "message", flow.actions);
     assertActionSteps(flow.actions, flow.actionSettings);
-    const gate = flow.actions && (flow.trigger ?? "message") !== "http_request"
+    await assertFlowPaths(ctx, flow.trigger ?? "message", flow);
+    assertInternalEvent(flow.trigger ?? "message", flow.triggerSettings, flow.actions);
+    const gate = flow.actions && flowTriggerKind(flow.trigger ?? "message") === "message"
       ? withReviewBeforeConnectorWriteSteps(flow.actions, flow.actionSettings)
       : undefined;
     const proposal = gate ? {
@@ -307,23 +369,95 @@ export const proposeFlowOp = defineOperation({
 });
 
 /**
- * The latest inbound runs of one HTTP-triggered Flow (#843): what an operator
- * reads from the trigger's own panel to see whether the endpoint is being
- * called, what it answered, and which action failed. Not the Inbox, by
- * decision: a run is not a Conversation.
+ * The latest runs of one Flow, newest first: what started each one, how it
+ * ended and which step failed. The name dates from when only HTTP requests were
+ * recorded (#843) and is kept for the clients that call it. A run carries no
+ * Visitor text, which is why this needs `flows:view` and not the Inbox.
  */
 export const listHttpFlowRunsOp = defineOperation({
   name: "flows.http.runs",
   capability: "flows:view",
+  assistant: async (ctx, input) => (await ctx.db.getFlow((input as { flowId: string }).flowId))?.assistantId ?? null,
   effect: "read",
   input: z.object({
     flowId: z.string().min(1),
     limit: z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+    state: z.enum(["succeeded", "failed", "waiting", "stopped"]).optional(),
   }),
   entities: () => [],
-  run: async (ctx, { flowId, limit }) => {
+  run: async (ctx, { flowId, limit, offset, state }): Promise<FlowRun[]> => {
     await requireFlow(ctx, flowId);
-    return ctx.db.table("httpFlowRuns").list({ flowId }, { limit });
+    const rows = await ctx.db.table("httpFlowRuns").list({ flowId, ...(state ? { state } : {}) }, { limit, offset });
+    // Rows read before 20261228130000 lands lack its columns.
+    return rows.map((run) => ({
+      ...run,
+      trigger: run.trigger ?? "http_request",
+      eventType: run.eventType ?? null,
+      state: run.state ?? "succeeded",
+      steps: run.steps ?? [],
+      conversationId: run.conversationId ?? null,
+      finishedAt: run.finishedAt ?? run.createdAt,
+    }));
+  },
+});
+
+/** One bounded text a Member types in. */
+const sampleText = (max: number) => z.string().max(max);
+const samplePairs = z.record(z.string().max(200), sampleText(4000)).refine((pairs) => Object.keys(pairs).length <= 50, "Up to 50 values");
+
+/**
+ * Runs the Flow on screen, saved or not (`flow-test.ts` in the agent package).
+ * Every step with an effect is described unless its path is in `execute`, and
+ * only an effectful step may be named there. Console only: a Member should be
+ * in front of something that can send an email.
+ */
+export const testFlowOp = defineOperation({
+  name: "flows.test",
+  capability: "flows:edit",
+  assistant: async (_ctx, input) => (input as { assistantId: string }).assistantId,
+  effect: "consequential",
+  input: z.object({
+    assistantId: z.string().min(1),
+    flowId: z.string().min(1).nullable(),
+    flow: flowInputSchema,
+    sample: z.object({
+      message: sampleText(4000).optional(),
+      url: sampleText(2000).optional(),
+      now: z.string().datetime().optional(),
+      seconds: z.number().min(0).max(86_400).optional(),
+      request: z.object({
+        method: sampleText(10), body: sampleText(100_000), query: samplePairs, headers: samplePairs,
+      }).optional(),
+    }),
+    /** False runs the steps without asking whether this Flow would win. */
+    route: z.boolean(),
+    execute: z.array(z.string().max(20)).max(20),
+  }),
+  entities: () => [],
+  run: async (ctx, { assistantId, flowId, flow, sample, route, execute }) => {
+    const assistant = await requireAssistant(ctx, assistantId);
+    if (!ctx.ports?.flowTest) throw new OperationError("invalid_input", "Flow tests are not available here.");
+    const trigger = flow.trigger ?? "message";
+    await assertFlowConditions(ctx, trigger, flow.conditions ?? []);
+    assertTriggerActions(trigger, flow.actions);
+    assertActionSteps(flow.actions, flow.actionSettings);
+    assertInternalEvent(trigger, flow.triggerSettings, flow.actions);
+    const flows = await ctx.db.listFlows(assistantId);
+    const stored = flowId === null ? null : flows.find((candidate) => candidate.id === flowId);
+    if (stored === undefined) throw new OperationError("not_found", "Flow not found");
+    // The builder holds a redacted copy: without this a step that was turned
+    // on would call out with no credential.
+    const actionSettings = mergeFlowSecrets(flow.actionSettings ?? {}, stored?.actionSettings) ?? {};
+    const draft = { ...flow, actionSettings, actions: flow.actions ?? [] };
+    for (const path of execute) {
+      const action = /^\d+$/.test(path) ? draft.actions[Number(path)] : undefined;
+      const settings = flowForActionStep(draft as Flow, Number(path)).actionSettings;
+      if (!action || flowStepEffect(action, settings) !== "write") {
+        throw new OperationError("invalid_input", "Only an action with an effect can be turned on in a test.");
+      }
+    }
+    return ctx.ports.flowTest({ assistant, flows, flow: { ...draft, id: flowId }, sample, route, execute });
   },
 });
 

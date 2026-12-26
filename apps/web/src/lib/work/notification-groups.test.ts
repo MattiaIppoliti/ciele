@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { groupByAge, inTab, notificationText } from "./notification-groups";
-
-const base = {
-  actorName: "Ada",
-  actorTeammateId: null,
-  project: { id: "p", key: "WEB", name: "Web", color: "blue" as const, icon: "globe" },
-  task: { id: "t", projectId: "p", parentId: null, seq: 12, title: "Fix", status: "to_do" as const, priority: "none" as const, assigneeMemberId: null, dueDate: null },
-};
+import { MEMBER_NOTIFICATION_KINDS } from "@agent-hub/core";
+import { NOTIFICATION_TABS, groupByAge, inTab, notificationDetail } from "./notification-groups";
 
 describe("notification rows", () => {
-  it("says who did what to which Task", () => {
-    expect(notificationText({ ...base, kind: "assigned" })).toBe("Ada assigned you WEB-12");
-    expect(notificationText({ ...base, kind: "mentioned" })).toBe("Ada mentioned you on WEB-12");
-    expect(notificationText({ ...base, kind: "commented", actorName: null, actorTeammateId: "tm" })).toBe("A Teammate commented on WEB-12");
-    expect(notificationText({ ...base, kind: "status_changed", actorName: null })).toBe("Someone changed the status of WEB-12");
+  it("adds a second line only where it says more than the first", () => {
+    expect(notificationDetail({ kind: "assigned", subject: "Fix the footer", count: 1 })).toBe("Fix the footer");
+    expect(notificationDetail({ kind: "alert_raised", event: "alerts", subject: "Crawl failed", count: 1 })).toBeUndefined();
+    expect(notificationDetail({ kind: "alert_raised", event: "routine_failed", subject: "Crawl failed", count: 1 })).toBe("Crawl failed");
+    expect(notificationDetail({ kind: "conversation_given", subject: "Fees", count: 3 })).toBeUndefined();
+  });
+
+  it("files every kind under exactly one tab beside All", () => {
+    for (const kind of MEMBER_NOTIFICATION_KINDS) {
+      expect(NOTIFICATION_TABS.filter((tab) => tab.kinds?.includes(kind)), kind).toHaveLength(1);
+    }
   });
 
   it("files each kind under its tab, and every kind under All", () => {

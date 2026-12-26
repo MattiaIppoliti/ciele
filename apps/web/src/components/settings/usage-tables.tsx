@@ -12,7 +12,7 @@ const credentials: Record<UsageDailyRow["credentialKind"], string> = {
 };
 const kinds: Record<UsageDailyRow["kind"], string> = { chat: "Chat", embedding: "Embedding", crawl: "Crawl" };
 const operations: Record<UsageEventRow["operation"], string> = {
-  api_request: "API request", send_email: "Email", http_flow_run: "Inbound flow run", webhook_call: "Webhook callback",
+  api_request: "API request", send_email: "Email", http_flow_run: "Background flow run", webhook_call: "Webhook callback",
 };
 const outcomes: Record<UsageEventRow["status"], string> = {
   succeeded: "Completed", failed: "Failed", refused: "Refused by Ciele",

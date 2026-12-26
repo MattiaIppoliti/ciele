@@ -1,19 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState } from "react";
+import dynamic from "next/dynamic";
 import { Plus } from "lucide-react";
 import { Button } from "@agent-hub/ui";
-import type { WorkDirectory } from "@ciele/ops";
-import { getWorkContextAction } from "@/app/work-actions";
-import { RollInText, RollRow } from "@/components/motion/roll-in-text";
+import { RollInText } from "@/components/motion/roll-in-text";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { NewTaskDialog } from "@/components/work/new-task-dialog";
 import { WorkDirectoryProvider } from "@/components/work/work-directory";
-import { TaskStatusIcon } from "@/components/work/work-icons";
+import { LinkedTaskRow } from "@/components/work/linked-task-row";
+import { useWorkContext } from "@/components/work/use-work-context";
+import type { Task } from "@agent-hub/core";
 import { memberDisplayName } from "@/lib/members";
-import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 import {
   improvementTaskProgress,
   improvementTaskRow,
@@ -21,16 +19,14 @@ import {
   type ImprovementTaskRow,
 } from "@/lib/work/improvement-tasks";
 
-interface WorkContext {
-  directory: WorkDirectory;
-  today: string;
-  viewerId: string;
-  canEdit: boolean;
-}
+const SuggestTasksDialog = dynamic(
+  () => import("@/components/work/suggest-tasks-dialog").then((module) => module.SuggestTasksDialog),
+  { ssr: false }
+);
 
 /**
  * The Tasks that resolve an Improvement (ADR-0027 rule 2), and the Create task
- * button that files one with the link already set. Creating is a Task write,
+ * button that files one with the link already set, or Suggest tasks, which files several. Creating is a Task write,
  * so `canCreate` is the caller's rank on Tasks, not on Improvements.
  *
  * The New task dialog names Projects and people from the work directory. The
@@ -61,26 +57,19 @@ export function ImprovementTasks({
    * carries them.
    */
   const [created, setCreated] = useState<ImprovementTaskRow[]>([]);
-  const [work, setWork] = useState<WorkContext | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const { work, loading: opening, load } = useWorkContext();
+  const [dialog, setDialog] = useState<"create" | "suggest" | null>(null);
   const headingId = useId();
 
   const rows = mergeImprovementTaskRows(tasks, created);
   const progress = improvementTaskProgress(rows);
 
-  async function openCreate() {
-    if (!work) {
-      setOpening(true);
-      const result = await getWorkContextAction().catch(() => null);
-      setOpening(false);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "Could not open the new task form. Try again.");
-        return;
-      }
-      setWork(result.value);
-    }
-    setCreating(true);
+  async function open(which: "create" | "suggest") {
+    if (await load()) setDialog(which);
+  }
+  function add(task: Task) {
+    const key = work?.directory.projects.find((project) => project.id === task.projectId)?.key;
+    setCreated((current) => [...current, improvementTaskRow(task, key)]);
   }
 
   return (
@@ -97,10 +86,15 @@ export function ImprovementTasks({
           )}
         </div>
         {canCreate && (
-          <Button size="sm" variant="secondary" loading={opening} onClick={() => void openCreate()}>
-            <Plus className="size-4" />
-            Create task
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" disabled={opening} onClick={() => void open("suggest")}>
+              Suggest tasks
+            </Button>
+            <Button size="sm" variant="secondary" loading={opening} onClick={() => void open("create")}>
+              <Plus className="size-4" />
+              Create task
+            </Button>
+          </div>
         )}
       </div>
 
@@ -116,56 +110,44 @@ export function ImprovementTasks({
               ? (members.find((member) => member.userId === row.assigneeMemberId) ?? null)
               : null;
             return (
-              <RollRow key={row.id} index={index}>
-                <li>
-                  <Link
-                    href={`/tasks/${row.id}`}
-                    className={cn(
-                      "press hover:bg-alpha-light flex min-h-10 items-center gap-2.5 px-3 py-2 text-sm transition-colors",
-                      row.archived && "text-muted-foreground"
-                    )}
-                  >
-                    <TaskStatusIcon status={row.status} className="size-3.5" />
-                    <span className="text-muted-foreground shrink-0 font-mono text-xs">
-                      <RollInText text={row.key} />
+              <LinkedTaskRow key={row.id} row={row} index={index}>
+                {assignee && (
+                  <span className="text-muted-foreground flex max-w-40 shrink-0 items-center gap-1.5 text-xs">
+                    <UserAvatar userId={assignee.userId} email={assignee.email} size="size-5" />
+                    <span className="truncate">
+                      <RollInText text={memberDisplayName(assignee.email)} />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      <RollInText text={row.title} />
-                    </span>
-                    {row.archived && <span className="text-muted-foreground shrink-0 text-xs">Archived</span>}
-                    {assignee && (
-                      <span className="text-muted-foreground flex max-w-40 shrink-0 items-center gap-1.5 text-xs">
-                        <UserAvatar userId={assignee.userId} email={assignee.email} size="size-5" />
-                        <span className="truncate">
-                          <RollInText text={memberDisplayName(assignee.email)} />
-                        </span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              </RollRow>
+                  </span>
+                )}
+              </LinkedTaskRow>
             );
           })}
         </ul>
       )}
 
-      {creating && work && (
+      {dialog && work && (
         <WorkDirectoryProvider
           directory={work.directory}
           today={work.today}
           viewerId={work.viewerId}
           canEdit={work.canEdit}
         >
-          <NewTaskDialog
-            open
-            onClose={() => setCreating(false)}
-            defaults={{ title, projectId }}
-            resolves={{ id: improvementId, seq: improvementSeq }}
-            onCreated={(task) => {
-              const key = work.directory.projects.find((project) => project.id === task.projectId)?.key;
-              setCreated((current) => [...current, improvementTaskRow(task, key)]);
-            }}
-          />
+          {dialog === "suggest" ? (
+            <SuggestTasksDialog
+              source={{ source: "improvement", id: improvementId }}
+              preferredProjectId={projectId}
+              onClose={() => setDialog(null)}
+              onCreated={add}
+            />
+          ) : (
+            <NewTaskDialog
+              open
+              onClose={() => setDialog(null)}
+              defaults={{ title, projectId }}
+              resolves={{ id: improvementId, seq: improvementSeq }}
+              onCreated={add}
+            />
+          )}
         </WorkDirectoryProvider>
       )}
     </section>

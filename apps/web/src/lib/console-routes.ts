@@ -13,6 +13,8 @@
 export const CONSOLE_PATH_PREFIXES = [
   "/alerts",
   "/assistants",
+  "/contacts",
+  "/dashboard",
   "/eval",
   "/help-desks",
   "/improvements",
@@ -80,12 +82,14 @@ export function isMarketingPath(pathname: string): boolean {
 const APP_ROOT_SEGMENTS = [
   "/api",
   "/application-connect",
+  // Links from account emails, and clearing an ended session.
   "/auth",
   "/join",
   "/login",
   "/onboarding",
   "/signup",
   "/subscription-connect",
+  "/two-factor",
   "/widget",
 ] as const;
 
@@ -112,9 +116,9 @@ export function isAppRoute(pathname: string): boolean {
   );
 }
 
-/** True for the console's own routes, including its dashboard at `/`. */
+/** True for the console's own routes, including its address, `/`. */
 export function isConsolePath(pathname: string): boolean {
-  // The `(admin)` group owns the root route: `/` is the Assistants dashboard,
+  // The `(admin)` group owns the root route: `/` leads to the start page,
   // while the public landing page is `/home`.
   if (pathname === "/") return true;
   return CONSOLE_PATH_PREFIXES.some(

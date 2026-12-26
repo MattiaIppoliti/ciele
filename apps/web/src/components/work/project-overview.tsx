@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 import { CalendarDays, Diamond, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@agent-hub/ui";
@@ -18,6 +19,11 @@ import { useWorkDirectory } from "./work-directory";
 import { WorkActivityList } from "./work-activity-list";
 import { useDates } from "@/components/date-format-provider";
 
+const SuggestTasksDialog = dynamic(
+  () => import("./suggest-tasks-dialog").then((module) => module.SuggestTasksDialog),
+  { loading: () => null }
+);
+
 /**
  * A Project's Overview (#1046): about, progress, details, editable milestones,
  * what is coming up and the recent activity. Every number is derived from the
@@ -35,6 +41,7 @@ export function ProjectOverview({
   const dates = useDates();
   const dir = useWorkDirectory();
   const { project, tasks, progress } = workspace;
+  const [suggesting, setSuggesting] = useState(false);
   const top = tasks.filter((t) => !t.parentId);
   const overdue = top.filter((t) => isOverdue(t, dir.today)).length;
   const daysLeft = project.dueDate ? daysBetween(dir.today, project.dueDate) : null;
@@ -52,9 +59,16 @@ export function ProjectOverview({
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>About</CardTitle>
             {dir.canEdit && (
-              <Button size="icon-sm" variant="ghost" aria-label="Edit project" onClick={onEdit}>
-                <Pencil className="size-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                {project.description.trim() && !project.archived && (
+                  <Button size="sm" variant="ghost" onClick={() => setSuggesting(true)}>
+                    Suggest tasks
+                  </Button>
+                )}
+                <Button size="icon-sm" variant="ghost" aria-label="Edit project" onClick={onEdit}>
+                  <Pencil className="size-4" />
+                </Button>
+              </div>
             )}
           </CardHeader>
           <CardContent className="text-sm">
@@ -159,6 +173,13 @@ export function ProjectOverview({
           </CardContent>
         </Card>
       </div>
+      {suggesting && (
+        <SuggestTasksDialog
+          source={{ source: "project", id: project.id }}
+          projectId={project.id}
+          onClose={() => setSuggesting(false)}
+        />
+      )}
     </div>
   );
 }

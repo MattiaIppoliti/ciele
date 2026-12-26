@@ -10,7 +10,9 @@ import { ShellProvider } from "@/components/shell/shell-provider";
 import { findScopeKey } from "@/lib/find-index";
 import { ThreadPreferencesProvider } from "@/components/thread-preferences";
 import { DateFormatProvider } from "@/components/date-format-provider";
+import { StartPageProvider } from "@/components/start-page-provider";
 import { readDateFormat } from "@/lib/server-dates";
+import { readStartPage } from "@/lib/server-start-page";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PendingActivationBanner } from "@/components/shell/pending-activation-banner";
 import { OfflineBanner } from "@/components/shell/offline-banner";
@@ -59,8 +61,8 @@ function shellRead<T>(
 }
 
 /**
- * The admin shell. It awaits the date format cookie and nothing else, because
- * that is already in the request: awaiting session + shell reads here would hold the entire response (page included) hostage to the slowest
+ * The admin shell. It awaits two cookies and nothing else, because
+ * those are already in the request: awaiting session + shell reads here would hold the entire response (page included) hostage to the slowest
  * bootstrap query, since a layout's own awaits sit above every Suspense
  * boundary — the per-route loading.tsx skeletons can only appear once the
  * layout has resolved. Instead the static frame renders immediately and each
@@ -100,6 +102,7 @@ export default async function AdminLayout({
   return (
     <TablePreferenceScope scope={tableScope}>
     <DateFormatProvider initial={await readDateFormat()}>
+    <StartPageProvider initial={await readStartPage()}>
     <ThemeProvider scope="admin">
       {/* Interface sounds + haptics (#817). Here and in the marketing
           layout, never in the root layout: the widget inherits only the
@@ -183,6 +186,7 @@ export default async function AdminLayout({
       </TooltipProvider>
       </FeedbackProvider>
     </ThemeProvider>
+    </StartPageProvider>
     </DateFormatProvider>
     </TablePreferenceScope>
   );
@@ -250,10 +254,8 @@ async function ActivationBannerLoader() {
 }
 
 async function NotificationDockLoader() {
-  const { reads } = await requirePageMember();
-  const [alerts, totalAlertCount, mentions, ingestionActive, work] = await Promise.all([
-    reads.activeAlerts(),
-    reads.activeAlertCount(),
+  const { reads, session } = await requirePageMember();
+  const [mentions, ingestionActive, work] = await Promise.all([
     channelMentions(),
     reads.ingestionInFlight(),
     // Best effort: the shell must not fall over in the deploy window before
@@ -262,10 +264,9 @@ async function NotificationDockLoader() {
   ]);
   return (
     <NotificationDock
-      alerts={alerts}
-      totalAlertCount={totalAlertCount}
       mentions={mentions}
       work={work}
+      viewerId={session.userId}
       ingestionActive={ingestionActive}
     />
   );

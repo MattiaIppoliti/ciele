@@ -15,6 +15,7 @@ import {
   type PreflightTraceRecord,
 } from "@agent-hub/core";
 
+import type { Db } from "@agent-hub/db";
 import { decide, type ResolvedDecisionModel } from "./decision-model";
 import type { UsageEvent } from "./types";
 
@@ -309,3 +310,20 @@ export async function raceTimeout<T>(
 function thrown(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/**
+ * The FAQ direct hit's read (#954). The id was validated against the
+ * Assistant's own FAQ options before it got here, so this is a Concept read
+ * and a Collection name, not a tenancy check.
+ */
+export const preflightFaqReader = (db: Db) => async (faqId: string): Promise<PreflightFaqAnswer | null> => {
+  const concept = await db.getConcept(faqId);
+  if (!concept || concept.excluded || concept.frontmatter.type !== "FAQ") return null;
+  const collection = await db.getCollection(concept.collectionId).catch(() => null);
+  return {
+    body: concept.body,
+    title: concept.frontmatter.title ?? concept.path,
+    collectionName: collection?.name ?? "",
+    url: concept.frontmatter.resource ?? null,
+  };
+};

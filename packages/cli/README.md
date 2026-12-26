@@ -65,7 +65,7 @@ ciele flows validate <assistantId> --file flow.json --rationale "own flow"
                                        # both check without storing; they show the
                                        # human-review action inserted before a
                                        # Connector write
-ciele flows runs <flowId> --limit 20   # inbound calls of an HTTP-triggered flow
+ciele flows runs <flowId> --limit 20   # recorded runs; --state failed|waiting
 ciele flows list <assistantId>
 ciele flows get <id>                   # full router config as JSON
 ciele flows create <assistantId> --name "Fees intent" [--description …]
@@ -207,6 +207,7 @@ private project's tasks are absent rather than refused.
 ```bash
 ciele help-desks list
 ciele help-desks create --name "Student services" [--description "…"]
+ciele help-desks update <id> --first-reply-minutes 5 --solve-minutes 240 --target-hours <businessHoursId>   # response targets; none turns one off
 ciele help-desks add-channel <deskId> --file channel.json
 ciele help-desks reorder-channels <deskId> --ids channel-a,channel-b
 ciele help-desks set-ticketing <deskId> --connection <connectionId>

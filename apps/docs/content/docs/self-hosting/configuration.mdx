@@ -43,6 +43,10 @@ After you set the `SMTP_*` values and a test message arrives, set `MAILER_AUTOCO
 
 Runtime email actions use `RESEND_API_KEY` and `EMAIL_FROM`. They report an unconfigured result when either value is absent.
 
+### Email in the Inbox
+
+An installation can also receive email and show it in the Inbox. Refer to [Receive email in the Inbox](/self-hosting/inbound-email).
+
 ### Password recovery
 
 Password recovery sends an email. It works only after you set the `SMTP_*` values. Without them, the **Forgot password?** page accepts a request and no message arrives.
@@ -63,6 +67,12 @@ insert into private.signup_email_exceptions (email) values ('person@gmail.com');
 ```
 
 To accept all addresses, add `*` in place of an address.
+
+## Two-factor sign-in codes
+
+The stack accepts 15 two-factor requests per minute from one address, and a short burst of 30. One sign-in with a code uses two requests.
+
+The application sends the requests for all members, so they share this limit. If members see **Too many attempts** at busy times, set `TWO_FACTOR_RATE_LIMIT` in `deploy/.env` to a higher number. Then restart the stack. A higher number also lets a person guess codes faster.
 
 ## Model endpoints
 

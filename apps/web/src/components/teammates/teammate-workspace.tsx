@@ -17,8 +17,8 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
-import { feedbackReactionScore, type ConversationMetadata, type FeedbackReactionId, type Teammate } from "@agent-hub/core";
-import { isCieleAi } from "@agent-hub/core";
+import { feedbackReactionScore, type ConversationMetadata, type ConversationShare, type FeedbackReactionId, type Teammate } from "@agent-hub/core";
+import { TEAMMATE_STARTER_CAP, isCieleAi } from "@agent-hub/core";
 import { actionErrorMessage } from "@/lib/action-error";
 import { threadEntryLabel } from "@/lib/teammates/thread-label";
 import { EMPTY_TURN_TRACE } from "@agent-hub/agent/client";
@@ -63,6 +63,7 @@ import {
 } from "@/components/chat/attachment-chips";
 import { readChatAttachmentAction } from "@/app/actions";
 import { createChannelAction } from "@/app/(admin)/teammates/channels/actions";
+import { ShareChatButton } from "@/components/teammates/share-chat-button";
 import { ThreadHistoryMenu } from "@/components/teammates/thread-history-menu";
 import {
   RecentConversationsMenu,
@@ -114,6 +115,7 @@ export function TeammateWorkspace({
   channelCandidates,
   skills,
   pickableTeammates,
+  sharing,
 }: {
   teammate: Teammate;
   thread: ThreadEntry[];
@@ -152,6 +154,8 @@ export function TeammateWorkspace({
    * name, this Teammate included.
    */
   pickableTeammates: PickableTeammate[];
+  /** This Member's own links, or null when they may not share a chat. */
+  sharing: { shares: ConversationShare[]; organizationName: string } | null;
 }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion() ?? false;
@@ -335,6 +339,21 @@ export function TeammateWorkspace({
    */
   const [conversationMeta, setConversationMeta] =
     useState<ConversationMetadata | null>(null);
+  // What this tab did to a chat's link since the page rendered; null is stopped.
+  const [shareChanges, setShareChanges] = useState<Record<string, ConversationShare | null>>({});
+  const shareOf = (id: string): ConversationShare | null =>
+    id in shareChanges
+      ? shareChanges[id]!
+      : (sharing?.shares.find((row) => row.conversationId === id) ?? null);
+  // How much of the transcript on screen the server had stored when it was last
+  // read or shared. Counted, because a live message carries this computer's
+  // clock and the link carries the database's.
+  const [stored, setStored] = useState<{ count: number; last: string | null }>({ count: 0, last: null });
+  const share = conversationId ? shareOf(conversationId) : null;
+  const hasNewerMessages =
+    share !== null &&
+    (messages.length > stored.count ||
+      (stored.last !== null && Date.parse(stored.last) > Date.parse(share.sharedThrough)));
   const [, startTransition] = useTransition();
   // Its own transition, so the card can stay disabled until the navigation
   // to the colleague's chat lands.
@@ -533,12 +552,13 @@ export function TeammateWorkspace({
       }
     }
     try {
-      const { messages: stored, conversation } =
+      const { messages: transcript, conversation } =
         await readTeammateConversationAction(teammate.id, id);
       attachments.clear();
       chatSession.opened(id);
       setConversationMeta(conversation.metadata ?? null);
-      setMessages(chatMessagesFromStored(stored));
+      setMessages(chatMessagesFromStored(transcript));
+      setStored({ count: transcript.length, last: transcript.at(-1)?.createdAt ?? null });
       setHistoryOpen(false);
     } catch {
       toast.error("Could not open that conversation");
@@ -605,6 +625,17 @@ export function TeammateWorkspace({
   // with, and the history the header would otherwise hold (it is not shown
   // until the first message).
   const pill = { "--radius": "9999px" } as CSSProperties;
+  // This Teammate's own lines first. A Skill that does not fit stays under `/`.
+  const openingLines = [
+    ...(teammate.starters ?? []).map((text, index) => ({
+      key: `starter-${index}`,
+      label: text,
+      // "Create a Task for:" is a line to finish, so the caret lands after a space.
+      text: text.endsWith(":") ? `${text} ` : text,
+      skill: false,
+    })),
+    ...skills.map((skill) => ({ key: `skill-${skill.id}`, label: skill.name, text: skill.starter, skill: true })),
+  ].slice(0, TEAMMATE_STARTER_CAP);
   const heroFooter = (
     <>
       <TeammatePicker
@@ -662,11 +693,31 @@ export function TeammateWorkspace({
                 id: entry.id,
                 label: threadEntryLabel(entry),
                 updatedAt: entry.updatedAt,
+                shared: shareOf(entry.id) !== null,
               }))}
               activeId={conversationId}
               disabled={pending}
               onPick={(id) => void openConversation(id)}
             />
+          }
+          actions={
+            sharing &&
+            conversationId &&
+            messages.some((message) => message.role === "bot" && message.parts.length > 0) ? (
+              <ShareChatButton
+                key={`share-${conversationId}`}
+                teammate={teammate}
+                organizationName={sharing.organizationName}
+                conversationId={conversationId}
+                share={share}
+                hasNewerMessages={hasNewerMessages}
+                busy={pending}
+                onChange={(next) => {
+                  setShareChanges((current) => ({ ...current, [conversationId]: next }));
+                  if (next) setStored({ count: messages.length, last: null });
+                }}
+              />
+            ) : null
           }
           onNewChat={newChat}
           busy={pending}
@@ -929,8 +980,8 @@ export function TeammateWorkspace({
                     aria-label={`Ask ${addressee?.name ?? teammate.name}`}
                   />
                 </div>
-                {/* Opening lines from the Organization's Skills, under the
-                    empty chat's composer. A pick fills the box rather than
+                {/* The Teammate's Starters, then the Organization's Skills, under
+                    the empty chat's composer. A pick fills the box rather than
                     sending, and the row fades once there is a draft. */}
                 {isPublicDemo() && heroEmpty && (
                   <DemoPresets
@@ -940,7 +991,7 @@ export function TeammateWorkspace({
                     className="pt-3"
                   />
                 )}
-                {!isPublicDemo() && heroEmpty && skills.length > 0 && (
+                {!isPublicDemo() && heroEmpty && openingLines.length > 0 && (
                   <div
                     role="group"
                     aria-label="Suggestions"
@@ -948,15 +999,17 @@ export function TeammateWorkspace({
                     inert={Boolean(draft)}
                     className={`flex flex-wrap justify-center gap-2 pt-3 transition-opacity duration-200 ease-out motion-reduce:transition-none ${draft ? "opacity-0" : ""}`}
                   >
-                    {skills.slice(0, 3).map((skill) => (
-                      <CieleButton key={skill.id} variant="secondary" size="sm" type="button" style={pill}
-                        icon={<DraftingCompass />}
+                    {openingLines.map((line) => (
+                      <CieleButton key={line.key} variant="secondary" size="sm" type="button" style={pill}
+                        icon={line.skill ? <DraftingCompass /> : undefined}
+                        className="max-w-full"
+                        title={line.label}
                         onClick={() => {
-                          setDraft(skill.starter);
+                          setDraft(line.text);
                           composerTextarea()?.focus();
                         }}
                       >
-                        {skill.name}
+                        <span className="truncate">{line.label}</span>
                       </CieleButton>
                     ))}
                   </div>

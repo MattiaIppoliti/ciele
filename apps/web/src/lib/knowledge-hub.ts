@@ -270,6 +270,9 @@ export function mayWriteSource(access: SourceWriteAccess, sourceId: string | nul
   return access.organization || Boolean(sourceId && access.soleSourceIds.includes(sourceId));
 }
 
+/** Every kind the editor lists goes to the Trash. Application Sources, which do not, have their own page. */
+export const RESTORABLE = "You can restore from Trash for 30 days.";
+
 /**
  * What the assistant editor's remove button offers for one Source, given who
  * else answers from it.
@@ -317,7 +320,7 @@ export function sourceRemovalChoice(input: {
     return {
       mode: "delete",
       name: input.name,
-      description: `${input.deleteEffect} This cannot be undone.`,
+      description: `${input.deleteEffect} ${RESTORABLE}`,
       confirmLabel: input.deleteLabel,
     };
   }
@@ -328,7 +331,7 @@ export function sourceRemovalChoice(input: {
   return {
     mode: "unlink",
     name: input.name,
-    description: `It stays in the Library and keeps answering for ${named}. Deleting it for the whole organization instead removes it everywhere: ${input.deleteEffect.charAt(0).toLowerCase()}${input.deleteEffect.slice(1)}`,
+    description: `It stays in the Library and keeps answering for ${named}. Deleting it for the whole organization instead removes it everywhere: ${input.deleteEffect.charAt(0).toLowerCase()}${input.deleteEffect.slice(1)} ${RESTORABLE}`,
     confirmLabel: "Remove from this assistant",
     secondaryLabel: "Delete for the organization",
   };
@@ -387,7 +390,7 @@ export function bulkRemovalChoice(input: {
     return {
       mode: "delete",
       title: `Delete ${what}?`,
-      description: `${input.deleteEffect} This cannot be undone.`,
+      description: `${input.deleteEffect} ${RESTORABLE}`,
       confirmLabel: input.deleteLabel,
     };
   }
@@ -404,7 +407,7 @@ export function bulkRemovalChoice(input: {
   return {
     mode: "unlink",
     title: `Remove ${what} from this assistant?`,
-    description: `${stay} Deleting ${it} for the whole organization instead removes ${it} everywhere: ${input.deleteEffect.charAt(0).toLowerCase()}${input.deleteEffect.slice(1)}`,
+    description: `${stay} Deleting ${it} for the whole organization instead removes ${it} everywhere: ${input.deleteEffect.charAt(0).toLowerCase()}${input.deleteEffect.slice(1)} ${RESTORABLE}`,
     confirmLabel: "Remove from this assistant",
     secondaryLabel: "Delete for the organization",
   };

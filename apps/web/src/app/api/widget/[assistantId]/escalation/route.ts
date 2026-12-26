@@ -3,6 +3,7 @@ import {
   escalateConversation,
   type EscalationRequest,
 } from "@/lib/escalation";
+import { wakeEventFlows } from "@/lib/event-flows";
 import { checkEscalationFields, readWidgetBody } from "@/lib/widget-body";
 import {
   requireWidgetGate,
@@ -106,6 +107,7 @@ export async function POST(
         { status: 502, headers: cors }
       );
     case "ok":
+      wakeEventFlows();
       return Response.json(
         { ok: true, email: outcome.email, waiting: outcome.waiting, ...(outcome.ticket ? { ticket: outcome.ticket } : {}) },
         { headers: cors }

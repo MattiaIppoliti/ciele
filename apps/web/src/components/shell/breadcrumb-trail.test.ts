@@ -7,7 +7,7 @@ const labels = (path: string, detail?: string) =>
 describe("breadcrumbTrail", () => {
   it("is one crumb on a section page", () => {
     expect(labels("/inbox")).toEqual(["Inbox"]);
-    expect(labels("/")).toEqual(["Assistants"]);
+    expect(labels("/assistants")).toEqual(["Assistants"]);
   });
 
   it("adds a step for a detail page and links the section", () => {
@@ -48,6 +48,15 @@ describe("breadcrumbTrail", () => {
     const trail = breadcrumbTrail("/assistants/a1/flows/new");
     expect(trail.map((c) => c.label)).toEqual(["Flows", "New flow"]);
     expect(trail[0]!.href).toBe("/assistants/a1/flows");
+  });
+
+  it("puts a flow's runs under the flow", () => {
+    const trail = breadcrumbTrail("/assistants/a1/flows/f1/runs");
+    expect(trail.map((c) => [c.label, c.href])).toEqual([
+      ["Flows", "/assistants/a1/flows"],
+      ["Flow", "/assistants/a1/flows/f1"],
+      ["Runs", undefined],
+    ]);
   });
 
   it("puts a skill under Tools & Skills, new or existing", () => {

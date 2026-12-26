@@ -1,5 +1,5 @@
-import type { InboxConversation, InboxQuery } from "@agent-hub/core";
-import { isoDay } from "@agent-hub/core";
+import type { ConversationStatus, InboxConversation, InboxQuery, TaskPriority } from "@agent-hub/core";
+import { TASK_PRIORITIES, isoDay } from "@agent-hub/core";
 import { filtersFromSearchParams } from "@/lib/url-state";
 
 export interface InboxFilters {
@@ -22,7 +22,15 @@ export interface InboxFilters {
   staff: "" | "include" | "only";
   /** Human review (#841): only Conversations waiting on a decision. */
   review: "" | "pending";
+  /** Only Conversations with a response target past its due time. */
+  target: "" | "late";
   answerModeration: "" | "flagged";
+  status: "" | "none" | ConversationStatus;
+  priority: "" | TaskPriority;
+  /** `me`, `none` or a Member id. */
+  assignee: string;
+  /** A Label id. */
+  label: string;
 }
 
 /** The Inbox opens on the last 30 days with everything else wide open. */
@@ -44,7 +52,12 @@ export function defaultInboxFilters(): InboxFilters {
     escalation: "",
     staff: "",
     review: "",
+    target: "",
     answerModeration: "",
+    status: "",
+    priority: "",
+    assignee: "",
+    label: "",
   };
 }
 
@@ -54,7 +67,10 @@ const INBOX_FILTER_OPTIONS = {
   escalation: ["", "escalated", "not_escalated"],
   staff: ["", "include", "only"],
   review: ["", "pending"],
+  target: ["", "late"],
   answerModeration: ["", "flagged"],
+  status: ["", "none", "open", "closed"],
+  priority: ["", ...TASK_PRIORITIES],
 } as const;
 
 /** Filters and search as the address bar keeps them; `q` is the search box. */
@@ -91,16 +107,30 @@ export interface InboxFilterCriteria extends InboxFilters {
   search: string;
 }
 
-/** Convert the toolbar state into the database-owned Inbox read contract. */
+/**
+ * Whether the list reaches past the default window: open work must not vanish
+ * because it is old. A date somebody picked still applies.
+ */
+export function ignoresDefaultDates(filters: Pick<InboxFilters, "status" | "from" | "to">): boolean {
+  const defaults = defaultInboxFilters();
+  return filters.status === "open" && filters.from === defaults.from && filters.to === defaults.to;
+}
+
+/**
+ * Convert the toolbar state into the database-owned Inbox read contract.
+ * `viewerId` is who "me" is in the assignee filter.
+ */
 export function inboxQueryFromFilters(
   criteria: InboxFilterCriteria,
-  page: Pick<InboxQuery, "cursor" | "limit"> = {}
+  page: Pick<InboxQuery, "cursor" | "limit"> = {},
+  viewerId = ""
 ): InboxQuery {
   const text = (value: string) => value.trim() || undefined;
   const conversationIds = criteria.conversationIds
     .split(/[\s,]+/)
     .map((id) => id.trim())
     .filter(Boolean);
+  const anyDate = ignoresDefaultDates(criteria);
   return {
     ...page,
     search: text(criteria.search),
@@ -108,8 +138,8 @@ export function inboxQueryFromFilters(
     location: text(criteria.location),
     city: text(criteria.city),
     role: text(criteria.role),
-    from: text(criteria.from),
-    to: text(criteria.to),
+    from: anyDate ? undefined : text(criteria.from),
+    to: anyDate ? undefined : text(criteria.to),
     assistantId: text(criteria.assistantId),
     language: text(criteria.language),
     workflow: text(criteria.workflow),
@@ -118,5 +148,18 @@ export function inboxQueryFromFilters(
     escalation: criteria.escalation || undefined,
     staff: criteria.staff,
     flaggedAnswer: criteria.answerModeration === "flagged" || undefined,
+    status: criteria.status || undefined,
+    priority: criteria.priority || undefined,
+    assigneeId: (criteria.assignee === "me" ? viewerId : criteria.assignee) || undefined,
+    labelId: criteria.label || undefined,
   };
+}
+
+/**
+ * Narrows a query to ids read elsewhere, for a filter the Inbox read has no
+ * column for. No id left must stay an empty page, hence the impossible id.
+ */
+export function narrowToConversations(query: InboxQuery, ids: readonly string[]): InboxQuery {
+  const narrowed = query.conversationIds ? query.conversationIds.filter((id) => ids.includes(id)) : [...ids];
+  return { ...query, conversationIds: narrowed.length > 0 ? narrowed : ["__no_match__"] };
 }

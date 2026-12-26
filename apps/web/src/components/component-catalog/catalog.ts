@@ -692,6 +692,32 @@ export default function Example() {
 }`,
   },
   {
+    slug: "template-tiles",
+    kind: "component",
+    title: "Template tiles",
+    description: "Starting points for something new: a link that opens an editor, or a button that fills the form around it.",
+    group: "Surfaces",
+    preview: "primitive",
+    variants: ["Link", "Selectable", "With badges", "Unavailable, with its reason"],
+    sources: ["apps/web/src/components/ui/template-tile.tsx"],
+    usage: `"use client";
+
+import { useState } from "react";
+import { TemplateGrid, TemplateTile } from "@/components/ui/template-tile";
+
+export default function Example() {
+  const [selected, setSelected] = useState("empty");
+  return (
+    <>
+      <TemplateGrid label="Templates">
+        <TemplateTile name="Empty" summary="Write it yourself." selected={selected === "empty"} onSelect={() => setSelected("empty")} />
+        <TemplateTile name="Support lead" summary="Follows open conversations." selected={selected === "support"} onSelect={() => setSelected("support")} />
+      </TemplateGrid>
+    </>
+  );
+}`,
+  },
+  {
     slug: "skeletons",
     kind: "component",
     title: "Skeleton",

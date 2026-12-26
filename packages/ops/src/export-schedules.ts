@@ -9,7 +9,7 @@ const definitionFields = z.object({
 });
 export const exportScheduleDefinition = definitionFields.extend({ filters: definitionFields.shape.filters.default({}), enabled: definitionFields.shape.enabled.default(true) });
 export const exportSchedulePatch = definitionFields.partial();
-function schemaLag(error: unknown) { return Boolean(error && typeof error === "object" && "code" in error && ["42P01", "42703", "PGRST204", "PGRST205"].includes(String(error.code))); }
+export function schemaLag(error: unknown) { return Boolean(error && typeof error === "object" && "code" in error && ["42P01", "42703", "PGRST204", "PGRST205"].includes(String(error.code))); }
 async function validateRecipients(ctx: OperationContext, ids: string[] | undefined) {
   if (!ids) return;
   const members = new Set((await ctx.db.listMembers(ctx.organizationId)).map(member => member.userId));

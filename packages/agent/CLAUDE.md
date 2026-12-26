@@ -55,11 +55,20 @@ Single test file: `pnpm --filter @agent-hub/agent exec vitest run src/engine.tes
   back to text for the Inbox export.
 - `local-subscriptions.ts` / `local-subscription-model.ts`, provider CLIs as an inference backend
   (ADR-0015), published through the `./local-providers` barrel.
+- `inbound-email.ts`: email as Conversations. It runs no turn, and it never logs an address, a subject or a text.
 - `egress.ts`, `trust.ts`, `redact.ts`, `pinned-fetch.ts`, the outbound-request guardrails.
 - `pii-masking.ts`: the PII masking Guardrail's runtime (#1078). A turn opens a masking scope;
   `buildModel` puts the masking middleware on every language model, and the masker lives in
   core's `pii.ts`. Work after a turn (the Verdict, Suggested Fix, Compost, memory promotion,
   feedback triage) opens its own scope through `withPostTurnMasking` (#1080).
+- `operator-draft.ts`: the reply proposed to the Member who holds a Conversation: one search and one
+  structured call beside the turn, never through it, so nothing is saved and no Flow runs.
+- `gated-call.ts`: one admitted, masked and metered classifier call outside a turn, on Organization or
+  platform keys only. The two summaries, `task-suggestions.ts` (Tasks proposed to a Member, which
+  stores nothing and restores masked values as neutral wording) and `meeting-notes.ts` go through it.
+  A meeting transcript is sent whole, never through `clipMiddle`, with its own larger capacity.
+- `conversation-summary.ts`: the escalation's Chat summary and the Inbox's Conversation Summary, on
+  one admitted, masked and metered classifier call.
 - `untrusted-content.ts`: the per-turn prompt fence and the persistence signal scanner (#801);
   `tools.ts`, `api-catalog-tools.ts`, `memories.ts` and `agent-learnings.ts` consume it.
 - `host.ts`: the host ports above. `ee.ts`, the enterprise capability registry.

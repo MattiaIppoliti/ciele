@@ -1,8 +1,10 @@
 import type { AssistantAvailabilityFact } from "@agent-hub/core";
+import type { Contact, ContactErasurePreview, ContactSummary, ContactsPage, SharedChatRead } from "@agent-hub/core";
+import { CONTACTS_PAGE_SIZE, decodeContactCursor, encodeContactCursor } from "./contacts";
 import { parseBranding, toOrganizationBrand } from "@agent-hub/core";
 import { requireValidationTargets } from "./improvement-validation";
 import type { PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js";
-import type { MessageReaction, MemberGrant, OrgRole } from "@agent-hub/core";
+import type { MessageReaction, MemberGrant, OrgRole, PresenceWriting, TrashItem } from "@agent-hub/core";
 import {
   BUILTIN_ROLE_KEYS,
   CAPABILITIES,
@@ -56,6 +58,8 @@ import type {
   SourceDocumentListItem,
   Conversation,
   ConversationMetadata,
+  ConversationStatus,
+  TaskPriority,
   ConversationOperator,
   MessageRole,
   OperatorState,
@@ -104,10 +108,10 @@ import type {
   OrgApiKey,
   OrgApiKeyInput,
   Organization,
-  OrganizationPatch,
   OrgKnowledgeSourcePage,
   Profile,
   ProfilePatch,
+  DashboardPreferences,
   SidebarPreferences,
   Provider,
   ProviderConnection,
@@ -140,6 +144,7 @@ import type {
   TicketingIntegration,
   TicketingTarget,
   EscalationTicket,
+  ResponseTarget,
   UsageDailyRow,
   UsageKind,
   UsageEventRow,
@@ -194,6 +199,7 @@ import {
 import type { Db } from "./types";
 import { resolveApplicationConnectionOwner } from "./application-connections";
 import { MemoryDocumentConflictError } from "./memory-conflict";
+import { TRASH_GONE, TRASH_HELD, TRASH_NOT_READY, TrashRefusal } from "./trash";
 
 /** A PostgREST result's rows, or its error thrown. */
 function must<T>(result: PostgrestSingleResponse<T>): T {
@@ -254,6 +260,8 @@ function assertConversationWritten(data: unknown, id: string): void {
  * deploy is live minutes before the CI migrate job (supabase/CLAUDE.md).
  */
 const ORGANIZATION_COLUMNS =
+  "id, name, logo_url, branding, trace_retention_days, transcript_retention_days, message_retention_days, improvement_retention_days, audit_retention_days, require_two_factor, default_timezone, created_at";
+const ORGANIZATION_COLUMNS_PRE_TWO_FACTOR =
   "id, name, logo_url, branding, trace_retention_days, transcript_retention_days, message_retention_days, improvement_retention_days, audit_retention_days, default_timezone, created_at";
 const ORGANIZATION_COLUMNS_PRE_BRANDING =
   "id, name, logo_url, trace_retention_days, transcript_retention_days, message_retention_days, improvement_retention_days, audit_retention_days, default_timezone, created_at";
@@ -267,6 +275,7 @@ const ORGANIZATION_COLUMNS_LEGACY =
 /** Newest first; each read steps down one tier per schema-lag error. */
 const ORGANIZATION_COLUMN_TIERS = [
   ORGANIZATION_COLUMNS,
+  ORGANIZATION_COLUMNS_PRE_TWO_FACTOR,
   ORGANIZATION_COLUMNS_PRE_BRANDING,
   ORGANIZATION_COLUMNS_PRE_DATA_RETENTION,
   ORGANIZATION_COLUMNS_PRE_BUSINESS_HOURS,
@@ -299,6 +308,8 @@ interface ProfileRow {
   last_name: string | null;
   avatar_url: string | null;
   sidebar_preferences?: SidebarPreferences | null;
+  dashboard_preferences?: DashboardPreferences | null;
+  presence_visible?: boolean;
 }
 
 function toProfile(row: ProfileRow): Profile {
@@ -310,6 +321,8 @@ function toProfile(row: ProfileRow): Profile {
     lastName: row.last_name ?? "",
     avatarUrl: row.avatar_url,
     sidebarPreferences: row.sidebar_preferences ?? null,
+    dashboardPreferences: row.dashboard_preferences ?? null,
+    presenceVisible: row.presence_visible ?? true,
   };
 }
 
@@ -327,6 +340,8 @@ interface OrganizationRow {
   message_retention_days?: number | null;
   improvement_retention_days?: number | null;
   audit_retention_days?: number;
+  /** Absent on the column lists from before 20261229120000. */
+  require_two_factor?: boolean;
   created_at: string;
 }
 
@@ -341,6 +356,7 @@ function toOrganization(row: OrganizationRow): Organization {
     messageRetentionDays: row.message_retention_days ?? null,
     improvementRetentionDays: row.improvement_retention_days ?? null,
     auditRetentionDays: row.audit_retention_days ?? DEFAULT_AUDIT_RETENTION_DAYS,
+    requireTwoFactor: row.require_two_factor ?? false,
     defaultTimezone: row.default_timezone ?? "UTC",
     createdAt: row.created_at,
   };
@@ -377,6 +393,8 @@ interface AssistantRow {
   model_source?: ModelSource | null;
   allowed_models: ModelRef[] | null;
   attachments_enabled: boolean | null;
+  /** Absent until `20261227100000_satisfaction_rating` lands. */
+  satisfaction_survey?: boolean | null;
   voice: Assistant["voice"] | null;
   style: WidgetStyle | null;
   allowed_domains: string[] | null;
@@ -396,6 +414,10 @@ interface HelpDeskRow {
   ticketing_integration: TicketingIntegration | null;
   /** Absent on a database one migration behind (20261022100000). */
   ticketing_target?: TicketingTarget | null;
+  /** Absent on a database one migration behind (20261227150000). */
+  first_reply_target_minutes?: number | null;
+  solve_target_minutes?: number | null;
+  target_business_hours_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -441,6 +463,9 @@ function toHelpDesk(row: HelpDeskRow): HelpDesk {
     autoGenerateImprovements: row.auto_generate_improvements ?? false,
     ticketingIntegration: row.ticketing_integration ?? null,
     ticketingTarget: row.ticketing_target,
+    firstReplyTargetMinutes: row.first_reply_target_minutes,
+    solveTargetMinutes: row.solve_target_minutes,
+    targetBusinessHoursId: row.target_business_hours_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? row.created_at,
   };
@@ -510,7 +535,7 @@ interface SsoConnectionRow {
   updated_at: string;
 }
 
-interface ConversationRow {
+interface ConversationRow extends TriageColumns {
   id: string;
   assistant_id: string | null;
   teammate_id: string | null;
@@ -537,6 +562,18 @@ interface ConversationRow {
   assigned_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Absent before 20261227140000_conversation_triage. */
+interface TriageColumns {
+  triage_status?: ConversationStatus | null;
+  triage_opened_at?: string | null;
+  triage_closed_at?: string | null;
+  triage_priority?: TaskPriority;
+  triage_label_ids?: string[];
+  triage_assignee_id?: string | null;
+  triage_assigned_at?: string | null;
+  triage_assigned_by?: string | null;
 }
 
 interface MessageRow {
@@ -781,8 +818,26 @@ function toConversation(row: ConversationRow): Conversation {
     legalHold: row.legal_hold ?? false,
     messagesDeletedThrough: row.messages_deleted_through ?? null,
     operator: toConversationOperator(row),
+    ...toConversationTriage(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+/** Left out, not defaulted, on a row read before its migration: the console then hides triage. */
+function toConversationTriage(row: TriageColumns): Pick<Conversation, "triage"> {
+  if (row.triage_priority === undefined) return {};
+  return {
+    triage: {
+      status: row.triage_status ?? null,
+      openedAt: row.triage_opened_at ?? null,
+      closedAt: row.triage_closed_at ?? null,
+      priority: row.triage_priority,
+      labelIds: row.triage_label_ids ?? [],
+      assigneeMemberId: row.triage_assignee_id ?? null,
+      assignedAt: row.triage_assigned_at ?? null,
+      assignedBy: row.triage_assigned_by ?? null,
+    },
   };
 }
 
@@ -1228,6 +1283,8 @@ function toOrgRole(row: OrgRoleRow, counts?: { members: number; apiKeys: number;
   };
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** The table is missing (one migration behind): answer the built-ins. */
 function isMissingRelation(error: unknown): boolean {
   const value = error as { code?: string; message?: string } | null;
@@ -1270,6 +1327,7 @@ function toAssistant(row: AssistantRow): Assistant {
     modelSource: row.model_source ?? null,
     allowedModels: row.allowed_models ?? [],
     attachmentsEnabled: row.attachments_enabled ?? false,
+    satisfactionSurvey: row.satisfaction_survey ?? false,
     voice: row.voice ?? undefined,
     style: row.style ?? {},
     allowedDomains: row.allowed_domains ?? [],
@@ -1510,6 +1568,7 @@ function toExportJob(row: Record<string, unknown>): ExportJob {
     maxAttempts: row.max_attempts as number,
     lockedAt: (row.locked_at as string | null) ?? null,
     lockedBy: (row.locked_by as string | null) ?? null,
+    requestedBy: (row.requested_by as string | null) ?? null,
     createdAt: row.created_at as string,
     updatedAt: (row.updated_at as string) ?? (row.created_at as string),
   };
@@ -1654,15 +1713,19 @@ function supabaseTable<K extends DbTableName>(
         const trimmed = Object.fromEntries(
           Object.entries(merged).filter(
             ([key, value]) =>
+              !spec.lateFields?.includes(key) &&
               !(value === null && (spec.defaults as Record<string, unknown>)[key] === null &&
                 !(key in (values as Record<string, unknown>)))
           )
         );
-        ({ data, error } = await client
-          .from(spec.table)
-          .insert({ id, ...legacyColumns(spec, domainToRow(trimmed)) })
-          .select()
-          .single());
+        const retry = (row: Record<string, unknown>) =>
+          client.from(spec.table).insert({ id, ...row }).select().single();
+        ({ data, error } = await retry(domainToRow(trimmed)));
+        // The old column names only after the current ones: a database that is
+        // behind on a new column already has the renamed ones.
+        if (error && spec.renamedColumns && isSchemaLagError(error)) {
+          ({ data, error } = await retry(legacyColumns(spec, domainToRow(trimmed))));
+        }
       }
       if (error) throw error;
       return withRenamedFields(spec, rowToDomain(data)) as unknown as DbTableRow<K>;
@@ -1905,10 +1968,11 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       return invite ? organizationBrand(client, invite.organization_id) : null;
     },
 
-    async updateOrganization(organizationId, patch: OrganizationPatch) {
+    async updateOrganization(organizationId, patch) {
       const row = patchRow(patch, [
         "name", "logoUrl", "branding", "traceRetentionDays", "transcriptRetentionDays",
         "messageRetentionDays", "improvementRetentionDays", "auditRetentionDays",
+        "requireTwoFactor",
       ]);
       const updateWith = (columns: string) =>
         client
@@ -1918,6 +1982,12 @@ export function createSupabaseDb(client: SupabaseClient): Db {
           .select(columns)
           .single();
       let result = await updateWith(ORGANIZATION_COLUMNS);
+      if (result.error && isSchemaLagError(result.error)) {
+        if (patch.requireTwoFactor !== undefined) {
+          throw new Error("Two-factor sign-in is temporarily unavailable while the database updates");
+        }
+        result = await updateWith(ORGANIZATION_COLUMNS_PRE_TWO_FACTOR);
+      }
       if (result.error && isSchemaLagError(result.error)) {
         if (patch.branding !== undefined) {
           throw new Error("Branding is temporarily unavailable while the database updates");
@@ -1971,7 +2041,7 @@ export function createSupabaseDb(client: SupabaseClient): Db {
     async updateProfile(patch: ProfilePatch) {
       const userId = await authenticatedUserId(client);
       if (!userId) throw new Error("Not authenticated");
-      const row = patchRow(patch, ["username", "firstName", "lastName", "avatarUrl", "sidebarPreferences"]);
+      const row = patchRow(patch, ["username", "firstName", "lastName", "avatarUrl", "sidebarPreferences", "dashboardPreferences", "presenceVisible"]);
       const data = must(await client
         .from("profiles")
         .update(row)
@@ -2482,7 +2552,7 @@ export function createSupabaseDb(client: SupabaseClient): Db {
             "aiDisclaimer", "suggestedQuestions", "quickReplies", "answeringStyle",
             "chatLauncherEnabled", "modelProvider", "modelId", "modelSource",
             "allowedModels", "attachmentsEnabled", "voice", "style", "allowedDomains", "helpDeskSettings",
-            "tools", "requireSignIn", "simplifiedThinking", "guardrails",
+            "tools", "requireSignIn", "simplifiedThinking", "guardrails", "satisfactionSurvey",
           ]),
           updated_at: new Date().toISOString(),
         })
@@ -2668,8 +2738,12 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         p_gate: domainToRow({ ...input.gate, id: input.continuation.gateId }),
         p_continuation: domainToRow({ ...input.continuation }),
       }));
+      if (input.kind === "wait") return { kind: "wait" };
       if (input.kind === "review") return { kind: "review", gate: rowToDomain(data) as unknown as import("@agent-hub/core").ReviewRequest };
       return { kind: "webhook", gate: rowToDomain(data) as unknown as import("@agent-hub/core").WebhookSubscription };
+    },
+    async settleFlowWait(id, { outcome, settledBy }) {
+      return must(await client.rpc("settle_flow_wait", { p_id: id, p_outcome: outcome, p_settled_by: settledBy })) as boolean;
     },
     async closeFlowGateAdmission(target) {
       must(await client.rpc("close_flow_gate_admission", { p_assistant_id: "assistantId" in target ? target.assistantId : null, p_conversation_id: "conversationId" in target ? target.conversationId : null }));
@@ -2730,7 +2804,14 @@ export function createSupabaseDb(client: SupabaseClient): Db {
     async updateHelpDesk(id, patch) {
       const row = {
         updated_at: new Date().toISOString(),
-        ...patchRow(patch, ["name", "description", "autoGenerateImprovements"]),
+        ...patchRow(patch, [
+          "name",
+          "description",
+          "autoGenerateImprovements",
+          "firstReplyTargetMinutes",
+          "solveTargetMinutes",
+          "targetBusinessHoursId",
+        ]),
       };
       const data = must(await client
         .from("help_desks")
@@ -4897,14 +4978,28 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         p_escalation: optionalText(query.escalation),
         p_staff: optionalText(query.staff),
       };
+      // Sent only when one is set: before their migration the function does not
+      // know them, and an unfiltered Inbox must keep loading.
+      const filtersTriage = Boolean(query.status || query.priority || query.assigneeId || query.labelId);
+      if (filtersTriage) {
+        Object.assign(params, {
+          p_triage_status: query.status ?? null,
+          p_triage_priority: query.priority ?? null,
+          p_triage_assignee: optionalText(query.assigneeId),
+          p_triage_label: optionalText(query.labelId),
+        });
+      }
 
       const result = query.flaggedAnswer
         ? await client.rpc("get_flagged_inbox_page", { p_organization_id: organizationId, p_query: params })
         : await client.rpc("get_inbox_page", params);
+      if (filtersTriage && !query.flaggedAnswer && result.error && isSchemaLagError(result.error)) {
+        return { conversations: [], nextCursor: null, triageAvailable: false };
+      }
       if (query.flaggedAnswer && result.error && isSchemaLagError(result.error)) return { conversations: [], nextCursor: null, qualityAvailable: false };
       const data = must(result);
 
-      type InboxPageRow = {
+      type InboxPageRow = TriageColumns & {
         id: string;
         assistant_id: string;
         subject_type: Conversation["subjectType"];
@@ -4923,6 +5018,10 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         feedback: -1 | 0 | 1;
       };
       const rows = (data ?? []) as InboxPageRow[];
+      // The flagged page before its migration ignores a filter it does not know.
+      if (filtersTriage && rows[0] && rows[0].triage_priority === undefined) {
+        return { conversations: [], nextCursor: null, triageAvailable: false };
+      }
       const hasMore = rows.length > limit;
       const conversations = rows.slice(0, limit).map(
         (row): InboxConversation => ({
@@ -4935,6 +5034,7 @@ export function createSupabaseDb(client: SupabaseClient): Db {
           title: row.title,
           metadata: row.metadata ?? {},
           pinned: row.pinned,
+          ...toConversationTriage(row),
           createdAt: row.created_at,
           updatedAt: row.updated_at,
           assistantTitle: row.assistant_title,
@@ -5075,6 +5175,11 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       assertConversationWritten(data, id);
     },
 
+    async triageConversations({ ids, patch, actorId }) {
+      const data = must(await client.rpc("triage_conversations", { p_ids: ids, p_patch: patch, p_actor: actorId }));
+      return ((data ?? []) as ConversationRow[]).map(toConversation);
+    },
+
     async takeOverConversation({ conversationId, memberId, memberName, now }) {
       // `.is("operator_member_id", null)` is the whole first-wins rule: the row
       // is written only if nobody took it between the caller's read and now.
@@ -5143,6 +5248,24 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       return data === true;
     },
 
+    async touchMemberPresence({ organizationId, kind, id, writing, leave }) {
+      // The function asks auth.uid() who beats, so `memberId` is not sent.
+      const { data, error } = await client.rpc("touch_member_presence", {
+        p_org: organizationId,
+        p_kind: kind,
+        p_id: id,
+        p_writing: writing ?? null,
+        p_leave: leave ?? false,
+      });
+      if (error?.code === "42501") return null;
+      if (error && isSchemaLagError(error)) return [];
+      if (error) throw error;
+      return ((data ?? []) as { member_id: string; writing: PresenceWriting | null }[]).map((row) => ({
+        memberId: row.member_id,
+        writing: row.writing,
+      }));
+    },
+
     async assignWaitingConversation({ conversationId, memberId, now }) {
       const data = must(await client
         .from("conversations")
@@ -5202,6 +5325,42 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       return [...(held.data ?? []), ...(waiting.data ?? [])].map((row) =>
         toConversation(row as ConversationRow)
       );
+    },
+
+    async startResponseTargets(targets) {
+      for (const target of targets) {
+        const { error } = await client
+          .from("response_targets")
+          .insert({ id: shortId(), ...domainToRow(target) });
+        // 23505: a clock of this kind already runs, and keeps its start.
+        if (error && error.code !== "23505") throw error;
+      }
+    },
+
+    async listResponseTargets(organizationId, query) {
+      const from = () => client.from("response_targets").select("*").eq("organization_id", organizationId);
+      const reads =
+        "lateAt" in query
+          ? [
+              from()
+                .is("done_at", null)
+                .lt("due_at", query.lateAt)
+                .order("due_at", { ascending: true })
+                .limit(query.limit),
+            ]
+          : // In batches: the ids travel in the URL.
+            Array.from({ length: Math.ceil(query.conversationIds.length / 100) }, (_, batch) =>
+              from()
+                .in("conversation_id", query.conversationIds.slice(batch * 100, (batch + 1) * 100))
+                .order("started_at", { ascending: false })
+            );
+      const rows: ResponseTarget[] = [];
+      for (const { data, error } of await Promise.all(reads)) {
+        if (error && isSchemaLagError(error)) return [];
+        if (error) throw error;
+        rows.push(...(data ?? []).map((row) => rowToDomain(row) as unknown as ResponseTarget));
+      }
+      return rows;
     },
 
     async setConversationLegalHold(id, legalHold) {
@@ -7465,6 +7624,33 @@ export function createSupabaseDb(client: SupabaseClient): Db {
       }));
     },
 
+    async purgeExpiredFlowRuns(cutoffIso, limit = 5000) {
+      const { data, error } = await client.rpc("purge_expired_flow_runs", { p_cutoff: cutoffIso, p_limit: limit });
+      if (error) {
+        if (isSchemaLagError(error)) return 0;
+        throw error;
+      }
+      return (data as number) ?? 0;
+    },
+
+    async raiseResponseTargetNotices(organizationId, now, limit = 200) {
+      const { data, error } = await client.rpc("raise_response_target_notices", {
+        p_org: organizationId,
+        p_now: now,
+        p_limit: limit,
+      });
+      // One migration behind (20261228133000): nobody is told yet.
+      if (error && isSchemaLagError(error)) return 0;
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+
+    async markMemberNotificationsEmailed(ids, at) {
+      if (!ids.length) return;
+      const { error } = await client.from("member_notifications").update({ emailed_at: at }).in("id", ids);
+      if (error) throw error;
+    },
+
     async purgeExpiredMemberNotifications(cutoffIso, limit = 5000) {
       const data = must(await client.rpc("purge_expired_member_notifications", {
         p_cutoff: cutoffIso,
@@ -7479,6 +7665,17 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         p_limit: limit,
       });
       // One migration behind (20261009170000): nothing swept yet.
+      if (error && isSchemaLagError(error)) return 0;
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+
+    async purgeDeletedConversationNotes(cutoffIso, limit = 5000) {
+      const { data, error } = await client.rpc("purge_deleted_conversation_notes", {
+        p_cutoff: cutoffIso,
+        p_limit: limit,
+      });
+      // One migration behind (20261227130000): nothing swept yet.
       if (error && isSchemaLagError(error)) return 0;
       if (error) throw error;
       return (data as number) ?? 0;
@@ -8425,6 +8622,143 @@ export function createSupabaseDb(client: SupabaseClient): Db {
         lexical: lexicalSearch,
         keyOf: (r) => r.id,
       });
+    },
+
+    // --- Contacts -----------------------------------------------------
+
+    async identifyConversationContact(conversationId, email, name) {
+      must(await client.rpc("identify_conversation_contact", {
+        p_conversation: conversationId, p_email: email, p_name: name ?? null,
+      }));
+    },
+
+    async getContactsPage(organizationId, query): Promise<ContactsPage> {
+      const limit = clampPageLimit(query.limit ?? CONTACTS_PAGE_SIZE);
+      const cursor = decodeContactCursor(query.cursor);
+      const result = await client.rpc("get_contacts_page", {
+        p_organization_id: organizationId,
+        p_limit: limit,
+        p_cursor_last_seen: cursor?.sortAt ?? null,
+        p_cursor_id: cursor?.id ?? null,
+        p_search: query.search?.trim() || null,
+      });
+      // One migration behind (20261228160000).
+      if (result.error && isSchemaLagError(result.error)) return { contacts: [], nextCursor: null, available: false };
+      type Row = {
+        id: string; name: string | null; email: string | null; signed_in: boolean; conversation_count: number;
+        first_seen_at: string | null; last_seen_at: string | null; sort_at: string;
+      };
+      const page = finalizePage((must(result) ?? []) as Row[], limit, (last) => encodeContactCursor(last.sort_at, last.id));
+      return {
+        contacts: page.items.map((row) => ({
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          signedIn: row.signed_in,
+          conversationCount: Number(row.conversation_count),
+          firstSeenAt: row.first_seen_at,
+          lastSeenAt: row.last_seen_at,
+        })),
+        nextCursor: page.nextCursor,
+        available: true,
+      };
+    },
+
+    async getContactSummary(contactId) {
+      const result = await client.rpc("get_contact_summary", { p_contact_id: contactId });
+      if (result.error && isSchemaLagError(result.error)) return null;
+      const data = must(result) as Record<string, unknown> | null;
+      if (!data) return null;
+      const summary = rowToDomain(data) as unknown as ContactSummary;
+      return { ...summary, contact: rowToDomain(data.contact as Record<string, unknown>) as unknown as Contact };
+    },
+
+    async readSharedChat(shareId) {
+      if (!UUID.test(shareId)) return null;
+      const result = await client.rpc("read_shared_chat", { p_share_id: shareId });
+      if (result.error && isSchemaLagError(result.error)) return null;
+      return must(result) as SharedChatRead | null;
+    },
+
+    async mergeContacts(keepId, droppedId) {
+      must(await client.rpc("merge_contacts", { p_keep: keepId, p_dropped: droppedId }));
+    },
+
+    async previewContactErasure(contactId) {
+      return must(await client.rpc("preview_contact_erasure", { p_contact_id: contactId })) as ContactErasurePreview | null;
+    },
+
+    async eraseContact(contactId) {
+      must(await client.rpc("erase_contact", { p_contact_id: contactId }));
+    },
+
+    async deleteExpiredContacts(organizationId, cutoffIso, limit = 5000) {
+      const { data, error } = await client.rpc("delete_expired_contacts", {
+        p_organization_id: organizationId, p_cutoff: cutoffIso, p_limit: limit,
+      });
+      // One migration behind (20261228160000): nothing swept yet.
+      if (error && isSchemaLagError(error)) return 0;
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+
+    // --- Trash ----------------------------------------------------------
+
+    async moveToTrash(organizationId, kind, id, memberId) {
+      const trashId = shortId();
+      const { error } = await client.rpc("move_to_trash", {
+        p_organization_id: organizationId, p_kind: kind, p_id: id, p_trash_id: trashId, p_member: memberId,
+      });
+      if (!error) return trashId;
+      // One migration behind (20261230100000). Never a delete for good instead.
+      if (isMissingRelation(error)) throw new TrashRefusal(TRASH_NOT_READY);
+      if (/legal hold/i.test(error.message)) throw new TrashRefusal(TRASH_HELD);
+      if (error.code === "P0002") throw new TrashRefusal(TRASH_GONE);
+      throw error;
+    },
+
+    async listTrash(organizationId) {
+      const { data, error } = await client
+        .from("trash_items")
+        // Never `rows`: it can hold sealed secrets.
+        .select("id, organization_id, kind, entity_id, name, parent_id, access, assistant_ids, deleted_by, deleted_at, expires_at")
+        .eq("organization_id", organizationId)
+        .gt("expires_at", new Date().toISOString())
+        .order("deleted_at", { ascending: false });
+      if (error && isMissingRelation(error)) return [];
+      if (error) throw error;
+      return (data ?? []).map((row): TrashItem => ({
+        id: row.id,
+        organizationId: row.organization_id,
+        kind: row.kind,
+        entityId: row.entity_id,
+        name: row.name,
+        parentId: row.parent_id,
+        access: row.access,
+        assistantIds: row.assistant_ids,
+        deletedBy: row.deleted_by,
+        deletedAt: row.deleted_at,
+        expiresAt: row.expires_at,
+      }));
+    },
+
+    async restoreFromTrash(organizationId, trashId) {
+      const { error } = await client.rpc("restore_from_trash", {
+        p_organization_id: organizationId, p_trash_id: trashId,
+      });
+      if (!error) return "restored";
+      if (error.code === "P0002") return "gone";
+      if (error.code === "23503") return "orphaned";
+      throw error;
+    },
+
+    async purgeTrash(item, limit = 500) {
+      const { data, error } = await client.rpc("purge_trash", {
+        p_trash_id: item?.id ?? null, p_organization_id: item?.organizationId ?? null, p_limit: limit,
+      });
+      if (error && isMissingRelation(error)) return { removed: 0, objectPaths: [] };
+      if (error) throw error;
+      return data as { removed: number; objectPaths: string[] };
     },
 
     // --- Generic table access (ADR-0016) --------------------------------

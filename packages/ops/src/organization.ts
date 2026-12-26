@@ -229,6 +229,74 @@ export const setOrgBudgetOp = defineOperation({
     }),
 });
 
+function requireTwoFactorPort(ctx: OperationContext) {
+  const port = ctx.ports?.twoFactor;
+  if (!port) throw new OperationError("invalid_input", "Two-factor sign-in is not available on this deployment");
+  return port;
+}
+
+/** What turning the requirement on would mean, for the question before it. */
+export const getTwoFactorRequirementOp = defineOperation({
+  name: "organization.twoFactor.get",
+  capability: "organization:edit",
+  effect: "read",
+  input: z.object({}),
+  entities: () => [],
+  run: async (ctx) => {
+    const ids = (await ctx.db.listMembers(ctx.organizationId)).map((member) => member.userId);
+    const users = new Set(await requireTwoFactorPort(ctx).usedBy([...new Set([...ids, ctx.userId])]));
+    return { usedByMe: users.has(ctx.userId), withoutIt: ids.filter((id) => !users.has(id)).length };
+  },
+});
+
+/**
+ * Every Member has to use a second factor, from their next click on. A
+ * separate operation and not a field of `organization.update`, which an API
+ * key can call. Whoever turns it on must use it already, or they would be the
+ * first person it stops.
+ */
+export const setTwoFactorRequirementOp = defineOperation({
+  name: "organization.twoFactor.set",
+  capability: "organization:edit",
+  effect: "consequential",
+  input: z.object({ required: z.boolean() }),
+  entities: () => [{ kind: "organization" as const }],
+  run: async (ctx, { required }) => {
+    if (required && !(await requireTwoFactorPort(ctx).usedBy([ctx.userId])).includes(ctx.userId)) {
+      throw new OperationError("invalid_input", "Turn on two-factor sign-in for yourself first.");
+    }
+    const after = await ctx.db.updateOrganization(ctx.organizationId, { requireTwoFactor: required });
+    describeAuditChange({
+      target: { label: after.name },
+      changes: { "Two-factor sign-in": { before: required ? "Optional" : "Required", after: required ? "Required" : "Optional" } },
+    });
+    return after;
+  },
+});
+
+/** For a Member who lost their phone and their recovery codes. */
+export const resetMemberTwoFactorOp = defineOperation({
+  name: "members.twoFactor.reset",
+  capability: "members:manage",
+  effect: "consequential",
+  input: z.object({ userId: idSchema }),
+  entities: () => [{ kind: "members" as const }],
+  run: async (ctx, { userId }) => {
+    if (userId === ctx.userId) {
+      throw new OperationError("invalid_input", "You cannot reset your own. Use Settings, Security.");
+    }
+    const member = await requireMemberRow(ctx, userId);
+    assertMayManageTier(ctx, member);
+    const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || member.email;
+    const outcome = await requireTwoFactorPort(ctx).reset({ userId, email: member.email });
+    if (outcome === "elsewhere") {
+      throw new OperationError("conflict", `${name} belongs to more than one organization. They need a recovery code.`);
+    }
+    if (outcome === "off") throw new OperationError("conflict", `${name} does not use two-factor sign-in.`);
+    describeAuditChange({ target: { label: member.email, detail: `${member.roleName ?? roleLabel(member.role)} role` } });
+  },
+});
+
 export const listMembersOp = defineOperation({
   name: "members.list",
   capability: "members:view",

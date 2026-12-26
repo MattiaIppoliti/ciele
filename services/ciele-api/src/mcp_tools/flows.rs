@@ -37,7 +37,9 @@ pub(super) async fn flows(api: &Api<'_>, action: &str, args: &Args) -> Out {
             let id = need(args, "id")?;
             api.request(
                 ApiRequest::get(format!("/flows/{}/runs", encode(&id)))
-                    .query("limit", q(opt(args, "limit"))),
+                    .query("limit", q(opt(args, "limit")))
+                    .query("offset", q(opt(args, "offset")))
+                    .query("state", q(opt(args, "state"))),
             )
             .await
         }

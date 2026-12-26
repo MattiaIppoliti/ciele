@@ -43,7 +43,7 @@ function ProjectHeader() {
         <Skeleton className="ml-auto h-7 w-24" />
       </div>
       <div className="border-alpha-medium flex h-(--row-cell) shrink-0 items-center gap-5 overflow-hidden border-b px-6">
-        {[64, 36, 46, 44, 64, 64, 40, 56].map((width, i) => (
+        {[64, 36, 46, 44, 64, 64, 68, 40, 56].map((width, i) => (
           <Skeleton key={i} className="h-3.5 shrink-0" style={{ width }} />
         ))}
       </div>

@@ -5,6 +5,8 @@ description: Route messages and proactive events to ordered response actions.
 
 A Flow contains one trigger, available conditions, and ordered actions. The router processes enabled Flows in their configured order.
 
+A [Branch](/flows/actions#branch) lets one Flow run different steps, for example for a known customer or outside business hours. The Visitor can also choose with a button. A [Wait](/flows/actions#wait) pauses a Flow for minutes, hours or days.
+
 ## Message Flows
 
 The **User sends a message** trigger uses Intent Classification. A model classifier selects the best eligible Flow when a model is available.
@@ -22,6 +24,10 @@ These triggers do not classify a message:
 - **Chat opens**
 
 A proactive Flow has no conditions and contains one Notification action. See [Notifications](/flows/notifications).
+
+## Event Flows
+
+The **When an event happens** trigger runs a Flow in the background, for example after a low rating. No Visitor sees it. See [Event Flows](/flows/events).
 
 ## Flow order
 
@@ -42,5 +48,5 @@ For an absolute window, set the start, optional end and timezone. A new conditio
 Schedule is a hard gate before Intent Classification. It does not enter the classifier prompt.
 A published Flow reads business hours live, so an edited holiday applies without republishing.
 The editor reports a missing schedule. At runtime a missing schedule is unevaluatable, using the existing Any/All rules.
-A schedule used by an editor Flow or the latest Publication cannot be deleted. The refusal names the Flow.
+A schedule used by an editor Flow or the latest Publication cannot be deleted. This includes the rules of a Branch. The refusal names the Flow.
 Proactive-trigger Flows still have no conditions.

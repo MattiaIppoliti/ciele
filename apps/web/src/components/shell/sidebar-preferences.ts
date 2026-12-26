@@ -12,7 +12,7 @@ export type SidebarItemId = NavId | "support";
 export type SidebarGroupId = "workspace" | "observability" | "work" | "options";
 
 export const SIDEBAR_GROUPS: readonly { id: SidebarGroupId; label: string; items: readonly SidebarItemId[] }[] = [
-  { id: "workspace", label: "Workspace", items: ["assistants", "help-desks", "inbox", "teammates", "library"] },
+  { id: "workspace", label: "Workspace", items: ["dashboard", "assistants", "help-desks", "inbox", "contacts", "teammates", "library"] },
   // What watches the Assistants rather than configures them.
   { id: "observability", label: "Observability", items: ["improvements", "insights", "eval"] },
   { id: "work", label: "Work", items: ["my-tasks", "notifications", "projects", "tasks"] },

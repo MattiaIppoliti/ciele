@@ -152,6 +152,9 @@ import {
   createSkillOp,
   createAssistantGoalOp,
   deleteAssistantOp,
+  deleteFromTrashOp,
+  restoreFromTrashOp,
+  type TrashRestored,
   deleteFlowOp,
   deleteHelpDeskOp,
   deleteSupportChannelOp,
@@ -166,6 +169,8 @@ import {
   importFaqsOp,
   listSubjectMemoriesOp,
   publishAssistantOp,
+  replaceEmailAddressOp,
+  setEmailAddressOp,
   requestApplicationReconsentOp,
   OperationError,
   recrawlSourceOp,
@@ -241,7 +246,7 @@ import {
   listTasksOp,
   type MemoryDocumentView,
 } from "@ciele/ops";
-import type { InboxConversationDetail } from "@ciele/ops";
+import type { EmailAddressState, InboxConversationDetail } from "@ciele/ops";
 import { FAQ_CSV_MAX_BYTES, parseFaqCsv, serializeFaqCsv } from "@/lib/faq-csv";
 import { websiteUrlProblem } from "@/lib/website-url";
 import {
@@ -266,6 +271,7 @@ import {
   conversationExportRows,
   type ConversationExportRow,
 } from "@/lib/inbox/conversation-export";
+import { resolveHome } from "@/lib/server-start-page";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   isSupabaseServiceConfigured,
@@ -297,7 +303,9 @@ export async function signOutAction() {
   }
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+    // This device only. Auth's own default ends every session, and an ended
+    // session now stops at its next click (20261229120000).
+    await supabase.auth.signOut({ scope: "local" });
   }
   redirect("/login");
 }
@@ -310,7 +318,7 @@ export async function createOrganizationAction(name: string) {
   const { recordAuditOutcome } = await import("@ciele/ops");
   await recordAuditOutcome({ organizationId, userId: session.userId, role: "owner", actorEmail: session.email, db }, { operation: "organization.create", effect: "write", entities: [{ kind: "organization", id: organizationId }], outcome: "ok" });
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(await resolveHome());
 }
 
 /**
@@ -879,10 +887,22 @@ export async function uploadAssistantAvatarAction(
   );
 }
 
-export async function deleteAssistantAction(id: string) {
+/** Moves it to the Trash and answers the item's id, for the toast's Undo. */
+export async function deleteAssistantAction(id: string): Promise<string> {
   // Cascade lives in the operation (#620); knowledge is org-owned, so only
   // the assistant's links die with it (PRD #726).
-  await runOperation(deleteAssistantOp, { id });
+  return (await runOperation(deleteAssistantOp, { id })).trashId;
+}
+
+/** Puts these back, in order: the Undo of a delete, or Settings → Trash. */
+export async function restoreFromTrashAction(ids: string[]): Promise<TrashRestored[]> {
+  const restored: TrashRestored[] = [];
+  for (const id of ids) restored.push(await runOperation(restoreFromTrashOp, { id }));
+  return restored;
+}
+
+export async function deleteFromTrashAction(id: string) {
+  await runOperation(deleteFromTrashOp, { id });
 }
 
 /**
@@ -907,8 +927,8 @@ export async function updateFlowAction(flowId: string, patch: FlowPatch) {
   await runOperation(updateFlowOp, { id: flowId, patch });
 }
 
-export async function deleteFlowAction(flowId: string) {
-  await runOperation(deleteFlowOp, { id: flowId });
+export async function deleteFlowAction(flowId: string): Promise<string> {
+  return (await runOperation(deleteFlowOp, { id: flowId })).trashId;
 }
 
 export async function reorderFlowsAction(
@@ -933,13 +953,16 @@ export async function updateHelpDeskAction(
     name?: string;
     description?: string;
     autoGenerateImprovements?: boolean;
+    firstReplyTargetMinutes?: number | null;
+    solveTargetMinutes?: number | null;
+    targetBusinessHoursId?: string | null;
   },
 ) {
   await runOperation(updateHelpDeskOp, { id, patch });
 }
 
-export async function deleteHelpDeskAction(id: string) {
-  await runOperation(deleteHelpDeskOp, { id });
+export async function deleteHelpDeskAction(id: string): Promise<string> {
+  return (await runOperation(deleteHelpDeskOp, { id })).trashId;
 }
 
 export async function createSupportChannelAction(
@@ -1336,6 +1359,25 @@ export async function publishAssistantAction(
     if (error instanceof OperationError && error.code === "invalid_input") {
       return { error: error.message };
     }
+    throw error;
+  }
+}
+
+type EmailAddressResult = { ok: true; state: EmailAddressState } | { ok: false; error: string };
+
+export async function setEmailAddressAction(assistantId: string, enabled: boolean): Promise<EmailAddressResult> {
+  return emailAddressResult(() => runOperation(setEmailAddressOp, { assistantId, enabled }));
+}
+
+export async function replaceEmailAddressAction(assistantId: string): Promise<EmailAddressResult> {
+  return emailAddressResult(() => runOperation(replaceEmailAddressOp, { assistantId }));
+}
+
+async function emailAddressResult(run: () => Promise<EmailAddressState>): Promise<EmailAddressResult> {
+  try {
+    return { ok: true, state: await run() };
+  } catch (error) {
+    if (error instanceof OperationError) return { ok: false, error: error.message };
     throw error;
   }
 }
@@ -1976,13 +2018,13 @@ export async function setSourceDirectAccessAction(
 /** Hub delete: removes the item for every linked Assistant at once. Cascade
  *  capture lives in deleteSourceOp (#622). The Assistant editor offers it only
  *  as the explicit second choice, next to unlinkSourceAction. */
-export async function deleteOrgSourceAction(sourceId: string) {
-  await runOperation(deleteSourceOp, { id: sourceId });
+export async function deleteOrgSourceAction(sourceId: string): Promise<string | null> {
+  return (await runOperation(deleteSourceOp, { id: sourceId })).trashId;
 }
 
 /** The same, over the rows ticked in the Library's table. */
-export async function deleteOrgSourcesAction(sourceIds: string[]) {
-  await runOperation(deleteSourcesOp, { ids: sourceIds });
+export async function deleteOrgSourcesAction(sourceIds: string[]): Promise<string[]> {
+  return (await runOperation(deleteSourcesOp, { ids: sourceIds })).trashIds;
 }
 
 /** Hub single-Q&A create: lands in the org Knowledge Library, linked as chosen. */
@@ -2220,7 +2262,7 @@ export async function unlinkSourcesAction(
 export async function deleteConceptAction(
   assistantId: string,
   conceptId: string,
-) {
+): Promise<string | null> {
   // A FAQ Concept owns a `faq` Source (PRD #726): deleting the FAQ retires
   // the whole Source so no orphaned hub row survives (the cascade lives in
   // deleteSourceOp).
@@ -2233,8 +2275,7 @@ export async function deleteConceptAction(
   if (concept?.sourceId) {
     const source = await db.getSource(concept.sourceId);
     if (source?.kind === "faq") {
-      await runOperation(deleteSourceOp, { id: source.id });
-      return;
+      return (await runOperation(deleteSourceOp, { id: source.id })).trashId;
     }
   }
   await orgMutation(
@@ -2247,6 +2288,7 @@ export async function deleteConceptAction(
       await db.deleteConcept(conceptId);
     },
   );
+  return null;
 }
 
 /**
@@ -2258,10 +2300,12 @@ export async function deleteConceptAction(
 export async function deleteConceptsAction(
   assistantId: string,
   conceptIds: string[],
-) {
+): Promise<(string | null)[]> {
+  const trashIds: (string | null)[] = [];
   for (const conceptId of conceptIds) {
-    await deleteConceptAction(assistantId, conceptId);
+    trashIds.push(await deleteConceptAction(assistantId, conceptId));
   }
+  return trashIds;
 }
 
 // --- Conversations (preview history) ----------------------------------------------------

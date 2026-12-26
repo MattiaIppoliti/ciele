@@ -2,25 +2,24 @@ import { listHttpFlowRunsOp } from "@ciele/ops";
 import { runApiOperation } from "@/lib/api-v1/run";
 
 /**
- * The latest inbound runs of an HTTP-triggered Flow (#843): whether the
- * endpoint is being called, what it answered, and which action failed.
- *
- * Deliberately not the Inbox, because a run is not a Conversation, which is
- * also why it needs a route of its own: an operator watching a webhook has
- * nowhere else to look, and watching one from a script is the ordinary case.
+ * The latest runs of a Flow: what started each one, how it ended and which
+ * step failed. Not the Inbox: an HTTP run has no Conversation, and a run
+ * carries no Visitor text, so watching one needs only the right to read Flows.
  */
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
-  const limit = Number.parseInt(
-    new URL(request.url).searchParams.get("limit") ?? "",
-    10
-  );
+  const query = new URL(request.url).searchParams;
+  const limit = Number.parseInt(query.get("limit") ?? "", 10);
+  const offset = Number.parseInt(query.get("offset") ?? "", 10);
+  const state = query.get("state");
   const outcome = await runApiOperation(request, listHttpFlowRunsOp, {
     flowId: id,
     ...(Number.isFinite(limit) ? { limit } : {}),
+    ...(Number.isFinite(offset) ? { offset } : {}),
+    ...(state ? { state: state as never } : {}),
   });
   return outcome instanceof Response
     ? outcome

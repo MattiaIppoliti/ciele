@@ -88,7 +88,6 @@ export async function runApiOperation<In, Out>(
       // service Db is confined to them, never handed to operations directly.
       ports: webOperationPorts(getApiV1Db(), {
         organizationId: ctx.organizationId,
-        actorEmail: "an API key",
         invalidatePublication: invalidatePublicationFromRoute,
         // Indexing this call triggers is the key's spend, not the spend of
         // whoever minted it (#849).

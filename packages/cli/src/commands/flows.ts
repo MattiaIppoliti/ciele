@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { FlowInput, FlowPatch } from "@agent-hub/core";
+import type { FlowInput, FlowPatch, FlowRunState } from "@agent-hub/core";
 import { EXIT } from "../index.ts";
 import { table } from "../output.ts";
 import { str, usage, type CommandContext, emitJson, confirmed } from "./shared.ts";
@@ -90,17 +90,19 @@ export async function flows(
       return EXIT.ok;
     }
     case "runs": {
-      if (!rest[0]) return usage(deps, "flows runs <flowId> [--limit <n>]");
+      if (!rest[0]) return usage(deps, "flows runs <flowId> [--state <succeeded|failed|waiting|stopped>] [--limit <n>]");
       const result = await client.flows.runs(
         rest[0],
-        flags.limit === undefined ? undefined : Number(flags.limit)
+        flags.limit === undefined ? undefined : Number(flags.limit),
+        { state: flags.state as FlowRunState | undefined }
       );
       emit(
         // "which action failed" is what an operator opens this for, so it gets
         // a column rather than living in the JSON only.
         table(result.data, [
           { key: "createdAt", header: "When" },
-          { key: "method", header: "Method" },
+          { key: "trigger", header: "Trigger" },
+          { key: "state", header: "State" },
           { key: "status", header: "Status" },
           { key: "durationMs", header: "ms" },
           { key: "failedAction", header: "Failed at" },
@@ -178,7 +180,7 @@ export async function flows(
     case "delete": {
       if (!rest[0]) return usage(deps, "flows delete <id> --yes");
       if (!confirmed(flags)) {
-        deps.stderr("Deleting a flow is permanent. Re-run with --yes.");
+        deps.stderr("A deleted flow stays in Trash for 30 days. Re-run with --yes.");
         return EXIT.usage;
       }
       await client.flows.delete(rest[0]);

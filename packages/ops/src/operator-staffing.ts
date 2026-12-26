@@ -74,6 +74,8 @@ export async function assignWaitingConversations(
   // taken, so two waits in a row do not both land on the same person.
   const load = new Map<string, number>();
   for (const conversation of conversations) {
+    // An email waits for hours, so holding one leaves the live chat slot free.
+    if (conversation.metadata.origin === "email") continue;
     const state = effectiveOperatorState(conversation.operator, now);
     const member =
       state === "held"

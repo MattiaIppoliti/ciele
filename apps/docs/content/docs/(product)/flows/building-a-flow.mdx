@@ -7,13 +7,51 @@ description: Configure one trigger, available conditions, and ordered response a
 
 1. Open an Assistant.
 2. Select **Flows**.
-3. Create a Flow.
+3. Select **New flow**, then select **Empty flow** or a template.
 4. Enter a clear name and description.
 5. Select one trigger.
 
 The description helps Intent Classification select a message Flow. State the Visitor intent and the required scope.
 
-A Flow triggers on a Visitor message, on a widget event, or on an inbound HTTP request. The widget events are page load, time on page, and chat opens. The trigger decides which conditions and which actions the Flow may use. See [HTTP and webhooks](/flows/http) for the inbound trigger.
+A Flow triggers on a Visitor message, a widget event, an inbound HTTP request, or an event in Ciele. The widget events are page load, time on page, and chat opens. The trigger decides which conditions and which actions the Flow may use. See [HTTP and webhooks](/flows/http) for the inbound trigger and [Event Flows](/flows/events) for the events.
+
+## Start from a template
+
+**New flow** opens a list of starting points. **Empty flow** is first. A template opens the builder with the trigger, conditions and actions already filled in. Nothing is saved until you select **Create flow**.
+
+| Template | What it does | What you add |
+| --- | --- | --- |
+| Hand over outside business hours | Tells Visitors that the team is away and offers a Help Desk. | A business hours schedule and a Help Desk. |
+| Collect a lead | Answers the question, then asks for contact details. | A Help Desk that has a channel with a form. |
+| Order status by API | Looks up an order in your system and answers with its status. | An API integration under **Tools & Skills**. |
+| Welcome Visitors on a page | Sends a short greeting when a page loads. | Nothing. It runs on every page that carries the widget. |
+| Alert the team about an upset Visitor | Emails the team, answers, and offers a person. | An email address and a Help Desk. |
+| Daily routine from a scheduler | Reads data and posts it to Slack when your scheduler calls the Flow. | A URL, a Slack connection and a channel. |
+| Open a case after approval | Asks a colleague, then creates a Salesforce case. | Reviewers, a mailbox and a Salesforce connection. |
+
+A **Needs setup** badge marks each action with missing settings, in the Form and in the Canvas. A notice at the top of the builder lists what else to prepare.
+
+A new Flow is added last, before the Default behavior. The first matching Flow wins, so move the new Flow above broader ones when you must.
+
+## Copy a Flow
+
+1. Select **New flow**.
+2. Under **Copy one of your flows**, select the Assistant that has the Flow.
+3. Select the Flow.
+4. Complete the actions that show **Needs setup**.
+5. Select **Create flow**.
+
+You need permission to view Flows on the Assistant you copy from. Built-in Flows and the Default behavior are not in the list. The copy is independent, so a later change to one Flow does not change the other.
+
+Some settings do not travel:
+
+- Credentials, and the values of headers and query parameters in outbound calls. Enter them again.
+- A Help Desk that the new Assistant has not selected.
+- An FAQ that is not in the Knowledge of the new Assistant.
+- A Handover to the Assistant that receives the copy.
+- A personal connection of another Member.
+
+Business hours, reviewer addresses and Organization connections are kept.
 
 ## Add message conditions
 
@@ -37,6 +75,10 @@ URL and Schedule conditions remove an ineligible Flow before classification. A s
 4. Save the Flow.
 5. Test one matching and one non-matching message.
 
+To run different steps for different Visitors or values, add a **Branch**. In the Form, each path has its own **Add action** button. See [Branch](/flows/actions#branch).
+
+To pause between two steps, add a **Wait**. See [Wait](/flows/actions#wait).
+
 Hover over an action node and select **Copy step** to insert an identical action immediately after it. The copy has its own settings: editing, moving, or deleting it does not change the original. Copy is also available in the Form view and the node's Step options menu. Use **Undo** or **Redo** to reverse or restore an edit. A Flow supports up to 20 actions.
 
 The editor limits proactive Flows to one Notification action, so Copy is unavailable for those Flows. The server applies the same rule when it saves or dispatches a Flow.
@@ -46,3 +88,13 @@ The editor limits proactive Flows to one Notification action, so Copy is unavail
 Drag a Flow to change message routing priority. With the keyboard, focus the handle of a Flow and press the up or down arrow key. The Default behavior Flow remains last.
 
 Disable a Flow when you must stop its routing without deleting its configuration.
+
+A deleted Flow stays in [Trash](/organization/trash) for 30 days.
+
+## Test the Flow
+
+Select **Test** in the builder to run the Flow with a sample before you save or publish it. Nothing is sent or changed unless you turn it on. See [Test a Flow](/flows/testing-and-runs#test-a-flow).
+
+## Check what the Flow did
+
+Select **Runs** on a Flow to see each time Visitors or other systems used it. See [Runs](/flows/testing-and-runs#read-the-runs-of-a-flow).

@@ -20,7 +20,9 @@ import {
   unlinkSourceAction,
 } from "@/app/actions";
 import { actionErrorMessage } from "@/lib/action-error";
+import { RESTORABLE } from "@/lib/knowledge-hub";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { RollInText } from "@/components/motion/roll-in-text";
 
 /**
@@ -112,10 +114,9 @@ export function SourceHeaderMenu({
               confirmDelete({
                 title: <>Delete &ldquo;{source.name}&rdquo;?</>,
                 description:
-                  "This removes it for every linked assistant at once, including its Documents, their chunks and their memories.",
+                  `This removes it for every linked assistant at once, with its Documents and their memories.${source.kind === "application" ? "" : ` ${RESTORABLE}`}`,
                 onConfirm: async () => {
-                  await deleteOrgSourceAction(source.id);
-                  toast.success("Deleted.");
+                  toastTrashed("Source", [await deleteOrgSourceAction(source.id)]);
                   router.push(afterRemoveHref);
                 },
               })

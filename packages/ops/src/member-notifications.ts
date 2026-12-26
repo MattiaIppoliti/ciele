@@ -1,9 +1,20 @@
 import { z } from "zod";
-import type { MemberNotification, MemberNotificationKind, NotificationPreferences, Project, Task } from "@agent-hub/core";
-import { MEMBER_NOTIFICATION_KINDS, memberDisplayName, mentionTokensToText } from "@agent-hub/core";
-import { OperationError, defineOperation, type OperationContext } from "./operation";
-import { readableProjects } from "./work-access";
+import type {
+  MemberNotification,
+  MemberNotificationKind,
+  NotificationChannel,
+  NotificationChannels,
+  NotificationEvent,
+  NotificationPreferences,
+} from "@agent-hub/core";
+import { MEMBER_NOTIFICATION_KINDS, NOTIFICATION_EVENTS, collapseNotifications, notificationWants } from "@agent-hub/core";
+import { joinMemberNotices, openMemberNotices, type NoticeReader, type NotificationItem } from "@agent-hub/db";
+import { reportError } from "@agent-hub/diagnostics";
+import type { ConversationAssignment } from "./conversation-triage";
+import { OperationError, authorizeOperation, contextAllows, defineOperation, type OperationContext } from "./operation";
 import { workId as id } from "./work-schemas";
+
+export type { NotificationItem, WorkNotificationItem } from "@agent-hub/db";
 
 /**
  * A Member's own notifications (#1048). Every read and write here derives the
@@ -22,14 +33,30 @@ function inTriage(row: MemberNotification, now = Date.now()): boolean {
 }
 
 /**
- * Every notification of the caller, newest first. Unbounded on purpose: the
- * retention sweep keeps a recipient to 90 days of rows, and a cap here once
- * made "mark all read" and the badge skip whatever fell past it.
+ * Every notification of the caller that belongs in the app, newest first.
+ * Unbounded on purpose: the retention sweep keeps a recipient to 90 days of
+ * rows, and a cap here once made "mark all read" and the badge skip whatever
+ * fell past it. A row its Member wants by email only stays out of every read,
+ * and of "mark all read", which would take its email with it.
  */
-function recipientRows(ctx: OperationContext, filter: Partial<MemberNotification> = {}): Promise<MemberNotification[]> {
-  return ctx.db
+async function recipientRows(ctx: OperationContext, filter: Partial<MemberNotification> = {}): Promise<MemberNotification[]> {
+  const rows = await ctx.db
     .table("memberNotifications")
     .list({ organizationId: ctx.organizationId, recipientId: me(ctx), ...filter }, { orderBy: "createdAt", ascending: false });
+  // Absent one migration behind (20261228133000): shown.
+  return rows.filter((row) => row.inApp !== false);
+}
+
+/** The caller, as the join asks what they may open now. */
+function readerOf(ctx: OperationContext): NoticeReader {
+  return {
+    organizationId: ctx.organizationId,
+    userId: me(ctx),
+    role: ctx.role,
+    can: (capability) => contextAllows(ctx, capability),
+    canOnAssistant: async (assistantId, capability) =>
+      (await authorizeOperation(ctx, { name: "inbox.open", capability, assistant: () => assistantId }, {})).allowed,
+  };
 }
 
 /** The caller's rows among `ids`, read by id; anybody else's id simply matches nothing. */
@@ -67,19 +94,33 @@ export const countUnreadNotificationsOp = defineOperation({
   effect: "read",
   input: z.object({}),
   entities: () => [],
-  // Exactly the unread rows the Notifications page can show, or the badge holds
+  // Exactly the unread lines the Notifications page can show, or the badge holds
   // a number nothing on the page can clear: counted from the rows, because a
-  // snooze hides until a moment (no equality filter says that) and a Project
-  // the reader has since lost takes its rows off the page.
+  // snooze hides until a moment (no equality filter says that), a target the
+  // reader can no longer open leaves the page, and rows that say the same thing
+  // are one line there.
   run: async (ctx): Promise<number> => {
     if (!ctx.userId) return 0;
-    const [rows, projects] = await Promise.all([
-      recipientRows(ctx, { readAt: null }),
-      readableProjects(ctx, { includeArchived: true }),
-    ]);
-    const readable = new Set(projects.map((project) => project.id));
     const now = Date.now();
-    return rows.filter((row) => inTriage(row, now) && (row.kind === "conversation_assigned" || readable.has(row.projectId))).length;
+    const shown = (await recipientRows(ctx, { readAt: null })).filter((row) => inTriage(row, now));
+    return collapseNotifications((await openMemberNotices(ctx.db, shown, readerOf(ctx))).rows).length;
+  },
+});
+
+export const notificationPulseOp = defineOperation({
+  name: "notifications.pulse",
+  capability: "member",
+  effect: "read",
+  input: z.object({}),
+  entities: () => [],
+  // Asked once a minute by every open console, so it reads a handful of rows and
+  // joins nothing: a new id is what tells the page to read again.
+  run: async (ctx): Promise<{ newestId: string | null }> => {
+    if (!ctx.userId) return { newestId: null };
+    const rows = await ctx.db
+      .table("memberNotifications")
+      .list({ organizationId: ctx.organizationId, recipientId: me(ctx) }, { orderBy: "createdAt", ascending: false, limit: 20 });
+    return { newestId: rows.find((row) => row.inApp !== false)?.id ?? null };
   },
 });
 
@@ -146,7 +187,30 @@ export const deleteNotificationsOp = defineOperation({
   },
 });
 
-const DEFAULT_PREFERENCES = { emailAssigned: true, emailMentioned: true } as const;
+/** Every event with both of its switches resolved, and how email is delivered. */
+export interface ResolvedNotificationPreferences {
+  channels: Record<NotificationEvent, Record<NotificationChannel, boolean>>;
+  emailCadence: "now" | "daily";
+}
+
+function resolved(row: NotificationPreferences | null): ResolvedNotificationPreferences {
+  return {
+    channels: Object.fromEntries(
+      NOTIFICATION_EVENTS.map(({ key }) => [
+        key,
+        { inApp: notificationWants(row, key, "inApp"), email: notificationWants(row, key, "email") },
+      ])
+    ) as ResolvedNotificationPreferences["channels"],
+    emailCadence: row?.emailCadence ?? "now",
+  };
+}
+
+async function preferencesRow(ctx: OperationContext): Promise<NotificationPreferences | null> {
+  const [row] = await ctx.db
+    .table("notificationPreferences")
+    .list({ organizationId: ctx.organizationId, userId: me(ctx) });
+  return row ?? null;
+}
 
 export const getNotificationPreferencesOp = defineOperation({
   name: "notifications.preferences.get",
@@ -154,48 +218,87 @@ export const getNotificationPreferencesOp = defineOperation({
   effect: "read",
   input: z.object({}),
   entities: () => [],
-  run: async (ctx): Promise<Pick<NotificationPreferences, "emailAssigned" | "emailMentioned">> => {
-    const [row] = await ctx.db
-      .table("notificationPreferences")
-      .list({ organizationId: ctx.organizationId, userId: me(ctx) });
-    return row ? { emailAssigned: row.emailAssigned, emailMentioned: row.emailMentioned } : { ...DEFAULT_PREFERENCES };
-  },
+  run: async (ctx): Promise<ResolvedNotificationPreferences> => resolved(await preferencesRow(ctx)),
 });
 
+const eventKeys = NOTIFICATION_EVENTS.map((event) => event.key) as [NotificationEvent, ...NotificationEvent[]];
+
+/** One switch, or how email is delivered. A change applies to new events only. */
 export const setNotificationPreferencesOp = defineOperation({
   name: "notifications.preferences.set",
   capability: "member",
   effect: "write",
-  input: z.object({ emailAssigned: z.boolean(), emailMentioned: z.boolean() }).partial(),
+  input: z.union([
+    z.object({ event: z.enum(eventKeys), channel: z.enum(["inApp", "email"]), on: z.boolean() }).strict(),
+    z.object({ emailCadence: z.enum(["now", "daily"]) }).strict(),
+  ]),
   entities: () => [{ kind: "myNotifications" as const }],
-  run: async (ctx, input): Promise<Pick<NotificationPreferences, "emailAssigned" | "emailMentioned">> => {
-    const userId = me(ctx);
-    const [row] = await ctx.db.table("notificationPreferences").list({ organizationId: ctx.organizationId, userId });
-    const saved = row
-      ? await ctx.db.table("notificationPreferences").update(row.id, input)
-      : await ctx.db.table("notificationPreferences").insert({ organizationId: ctx.organizationId, userId, ...input });
-    return { emailAssigned: saved.emailAssigned, emailMentioned: saved.emailMentioned };
+  run: async (ctx, input): Promise<ResolvedNotificationPreferences> => {
+    const row = await preferencesRow(ctx);
+    const unavailable = () =>
+      new OperationError("invalid_input", "This is not available yet. Try again in a few minutes.");
+    let patch: Pick<NotificationPreferences, "channels" | "emailCadence">;
+    if ("event" in input) {
+      const { event, channel, on } = input;
+      if (channel === "inApp" && !on && NOTIFICATION_EVENTS.some((info) => info.key === event && info.locked)) {
+        throw new OperationError("invalid_input", "Set yourself to Away to stop these.");
+      }
+      const channels: NotificationChannels = { ...row?.channels };
+      channels[event] = { ...channels[event], [channel === "inApp" ? "in_app" : "email"]: on };
+      patch = { channels };
+    } else patch = { emailCadence: input.emailCadence };
+    const table = ctx.db.table("notificationPreferences");
+    try {
+      return resolved(
+        row
+          ? await table.update(row.id, patch)
+          : await table.insert({ organizationId: ctx.organizationId, userId: me(ctx), channels: {}, ...patch })
+      );
+    } catch (error) {
+      // PostgREST and Postgres for "no such column": one migration behind.
+      if (["PGRST204", "42703"].includes((error as { code?: string }).code ?? "")) throw unavailable();
+      throw error;
+    }
   },
 });
 
-/** A notification with what the page draws beside it, joined at read time (#1048). */
-export interface WorkNotificationItem extends Extract<MemberNotification, { taskId: string }> {
-  task: Pick<Task, "id" | "projectId" | "parentId" | "seq" | "title" | "status" | "priority" | "assigneeMemberId" | "dueDate">;
-  project: Pick<Project, "id" | "key" | "name" | "color" | "icon">;
-  /** The comment's words as plain text, or null for a deleted comment and the kinds without one. */
-  excerpt: string | null;
-  /** Who did it, by the Member's current display name; null for a Teammate or a departed Member. */
-  actorName: string | null;
+/**
+ * Tells each Member who was just assigned a Conversation, never the one who did
+ * the assigning. The assignment is saved by then, so this never fails it.
+ */
+export async function raiseConversationAssignments(
+  ctx: OperationContext,
+  assignments: readonly ConversationAssignment[]
+): Promise<void> {
+  const rows = assignments.flatMap(({ conversationId, toMemberId }) =>
+    toMemberId && toMemberId !== ctx.userId
+      ? [
+          {
+            organizationId: ctx.organizationId,
+            recipientId: toMemberId,
+            kind: "conversation_given" as const,
+            conversationId,
+            projectId: null,
+            taskId: null,
+            actorMemberId: ctx.userId || null,
+            actorTeammateId: ctx.teammate?.id ?? null,
+          },
+        ]
+      : []
+  );
+  if (!rows.length) return;
+  try {
+    if (ctx.ports?.workLog) return await ctx.ports.workLog.notify(rows);
+    for (const row of rows) await ctx.db.table("memberNotifications").insert(row);
+  } catch (error) {
+    reportError("notifications.assignments", error, { organizationId: ctx.organizationId });
+  }
 }
 
-export type NotificationItem = WorkNotificationItem | (Extract<MemberNotification, { kind: "conversation_assigned" }> & {
-  conversation: { id: string; title: string }; task: null; project: null; excerpt: null; actorName: null;
-});
-
 /**
- * The Notifications page's read: the caller's rows with their Task, Project
- * and comment joined, so a renamed Task never shows a stale title. A row whose
- * Project the caller can no longer read is left out rather than leaked.
+ * The Notifications page's read: the caller's rows with what they point at
+ * joined, so a renamed Task never shows a stale title. A row whose target the
+ * caller can no longer open is left out rather than leaked.
  */
 export const notificationTriageOp = defineOperation({
   name: "notifications.triage",
@@ -208,59 +311,10 @@ export const notificationTriageOp = defineOperation({
   entities: () => [],
   run: async (ctx, input): Promise<NotificationItem[]> => {
     if (!ctx.userId) return [];
-    const [rows, projects] = await Promise.all([
-      recipientRows(ctx),
-      readableProjects(ctx, { includeArchived: true }),
-    ]);
     const now = Date.now();
-    const wanted = rows
+    const wanted = (await recipientRows(ctx))
       .filter((row) => inTriage(row, now) && (!input.unreadOnly || !row.readAt))
       .slice(0, input.limit ?? 200);
-    if (!wanted.length) return [];
-    const byProject = new Map(projects.map((project) => [project.id, project]));
-    const [taskRows, members] = await Promise.all([
-      ctx.db.table("tasks").list({ organizationId: ctx.organizationId }),
-      ctx.db.listMembers(ctx.organizationId),
-    ]);
-    const tasks = new Map(taskRows.map((task) => [task.id, task]));
-    const names = new Map(members.map((member) => [member.userId, memberDisplayName(member)]));
-    const commentIds = [...new Set(wanted.flatMap((row) => (row.commentId ? [row.commentId] : [])))];
-    const comments = new Map(
-      (await Promise.all(commentIds.map((commentId) => ctx.db.table("taskComments").get(commentId)))).flatMap((comment) =>
-        comment ? [[comment.id, comment] as const] : []
-      )
-    );
-    const operatorNotices: NotificationItem[] = [];
-    for (const row of wanted) if (row.kind === "conversation_assigned") {
-      const conversation = await ctx.db.getConversation(row.conversationId);
-      if (!conversation?.assistantId || (await ctx.db.getAssistant(conversation.assistantId))?.organizationId !== ctx.organizationId) continue;
-      operatorNotices.push({ ...row, conversation: { id: conversation.id, title: conversation.title ?? "Waiting Visitor" }, task: null, project: null, excerpt: null, actorName: null });
-    }
-    return [...operatorNotices, ...wanted.flatMap((row): NotificationItem[] => {
-      if (row.kind === "conversation_assigned") return [];
-      const project = byProject.get(row.projectId);
-      const task = tasks.get(row.taskId);
-      if (!project || !task) return [];
-      const comment = row.commentId ? comments.get(row.commentId) : undefined;
-      return [
-        {
-          ...row,
-          task: {
-            id: task.id,
-            projectId: task.projectId,
-            parentId: task.parentId,
-            seq: task.seq,
-            title: task.title,
-            status: task.status,
-            priority: task.priority,
-            assigneeMemberId: task.assigneeMemberId,
-            dueDate: task.dueDate,
-          },
-          project: { id: project.id, key: project.key, name: project.name, color: project.color, icon: project.icon },
-          excerpt: comment && !comment.deletedAt ? mentionTokensToText(comment.body) : null,
-          actorName: row.actorMemberId ? (names.get(row.actorMemberId) ?? null) : null,
-        },
-      ];
-    })].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return joinMemberNotices(ctx.db, wanted, readerOf(ctx));
   },
 });

@@ -11,6 +11,7 @@ import { Button } from "@agent-hub/ui";
 import { getSession } from "@/lib/auth";
 import { isInviteToken, joinState } from "@/lib/auth/join-state";
 import { accountsConfirmWithoutMail } from "@/lib/auth/registration";
+import { leaveIfBlocked } from "@/lib/authz";
 import { brandLogoUrl, brandedLinkMetadata, getActiveInviteBrand } from "@/lib/branding";
 import { getDb } from "@/lib/data";
 
@@ -57,6 +58,8 @@ export default async function JoinPage({
   const { token } = await params;
   // Demo mode has no accounts to invite.
   if (!isSupabaseConfigured()) redirect("/");
+  // Signed in, but not through yet: finish that first, then come back here.
+  await leaveIfBlocked(`/join/${token}`);
 
   const [session, preview, brand] = await Promise.all([
     getSession(),

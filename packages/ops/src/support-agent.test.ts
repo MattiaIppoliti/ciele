@@ -38,8 +38,10 @@ describe("the Support Agent Role", () => {
       .map((op) => op.name)
       .sort();
     expect(names).toEqual([
+      "inbox.conversations.draft",
       "inbox.conversations.release",
       "inbox.conversations.reply",
+      "inbox.conversations.resendEmail",
       "inbox.conversations.takeover",
       "operators.status.set",
     ]);

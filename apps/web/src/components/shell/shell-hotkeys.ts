@@ -26,7 +26,7 @@ export type ShellCommand =
   | "newTask"
   | "newProject"
   | "submit"
-  | { go: NavId };
+  | { go: NavId | "home" };
 
 export interface HotkeyEvent {
   key: string;
@@ -50,7 +50,7 @@ export interface KeyPress {
 }
 
 export interface Binding {
-  command: Exclude<ShellCommand, { go: NavId }>;
+  command: Exclude<ShellCommand, { go: NavId | "home" }>;
   /** Every way to press it: the resolver accepts each, the dialog lists each. */
   keys: readonly KeyPress[];
   label: string;
@@ -106,19 +106,19 @@ export const BINDINGS: readonly Binding[] = [
 /** `G` then `letter` opens `go`; `label` only where the sidebar names the page differently. */
 export interface GoBinding {
   letter: string;
-  go: NavId;
+  go: NavId | "home";
   label?: string;
 }
 
 /**
  * `G` then a letter, exactly the table #1052 decided: Home, the work views,
- * Inbox, Settings and Notifications. Home is `/`, which the sidebar's top row
- * calls Home and the nav entry Assistants. `F` and `D` are never targets,
+ * Inbox, Settings and Notifications. Home is the start page each person
+ * chooses, so it is no nav entry of its own. `F` and `D` are never targets,
  * because a second key is still a key and those two already mean something on
  * their own; the letters #1052 leaves out stay unbound on purpose.
  */
 export const GO_BINDINGS: readonly GoBinding[] = [
-  { letter: "h", go: "assistants", label: "Home" },
+  { letter: "h", go: "home", label: "Home" },
   { letter: "t", go: "my-tasks" },
   { letter: "p", go: "projects" },
   { letter: "a", go: "tasks" },
@@ -232,7 +232,7 @@ export function shortcutGroups(
       title: "Go to",
       rows: GO_BINDINGS.map((binding) => ({
         keys: [["G", binding.letter.toUpperCase()]],
-        label: binding.label ?? names(binding.go),
+        label: binding.go === "home" ? "Home" : (binding.label ?? names(binding.go)),
       })),
     },
   ];

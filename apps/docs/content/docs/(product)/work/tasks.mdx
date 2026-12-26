@@ -15,6 +15,8 @@ A Task has a title, a status, a priority, an assignee, dates, an estimate, Label
 
 The priority is **Urgent**, **High**, **Medium**, **Low**, or **None**.
 
+Labels belong to the Organization. Conversations in the [Inbox](/operations/inbox) use the same Labels, so a deleted Label also leaves those Conversations.
+
 ## Create a Task
 
 1. Select **New task** in the toolbar.
@@ -45,6 +47,41 @@ A Task can resolve one Improvement. Select the Improvement in the **Resolves** f
 You can also open the Improvement and select **Create task**. The new Task gets the title and the Project of the Improvement, and the link.
 
 When all the Tasks that resolve an Improvement are complete, Ciele moves the Improvement to **In review**. A person then closes it. The activity of the Task shows this change.
+
+## Create a Task from a Conversation
+
+A Conversation in the [Inbox](/operations/inbox) can become a Task. When its summary shows an open point, select **Create task** below it. The form opens with that text, and Ciele creates nothing until you select **Create task** in the form.
+
+The Task then shows **Open conversation**. Only people who can view that Conversation see this link. The Conversation lists its Tasks above the transcript, and shows only the Tasks that you can see.
+
+The link stays until the Conversation is deleted. The text that you copied into the Task stays after that.
+
+## Suggest Tasks with AI
+
+Ciele can read a text and suggest up to 10 Tasks. It creates nothing until you review the list.
+
+| Source | Where to start |
+| --- | --- |
+| A Conversation | Open it in the Inbox and select **Suggest tasks** above the transcript. |
+| A Project | Open **Overview** and select **Suggest tasks** in the **About** card. The Project must have a description. |
+| An Improvement | Open it and select **Suggest tasks** in the **Tasks** section. Ciele reads the title, the description and the **Suggested Fix**. |
+| A meeting | Open it and select **Suggest tasks** in the **Tasks** card. The meeting must have a transcript. Ciele reads all of it. |
+| Your own text | Select **New task**, then **Suggest from text**. Paste up to 20,000 characters and select **Suggest tasks**. |
+
+1. Read the suggestions. Change a title, or select **Edit** to change a description.
+2. Clear the check box of a Task that you do not want now, or select **Dismiss** to remove it.
+3. Select the Project. On a Project page, the Tasks go in that Project.
+4. Select **Create tasks**. The button shows how many Tasks it creates.
+
+A suggestion has a due date only when the text states one. It never has an assignee. If a suggestion looks like a Task that exists, its check box is clear and a link shows that Task.
+
+Ciele does not store suggestions. If you close the window, the list is gone, and a new request uses more AI budget. If one Task cannot be created, it stays in the list with the reason.
+
+Your Role must have the permission to edit Projects and Tasks. For a Conversation, you must also have the permission to triage it.
+
+Suggestions use the AI connections of your Organization or the platform, and never your personal subscription. [Insights](/operations/insights) shows their cost as **Task suggestions**.
+
+For a Conversation, the PII masking of its Assistant applies. For an Improvement, the PII masking of an Assistant that gave its flagged answers applies. The suggestion then shows neutral words in place of a masked value. A Project description, a meeting, and pasted text have no Assistant, so the model reads them without masking.
 
 ## The toolbar
 

@@ -5,10 +5,13 @@ import { useState, useTransition } from "react";
 import type { Organization } from "@agent-hub/core";
 import { toast } from "@/lib/toast";
 import { updateOrganizationAction } from "@/app/actions";
+import { readTwoFactorRequirementAction, setTwoFactorRequirementAction } from "@/app/auth/two-factor-actions";
 import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { Switch } from "@/components/ui/switch";
+import { actionErrorMessage } from "@/lib/action-error";
 import { Badge } from "@agent-hub/ui";
 import { Input } from "@agent-hub/ui";
 import {
@@ -116,6 +119,9 @@ export function OrganizationClient({
             />
           </SettingsRow>
         </SettingsSection>
+        <SettingsSection title="Security" rows>
+          <TwoFactorRequirement required={organization.requireTwoFactor ?? false} demo={demo} />
+        </SettingsSection>
         <SettingsSection
           title="Data retention"
           description={
@@ -157,5 +163,59 @@ export function OrganizationClient({
       />
       {confirmDeleteModal}
     </div>
+  );
+}
+
+/** Saved on its own and at once, after a question: it stops people at their
+ * next click, so it does not wait in the save bar with a renamed field. */
+function TwoFactorRequirement({ required, demo }: { required: boolean; demo: boolean }) {
+  const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
+  const [reading, startReading] = useTransition();
+
+  function change(next: boolean) {
+    startReading(async () => {
+      try {
+        if (!next) {
+          confirmDelete({
+            title: "Stop requiring two-factor sign-in?",
+            description: "Members can turn it off for themselves. Nobody's own setting changes.",
+            confirmLabel: "Stop requiring it",
+            onConfirm: () => save(false),
+          });
+          return;
+        }
+        const { usedByMe, withoutIt } = await readTwoFactorRequirementAction();
+        if (!usedByMe) {
+          toast.error("Turn on two-factor sign-in for yourself first.");
+          return;
+        }
+        confirmDelete({
+          title: "Require two-factor sign-in?",
+          description: `${withoutIt} ${withoutIt === 1 ? "member" : "members"} will be asked to set it up. They cannot continue until they do.`,
+          confirmLabel: "Require it",
+          onConfirm: () => save(true),
+        });
+      } catch (error) {
+        toast.error(actionErrorMessage(error, "Could not read who uses two-factor sign-in"));
+      }
+    });
+  }
+
+  async function save(next: boolean) {
+    await setTwoFactorRequirementAction(next);
+    toast.success(next ? "Two-factor sign-in is required" : "Two-factor sign-in is optional");
+  }
+
+  return (
+    <SettingsRow setting="general.require-two-factor" description={demo ? "Not available in the demo." : undefined}>
+      <Switch
+        checked={required}
+        disabled={demo || reading}
+        aria-labelledby="general.require-two-factor-label"
+        aria-describedby="general.require-two-factor-hint"
+        onCheckedChange={change}
+      />
+      {confirmDeleteModal}
+    </SettingsRow>
   );
 }

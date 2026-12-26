@@ -20,7 +20,8 @@ if (!Number.isSafeInteger(sampleCount) || sampleCount < 5 || sampleCount > 100) 
 }
 
 const routes = [
-  { path: "/", coldMs: 1000, p50Ms: 150, p95Ms: 300 },
+  { path: "/assistants", coldMs: 1000, p50Ms: 150, p95Ms: 300 },
+  { path: "/dashboard", coldMs: 1000, p50Ms: 150, p95Ms: 300 },
   { path: "/inbox", coldMs: 1000, p50Ms: 150, p95Ms: 300 },
   { path: "/improvements", coldMs: 1000, p50Ms: 150, p95Ms: 300 },
   { path: "/insights", coldMs: 1000, p50Ms: 150, p95Ms: 300 },

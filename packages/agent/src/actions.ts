@@ -1,11 +1,17 @@
 import { generateObject, streamText } from "ai";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
-import type { Assistant, FlowAction, FlowActionSettings } from "@agent-hub/core";
+import type { Assistant, BranchSettings, FlowAction, FlowActionSettings } from "@agent-hub/core";
 import {
+  createTaskSettingsIssue,
+  DEFAULT_TASK_TITLE,
   CONNECTOR_PROVIDER_LABELS,
+  branchSettingsIssue,
+  chooseBranchPath,
   connectorAction,
+  flowActionSteps,
   flowForActionStep,
+  nextRunningStep,
   DEFAULT_BASIC_REPLY,
   STUDY_MODE_FLOW_ID,
   DEFAULT_REVIEW_WAITING_MESSAGE,
@@ -19,6 +25,8 @@ import {
   respondHeaders,
   respondSettingsIssue,
   respondStatus,
+  waitLabel,
+  waitResumeAt,
   webhookExpiresAt,
   webhookHaltMessage,
   webhookTimeoutMinutes,
@@ -39,6 +47,7 @@ import {
 import type { ActionContext, ActionHandler, ActionResult } from "./types";
 import type { PreflightFaqAnswer } from "./preflight-shadow";
 import { errorMessageOf } from "./telemetry";
+import { getRuntimeHost } from "./host";
 import { usageTotals } from "./usage";
 import { voiceReplyLanguage } from "./voice-language";
 import { seedOutbound } from "./pii-masking";
@@ -113,6 +122,11 @@ function reply(
   return { parts: [part], ...extra };
 }
 
+/** An incomplete step does nothing; the run says why. */
+const NEEDS_SETUP = { state: "skipped", detail: "This step needs setup." } as const;
+const CANNOT_CONTINUE = "Sorry, I can't continue with this request right now.";
+const failedStep = (detail: string) => ({ state: "failed" as const, detail });
+
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 /**
@@ -130,7 +144,7 @@ const customMessage: ActionHandler = async ({ flow, emit, templateContext }) => 
       ? resolveTemplate(configured, templateContext ?? {})
       : `(This flow has no custom message yet, add one from the "${flow.name}" flow settings.)`,
   };
-  return reply(emit, part);
+  return reply(emit, part, configured ? undefined : { step: NEEDS_SETUP });
 };
 
 const suggestHelpDesk: ActionHandler = async ({
@@ -228,7 +242,7 @@ const followUpQuestions: ActionHandler = async ({
 const showButton: ActionHandler = async ({ flow, emit, templateContext }) => {
   const settings = flow.actionSettings?.show_button;
   if (settings?.type === "help_desk") {
-    if (!settings.helpDeskId) return { parts: [] };
+    if (!settings.helpDeskId) return { parts: [], step: NEEDS_SETUP };
     const part: ChatReplyPart = {
       type: "help_desk",
       action: "show_button",
@@ -241,7 +255,7 @@ const showButton: ActionHandler = async ({ flow, emit, templateContext }) => {
   }
   if (settings?.type === "send_text") {
     const text = settings.text?.trim();
-    if (!text) return { parts: [] };
+    if (!text) return { parts: [], step: NEEDS_SETUP };
     const part: ChatReplyPart = {
       type: "button",
       action: "show_button",
@@ -255,7 +269,7 @@ const showButton: ActionHandler = async ({ flow, emit, templateContext }) => {
   }
   if (settings?.type === "faq") {
     const text = settings.faqQuestion?.trim();
-    if (!text) return { parts: [] };
+    if (!text) return { parts: [], step: NEEDS_SETUP };
     const part: ChatReplyPart = {
       type: "button",
       action: "show_button",
@@ -267,7 +281,7 @@ const showButton: ActionHandler = async ({ flow, emit, templateContext }) => {
     };
     return reply(emit, part);
   }
-  if (!settings?.url) return { parts: [] };
+  if (!settings?.url) return { parts: [], step: NEEDS_SETUP };
   const part: ChatReplyPart = {
     type: "button",
     action: "show_button",
@@ -317,7 +331,7 @@ function iframeReplyPart(
 
 const iframe: ActionHandler = async ({ flow, emit }) => {
   const part = iframeReplyPart(flow.actionSettings?.iframe);
-  if (!part) return { parts: [] };
+  if (!part) return { parts: [], step: NEEDS_SETUP };
   return reply(emit, part);
 };
 
@@ -568,9 +582,31 @@ const searchKnowledgeHandler: ActionHandler = async ({
 };
 
 /** Flags the answer for the Improvements tracker, silent (no user-visible part). */
+/** What a Task accepts. */
+const MAX_TASK_TITLE = 500;
+const MAX_TASK_DESCRIPTION = 20_000;
+
 const improvement: ActionHandler = async ({ flow, message }) => {
   const title = `Review: ${message.slice(0, 80)}`.trim() || `Review: ${flow.name}`;
   return { parts: [], effects: [{ kind: "create_improvement", title }] };
+};
+
+/** A Task in a Project, for a run nobody chats with. The description is what happened. */
+const createTask: ActionHandler = async ({ flow, message, templateContext }) => {
+  const settings = flow.actionSettings?.create_task;
+  if (!settings?.projectId || createTaskSettingsIssue(settings)) return { parts: [], step: NEEDS_SETUP };
+  if (!getRuntimeHost().createFlowTask) return { parts: [], step: failedStep("Tasks are not available here.") };
+  const title = resolveTemplate(settings.title ?? DEFAULT_TASK_TITLE, { "workflow.message": message, ...templateContext });
+  return {
+    parts: [],
+    effects: [{
+      kind: "create_task",
+      projectId: settings.projectId,
+      title: title.replace(/\s+/g, " ").trim().slice(0, MAX_TASK_TITLE) || flow.name,
+      description: message.slice(0, MAX_TASK_DESCRIPTION),
+      priority: settings.priority ?? "none",
+    }],
+  };
 };
 
 /**
@@ -593,7 +629,7 @@ const apiRequest: ActionHandler = async ({
   previewSurface,
 }) => {
   const settings = flow.actionSettings?.api_request;
-  if (!settings?.url) return { parts: [] };
+  if (!settings?.url) return { parts: [], step: NEEDS_SETUP };
 
   // The approval gate (#958). An outbound call an Organization configured is
   // the one Flow action that can reach somebody else's system, and a POST to
@@ -631,7 +667,7 @@ const apiRequest: ActionHandler = async ({
           ? `The approval gate stopped this request (${verdict.reason}). Put a Human review step in gated mode before it to have somebody approve it.`
           : "Sorry, I can't complete that request right now.",
       };
-      return reply(emit, part, { halt: true });
+      return reply(emit, part, { halt: true, step: failedStep("The approval gate stopped this request.") });
     }
   }
 
@@ -686,7 +722,10 @@ const apiRequest: ActionHandler = async ({
       ? "Your request was submitted successfully."
       : "Sorry, that request couldn't be completed right now.",
   };
-  return reply(emit, part, { templatePatch });
+  const step = outcome.ok
+    ? undefined
+    : failedStep(outcome.status === null ? "The request was not sent, or nothing answered." : `The server answered ${outcome.status}.`);
+  return reply(emit, part, { templatePatch, step });
 };
 
 const DEFAULT_CONNECTOR_SUCCESS = "Your request was submitted successfully.";
@@ -713,7 +752,7 @@ const connector: ActionHandler = async ({
 }) => {
   const settings = flow.actionSettings?.connector;
   const action = connectorAction(settings?.action);
-  if (!settings || !action) return { parts: [] };
+  if (!settings || !action) return { parts: [], step: NEEDS_SETUP };
   emit({ type: "notice", label: `Calling ${CONNECTOR_PROVIDER_LABELS[action.provider]}` });
 
   const ctx = { ...(templateContext ?? {}) };
@@ -751,7 +790,11 @@ const connector: ActionHandler = async ({
     action: "connector",
     text: resolveTemplate(text, { ...ctx, ...templatePatch }),
   };
-  return reply(emit, part, { templatePatch });
+  const provider = CONNECTOR_PROVIDER_LABELS[action.provider];
+  return reply(emit, part, {
+    templatePatch,
+    step: outcome.ok ? undefined : failedStep(outcome.status === null ? `The ${provider} request failed: ${outcome.error?.code ?? "unknown"}.` : `${provider} answered ${outcome.status}.`),
+  });
 };
 
 /**
@@ -768,7 +811,7 @@ const handover: ActionHandler = async ({ flow, emit }) => {
       ? "I'm handing this conversation over to a more specialized assistant."
       : "(Handover is enabled but no target assistant is set.)",
   };
-  return reply(emit, part, { halt: true, ...(targetId ? { handoverTo: targetId } : {}) });
+  return reply(emit, part, { halt: true, ...(targetId ? { handoverTo: targetId } : { step: NEEDS_SETUP }) });
 };
 
 /**
@@ -783,7 +826,7 @@ const sendEmail: ActionHandler = async ({
   countOperation,
 }) => {
   const to = flow.actionSettings?.send_email?.to?.trim();
-  if (!to) return { parts: [] };
+  if (!to) return { parts: [], step: NEEDS_SETUP };
   // Honest copy: never claim delivery when the transport can't deliver.
   const configured = emailTransportConfigured();
   // Counted, never priced (#854). Delivery itself is a deferred effect, so what
@@ -802,6 +845,7 @@ const sendEmail: ActionHandler = async ({
       : "I couldn't forward your message automatically. Please use the contact options to reach the team directly.",
   };
   return reply(emit, part, {
+    step: configured ? undefined : failedStep("No email sender is set up on this server."),
     effects: configured
       ? [
           {
@@ -825,7 +869,7 @@ const notification: ActionHandler = async ({ flow, templateContext, emit }) => {
   const settings = flow.actionSettings?.notification;
   const ctx = templateContext ?? {};
   const content = resolveTemplate(settings?.content ?? "", ctx).trim();
-  if (!content) return { parts: [] };
+  if (!content) return { parts: [], step: NEEDS_SETUP };
   const title = resolveTemplate(settings?.title ?? "", ctx).trim();
   const part: ChatReplyPart = {
     type: "notification",
@@ -989,7 +1033,7 @@ const basicReply: ActionHandler = async ({
   }
 
   const trimmed = text.trim();
-  if (!trimmed) return verbatim(DEFAULT_BASIC_REPLY);
+  if (!trimmed) return { ...verbatim(DEFAULT_BASIC_REPLY), step: failedStep("The model gave no answer.") };
   // Already streamed, so the part is persisted rather than re-emitted.
   return { parts: [{ type: "text", action: "basic_reply", text: trimmed, generated: true }] };
 };
@@ -1010,7 +1054,9 @@ const humanReview: ActionHandler = async ({
   history,
   emit,
   reviewRuntime,
+  runId,
   actionIndex,
+  takenPaths,
   templateContext,
   previewSurface,
   judgeAction,
@@ -1025,7 +1071,7 @@ const humanReview: ActionHandler = async ({
         ? `The Human review step is not configured: ${issue}`
         : "Sorry, I can't continue with this request right now.",
     };
-    return reply(emit, part, { halt: true });
+    return reply(emit, part, { halt: true, step: NEEDS_SETUP });
   }
   if (!reviewRuntime) {
     const part: ChatReplyPart = {
@@ -1033,7 +1079,7 @@ const humanReview: ActionHandler = async ({
       action: "fallback",
       text: "Human review is not available on this surface.",
     };
-    return reply(emit, part, { halt: true });
+    return reply(emit, part, { halt: true, step: failedStep("Human review is not available here.") });
   }
   // Gated mode (#958): ask the approval gate about the action this step is
   // standing in front of, and step aside when it is confident that action is
@@ -1045,7 +1091,11 @@ const humanReview: ActionHandler = async ({
   // absence.
   if (settings.mode === "gated") {
     const index = actionIndex ?? flow.actions.indexOf("human_review");
-    const next = flow.actions[index + 1];
+    const nextIndex = nextRunningStep(flowActionSteps(sourceFlow ?? flow), index, takenPaths ?? {});
+    // What a Branch or a Wait leads to is not decided yet, so there is nothing
+    // to judge and the request is raised.
+    const after = nextIndex === null ? undefined : flow.actions[nextIndex];
+    const next = after === "branch" || after === "wait" ? undefined : after;
     const verdict = judgeAction && next
       ? await judgeAction({
           label: next,
@@ -1054,7 +1104,7 @@ const humanReview: ActionHandler = async ({
           // `FlowActionSettings` is a partial record, so this reads what the
           // Editor configured for the step and nothing about any other one.
           arguments: JSON.stringify(
-            (flowForActionStep(sourceFlow ?? flow, index + 1).actionSettings as Record<string, unknown> | undefined)?.[next] ?? {}
+            (flowForActionStep(sourceFlow ?? flow, nextIndex ?? index).actionSettings as Record<string, unknown> | undefined)?.[next] ?? {}
           ),
         }).catch(() => null)
       : null;
@@ -1084,7 +1134,7 @@ const humanReview: ActionHandler = async ({
     inputs: settings.inputs ?? [],
     expiresAt: reviewExpiresAt(now, reviewTimeoutHours(settings)),
     haltMessage: settings.haltMessage ?? "",
-  }, { flow: sourceFlow ?? flow, variables: ctx, message });
+  }, { flow: sourceFlow ?? flow, variables: ctx, message, paths: takenPaths, ...(runId ? { runId } : {}) });
   const card: ChatReplyPart = {
     type: "human_review",
     action: "human_review",
@@ -1101,7 +1151,7 @@ const humanReview: ActionHandler = async ({
   };
   emit({ type: "part", part: waiting });
   emit({ type: "part", part: card });
-  return { parts: [waiting, card], halt: true };
+  return { parts: [waiting, card], halt: true, step: { state: "waiting", detail: "Waiting for a review." } };
 };
 
 
@@ -1121,7 +1171,9 @@ const httpWebhook: ActionHandler = async ({
   emit,
   signal,
   webhookRuntime,
+  runId,
   actionIndex,
+  takenPaths,
   templateContext,
   previewSurface,
 }) => {
@@ -1135,7 +1187,7 @@ const httpWebhook: ActionHandler = async ({
         ? `The HTTP webhook step is not configured: ${issue}`
         : "Sorry, I can't continue with this request right now.",
     };
-    return reply(emit, part, { halt: true });
+    return reply(emit, part, { halt: true, step: NEEDS_SETUP });
   }
   if (!webhookRuntime) {
     const part: ChatReplyPart = {
@@ -1143,7 +1195,7 @@ const httpWebhook: ActionHandler = async ({
       action: "fallback",
       text: "Webhooks are not available on this surface.",
     };
-    return reply(emit, part, { halt: true });
+    return reply(emit, part, { halt: true, step: failedStep("Webhooks are not available here.") });
   }
 
   emit({ type: "notice", label: "Subscribing to an external system" });
@@ -1164,7 +1216,7 @@ const httpWebhook: ActionHandler = async ({
     unsubscribeBody: null,
     expiresAt: webhookExpiresAt(now, timeout),
     haltMessage: settings.haltMessage ?? "",
-  }, { flow: sourceFlow ?? flow, variables: ctx, message });
+  }, { flow: sourceFlow ?? flow, variables: ctx, message, paths: takenPaths, ...(runId ? { runId } : {}) });
 
   // The one variable the subscribe call exists to carry.
   const subscribeCtx = {
@@ -1190,7 +1242,10 @@ const httpWebhook: ActionHandler = async ({
       // A policy block and a system that is down read the same to a Visitor.
       text: webhookHaltMessage({ status: "failed", haltMessage: settings.haltMessage ?? "" }),
     };
-    return reply(emit, part, { halt: true });
+    return reply(emit, part, {
+      halt: true,
+      step: failedStep(outcome.status === null ? "The subscribe request was not sent, or nothing answered." : `The subscribe request was answered ${outcome.status}.`),
+    });
   }
 
   // Resolved now, with the subscribe reply in hand, and stored: the
@@ -1251,7 +1306,7 @@ const httpWebhook: ActionHandler = async ({
   };
   emit({ type: "part", part: waiting });
   emit({ type: "part", part: card });
-  return { parts: [waiting, card], halt: true };
+  return { parts: [waiting, card], halt: true, step: { state: "waiting", detail: "Waiting for a callback." } };
 };
 
 /**
@@ -1288,7 +1343,111 @@ const respond: ActionHandler = ({ flow, emit, templateContext }) => {
           headers: respondHeaders(settings, resolve),
           body: settings?.bodyTemplate?.trim() ? resolve(settings.bodyTemplate) : "",
         };
-  return Promise.resolve(reply(emit, part, { halt: true }));
+  return Promise.resolve(reply(emit, part, { halt: true, step: status === null ? NEEDS_SETUP : undefined }));
+};
+
+/** What the Visitor sees of a choice. */
+export function choiceParts(settings: BranchSettings): ChatReplyPart[] {
+  return [
+    { type: "text", action: "branch", text: settings.question ?? "" },
+    ...settings.paths.map((path): ChatReplyPart => ({
+      type: "button",
+      action: "branch",
+      label: path.label.trim(),
+      buttonType: "send_text",
+      text: path.label.trim(),
+      showIcon: false,
+    })),
+  ];
+}
+
+/**
+ * The Visitor decides: the question word for word, one button per Path, and
+ * the Flow stops. The wait is saved before anything is sent, so a button never
+ * stands for a Flow that cannot go on. Without a runtime (an Evaluation, the
+ * target of a handover) the buttons send ordinary text.
+ */
+async function askChoice(
+  { flow, sourceFlow, message, emit, waitRuntime, runId, actionIndex, takenPaths, templateContext }: ActionContext,
+  settings: BranchSettings
+): Promise<ActionResult> {
+  const parts = choiceParts(settings);
+  try {
+    await waitRuntime?.open({
+      flow: sourceFlow ?? flow,
+      variables: { "workflow.message": message, ...templateContext },
+      message,
+      actionIndex: actionIndex ?? flow.actions.indexOf("branch"),
+      paths: takenPaths,
+      ...(runId ? { runId } : {}),
+    });
+  } catch (error) {
+    console.error("[flow-wait] the pause was not saved:", errorMessageOf(error));
+    const part: ChatReplyPart = { type: "text", action: "fallback", text: CANNOT_CONTINUE };
+    return reply(emit, part, { halt: true, step: failedStep("The pause could not be saved.") });
+  }
+  for (const part of parts) emit({ type: "part", part });
+  return {
+    parts,
+    halt: true,
+    step: waitRuntime
+      ? { state: "waiting", detail: "Waiting for the Visitor to choose." }
+      : { state: "skipped", detail: "The Visitor's choice cannot be followed here." },
+  };
+}
+
+/**
+ * Chooses a Path once, when the Flow gets here. The dispatch loop then skips the
+ * steps of the others. Only an operator reads which Path was taken.
+ */
+const branch: ActionHandler = async (ctx) => {
+  const { flow, message, emit, templateContext, branchClock, previewSurface } = ctx;
+  const settings = flow.actionSettings?.branch;
+  if (!settings || branchSettingsIssue(settings)) return { parts: [], step: NEEDS_SETUP };
+  if (settings.mode === "choice") return askChoice(ctx, settings);
+  const path = chooseBranchPath(
+    settings,
+    { "workflow.message": message, ...templateContext },
+    branchClock?.businessHours ?? [],
+    branchClock?.now ?? new Date()
+  );
+  const taken = `Path taken: ${path.label}`;
+  if (previewSurface) emit({ type: "notice", label: taken });
+  return { parts: [], path, step: { state: "succeeded", detail: taken } };
+};
+
+/**
+ * Pauses the Flow until a set time. A Preview shows what would happen and goes
+ * on. Without a runtime (an Evaluation, the target of a handover) the Flow stops
+ * here, because the steps after a Wait must never run early.
+ */
+const wait: ActionHandler = async ({ flow, sourceFlow, message, emit, waitRuntime, runId, actionIndex, takenPaths, templateContext, previewSurface }) => {
+  const settings = flow.actionSettings?.wait;
+  const resumeAt = waitResumeAt(settings, new Date());
+  const cannot = (step: ActionResult["step"]) =>
+    reply(emit, { type: "text", action: "fallback", text: CANNOT_CONTINUE }, { halt: true, step });
+  if (!settings || !resumeAt) return cannot(NEEDS_SETUP);
+  const { amount, unit } = settings;
+  if (previewSurface) return reply(emit, { type: "wait", action: "wait", waitId: null, resumeAt: null, amount, unit });
+  if (!waitRuntime) return cannot(failedStep("A wait is not available here."));
+  try {
+    const { id } = await waitRuntime.open({
+      flow: sourceFlow ?? flow,
+      variables: { "workflow.message": message, ...templateContext },
+      message,
+      actionIndex: actionIndex ?? flow.actions.indexOf("wait"),
+      paths: takenPaths,
+      resumeAt,
+      ...(runId ? { runId } : {}),
+    });
+    return reply(emit, { type: "wait", action: "wait", waitId: id, resumeAt, amount, unit }, {
+      halt: true,
+      step: { state: "waiting", detail: `Waiting ${waitLabel(settings)}.` },
+    });
+  } catch (error) {
+    console.error("[flow-wait] the pause was not saved:", errorMessageOf(error));
+    return cannot(failedStep("The pause could not be saved."));
+  }
 };
 
 /** The registry: FlowAction → Adapter. Complete (no fall-through). */
@@ -1301,6 +1460,7 @@ export const ACTION_HANDLERS: Record<FlowAction, ActionHandler> = {
   show_button: showButton,
   iframe,
   improvement,
+  create_task: createTask,
   api_request: apiRequest,
   handover,
   send_email: sendEmail,
@@ -1309,4 +1469,6 @@ export const ACTION_HANDLERS: Record<FlowAction, ActionHandler> = {
   human_review: humanReview,
   http_webhook: httpWebhook,
   respond,
+  branch,
+  wait,
 };

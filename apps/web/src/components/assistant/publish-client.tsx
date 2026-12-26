@@ -2,6 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { parseAllowedDomains, type Assistant } from "@agent-hub/core";
+import type { EmailAddressState } from "@ciele/ops";
+import dynamic from "next/dynamic";
 import { ExternalLink, Plane, RotateCcw, CloudOff } from "lucide-react";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
@@ -41,6 +43,12 @@ import {
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
 import { useDates } from "@/components/date-format-provider";
 import { ModalHeader } from "@/components/ui/modal-header";
+
+// Only a deployment that receives email loads this section.
+const EmailChannel = dynamic(
+  () => import("@/components/assistant/email-channel").then((module) => module.EmailChannel),
+  { loading: () => null },
+);
 
 interface PublicationSummary {
   id: string;
@@ -88,12 +96,14 @@ export function PublishClient({
   publications,
   canPublish,
   recentHosts,
+  email,
 }: {
   assistant: Assistant;
   publications: PublicationSummary[];
   canPublish: boolean;
   /** Host names the Widget was recently loaded from, newest first. */
   recentHosts: string[];
+  email: EmailAddressState;
 }) {
   const dates = useDates();
   const [domains, setDomains] = useState(
@@ -407,6 +417,12 @@ export function PublishClient({
             </div>
           </Card>
         </TimelineSection>
+
+        {email.available && (
+          <TimelineSection title="Email">
+            <EmailChannel assistantId={assistant.id} state={email} canPublish={canPublish} />
+          </TimelineSection>
+        )}
       </SectionTimeline>
 
       <MorphingModal

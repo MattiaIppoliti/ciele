@@ -5,12 +5,16 @@ import {
   OperationError,
   archiveTaskOp,
   bulkUpdateTasksOp,
+  createMeetingOp,
   createProjectOp,
+  decideActionApprovalOp,
   createSavedViewOp,
   createProjectFileOp,
   createTaskCommentOp,
   createTaskLabelOp,
   createTaskOp,
+  deleteMeetingOp,
+  deleteMeetingTranscriptOp,
   deleteProjectOp,
   deleteSavedViewOp,
   deleteProjectFileOp,
@@ -19,6 +23,7 @@ import {
   discardProjectFileUploadOp,
   duplicateProjectOp,
   getTaskOp,
+  listTasksOp,
   listImprovementsPageOp,
   listProjectFilesOp,
   listTaskCommentsOp,
@@ -29,13 +34,16 @@ import {
   prepareProjectFileOp,
   projectDeletionSummaryOp,
   reactToTaskCommentOp,
+  recordMeetingDecisionsOp,
   renameProjectFileOp,
   restoreTaskCommentOp,
   setFavoriteOp,
+  setMeetingTranscriptOp,
   setMilestonesOp,
   setNotificationPreferencesOp,
   setProjectMembersOp,
   undoCompleteTaskOp,
+  updateMeetingOp,
   updateProjectOp,
   updateSavedViewOp,
   updateTaskCommentOp,
@@ -45,12 +53,14 @@ import {
   workDirectoryOp,
   type CommentView,
   type Operation,
+  type ResolvedNotificationPreferences,
   type TaskDetail,
   type WorkDirectory,
 } from "@ciele/ops";
 import type {
   Project,
   ProjectFile,
+  ProjectMeeting,
   ProjectMilestone,
   SavedView,
   Task,
@@ -65,7 +75,12 @@ import type {
 import { CapabilityRefusedError, requireMember } from "@/lib/authz";
 import { runOperation } from "@/lib/operations";
 import { can } from "@/lib/rbac";
-import { resolvableImprovements, type ResolvableImprovement } from "@/lib/work/improvement-tasks";
+import {
+  improvementTaskRows,
+  resolvableImprovements,
+  type ImprovementTaskRow,
+  type ResolvableImprovement,
+} from "@/lib/work/improvement-tasks";
 import { WORK_FILES_BUCKET, putWorkFile } from "@/lib/storage/work-files";
 import { objectStorageClient } from "@/lib/supabase/service";
 
@@ -116,6 +131,16 @@ export async function getTaskAction(
       files: files.ok ? files.value : [],
     },
   };
+}
+
+/** The Tasks that came from one Conversation, those in Projects the caller can read. */
+export async function conversationTasksAction(conversationId: string): Promise<WorkResult<ImprovementTaskRow[]>> {
+  const { db, session } = await requireMember();
+  const tasks = await attempt(listTasksOp, { conversationId, includeArchived: true });
+  if (!tasks.ok) return tasks;
+  if (!tasks.value.items.length) return { ok: true, value: [] };
+  const projects = await db.table("projects").list({ organizationId: session.organization.id });
+  return { ok: true, value: improvementTaskRows(tasks.value.items, projects) };
 }
 
 export async function createTaskAction(input: Parameters<typeof createTaskOp.run>[1]): Promise<WorkResult<Task>> {
@@ -218,7 +243,7 @@ export async function updateWorkProjectAction(
 /** What deleting a Project takes with it, for the confirmation that names the counts (#1046). */
 export async function projectDeletionSummaryAction(
   id: string
-): Promise<WorkResult<{ tasks: number; files: number }>> {
+): Promise<WorkResult<{ tasks: number; files: number; meetings: number }>> {
   return attempt(projectDeletionSummaryOp, { id });
 }
 
@@ -307,6 +332,36 @@ export async function reactToTaskCommentAction(
   return result.ok ? { ok: true, value: result.value.reactions } : result;
 }
 
+// Meetings -------------------------------------------------------------------------
+
+export async function createMeetingAction(input: Parameters<typeof createMeetingOp.run>[1]): Promise<WorkResult<ProjectMeeting>> {
+  return attempt(createMeetingOp, input);
+}
+
+export async function updateMeetingAction(input: Parameters<typeof updateMeetingOp.run>[1]): Promise<WorkResult<ProjectMeeting>> {
+  return attempt(updateMeetingOp, input);
+}
+
+export async function deleteMeetingAction(id: string): Promise<WorkResult<{ projectId: string }>> {
+  return attempt(deleteMeetingOp, { id });
+}
+
+/** Adds the transcript, or replaces the one that is there. */
+export async function setMeetingTranscriptAction(id: string, text: string): Promise<WorkResult<null>> {
+  const result = await attempt(setMeetingTranscriptOp, { id, text });
+  return result.ok ? { ok: true, value: null } : result;
+}
+
+export async function deleteMeetingTranscriptAction(id: string): Promise<WorkResult<{ projectId: string }>> {
+  return attempt(deleteMeetingTranscriptOp, { id });
+}
+
+/** Copies decisions into the Project's decisions document, and says how many were new. */
+export async function recordMeetingDecisionsAction(id: string, decisions: string[]): Promise<WorkResult<number>> {
+  const result = await attempt(recordMeetingDecisionsOp, { id, decisions });
+  return result.ok ? { ok: true, value: result.value.added } : result;
+}
+
 // Member Notifications (#1067) ------------------------------------------------------
 
 /** Marks some, or all, of the caller's notifications read or unread. */
@@ -327,11 +382,15 @@ export async function deleteNotificationsAction(ids: string[]): Promise<WorkResu
   return attempt(deleteNotificationsOp, { ids });
 }
 
-export async function setNotificationPreferencesAction(input: {
-  emailAssigned?: boolean;
-  emailMentioned?: boolean;
-}): Promise<WorkResult<{ emailAssigned: boolean; emailMentioned: boolean }>> {
+export async function setNotificationPreferencesAction(
+  input: Parameters<typeof setNotificationPreferencesOp.run>[1]
+): Promise<WorkResult<ResolvedNotificationPreferences>> {
   return attempt(setNotificationPreferencesOp, input);
+}
+
+/** Decides a stopped Teammate action from the Notifications page, where a refusal has to read as itself. */
+export async function decideApprovalAction(id: string, decision: "approved" | "rejected"): Promise<WorkResult<unknown>> {
+  return attempt(decideActionApprovalOp, { id, decision });
 }
 
 // Project files (#1068) ---------------------------------------------------------------
@@ -416,7 +475,7 @@ export async function renameProjectFileAction(id: string, name: string): Promise
   return attempt(renameProjectFileOp, { id, name });
 }
 
-export async function deleteProjectFileAction(id: string): Promise<WorkResult<{ deleted: true }>> {
+export async function deleteProjectFileAction(id: string): Promise<WorkResult<{ trashId: string }>> {
   const result = await attempt(deleteProjectFileOp, { id });
-  return result.ok ? { ok: true, value: { deleted: true } } : result;
+  return result.ok ? { ok: true, value: { trashId: result.value.trashId } } : result;
 }

@@ -9,6 +9,7 @@ import { useReducedMotion } from "@agent-hub/ui/reduced-motion";
 import { Button, Hint } from "@agent-hub/ui";
 import { signOutAction } from "@/app/actions";
 import { CieleAiPeek } from "@/components/teammates/ciele-ai-logo";
+import { useHomePath } from "@/components/start-page-provider";
 import { useShell } from "@/components/shell/shell-provider";
 import { ROW_IDLE } from "@/components/shell/sidebar-row";
 import { SoundSwitcher } from "@/components/sound-switcher";
@@ -54,14 +55,15 @@ function profileDisplayName(profile: Profile | null, email: string): string {
 const QUICK_LINKS: {
   label: string;
   icon: LucideIcon;
-  href: string;
+  /** Null is the start page, which each person chooses. */
+  href: string | null;
   isActive: (pathname: string) => boolean;
 }[] = [
   {
     // Everything that is neither the Chat nor Settings is Home's: the console
     // is the home, so its pages keep Home lit, labelled, as "you are in here".
     label: "Home",
-    href: "/",
+    href: null,
     icon: House,
     isActive: (pathname) => !isChatPath(pathname) && !isSettingsPath(pathname),
   },
@@ -91,6 +93,7 @@ export function QuickLinks({
   collapsed: boolean;
 }) {
   const reduce = useReducedMotion();
+  const home = useHomePath();
   // The sidebar can be mounted twice (docked and in the drawer), and two pills
   // sharing a layoutId would glide between the two mounts.
   const pillId = `quick-link-pill-${useId()}`;
@@ -111,7 +114,7 @@ export function QuickLinks({
             <motion.div key={label} layout="position">
               <Hint label={label} side={collapsed ? "right" : "bottom"}>
                 <IntentLink
-                  href={href}
+                  href={href ?? home}
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={`press-control relative flex h-8 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors ${

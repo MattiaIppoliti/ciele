@@ -248,6 +248,36 @@ describe("triggerHasConditions", () => {
     expect(triggerHasConditions("time_on_page")).toBe(false);
     expect(triggerHasConditions("chat_open")).toBe(false);
     expect(triggerHasConditions("http_request")).toBe(false);
+    expect(triggerHasConditions("internal_event")).toBe(false);
+  });
+});
+
+describe("a Flow that starts from an event", () => {
+  const options = { isDefaultFlow: false, isEdit: false };
+  const eventDraft = (over: Partial<FlowDraft> = {}) =>
+    draft({ trigger: "internal_event", conditions: [], actions: ["improvement"], customMessage: "", ...over });
+
+  it("cannot be saved before its event is chosen, or when it would start itself", () => {
+    expect(flowDraftStatus(eventDraft(), options)).toMatchObject({
+      triggerOk: false, canSave: false, disabledHint: "Choose the event that starts this flow",
+    });
+    const loop = flowDraftStatus(eventDraft({ internalEvent: { type: "improvement.created" } }), options);
+    expect(loop).toMatchObject({ canSave: false, disabledHint: expect.stringMatching(/start itself/) });
+    expect(flowDraftStatus(eventDraft({ internalEvent: { type: "feedback.negative" } }), options).canSave).toBe(true);
+  });
+
+  it("stores its event, and only while the trigger is that one", () => {
+    const internalEvent = { type: "conversation.rated", maxScore: 3 } as const;
+    expect(flowSavePayload(eventDraft({ internalEvent }), null).triggerSettings).toEqual({ internalEvent });
+    expect(flowSavePayload(draft({ internalEvent }), null).triggerSettings).toEqual({});
+  });
+
+  it("drops the message and the conditions when the trigger changes to it", () => {
+    const before = draft({ actions: ["custom_message", "improvement"], customMessage: "Hi", conditions: [urlCondition("x")] });
+    expect(triggerChangePlan(before, "internal_event")).toMatchObject({
+      needsConfirmation: true, discarded: ["custom_message"], clearsConditions: true,
+    });
+    expect(applyTriggerChange(before, "internal_event")).toMatchObject({ actions: ["improvement"], customMessage: "", conditions: [] });
   });
 });
 

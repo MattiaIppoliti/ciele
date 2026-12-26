@@ -3,7 +3,8 @@
 import { useBusinessHours } from "@/lib/hooks/use-business-hours";
 import { DatePicker } from "@/components/ui/date-picker";
 
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
 import type {
   BusinessHours,
   ApiRequestAuthType,
@@ -15,13 +16,13 @@ import type {
   FlowCondition,
   FlowConditionExample,
   FlowConditionLogic,
+  FlowStepPath,
   FlowTrigger,
   FlowUrlOperator,
   KeyValuePair,
   NotificationButton,
   NotificationDeliveryRule,
   HttpFlowMethod,
-  HttpFlowRun,
 } from "@agent-hub/core";
 import {
   DEFAULT_HTTP_FLOW_METHODS,
@@ -39,7 +40,6 @@ import { Braces, Plus, Trash2 } from "lucide-react";
 import { ChevronDown, AlertCircle, ChevronRight, CircleMinus, CirclePlus, Info, Lightbulb } from "lucide-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { testApiRequestAction } from "@/app/actions";
-import { httpFlowRunsAction } from "@/app/(admin)/assistants/[id]/flows/flows-agent-actions";
 import { DialogBody, DialogSection, Badge } from "@agent-hub/ui";
 import { Button } from "@agent-hub/ui";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -92,13 +92,20 @@ import {
   FlowButtonIcon,
   FLOW_BUTTON_ICON_OPTIONS,
 } from "@/components/chat/flow-button-icon";
-import { ConnectorConfig } from "@/components/assistant/flow-connector-config";
-import { HumanReviewConfig } from "@/components/assistant/flow-human-review-config";
+import type { FlowDraft } from "@/lib/flow-editor";
 import type { ConnectorConnectionOption } from "@/lib/connector-options";
 import { formatCount } from "@/lib/format";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
-import { useDates } from "@/components/date-format-provider";
+
+// The larger steps load when a Flow holds one: the editor's own bundle has a budget.
+const ConnectorConfig = dynamic(() => import("@/components/assistant/flow-connector-config").then((m) => m.ConnectorConfig));
+const HumanReviewConfig = dynamic(() => import("@/components/assistant/flow-human-review-config").then((m) => m.HumanReviewConfig));
+const BranchConfig = dynamic(() => import("@/components/assistant/flow-branch-config").then((m) => m.BranchConfig));
+const HttpTriggerConfig = dynamic(() => import("@/components/assistant/flow-event-config").then((m) => m.HttpTriggerConfig));
+const CreateTaskConfig = dynamic(() => import("@/components/assistant/flow-event-config").then((m) => m.CreateTaskConfig));
+const EventTriggerConfig = dynamic(() => import("@/components/assistant/flow-event-config").then((m) => m.EventTriggerConfig));
+const WaitConfig = dynamic(() => import("@/components/assistant/flow-wait-config").then((m) => m.WaitConfig));
 
 /**
  * The Flow Builder's three steps as configuration components, hosted by both
@@ -139,13 +146,6 @@ const BUTTON_TEMPLATE_FIELDS = [
   { value: "{{user.email}}", label: "Email" },
   { value: "{{user.id}}", label: "ID" },
 ];
-
-/** A run's duration: "1,234 ms", grouped the same way on the server and here. */
-const DURATION_FORMATTER = new Intl.NumberFormat("en-US", {
-  style: "unit",
-  unit: "millisecond",
-  unitDisplay: "short",
-});
 
 /** "12/1,000" under a field: the count rolls, the limit holds still. */
 function CharCount({ count, limit }: { count: number; limit: number }) {
@@ -547,7 +547,7 @@ function ScheduleBound({
   );
 }
 
-function SettingToggle({
+export function SettingToggle({
   title,
   description,
   checked,
@@ -760,15 +760,18 @@ const FOLLOW_UP_MODE_LABELS = {
  * value, so a closed trigger would read "api_key" or "external_link" while its
  * own menu said "API key header" or "External link".
  */
-function LabelSelect<T extends string>({
+export function LabelSelect<T extends string>({
   id,
   value,
   labels,
+  options = Object.keys(labels) as T[],
   onChange,
 }: {
   id: string;
   value: T;
   labels: Readonly<Record<T, string>>;
+  /** The values offered, when `labels` names more than those. */
+  options?: readonly T[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -777,7 +780,7 @@ function LabelSelect<T extends string>({
         <SelectValue>{labels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {(Object.keys(labels) as T[]).map((option) => (
+        {options.map((option) => (
           <SelectItem key={option} value={option}>
             {labels[option]}
           </SelectItem>
@@ -788,7 +791,7 @@ function LabelSelect<T extends string>({
 }
 
 /** Searchable list of template variables; clicking one inserts its token. */
-function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
+export function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const matches = TEMPLATE_VARIABLES.filter(
@@ -2034,10 +2037,14 @@ export type FlowStepHandlers = {
   setDwell: (dwell: FlowDwell) => void;
   /** "On HTTP request": which methods the Flow's endpoint answers (#843). */
   setHttpMethods: (methods: HttpFlowMethod[]) => void;
+  setInternalEvent: (next: NonNullable<FlowDraft["internalEvent"]>) => void;
   setConditionLogic: (logic: FlowConditionLogic) => void;
   setConditions: (conditions: FlowCondition[]) => void;
-  /** Appends when `index` is omitted; inserts at a chain position otherwise. */
-  addAction: (action: FlowAction, index?: number) => void;
+  /** Appends when `index` is omitted; it counts the steps of `path`, or the ones outside every Path. */
+  addAction: (action: FlowAction, index?: number, path?: FlowStepPath) => void;
+  /** Absent `path` runs the step on every Path. */
+  setStepPath: (id: string, path?: FlowStepPath) => void;
+  removePath: (branchId: string, pathId: string) => void;
   removeAction: (action: FlowAction, id?: string) => void;
   duplicateAction: (id: string) => string;
   moveAction: (id: string, to: number) => void;
@@ -2049,153 +2056,6 @@ export type FlowStepHandlers = {
   ) => void;
   setCustomMessage: (message: string, id?: string) => void;
 };
-
-/**
- * The inbound-HTTP trigger's own settings (#843): which methods the endpoint
- * answers, and the endpoint itself.
- *
- * The URL is shown rather than configured, because it is not a choice: it is
- * derived from the Flow's id, and the Flow has to exist before it has one. An
- * unsaved Flow says so instead of showing a URL that will not work.
- */
-function HttpTriggerConfig({
-  methods,
-  flowId,
-  onChange,
-}: {
-  methods: HttpFlowMethod[];
-  flowId: string | null;
-  onChange: (next: HttpFlowMethod[]) => void;
-}) {
-  const selected = methods.length > 0 ? methods : DEFAULT_HTTP_FLOW_METHODS;
-  const endpoint = flowId ? `/api/flows/${flowId}/trigger` : null;
-  // The verb shown is one this Flow actually answers, not a hardcoded POST that
-  // a Member could copy into a 405.
-  const shownMethod = selected[0] ?? "POST";
-  const toggle = (method: HttpFlowMethod) => {
-    const next = selected.includes(method)
-      ? selected.filter((m) => m !== method)
-      : [...selected, method];
-    // Never empty: an endpoint that accepts nothing is a Flow nobody can run,
-    // and the runtime would read the empty list as the default anyway.
-    onChange(next.length > 0 ? next : selected);
-  };
-  return (
-    <div className="space-y-3 rounded-md border p-3">
-      <div className="space-y-1.5">
-        <Label>Endpoint</Label>
-        {endpoint ? (
-          <code className="bg-muted block rounded-md px-2 py-1.5 font-mono text-xs break-all">
-            {shownMethod} {endpoint}
-          </code>
-        ) : (
-          <p className="text-muted-foreground text-xs">
-            Save the flow to get its endpoint.
-          </p>
-        )}
-        <p className="text-muted-foreground text-xs">
-          Call it with an Organization API key as a Bearer token. The request body, query
-          and headers are available as <code className="text-xs">{"{{request.body}}"}</code>
-          , <code className="text-xs">{"{{request.query.name}}"}</code> and{" "}
-          <code className="text-xs">{"{{request.header.name}}"}</code>.
-        </p>
-        <p className="text-muted-foreground text-xs">
-          Add a <strong>Response</strong> step to decide what the caller reads. A flow that
-          finishes without one answers <code className="text-xs">204 No Content</code>.
-        </p>
-      </div>
-      <div className="space-y-1.5">
-        <Label>Methods</Label>
-        <div className="flex flex-wrap gap-3">
-          {HTTP_FLOW_METHODS.map((method) => (
-            <label key={method} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={selected.includes(method)}
-                onCheckedChange={() => toggle(method)}
-              />
-              {method}
-            </label>
-          ))}
-        </div>
-      </div>
-      {flowId && <HttpFlowRunHistory flowId={flowId} />}
-    </div>
-  );
-}
-
-/**
- * The latest inbound runs (#843): a run is not a Conversation and never
- * reaches the Inbox, so this panel is where an operator learns whether the
- * endpoint is being called, what it answered, and which step failed.
- */
-function HttpFlowRunHistory({ flowId }: { flowId: string }) {
-  const dates = useDates();
-  const [runs, setRuns] = useState<HttpFlowRun[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    httpFlowRunsAction(flowId)
-      .then((rows) => {
-        if (!cancelled) setRuns(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [flowId]);
-  return (
-    <div className="space-y-1.5">
-      <Label>Recent runs</Label>
-      {failed ? (
-        <p className="text-muted-foreground text-xs">The run history could not be loaded.</p>
-      ) : runs === null ? (
-        <p className="text-muted-foreground text-xs">Loading&hellip;</p>
-      ) : runs.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
-          No calls yet. Runs appear once the published endpoint is called.
-        </p>
-      ) : (
-        <ul className="divide-y rounded-md border text-xs">
-          {runs.map((run) => (
-            <li key={run.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
-              <span className="text-muted-foreground tabular-nums">
-                <RollInText text={dates.dateTime(run.createdAt)} />
-              </span>
-              <span className="font-mono">{run.method}</span>
-              <span
-                className={
-                  run.status >= 500
-                    ? "text-destructive font-medium"
-                    : run.status >= 400
-                      ? "text-amber-600 font-medium"
-                      : "font-medium"
-                }
-              >
-                <RollInText text={String(run.status)} />
-              </span>
-              <span className="text-muted-foreground tabular-nums">
-                {DURATION_FORMATTER.format(run.durationMs)}
-              </span>
-              {/* `truncate` in a wrapping row needs a ceiling: without one the
-                  span is as wide as its text and never truncates. */}
-              <span className="text-muted-foreground min-w-0 max-w-full truncate">
-                {run.ran.length > 0 ? run.ran.join(" → ") : "no steps ran"}
-              </span>
-              {run.failedAction && (
-                <span className="text-destructive w-full break-words">
-                  {run.failedAction} failed
-                  {run.failedMessage ? `: ${run.failedMessage}` : ""}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 export function FlowTriggerConfig({
   isDefaultFlow,
@@ -2209,6 +2069,8 @@ export function FlowTriggerConfig({
   onRemove,
   onDwellChange,
   onHttpMethodsChange,
+  internalEvent,
+  onInternalEventChange,
 }: {
   isDefaultFlow: boolean;
   trigger: FlowTrigger | null;
@@ -2222,6 +2084,8 @@ export function FlowTriggerConfig({
   onRemove: () => void;
   onDwellChange: (next: FlowDwell) => void;
   onHttpMethodsChange?: (next: HttpFlowMethod[]) => void;
+  internalEvent: FlowDraft["internalEvent"];
+  onInternalEventChange: FlowStepHandlers["setInternalEvent"];
 }) {
   if (isDefaultFlow) {
     return (
@@ -2311,6 +2175,9 @@ export function FlowTriggerConfig({
           onChange={(next) => onHttpMethodsChange?.(next)}
         />
       )}
+      {trigger === "internal_event" && (
+        <EventTriggerConfig value={internalEvent ?? {}} flowId={flowId ?? null} onChange={onInternalEventChange} />
+      )}
       {proactive && (
         <p className="text-muted-foreground text-sm">
           This flow starts on its own, so it has no conditions and replies with one notification.
@@ -2349,7 +2216,7 @@ export function FlowConditionsConfig({
   if (proactive) {
     return (
       <p className="text-muted-foreground text-sm">
-        This flow runs before the user says anything, so it has no conditions.
+        No visitor message starts this flow, so it has no conditions.
       </p>
     );
   }
@@ -2437,6 +2304,9 @@ export function FlowActionConfig({
   connections,
   onPatchSettings: patchSettings,
   onCustomMessageChange,
+  onRemovePath,
+  draft,
+  stepId,
 }: {
   action: FlowAction;
   assistantId: string;
@@ -2449,9 +2319,26 @@ export function FlowActionConfig({
   connections: ConnectorConnectionOption[];
   onPatchSettings: FlowStepHandlers["patchSettings"];
   onCustomMessageChange: (next: string) => void;
+  /** Branch only: removes one of its Paths with the steps in it. */
+  onRemovePath?: (pathId: string) => void;
+  /** The Flow around the step, which a Branch reads. */
+  draft: FlowDraft;
+  stepId: string;
 }) {
   const fieldId = useId();
   switch (action) {
+    case "branch":
+      return (
+        <BranchConfig
+          settings={settings.branch}
+          onChange={(patch) => patchSettings("branch", { paths: settings.branch?.paths ?? [], ...patch })}
+          onRemovePath={onRemovePath}
+          draft={draft}
+          stepId={stepId}
+        />
+      );
+    case "wait":
+      return <WaitConfig settings={settings.wait} onChange={(wait) => patchSettings("wait", wait)} />;
     case "connector":
       return (
         <ConnectorConfig
@@ -2753,6 +2640,8 @@ export function FlowActionConfig({
           </Select>
         </div>
       );
+    case "create_task":
+      return <CreateTaskConfig settings={settings.create_task} onChange={(patch) => patchSettings("create_task", patch)} />;
     case "improvement":
     case "suggest_help_desk":
       return null;

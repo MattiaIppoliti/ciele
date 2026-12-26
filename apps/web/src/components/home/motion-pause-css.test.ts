@@ -7,11 +7,6 @@ const SRC = path.resolve(__dirname, "../..");
 /** The folders whose markup a public page renders. */
 const PUBLIC_MARKUP = ["app/(marketing)", "components/home", "components/marketing", "components/motion"];
 
-/** Loops these folders name but never run on a public page, each with the reason. */
-const NEVER_RUNS_THERE: Record<string, string> = {
-  "auth-grid-layer": "the marketing mock draws it with auth-grid-layer--static, which has no animation",
-};
-
 function markup(dir: string): string {
   return readdirSync(path.join(SRC, dir), { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx"))
@@ -43,7 +38,7 @@ describe("the pause control's CSS list", () => {
     const running = loops
       .map((rule) => classesOf(rule.selector))
       .filter((classes) => classes.some((name) => new RegExp(`[\\s"'\`]${name}[\\s"'\`]`).test(tsx)))
-      .filter((classes) => !classes.some((name) => held.has(name) || name in NEVER_RUNS_THERE))
+      .filter((classes) => !classes.some((name) => held.has(name)))
       .map((classes) => classes.join(" "));
     expect(running).toEqual([]);
   });

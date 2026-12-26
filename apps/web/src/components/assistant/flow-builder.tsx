@@ -1,6 +1,5 @@
 "use client";
 
-import { isProactiveTrigger } from "@agent-hub/core";
 
 import {
   useCallback,
@@ -16,6 +15,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type {
   Flow,
+  FlowActionStep,
   FlowTrigger,
   FlowTrust,
 } from "@agent-hub/core";
@@ -25,6 +25,7 @@ import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { bottomBarRef } from "@/components/shell/bottom-bar";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import {
   draftDiffers,
   draftSavedLabel,
@@ -49,19 +50,19 @@ import { DialogBody, DialogFooter,
 } from "@agent-hub/ui";
 import {
   actionsFitTrigger,
-  FLOW_ACTION_PICKER,
-  HTTP_FLOW_ACTION_PICKER,
+  actionPickerFor,
   FLOW_ACTIONS,
   FLOW_TRIGGER_LABELS,
   partitionActionsForTrigger,
-  PROACTIVE_FLOW_ACTION_PICKER,
 } from "@/lib/flow-actions";
 import {
+  actionConfigured,
   applyTriggerChange,
   draftFromFlow,
   flowDraftStatus,
   flowSavePayload,
   triggerChangePlan,
+  triggerHasConditions,
   type FlowDraft,
 } from "@/lib/flow-editor";
 import {
@@ -78,7 +79,7 @@ import {
   type FlowView,
 } from "@/lib/flow-canvas";
 import { cn } from "@/lib/utils";
-import { draftActionSteps, duplicateActionStep, insertDraftAction, moveActionStep, patchDraftActionSettings, patchDraftCustomMessage, removeActionStep, replaceDraftActions } from "@/lib/flow-action-editor";
+import { draftActionSteps, duplicateActionStep, insertDraftAction, moveActionStep, patchDraftActionSettings, patchDraftCustomMessage, removeActionStep, removeBranchPath, replaceDraftActions, setStepPath, siblingSteps } from "@/lib/flow-action-editor";
 import { SlidingPanel, useSlidingDirection } from "@/components/motion/sliding-panel";
 import { isTypingTarget } from "@/lib/typing-target";
 import { TrustBadge } from "@/components/assistant/trust-badge";
@@ -96,6 +97,7 @@ import {
   type HelpDeskOption,
 } from "@/components/assistant/flow-step-config";
 import type { ConnectorConnectionOption } from "@/lib/connector-options";
+import type { FlowSeed } from "@/lib/flow-seed";
 import { useDeferredStoredValue } from "@/components/assistant/use-deferred-stored-value";
 import {
   draftPatchFromAgent,
@@ -115,6 +117,11 @@ const FlowCanvasView = dynamic(
     ),
   }
 );
+const BranchPathSteps = dynamic(() => import("@/components/assistant/flow-branch-config").then((m) => m.BranchPathSteps));
+const RunsInSelect = dynamic(() => import("@/components/assistant/flow-branch-config").then((m) => m.RunsInSelect));
+const FlowTestDialog = dynamic(() => import("@/components/assistant/flow-test-panel").then((m) => m.FlowTestDialog), {
+  ssr: false,
+});
 const FlowsAgentPanel = dynamic(
   () => import("@/components/assistant/flows-agent-panel").then((m) => m.FlowsAgentPanel),
   {
@@ -230,6 +237,8 @@ function StatusItem({
 export function FlowBuilder({
   assistantId,
   flow,
+  seed: openedSeed,
+  notice,
   memberId,
   canEdit,
   assistants,
@@ -241,6 +250,10 @@ export function FlowBuilder({
 }: {
   assistantId: string;
   flow: Flow | null;
+  /** What a new Flow starts from when it is not empty. The page keys on it. */
+  seed?: FlowSeed;
+  /** Where the seed came from, rendered by the page to stay out of this bundle. */
+  notice?: ReactNode;
   /** The signed-in Member, for browser-stored preferences keyed per person. */
   memberId: string;
   /** False for a Viewer: both renderings open read-only, nothing saves. */
@@ -268,7 +281,10 @@ export function FlowBuilder({
   const isDefaultFlow = flow?.isDefault ?? false;
 
   // One history for both renderings and for the Flows Agent (#838).
-  const savedDraft = useMemo(() => draftFromFlow(flow), [flow]);
+  // The seed is held from the first render: a save refreshes the page, and a
+  // new but equal seed would make the writer below store the saved draft again.
+  const [seed] = useState(openedSeed);
+  const savedDraft = useMemo(() => seed?.draft ?? draftFromFlow(flow), [flow, seed]);
   const [history, setHistory] = useState(() => createDraftHistory(savedDraft));
   const draft = history.present;
 
@@ -281,7 +297,7 @@ export function FlowBuilder({
    * the server rendered the saved Flow, and the first client paint has to agree
    * with that before anything replaces it.
    */
-  const draftKey = flowDraftKey(memberId, assistantId, flow?.id ?? null);
+  const draftKey = flowDraftKey(memberId, assistantId, flow?.id ?? (seed ? `new:${seed.key}` : null));
   const [restored, setRestored] = useState<RestoredDraft | null>(null);
   const startedRef = useRef(false);
   // Two refs, not one. `startedRef` stops a restore replacing the history
@@ -394,8 +410,8 @@ export function FlowBuilder({
         // named; the draft is the authority on which one it actually is.
         const trigger = next.trigger !== undefined ? next.trigger : current.trigger;
         const actions = next.actions ?? current.actions;
-        if (trigger && isProactiveTrigger(trigger) && (next.conditions ?? current.conditions).length) {
-          toast.error("Proactive Flows cannot have conditions. The draft was not changed.");
+        if (!triggerHasConditions(trigger) && (next.conditions ?? current.conditions).length) {
+          toast.error("This trigger cannot have conditions. The draft was not changed.");
           return current;
         }
         if (trigger && !actionsFitTrigger(actions, trigger)) {
@@ -419,6 +435,8 @@ export function FlowBuilder({
   // mounted once opened, the way the Preview does, so closing it does not throw
   // the conversation away.
   const [agentMounted, setAgentMounted] = useState(false);
+  // Null until the first click, so the dialog's code loads only then.
+  const [testing, setTesting] = useState<boolean | null>(null);
   // The prompt waiting for the panel, carrying an id: the panel outlives every
   // ask, so a second one with the same words has to be distinguishable from the
   // one already sent. Cleared the moment the panel takes it, which is what stops
@@ -506,7 +524,6 @@ export function FlowBuilder({
     dwellOk,
     triggerOk,
     proactive,
-    inbound,
     responseOk,
     conditionsOk,
     canSave,
@@ -539,7 +556,7 @@ export function FlowBuilder({
 
   function save() {
     if (!canSave || !canEdit) return;
-    const payload = flowSavePayload(draft, flow);
+    const payload = flowSavePayload(draft, flow ?? seed ?? null);
     startTransition(async () => {
       // A failed save stays on the page with the draft intact: leaving would
       // strand the edits behind a toast that already went away.
@@ -576,11 +593,10 @@ export function FlowBuilder({
     confirmDelete({
       title: <>Delete &ldquo;{target.name}&rdquo;?</>,
       description:
-        "This permanently removes the flow from this assistant and cannot be undone.",
+        "It moves to Trash. You can restore it for 30 days.",
       confirmLabel: "Delete flow",
       onConfirm: async () => {
-        await deleteFlowAction(target.id);
-        toast.success("Flow deleted");
+        toastTrashed("Flow", [await deleteFlowAction(target.id)]);
         clearStoredDraft();
         router.push(flowsHref);
       },
@@ -593,6 +609,7 @@ export function FlowBuilder({
       removeTrigger: () => update({ trigger: null }),
       setDwell: (dwell) => update({ dwell }, "dwell"),
       setHttpMethods: (httpMethods) => update({ httpMethods }, "httpMethods"),
+      setInternalEvent: (internalEvent) => update({ internalEvent }, "internalEvent"),
       setConditionLogic: (conditionLogic) => update({ conditionLogic }),
       // Same count = a field inside a condition is being typed, so coalesce;
       // a different count is a condition added or removed, its own step.
@@ -601,9 +618,29 @@ export function FlowBuilder({
           { conditions },
           conditions.length === draft.conditions.length ? "conditions" : undefined
         ),
-      addAction: (action, index) => update((current) => insertDraftAction(current, action, index)),
-      removeAction: (action, id) => update((current) => removeActionStep(current,
-        id ?? draftActionSteps(current).find((step) => step.action === action)?.id ?? "")),
+      addAction: (action, index, path) => update((current) => insertDraftAction(current, action, index, path)),
+      setStepPath: (id, path) => update((current) => setStepPath(current, id, path)),
+      removeAction: (action, id) => {
+        const target = id ?? draftActionSteps(draft).find((step) => step.action === action)?.id ?? "";
+        const remove = () => update((current) => removeActionStep(current, target));
+        if (!draftActionSteps(draft).some((step) => step.path?.branchId === target)) return remove();
+        confirmDelete({
+          title: "Remove this branch?",
+          description: "The steps in its paths are removed too.",
+          confirmLabel: "Remove branch",
+          onConfirm: remove,
+        });
+      },
+      removePath: (branchId, pathId) => {
+        const remove = () => update((current) => removeBranchPath(current, branchId, pathId));
+        if (siblingSteps(draftActionSteps(draft), { branchId, pathId }).length === 0) return remove();
+        confirmDelete({
+          title: "Remove this path?",
+          description: "The steps in it are removed too.",
+          confirmLabel: "Remove path",
+          onConfirm: remove,
+        });
+      },
       duplicateAction: (id) => {
         const copyId = `action:copy:${crypto.randomUUID()}`;
         update((current) => duplicateActionStep(current, id, copyId));
@@ -614,7 +651,7 @@ export function FlowBuilder({
       patchSettings,
       setCustomMessage: (customMessage, id) => update((current) => patchDraftCustomMessage(current, customMessage, id), `customMessage.${id ?? "legacy"}`),
     }),
-    [chooseTrigger, update, patchSettings, draft.conditions.length]
+    [chooseTrigger, update, patchSettings, draft, confirmDelete]
   );
 
   const canDelete = isEdit && canEdit && !flow.builtIn;
@@ -718,6 +755,21 @@ export function FlowBuilder({
           </Button>
         </Hint>
       )}
+      {canEdit && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setTesting(true)}>
+          Test
+        </Button>
+      )}
+      {testing !== null && (
+        <FlowTestDialog
+          key={draft.trigger}
+          open={testing}
+          onOpenChange={setTesting}
+          assistantId={assistantId}
+          flow={flow}
+          draft={draft}
+        />
+      )}
       {/* Quiet reassurance, not a control: it says the draft in this browser is
           current, which is the question an Editor who just reloaded has. */}
       {hasDraft && (
@@ -739,6 +791,13 @@ export function FlowBuilder({
       )}
       {isEdit && (
         <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href={`${flowsHref}/${flow.id}/runs`} />}
+          >
+            Runs
+          </Button>
           {/* Delete used to live in the canvas's own menu; with that menu gone
               it is one control in both renderings. */}
           {canDelete && (
@@ -767,10 +826,10 @@ export function FlowBuilder({
       <StatusItem ok={triggerOk} required label="Trigger set" />
       <StatusItem
         rolling
-        ok={proactive || inbound || (draft.conditions.length > 0 && conditionsOk)}
+        ok={!triggerHasConditions(draft.trigger) || (draft.conditions.length > 0 && conditionsOk)}
         required={false}
         label={
-          proactive || inbound
+          !triggerHasConditions(draft.trigger)
             ? "No conditions for this trigger"
             : draft.conditions.length === 0
               ? "No conditions added"
@@ -856,7 +915,10 @@ export function FlowBuilder({
           isPending && "pointer-events-none opacity-70"
         )}
       >
-        <div className="border-b px-4 py-3 sm:px-5">{header}</div>
+        <div className="border-b px-4 py-3 sm:px-5">
+          {header}
+          {notice}
+        </div>
         {/* Canvas left, the rail right (#837). The Flows Agent docks where the
             Preview does and wears its chrome, so the two swap rather than
             stack; the canvas's own node panel is the rail's third tenant. */}
@@ -907,6 +969,121 @@ export function FlowBuilder({
     );
   }
 
+  const steps = draftActionSteps(draft);
+  const picker = actionPickerFor(draft.trigger);
+  const renderStep = (step: FlowActionStep, index: number, count: number): ReactNode => {
+    const action = step.action;
+    const meta = FLOW_ACTIONS[action];
+    const Icon = meta.icon;
+    return (
+      <div key={step.id} className="space-y-3 rounded-lg border bg-background p-3">
+        <div className="flex items-start gap-3">
+          <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-medium">{meta.label}</h3>
+              {!actionConfigured(action, step.settings, step.customMessage ?? "") && (
+                <Badge variant="outline">Needs setup</Badge>
+              )}
+              {meta.beta && (
+                <Badge
+                  variant="outline"
+                  className="text-muted-foreground rounded-full"
+                >
+                  beta
+                </Badge>
+              )}
+            </div>
+            <p className="text-muted-foreground text-sm">{meta.subtitle}</p>
+          </div>
+          {/* Order is the run order, and these are its keyboard
+              route; the canvas reorders by dragging too. */}
+          {canEdit && count > 1 && (
+            <div className="flex gap-1">
+              <Hint label={`Move ${meta.label} earlier`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${meta.label} earlier`}
+                  disabled={index === 0}
+                  onClick={() =>
+                    stepHandlers.moveAction(step.id, index - 1)
+                  }
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+              </Hint>
+              <Hint label={`Move ${meta.label} later`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${meta.label} later`}
+                  disabled={index === count - 1}
+                  onClick={() =>
+                    stepHandlers.moveAction(step.id, index + 1)
+                  }
+                >
+                  <ArrowDown className="size-4" />
+                </Button>
+              </Hint>
+            </div>
+          )}
+          {canEdit && !proactive && (
+            <Hint label={`Copy ${meta.label}`}>
+              <Button type="button" variant="ghost" size="icon" disabled={draft.actions.length >= 20} aria-label={`Copy ${meta.label}`}
+                onClick={() => stepHandlers.duplicateAction(step.id)}><Copy className="size-4" /></Button>
+            </Hint>
+          )}
+          {canEdit && (
+            <Hint label={`Remove ${meta.label}`}>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={`Remove ${meta.label}`}
+                onClick={() => stepHandlers.removeAction(action, step.id)}
+              >
+                <AnimatedIcon icon={Trash2} size={16} />
+              </Button>
+            </Hint>
+          )}
+        </div>
+        {action !== "branch" && draft.actions.includes("branch") && (
+          <RunsInSelect step={step} steps={steps} onChange={(path) => stepHandlers.setStepPath(step.id, path)} />
+        )}
+        {actionHasConfig(action) && (
+          <FlowActionConfig
+            action={action}
+            assistantId={assistantId}
+            settings={step.settings}
+            customMessage={step.customMessage ?? ""}
+            helpDesks={helpDesks}
+            faqs={faqs}
+            assistants={assistants}
+            connections={connections}
+            onPatchSettings={(key, patch) => patchSettings(key, patch, step.id)}
+            onCustomMessageChange={(message) => stepHandlers.setCustomMessage(message, step.id)}
+            onRemovePath={(pathId) => stepHandlers.removePath(step.id, pathId)}
+            draft={draft}
+            stepId={step.id}
+          />
+        )}
+        {action === "branch" && (
+          <BranchPathSteps
+            branch={step}
+            steps={steps}
+            canEdit={canEdit}
+            picker={picker}
+            renderStep={renderStep}
+            onAdd={(added, path) => stepHandlers.addAction(added, undefined, path)}
+          />
+        )}
+      </div>
+    );
+  };
+
   return (
     <SlidingPanel activeKey={view} direction={slideDirection} panelClassName="overflow-y-auto">
     <div
@@ -916,6 +1093,7 @@ export function FlowBuilder({
       )}
     >
       {header}
+      {notice}
 
       {/* A disabled fieldset is how a Viewer reads the same form without a
           second, read-only rendering of every field. */}
@@ -942,6 +1120,8 @@ export function FlowBuilder({
             httpMethods={draft.httpMethods}
             flowId={flow?.id ?? null}
             onHttpMethodsChange={stepHandlers.setHttpMethods}
+            internalEvent={draft.internalEvent}
+            onInternalEventChange={stepHandlers.setInternalEvent}
           />
         </StepCard>
 
@@ -955,7 +1135,7 @@ export function FlowBuilder({
           <FlowConditionsConfig
             isDefaultFlow={isDefaultFlow}
             trigger={draft.trigger}
-            proactive={proactive || inbound}
+            proactive={!triggerHasConditions(draft.trigger)}
             conditionLogic={draft.conditionLogic}
             conditions={draft.conditions}
             onLogicChange={stepHandlers.setConditionLogic}
@@ -971,114 +1151,17 @@ export function FlowBuilder({
           defaultOpen={!responseOk}
         >
           <div className="space-y-3">
-            {draftActionSteps(draft).map((step, index) => {
-              const action = step.action;
-              const meta = FLOW_ACTIONS[action];
-              const Icon = meta.icon;
-              return (
-                <div key={step.id} className="space-y-3 rounded-lg border bg-background p-3">
-                  <div className="flex items-start gap-3">
-                    <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-medium">{meta.label}</h3>
-                        {meta.beta && (
-                          <Badge
-                            variant="outline"
-                            className="text-muted-foreground rounded-full"
-                          >
-                            beta
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-muted-foreground text-sm">{meta.subtitle}</p>
-                    </div>
-                    {/* Order is the run order, and these are its keyboard
-                        route; the canvas reorders by dragging too. */}
-                    {canEdit && draft.actions.length > 1 && (
-                      <div className="flex gap-1">
-                        <Hint label={`Move ${meta.label} earlier`}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Move ${meta.label} earlier`}
-                            disabled={index === 0}
-                            onClick={() =>
-                              stepHandlers.moveAction(step.id, index - 1)
-                            }
-                          >
-                            <ArrowUp className="size-4" />
-                          </Button>
-                        </Hint>
-                        <Hint label={`Move ${meta.label} later`}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Move ${meta.label} later`}
-                            disabled={index === draft.actions.length - 1}
-                            onClick={() =>
-                              stepHandlers.moveAction(step.id, index + 1)
-                            }
-                          >
-                            <ArrowDown className="size-4" />
-                          </Button>
-                        </Hint>
-                      </div>
-                    )}
-                    {canEdit && !proactive && (
-                      <Hint label={`Copy ${meta.label}`}>
-                        <Button type="button" variant="ghost" size="icon" disabled={draft.actions.length >= 20} aria-label={`Copy ${meta.label}`}
-                          onClick={() => stepHandlers.duplicateAction(step.id)}><Copy className="size-4" /></Button>
-                      </Hint>
-                    )}
-                    {canEdit && (
-                      <Hint label={`Remove ${meta.label}`}>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Remove ${meta.label}`}
-                          onClick={() => stepHandlers.removeAction(action, step.id)}
-                        >
-                          <AnimatedIcon icon={Trash2} size={16} />
-                        </Button>
-                      </Hint>
-                    )}
-                  </div>
-                  {actionHasConfig(action) && (
-                    <FlowActionConfig
-                      action={action}
-                      assistantId={assistantId}
-                      settings={step.settings}
-                      customMessage={step.customMessage ?? ""}
-                      helpDesks={helpDesks}
-                      faqs={faqs}
-                      assistants={assistants}
-                      connections={connections}
-                      onPatchSettings={(key, patch) => patchSettings(key, patch, step.id)}
-                      onCustomMessageChange={(message) => stepHandlers.setCustomMessage(message, step.id)}
-                    />
-                  )}
-                </div>
-              );
-            })}
+            {siblingSteps(steps).map((step, index, shared) => renderStep(step, index, shared.length))}
 
             {canEdit && (
               <div>
                 <p className="text-sm font-semibold">Add an action</p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {(proactive
-                    ? PROACTIVE_FLOW_ACTION_PICKER
-                    : inbound
-                      ? HTTP_FLOW_ACTION_PICKER
-                      : FLOW_ACTION_PICKER
-                  ).map(
+                  {picker.map(
                     (key) => {
                       const meta = FLOW_ACTIONS[key];
                       const Icon = meta.icon;
-                      const added = draft.actions.includes(key);
+                      const added = siblingSteps(steps).some((step) => step.action === key);
                       return (
                         <button
                           key={key}

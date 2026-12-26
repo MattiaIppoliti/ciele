@@ -54,6 +54,7 @@ import {
   sweepExpiredMemberNotifications,
   sweepExpiredObjectAccess,
   sweepExpiredTraces,
+  sweepExpiredTrash,
   sweepExpiredTranscripts,
   sweepDataRetention,
   MEMBER_NOTIFICATION_RETENTION_DAYS,
@@ -90,10 +91,12 @@ function stubDb(overrides: Partial<Db>): Db {
   return {
     deleteExpiredMemories: vi.fn().mockResolvedValue(0),
     deleteExpiredWorkActivity: vi.fn().mockResolvedValue(0),
+    deleteExpiredContacts: vi.fn().mockResolvedValue(0),
     claimDueRecrawlSources: vi.fn().mockResolvedValue([]),
     claimProcessingCrawlSources: vi.fn().mockResolvedValue([]),
     claimBackgroundJobs: vi.fn().mockResolvedValue([]),
     claimTerminalBackgroundJobs: vi.fn().mockResolvedValue([]),
+    raiseResponseTargetNotices: vi.fn().mockResolvedValue(0),
     getWorkQueueHealth: vi.fn().mockResolvedValue({
       backgroundJobs: {},
       turnEffects: { due: 0, oldestDueAt: null },
@@ -255,6 +258,15 @@ describe("sweepDueRecrawls", () => {
 });
 
 describe("finalizeDueCrawls", () => {
+  it("raises response target notices for every Organization, and never fails on them", async () => {
+    const now = new Date("2026-07-09T10:00:00.000Z");
+    const raise = vi.fn().mockResolvedValue(3);
+    expect((await finalizeDueCrawls({ db: stubDb({ raiseResponseTargetNotices: raise }) }, { now })).responseTargetNotices).toEqual({ raised: 3 });
+    expect(raise).toHaveBeenCalledWith(null, now.toISOString());
+    raise.mockRejectedValue(new Error("down"));
+    expect((await finalizeDueCrawls({ db: stubDb({ raiseResponseTargetNotices: raise }) }, { now })).responseTargetNotices).toEqual({ raised: 0 });
+  });
+
   it("keeps draining bounded queue windows until a pass is empty", async () => {
     mocks.drainTurnEffects
       .mockResolvedValueOnce({
@@ -590,6 +602,24 @@ describe("sweepExpiredObjectAccess", () => {
   });
 });
 
+describe("sweepExpiredTrash", () => {
+  it("goes on until a batch is not full, and hands the uploads to the host", async () => {
+    const purgeTrash = vi.fn()
+      .mockResolvedValueOnce({ removed: 200, objectPaths: ["org/o/knowledge/a.pdf"] })
+      .mockResolvedValueOnce({ removed: 3, objectPaths: [] });
+    const removeObjects = vi.fn().mockResolvedValue(undefined);
+    expect(await sweepExpiredTrash({ db: stubDb({ purgeTrash }) }, removeObjects)).toEqual({ trash: { removed: 203, files: 1 } });
+    expect(purgeTrash).toHaveBeenCalledWith(null, 200);
+    expect(removeObjects).toHaveBeenCalledExactlyOnceWith(["org/o/knowledge/a.pdf"]);
+  });
+
+  it("does not fail the night when Storage does", async () => {
+    const purgeTrash = vi.fn().mockResolvedValue({ removed: 1, objectPaths: ["org/o/knowledge/a.pdf"] });
+    const removeObjects = vi.fn().mockRejectedValue(new Error("down"));
+    expect(await sweepExpiredTrash({ db: stubDb({ purgeTrash }) }, removeObjects)).toEqual({ trash: { removed: 1, files: 0 } });
+  });
+});
+
 describe("sweepExpiredMemberNotifications", () => {
   it("purges a bounded batch at exactly the 90-day cutoff", async () => {
     const purgeExpiredMemberNotifications = vi.fn().mockResolvedValue(3);
@@ -605,16 +635,18 @@ describe("sweepExpiredMemberNotifications", () => {
 });
 
 describe("sweepDeletedTaskComments", () => {
-  it("hard-deletes comments deleted more than a day ago", async () => {
+  it("hard-deletes comments and internal notes deleted more than a day ago", async () => {
     const purgeDeletedTaskComments = vi.fn().mockResolvedValue(2);
-    const db = stubDb({ purgeDeletedTaskComments });
+    const purgeDeletedConversationNotes = vi.fn().mockResolvedValue(1);
+    const db = stubDb({ purgeDeletedTaskComments, purgeDeletedConversationNotes });
     const now = new Date("2026-10-09T02:30:00.000Z");
 
     const report = await sweepDeletedTaskComments({ db }, { now });
 
     expect(DELETED_COMMENT_GRACE_DAYS).toBe(1);
     expect(purgeDeletedTaskComments).toHaveBeenCalledWith("2026-10-08T02:30:00.000Z", 5000);
-    expect(report).toEqual({ deletedComments: { purged: 2 } });
+    expect(purgeDeletedConversationNotes).toHaveBeenCalledWith("2026-10-08T02:30:00.000Z", 5000);
+    expect(report).toEqual({ deletedComments: { purged: 2 }, deletedNotes: { purged: 1 } });
   });
 });
 
@@ -630,6 +662,19 @@ describe("sweepExpiredTranscripts", () => {
     const report = await sweepExpiredTranscripts({ db }, { now });
     expect(deleteExpiredWorkActivity).toHaveBeenCalledWith("org-30", "2026-07-31T12:00:00.000Z", RETENTION_SWEEP_BATCH);
     expect(report.transcripts.deleted).toBe(6);
+  });
+
+  it("sweeps the Contacts left with no Conversation, after the Conversations", async () => {
+    const order: string[] = [];
+    const db = stubDb({
+      listTranscriptRetentionPolicies: async () => [{ organizationId: "org-30", retentionDays: 30 }],
+      deleteExpiredConversations: vi.fn(async () => { order.push("conversations"); return 1; }),
+      deleteExpiredContacts: vi.fn(async () => { order.push("contacts"); return 2; }),
+    });
+    const report = await sweepExpiredTranscripts({ db }, { now: new Date("2026-08-30T12:00:00.000Z") });
+    expect(db.deleteExpiredContacts).toHaveBeenCalledWith("org-30", "2026-07-31T12:00:00.000Z", RETENTION_SWEEP_BATCH);
+    expect(order).toEqual(["conversations", "contacts"]);
+    expect(report.transcripts.deleted).toBe(3);
   });
 
   it("sweeps the Visitor memories distilled from transcripts under the same window", async () => {

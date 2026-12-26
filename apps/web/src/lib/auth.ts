@@ -4,6 +4,7 @@ import { capabilitiesForLadderRole, roleLabel, type Organization, type Profile, 
 import type { Db } from "@agent-hub/db";
 import { DEMO_MEMBER, DEMO_ORG, isSupabaseConfigured } from "@agent-hub/db";
 import { getDb } from "./data";
+import { sessionBlockOf, type SessionBlock } from "./session-block";
 import { createSupabaseServerClient } from "./supabase/server";
 
 /** Persists which Organization the caller is currently browsing, only
@@ -37,6 +38,17 @@ export interface Session {
 }
 
 /**
+ * Who is asking, and whether their sign-in is finished. `blocked` is a valid
+ * token the database refuses (20261229120000): the session has ended, or the
+ * second factor is missing. The ids and the email are still theirs, from the
+ * verified token, and are enough to finish the sign-in with and nothing else.
+ */
+export type SessionState =
+  | { status: "active"; session: Session }
+  | { status: "blocked"; block: SessionBlock; userId: string; sessionId: string; email: string }
+  | { status: "signed_out" };
+
+/**
  * Memoized with React cache(): deriving the session costs a JWT check plus
  * an org lookup, and layout + page + actions in one request all need it.
  * Per-request only, never cached across requests.
@@ -44,11 +56,11 @@ export interface Session {
  * Identity comes from auth.getClaims(), a local JWT verification (JWKS
  * cached), instead of the auth.getUser() network round trip, the same
  * trade the middleware makes and for the same reason: this runs on every
- * admin page render. The cost: a server-side revocation (or an email
- * change) isn't seen until the access token expires and refreshes.
+ * admin page render. An ended session is still caught at once, because the
+ * database refuses the reads below; an email change waits for the refresh.
  * Symmetric-secret projects fall back to a server-side check in supabase-js.
  */
-export const getSession = cache(async (): Promise<Session | null> => {
+export const getSessionState = cache(async (): Promise<SessionState> => {
   if (!isSupabaseConfigured()) {
     const db = await getDb();
     // Org branding and profile are editable even in demo mode (the mock Db
@@ -63,45 +75,65 @@ export const getSession = cache(async (): Promise<Session | null> => {
     const organization = current?.organization ?? DEMO_ORG;
     const role = current?.role ?? DEMO_MEMBER.role;
     return {
-      userId: DEMO_MEMBER.userId,
-      email: DEMO_MEMBER.email,
-      organization,
-      role,
-      ...(await resolveGrant(db, organization.id, DEMO_MEMBER.userId, role)),
-      demo: true,
-      organizations,
-      profile,
+      status: "active",
+      session: {
+        userId: DEMO_MEMBER.userId,
+        email: DEMO_MEMBER.email,
+        organization,
+        role,
+        ...(await resolveGrant(db, organization.id, DEMO_MEMBER.userId, role)),
+        demo: true,
+        organizations,
+        profile,
+      },
     };
   }
 
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims ?? null;
-  if (!claims?.sub) return null;
+  if (!claims?.sub) return { status: "signed_out" };
 
   const db = await getDb();
   const cookieStore = await cookies();
   const preferredOrgId = cookieStore.get(ACTIVE_ORG_COOKIE)?.value;
-  const [current, organizations, profile] = await Promise.all([
-    db.getCurrentOrg(preferredOrgId),
-    db.listOrganizations(),
-    db.getProfile(),
-  ]);
+  let reads;
+  try {
+    reads = await Promise.all([db.getCurrentOrg(preferredOrgId), db.listOrganizations(), db.getProfile()]);
+  } catch (error) {
+    const block = sessionBlockOf(error);
+    if (!block) throw error;
+    return { status: "blocked", block, userId: claims.sub, sessionId: claims.session_id, email: claims.email ?? "" };
+  }
+  const [current, organizations, profile] = reads;
   // The cookie may point at an org the caller can no longer see (e.g. a
   // superuser grant was revoked), fall back to their default org.
   const resolved = current ?? (preferredOrgId ? await db.getCurrentOrg() : null);
 
   const role = resolved?.role ?? null;
   return {
-    userId: claims.sub,
-    email: typeof claims.email === "string" ? claims.email : "",
-    organization: resolved?.organization ?? null,
-    role,
-    ...(resolved ? await resolveGrant(db, resolved.organization.id, claims.sub, role) : NO_GRANT),
-    demo: false,
-    organizations,
-    profile,
+    status: "active",
+    session: {
+      userId: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : "",
+      organization: resolved?.organization ?? null,
+      role,
+      ...(resolved ? await resolveGrant(db, resolved.organization.id, claims.sub, role) : NO_GRANT),
+      demo: false,
+      organizations,
+      profile,
+    },
   };
+});
+
+/**
+ * The finished session, or null. Null is also the answer for a blocked one,
+ * so a route that refuses "no session" refuses an unfinished sign-in too. A
+ * page that sends people somewhere asks `leaveIfBlocked` first (lib/authz.ts).
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const state = await getSessionState();
+  return state.status === "active" ? state.session : null;
 });
 
 const NO_GRANT = { roleId: null, roleName: null, capabilities: [] as string[] };

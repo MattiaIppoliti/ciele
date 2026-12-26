@@ -9,8 +9,8 @@ An Organization sets its retention periods in **Settings**, on the **Data retent
 
 | Data type | What the nightly sweep does after the period |
 | --- | --- |
-| **Conversations** | Deletes the whole conversation and its messages. It also deletes the long-term memories about a Visitor that were not updated during the period. It also deletes the activity of Projects and Tasks that is older than the period. |
-| **Messages** | Deletes old messages from conversations that stay. The transcript in the **Inbox** shows that earlier messages were deleted. |
+| **Conversations** | Deletes the whole conversation and its messages. It also deletes the long-term memories about a Visitor that were not updated during the period. It also deletes the activity of Projects and Tasks that is older than the period. It also deletes the transcripts of [meetings](/work/meetings) that are older than the period. It also deletes [Contacts](/operations/contacts) with no conversation left and no change during the period, with their notes and fields. |
+| **Messages** | Deletes old messages and internal notes from conversations that stay. It also deletes the stored summaries of those conversations. The transcript in the **Inbox** shows that earlier messages were deleted. |
 | **Improvements** | Deletes improvements that were not updated during the period, whatever their status. |
 | **Audit records** | Deletes entries of the audit log that are older than the period. This type is **Always on**. The default period is 180 days. |
 
@@ -21,15 +21,24 @@ The data types are independent. For example, keep conversations for two years bu
 ## How the periods are measured
 
 - A conversation's period starts at its last message, not at its first message. With a 30-day period, a conversation that started 3 months ago and received its last message 10 days ago is kept for 20 more days.
-- A message's period starts when the message is sent.
+- The status of a conversation does not change its period. The sweep also deletes an **Open** conversation at the end of its period.
+- A message's period starts when the message is sent. An internal note's period starts when the note is added.
+- The period of a meeting transcript starts on the day when it was added. The meeting stays, with its summary, decisions and Tasks.
 - An improvement's period starts at its last update.
+- While **Auto-delete** is off for conversations, a Contact stays until a member erases it.
+
+## What is never kept
+
+Ciele shows members which colleagues have the same Conversation open. See [See who else is here](/operations/inbox#see-who-else-is-here). This information is about the current moment only. Ciele removes it when the member leaves, or by the next nightly sweep after one day.
 
 ## What deletion does
 
 - The sweep runs once per night.
-- Deletion is permanent. The deleted data does not go to a trash area and you cannot recover it.
+- Deletion is permanent. The deleted data does not go to [Trash](/organization/trash) and you cannot recover it.
 - Deleted data no longer shows in the **Inbox**, in **Insights**, in exports, in chat history or in **Improvements**. The audit log never records the content of messages or conversations.
+- A [shared chat](/teammates#share-a-chat) loses the messages that the sweep deletes. When the sweep deletes the conversation, its link stops.
 - When the sweep deletes a message, the linked improvements stay. They no longer show that message.
+- A Task that came from a deleted conversation stays and loses its link. Text that a member copied into the Task also stays. This is also true when a member deletes the conversation or erases the Contact.
 - When you turn **Auto-delete** off, the sweep stops. Data that the sweep deleted before does not come back.
 
 <Callout type="warn" title="Retention deletes data">
@@ -54,7 +63,7 @@ The **General** tab has one more window, **Reasoning trace retention**. After th
 
 ## Legal hold
 
-A legal hold exempts one conversation from the retention sweep. The sweep does not delete the conversation or its messages. Use a hold when a preservation obligation applies to one conversation, without turning retention off for every other conversation.
+A legal hold exempts one conversation from the retention sweep. The sweep does not delete the conversation, its messages or its internal notes. During the hold, nobody can change or delete an internal note. Use a hold when a preservation obligation applies to one conversation, without turning retention off for every other conversation.
 
 1. Open **Inbox** and select the conversation.
 2. Open the details panel.
@@ -62,7 +71,7 @@ A legal hold exempts one conversation from the retention sweep. The sweep does n
 
 The hold stays until a member selects **Release legal hold**. Every member sees the hold status. Only a member who can manage members can place or release a hold.
 
-A held conversation cannot be deleted. This applies to the Inbox, the API, the retention sweep, and the deletion of the assistant that owns the conversation. To delete a held conversation or its assistant, release the hold first.
+A held conversation cannot be deleted. This applies to the Inbox, the API, the retention sweep, and the deletion of the assistant that owns the conversation. A Contact with a held conversation cannot be erased. To delete a held conversation or its assistant, release the hold first.
 
 ## Self-hosted installations
 

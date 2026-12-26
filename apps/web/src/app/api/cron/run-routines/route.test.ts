@@ -3,11 +3,14 @@ import type { Db } from "@agent-hub/db";
 
 const mocks = vi.hoisted(() => ({
   runDueRoutines: vi.fn(),
+  wakeMemberMail: vi.fn(),
 }));
 
 const widgetDb = { marker: "widget-db" } as unknown as Db;
 
 vi.mock("@/lib/widget-db", () => ({ getWidgetDb: () => widgetDb }));
+
+vi.mock("@/lib/member-mail", () => ({ wakeMemberMail: mocks.wakeMemberMail }));
 
 vi.mock("@agent-hub/agent", () => ({ runDueRoutines: mocks.runDueRoutines }));
 

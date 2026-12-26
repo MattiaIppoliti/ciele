@@ -108,6 +108,7 @@ const SERIES_COLORS: Record<string, string> = {
   "Answer rating": CHART_SERIES[2],
   "Positive vote": CHART_OUTCOMES.positive,
   "Negative vote": CHART_OUTCOMES.negative,
+  CSAT: CHART_SERIES[3],
 };
 
 
@@ -185,6 +186,13 @@ export function InsightsClient({
   // fall back to the same ratio from counts the old function already has,
   // the time to "no data".
   const avgConversationSeconds = stats.avgConversationSeconds ?? null;
+  // Missing while the read model is one migration behind the app.
+  const csatPercent = stats.csatPercent ?? null;
+  const csatRatings = stats.csatRatings ?? 0;
+  const responseTargets = [
+    { title: "First reply on time", percent: stats.firstReplyOnTime ?? null, met: stats.firstReplyTargetsMet ?? 0, counted: stats.firstReplyTargets ?? 0 },
+    { title: "Solved on time", percent: stats.solvedOnTime ?? null, met: stats.solveTargetsMet ?? 0, counted: stats.solveTargets ?? 0 },
+  ];
   const questionsPerConversation =
     stats.questionsPerConversation ?? (stats.total > 0 ? Math.round((stats.userMessages / stats.total) * 10) / 10 : 0);
   const options = overview.options;
@@ -446,6 +454,17 @@ export function InsightsClient({
           numericValue={stats.escalated}
           className="col-span-6 @5xl:col-span-3"
         />
+        {responseTargets.map(({ title, percent, met, counted }) => (
+          <StatCard
+            key={title}
+            title={title}
+            value={percent === null ? "—" : formatPercent(percent)}
+            numericValue={percent ?? undefined}
+            suffix="%"
+            subtitle={`${formatStat(met)} of ${formatStat(counted)} ${counted === 1 ? "request" : "requests"}`}
+            className="col-span-6 @5xl:col-span-3"
+          />
+        ))}
         {/* The two cards the pre-flight makes possible (#956). Both render a
             dash rather than 0% when nothing in the window carried the signal:
             a card reading 0% on a week the shadow did not run would be read as
@@ -472,6 +491,14 @@ export function InsightsClient({
           numericValue={stats.implicitSatisfaction ?? undefined}
           suffix="%"
           subtitle="Unrated conversations that ended well"
+          className="col-span-6 @5xl:col-span-3"
+        />
+        <StatCard
+          title="Customer satisfaction"
+          value={csatPercent === null ? "—" : formatPercent(csatPercent)}
+          numericValue={csatPercent ?? undefined}
+          suffix="%"
+          subtitle={`${formatStat(csatRatings)} ${csatRatings === 1 ? "rating" : "ratings"}, share of 4 and 5`}
           className="col-span-6 @5xl:col-span-3"
         />
 

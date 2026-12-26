@@ -12,13 +12,14 @@ function holidayOn(date: string, holiday: Pick<Holiday, "startDate" | "endDate" 
   return start <= end ? start <= value && value <= end : value >= start || value <= end;
 }
 
-/** A pure local-calendar evaluator shared by channels and Flow hard gates. */
-export function businessHoursAt(schedule: Pick<BusinessHoursCalendar, "timezone" | "hours" | "holidays">, now: Date): { available: boolean; nextOpening: Date | null } {
-  if (!Number.isFinite(now.getTime())) return { available: false, nextOpening: null };
+type Schedule = Pick<BusinessHoursCalendar, "timezone" | "hours" | "holidays">;
+
+/** The schedule's local clock and open ranges, built once; null for an unknown time zone. */
+function localSchedule(schedule: Schedule) {
   let formatter: Intl.DateTimeFormat;
   try {
     formatter = new Intl.DateTimeFormat("en-CA", { timeZone: schedule.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  } catch { return { available: false, nextOpening: null }; }
+  } catch { return null; }
   const local = (instant: Date) => {
     const parts = formatter.formatToParts(instant);
     const get = (type: string) => parts.find(part => part.type === type)?.value ?? "";
@@ -41,9 +42,18 @@ export function businessHoursAt(schedule: Pick<BusinessHoursCalendar, "timezone"
       }) : []),
     ];
   };
+  const isHoliday = (date: string) => schedule.holidays.some(holiday => holidayOn(date, holiday));
+  return { local, segments, isHoliday };
+}
+
+/** A pure local-calendar evaluator shared by channels and Flow hard gates. */
+export function businessHoursAt(schedule: Schedule, now: Date): { available: boolean; nextOpening: Date | null } {
+  const clock = Number.isFinite(now.getTime()) ? localSchedule(schedule) : null;
+  if (!clock) return { available: false, nextOpening: null };
+  const { local, segments, isHoliday } = clock;
   const current = local(now);
   const currentDay = new Date(`${current.date}T00:00:00Z`).getUTCDay();
-  const isOpen = (date: string, minute: number, daySegments: [number, number][]) => !schedule.holidays.some(holiday => holidayOn(date, holiday)) && daySegments.some(([start, end]) => start <= minute && minute < end);
+  const isOpen = (date: string, minute: number, daySegments: [number, number][]) => !isHoliday(date) && daySegments.some(([start, end]) => start <= minute && minute < end);
   if (isOpen(current.date, current.minute, segments(currentDay))) return { available: true, nextOpening: null };
   if (!WEEK.some((_, day) => segments(day).length)) return { available: false, nextOpening: null };
 
@@ -66,7 +76,7 @@ export function businessHoursAt(schedule: Pick<BusinessHoursCalendar, "timezone"
       }
       continue;
     }
-    if (schedule.holidays.some(holiday => holidayOn(date, holiday))) continue;
+    if (isHoliday(date)) continue;
     const daySegments = segments(new Date(calendar).getUTCDay());
     if (!daySegments.length) continue;
     // Search actual minute instants only on candidate local days. This also handles
@@ -79,6 +89,43 @@ export function businessHoursAt(schedule: Pick<BusinessHoursCalendar, "timezone"
     }
   }
   return { available: false, nextOpening: null };
+}
+
+const MAX_OPEN_MINUTES_SPAN_MS = 366 * DAY_MS;
+
+/**
+ * The instant at which `minutes` of open time have passed since `start`, or
+ * null when that is more than 366 days away, as with a schedule that never
+ * opens. It walks from one opening or closing time to the next, so it is quick
+ * enough for a Visitor's request.
+ */
+export function addOpenMinutes(schedule: Schedule, start: Date, minutes: number): Date | null {
+  const clock = Number.isFinite(start.getTime()) ? localSchedule(schedule) : null;
+  if (!clock) return null;
+  const limit = start.getTime() + MAX_OPEN_MINUTES_SPAN_MS;
+  let cursor = start.getTime();
+  let remaining = minutes * MINUTE_MS;
+  while (cursor <= limit) {
+    const minuteStart = Math.floor(cursor / MINUTE_MS) * MINUTE_MS;
+    const { date, minute } = clock.local(new Date(minuteStart));
+    const midnight = Date.parse(`${date}T00:00:00Z`);
+    const ranges = clock.isHoliday(date) ? [] : clock.segments(new Date(midnight).getUTCDay());
+    const open = ranges.some(([opens, closes]) => opens <= minute && minute < closes);
+    const boundary = Math.min(1440, ...ranges.flat().filter(edge => edge > minute));
+    let next = minuteStart + (boundary - minute) * MINUTE_MS;
+    // The clock changed on the way when the local time is not the expected one:
+    // walk by the minute until the change is behind.
+    const reached = clock.local(new Date(next));
+    if (Date.parse(`${reached.date}T00:00:00Z`) + reached.minute * MINUTE_MS !== midnight + boundary * MINUTE_MS) {
+      next = minuteStart + MINUTE_MS;
+    }
+    if (open) {
+      if (next - cursor >= remaining) return cursor + remaining <= limit ? new Date(cursor + remaining) : null;
+      remaining -= next - cursor;
+    }
+    cursor = next;
+  }
+  return null;
 }
 
 /** The Widget label is a projection of the same opening decision as Flow routing. */

@@ -96,7 +96,7 @@ restart alone keeps the previous value.
 | `db` | Yes | Postgres, pgvector, authentication, data API, storage, and gateway. |
 | `migrate` | Yes | Pending migrations and required storage buckets. |
 | `app` | Yes | Administrator console, widget runtime, and API v1. |
-| `cron` | Yes | Scheduled application jobs. |
+| `cron` | Yes | Scheduled application jobs. Every five minutes, they also continue Flows that paused at a [Wait](/flows/actions#wait). |
 | `workers` | No | JavaScript-rendering crawl service. |
 | `studio` | No | Database administration interface. |
 

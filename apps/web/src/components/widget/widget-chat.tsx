@@ -2,7 +2,7 @@
 
 import { Button as CieleButton, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from "@agent-hub/ui";
 import dynamic from "next/dynamic";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import type { QuickReplyButton, WidgetStyle, StudyModeSettings } from "@agent-hub/core";
 import { googleFontHref, resolveWidgetStyle } from "@/lib/widget-style";
@@ -88,6 +88,13 @@ import { Headphones, HelpCircle, Maximize2, Paperclip } from "lucide-react";
 import { EmojiFeedback } from "@/components/chat/emoji-feedback";
 import { sentAtLabel } from "@/lib/format";
 import { startPolling } from "@/lib/poll-loop";
+import {
+  SATISFACTION_IDLE_MS,
+  markAsked,
+  readAsked,
+  shouldAskForRating,
+  type SatisfactionReason,
+} from "./satisfaction";
 import { visitorId } from "./visitor-id";
 import type { EscalationDrafts } from "./widget-escalation-draft";
 import {
@@ -102,6 +109,8 @@ import { createConversationLane, placeNotification } from "./widget-lane";
 import {
   mergeById,
   nextLivePollDelay,
+  openWaits,
+  WAIT_TURN_PREFIX,
   type WidgetLiveState,
 } from "@/lib/widget-live";
 import type { StoredMessage } from "@agent-hub/core";
@@ -495,6 +504,10 @@ const WidgetEscalation = dynamic(
   () => import("./widget-escalation").then((module) => module.WidgetEscalation)
 );
 
+const SatisfactionCard = dynamic(
+  () => import("./satisfaction-card").then((module) => module.SatisfactionCard)
+);
+
 interface BotMsg extends TurnView {
   role: "bot";
   id: string | null;
@@ -594,6 +607,7 @@ export function WidgetChat({
   skills = [],
   attachmentsEnabled = false,
   voiceEnabled = false,
+  satisfactionSurvey = false,
   studyMode,
 }: {
   assistantId: string;
@@ -636,6 +650,8 @@ export function WidgetChat({
   }>;
   /** Whether this Assistant accepts files from Visitors. Off by default. */
   attachmentsEnabled?: boolean;
+  /** Whether the Visitor is asked for a rating when the chat ends. */
+  satisfactionSurvey?: boolean;
   studyMode?: StudyModeSettings;
 }) {
   // Effective Style-section values. The legacy `brandColor` prop stays the
@@ -850,6 +866,11 @@ export function WidgetChat({
   // expand the iframe via postMessage, since the iframe can't resize itself.
   const [fullscreen, setFullscreen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // The rating card, and the Conversation it asks about.
+  const [rating, setRating] = useState<{
+    conversationId: string;
+    reason: SatisfactionReason;
+  } | null>(null);
   const turnRef = useRef<RunningTurn | null>(null);
   // Counts Conversation switches, so a slow load that a later pick or a New
   // chat overtook is dropped instead of replacing what the Visitor chose.
@@ -986,6 +1007,8 @@ export function WidgetChat({
       return;
     }
     setDraft("");
+    // Still talking: an untouched card goes, and can come back at the next end.
+    setRating(null);
     const sentAt = new Date().toISOString();
     setMessages((prev) => [
       // Only the newest unanswered message can be sent again: an older one
@@ -1317,6 +1340,7 @@ export function WidgetChat({
     // `done` would point the next message back at the Conversation just left.
     detachTurn();
     attachments.clear();
+    setRating(null);
     enterConversation(id);
     setHistoryOpen(false);
     const stored = loaded.messages;
@@ -1398,6 +1422,8 @@ export function WidgetChat({
       controller.abort();
     };
   }, [gated, assistantId, lane]);
+
+  const waits = openWaits(messages).join();
   useEffect(() => {
     if (!conversationId) return;
     const nextDelay = (state: WidgetLiveState["state"] | null) =>
@@ -1405,6 +1431,7 @@ export function WidgetChat({
         state,
         lastVisitorMessageAt: lastVisitorMessageAt.current,
         now: Date.now(),
+        waits: waits ? waits.split(",") : [],
       });
     const firstDelay = nextDelay(liveState);
     if (firstDelay === null) return;
@@ -1418,11 +1445,12 @@ export function WidgetChat({
         );
         if (!response.ok || signal.aborted) return nextDelay(liveState);
         const data = (await response.json()) as { live: WidgetLiveState; messages: StoredMessage[] };
-        // Only what a person or the system wrote arrives this way: the
-        // Visitor's own words and the AI's answers are already on screen.
+        // Only what a person or the system wrote arrives this way, and what a
+        // Flow said after a Wait: the Visitor's own words and the AI's other
+        // answers are already on screen.
         const fresh = data.messages.filter(
           (message) =>
-            (message.role === "operator" || message.role === "system") &&
+            (message.role === "operator" || message.role === "system" || message.requestId?.startsWith(WAIT_TURN_PREFIX)) &&
             !seenLiveIds.current.has(message.id)
         );
         for (const message of fresh) seenLiveIds.current.add(message.id);
@@ -1430,7 +1458,7 @@ export function WidgetChat({
         if (latest) liveCursor.current = latest;
         if (fresh.length > 0) {
           setMessages((prev) => mergeById(prev as Array<Msg & { id: string }>, chatMessagesFromStored(fresh) as Array<Msg & { id: string }>));
-          if (fresh.some((message) => message.role === "operator")) playFeedback("reply");
+          if (fresh.some((message) => message.role !== "system")) playFeedback("reply");
         }
         if (data.live.waitTimedOut && liveState === "waiting") {
           // Nobody took it: say so, hand back to the AI, and offer the
@@ -1441,13 +1469,23 @@ export function WidgetChat({
           ]);
           if (data.live.helpDeskId) openSupport(data.live.helpDeskId);
         }
+        // Read here and not between renders: opening another Conversation also
+        // moves the state from "held" to "ai", and nobody left that one.
+        if (
+          liveState === "held" &&
+          data.live.state === "ai" &&
+          satisfactionSurvey &&
+          !readAsked().includes(conversationId)
+        ) {
+          setRating({ conversationId, reason: "operator" });
+        }
         setLive(data.live);
         return nextDelay(data.live.state);
       } catch {
         return nextDelay(liveState);
       }
     }, firstDelay);
-  }, [assistantId, conversationId, liveState, pending]);
+  }, [assistantId, conversationId, liveState, pending, satisfactionSurvey, waits]);
 
   async function vote(bot: BotMsg, reaction: FeedbackReactionId | null) {
     if (!bot.id) return;
@@ -1472,6 +1510,60 @@ export function WidgetChat({
     window.parent?.postMessage("ciele:close", "*");
   }
 
+  /** Shows the rating card if this is a moment to ask. Says whether it did. */
+  function askForRating(reason: SatisfactionReason): boolean {
+    if (!conversationId) return false;
+    const ask = shouldAskForRating({
+      reason,
+      enabled: satisfactionSurvey,
+      gated,
+      conversationId,
+      pending,
+      chatShown: view === "chat" && !historyOpen,
+      withPerson: liveState === "held" || liveState === "waiting",
+      wroteThisSession: lastVisitorMessageAt.current !== null,
+      hasReply: messages.some((message) => message.role === "bot" && Boolean(message.id)),
+      draft,
+      asked: readAsked().includes(conversationId),
+    });
+    if (ask) setRating({ conversationId, reason });
+    return ask;
+  }
+
+  /** The Visitor closes the chat: asked once, then the next press closes. */
+  function requestClose() {
+    if (rating) markAsked(rating.conversationId);
+    else if (askForRating("close")) return;
+    setRating(null);
+    close();
+  }
+
+  async function saveRating(id: string, score: number, comment?: string): Promise<boolean> {
+    const response = await fetch(`/api/widget/${assistantId}/satisfaction`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        conversationId: id,
+        visitorId: visitorId(),
+        score,
+        ...(comment ? { comment } : {}),
+      }),
+    });
+    if (response.ok) markAsked(id);
+    return response.ok;
+  }
+
+  const onIdle = useEffectEvent(() => {
+    askForRating("idle");
+  });
+  // The launcher hides the frame without telling the chat, so going quiet is
+  // also how a Visitor who closed it that way finds the card on return.
+  useEffect(() => {
+    if (!satisfactionSurvey || !conversationId || pending || rating) return;
+    const timer = setTimeout(onIdle, SATISFACTION_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [satisfactionSurvey, conversationId, pending, rating, messages, draft, liveState, view, historyOpen]);
+
   const botReplies = messages.flatMap((message) =>
     message.role === "bot" ? [message.parts] : []
   );
@@ -1494,6 +1586,7 @@ export function WidgetChat({
     detachTurn();
     // From the history view too: left open, it shows no composer to type in.
     setHistoryOpen(false);
+    setRating(null);
     setRefusal("");
     setMessages([]);
     setConversationId(null);
@@ -1529,6 +1622,7 @@ export function WidgetChat({
   // has loaded there is one step to take, out of it.
   const supportBack = useRef<(() => void) | null>(null);
   const supportOpen = view === "support";
+  const onEscapeClose = useEffectEvent(requestClose);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const action = escapeAction({
@@ -1549,7 +1643,7 @@ export function WidgetChat({
         }
       } else if (action === "close-history") setHistoryOpen(false);
       else if (action === "exit-fullscreen") applyFullscreen(false);
-      else window.parent?.postMessage("ciele:close", "*");
+      else onEscapeClose();
     }
     // Capture, so "is something open" is read before that something closes.
     window.addEventListener("keydown", onKey, true);
@@ -1678,7 +1772,7 @@ export function WidgetChat({
             ? setHistoryOpen(false)
             : fullscreen
               ? applyFullscreen(false)
-              : close()
+              : requestClose()
         }
         fullscreen={fullscreen}
         onToggleFullscreen={() => applyFullscreen(!fullscreen)}
@@ -1804,6 +1898,18 @@ export function WidgetChat({
           fullscreen ? "px-[max(1.5rem,calc((100%-56rem)/2))] pb-6" : "px-4 pb-4"
         }`}
       >
+        {rating && (
+          <SatisfactionCard
+            key={rating.conversationId}
+            takeFocus={rating.reason === "close"}
+            onSave={(score, comment) => saveRating(rating.conversationId, score, comment)}
+            onDone={() => {
+              markAsked(rating.conversationId);
+              setRating(null);
+              if (rating.reason === "close") close();
+            }}
+          />
+        )}
         {!hideEscalation && (
           <div className="flex justify-center pb-3">
             <CieleButton variant="secondary" size="sm"

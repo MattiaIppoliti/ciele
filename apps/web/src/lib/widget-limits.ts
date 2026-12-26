@@ -13,6 +13,9 @@ import { MAX_CHANNEL_FORM_FIELDS } from "@agent-hub/core";
  */
 export const MAX_WIDGET_MESSAGE_CHARS = 20_000;
 
+/** The comment under an end of chat rating, in characters. */
+export const MAX_SATISFACTION_COMMENT = 1_000;
+
 /**
  * The largest request body each anonymous Widget route reads, in bytes. A
  * route answers 413 `payload_too_large` to anything bigger, from the declared

@@ -95,7 +95,7 @@ export function SettingsRow({
           <p id={`${setting}-hint`} className="text-muted-foreground text-sm leading-relaxed">{hint}</p>
         )}
       </div>
-      <div className={cn("min-w-0", !stacked && "@md/settings:w-72 @md/settings:shrink-0 @md/settings:[&>[role=switch]]:ml-auto @md/settings:has-[>[role=switch]]:flex @md/settings:has-[>[role=switch]]:w-auto")}>
+      <div className={cn("min-w-0", !stacked && "@md/settings:w-72 @md/settings:shrink-0 @md/settings:[&>[role=switch]]:ml-auto @md/settings:has-[>[role=switch]]:flex @md/settings:has-[>[role=switch]]:w-auto @md/settings:has-[>[data-switch-pair]]:w-auto")}>
         {children}
       </div>
     </div>

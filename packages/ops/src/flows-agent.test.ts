@@ -199,6 +199,15 @@ describe("the Flows Agent (#838)", () => {
     expect(inbound.patch.actions).toEqual(["connector", "respond"]);
   });
 
+  it("flows.draft puts no Human review into an event Flow, and wants its event", async () => {
+    const patch = { actions: ["connector" as const], triggerSettings: { internalEvent: { type: "feedback.negative" as const } } };
+    const result = await draftFlowOp.run(ctx(), { summary: "x", currentTrigger: "internal_event", patch });
+    expect(result.patch.actions).toEqual(["connector"]);
+    await expect(
+      draftFlowOp.run(ctx(), { summary: "x", patch: { trigger: "internal_event", actions: ["send_email"] } })
+    ).rejects.toThrow(/Choose the event/);
+  });
+
   it("flows.draft refuses an action its trigger cannot run, like Save does", async () => {
     await expect(
       draftFlowOp.run(ctx(), {

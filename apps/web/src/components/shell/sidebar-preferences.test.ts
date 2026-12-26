@@ -20,7 +20,7 @@ const drawn = (raw: unknown, access = owner) =>
   visibleGroups(parseSidebarPreferences(raw), access).map((group) => [group.label, ...group.items.map((item) => item.id)]);
 
 const DEFAULT = [
-  ["Workspace", "assistants", "help-desks", "inbox", "teammates", "library"],
+  ["Workspace", "dashboard", "assistants", "help-desks", "inbox", "contacts", "teammates", "library"],
   ["Observability", "improvements", "insights", "eval"],
   ["Work", "my-tasks", "notifications", "projects", "tasks"],
   ["Options", "alerts", "support", "settings"],
@@ -46,7 +46,7 @@ describe("a stored sidebar", () => {
         hidden: ["improvements", "insights", "eval", "inbox"],
       })
     ).toEqual([
-      ["Workspace", "assistants", "help-desks", "teammates", "library"],
+      ["Workspace", "dashboard", "assistants", "help-desks", "contacts", "teammates", "library"],
       ["My team", "tasks", "projects", "notifications", "my-tasks"],
       ["Options", "alerts", "support", "settings"],
     ]);
@@ -98,6 +98,6 @@ describe("editing", () => {
 
 it("gives the phone the same pages in one list", () => {
   const items = wheelItems(parseSidebarPreferences({ hidden: ["library"] }), owner).map((item) => item.id);
-  expect(items.slice(0, 5)).toEqual(["assistants", "help-desks", "inbox", "teammates", "improvements"]);
+  expect(items.slice(0, 5)).toEqual(["dashboard", "assistants", "help-desks", "inbox", "contacts"]);
   expect(items).not.toContain("settings");
 });

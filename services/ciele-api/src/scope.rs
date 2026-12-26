@@ -143,6 +143,12 @@ mod tests {
     /// A session runs the existing policies unchanged only while they read
     /// claims this service sets. A policy reading another one would see null
     /// here and a value through PostgREST, so it fails here first.
+    ///
+    /// One file is let through: the sign-in gate of 20261229120000 reads the
+    /// assurance level and the session of a Member's own token. It runs before a
+    /// PostgREST request and in the policy on `storage.objects`, never in the
+    /// policy of a table this service reads, and the web app signs an assertion
+    /// only after its own read passed that gate.
     #[test]
     fn every_claim_a_migration_reads_is_one_a_session_sets() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -160,7 +166,11 @@ mod tests {
                 }
                 read += 1;
                 let sql = std::fs::read_to_string(&path).unwrap();
+                let sign_in_gate = path.ends_with("20261229120000_two_factor_sessions.sql");
                 for claim in claims_read_by(&sql) {
+                    if sign_in_gate && ["aal", "session_id"].contains(&claim.as_str()) {
+                        continue;
+                    }
                     if !SESSION_CLAIMS.contains(&claim.as_str()) {
                         unset.push(format!("{}: {claim}", path.display()));
                     }

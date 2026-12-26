@@ -450,7 +450,18 @@ export const TABLE_EXPOSURE: TableExposureMap = {
   taskComments: "pinned",
   // `DELETE /projects/{id}` collects the objects of the files that go with it (#1068).
   projectFiles: "pinned",
+  // Ciele AI reads and adds Meetings with the Member's own Role, and `tasks.get`
+  // names the Meeting a Task came from. No /api/v1 route returns a transcript.
+  projectMeetings: "pinned",
+  meetingTranscripts: "pinned",
   workActivity: "pinned",
+  contacts: { hidden: "Console-only: personal data, no API-key surface." },
+  contactNotes: { hidden: "Console-only: personal data, no API-key surface." },
+  contactConversations: { hidden: "Console-only: personal data, no API-key surface." },
+  conversationNotes: { hidden: "Console-only: colleagues' notes, no API-key surface." },
+  emailAddresses: { hidden: "Console-only: set on the Publish page and written by the system Db." },
+  emailThreads: { hidden: "Holds the reply tokens that let a sender write into a Conversation; system Db only." },
+  emailMessages: { hidden: "Console-only: answering a Visitor has no API-key surface." },
   savedViews: { hidden: "Console-only: a Saved View is a tab in the Project page, no API-key surface (#1051)." },
   workFavorites: { hidden: "A Member's own stars; an Organization key has no Member to star for." },
   // Read with a comment thread (tasks.comments.list); reacting stays console-only.
@@ -466,6 +477,7 @@ export const TABLE_EXPOSURE: TableExposureMap = {
   teammateChannels: "pinned",
   teammateChannelParticipants: "pinned",
   threadPreferences: { hidden: "Member-only console triage preferences; no API-key surface." },
+  conversationShares: { hidden: "A Member's own links to their chats; an Organization key has no Member to share as." },
   teammateRosterHidden: {
     hidden: "No /api/v1 route reaches it: a Member's own roster preference, adjacent to the Teammates routes but not part of them.",
   },
@@ -800,6 +812,17 @@ export function createOrgPinnedDb(inner: Db, organizationId: string, actor?: { m
           if (!input || typeof input !== "object") throw new OrgPinnedDbError(String(prop), "cross_org");
           const id = method === "appendMessage" && "conversationId" in input ? input.conversationId : "id" in input ? input.id : undefined;
           await assertOwner(String(prop), conversationOwner, id);
+          return call(input);
+        };
+      }
+
+      if (method === "triageConversations") {
+        return async (...args: unknown[]) => {
+          const input = args[0];
+          if (!input || typeof input !== "object" || !("ids" in input) || !Array.isArray(input.ids)) {
+            throw new OrgPinnedDbError(String(prop), "cross_org");
+          }
+          await Promise.all(input.ids.map((id) => assertOwner(String(prop), conversationOwner, id)));
           return call(input);
         };
       }

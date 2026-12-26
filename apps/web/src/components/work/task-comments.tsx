@@ -1,25 +1,18 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Button, Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
 import type { Project, TaskCommentReaction } from "@agent-hub/core";
-import { splitMentionTokens } from "@agent-hub/core";
 import type { CommentView } from "@ciele/ops";
-import { Textarea } from "@/components/ui/textarea";
+import { MentionComposer } from "@/components/mentions/mention-composer";
+import { MentionText } from "@/components/mentions/mention-text";
 import { QUICK_REACTIONS } from "@/lib/message-reactions";
 import { toast } from "@/lib/toast";
 import { attempt } from "@/lib/work/attempt";
 import { cn } from "@/lib/utils";
 import { agoText } from "@/lib/work/work-format";
-import {
-  decodeMentions,
-  encodeMentions,
-  insertMention,
-  mentionCandidates,
-  mentionQuery,
-  type PickedMention,
-} from "@/lib/work/mentions";
+import { mentionCandidates } from "@/lib/work/mentions";
 import {
   createTaskCommentAction,
   deleteTaskCommentAction,
@@ -160,22 +153,10 @@ function CommentItem({
   );
 }
 
-/** A stored body: text as written, each mention a chip under the Member's current name. */
+/** {@link MentionText} under the work directory's names. */
 export function CommentBody({ body }: { body: string }) {
   const dir = useWorkDirectory();
-  return (
-    <p className="mt-0.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
-      {splitMentionTokens(body).map((segment, i) =>
-        segment.kind === "text" ? (
-          <span key={i}>{segment.text}</span>
-        ) : (
-          <span key={i} className="bg-tone-blue text-tone-blue-ink rounded px-1 font-medium" data-member={segment.memberId}>
-            @{dir.person(segment.memberId)?.name ?? segment.name}
-          </span>
-        )
-      )}
-    </p>
-  );
+  return <MentionText body={body} nameOf={(id) => dir.person(id)?.name ?? null} />;
 }
 
 function Reactions({ commentId, reactions: initial }: { commentId: string; reactions: TaskCommentReaction[] }) {
@@ -260,11 +241,11 @@ function Reactions({ commentId, reactions: initial }: { commentId: string; react
   );
 }
 
-/** The composer: plain text with `@` mentions, sent with the button or Cmd/Ctrl+Enter. */
+/** {@link MentionComposer} offering the Members who can read the Project. */
 export function CommentComposer({
   project,
   memberIds,
-  initial = "",
+  initial,
   submitLabel,
   onSubmit,
   onCancel,
@@ -273,145 +254,20 @@ export function CommentComposer({
   memberIds: string[];
   initial?: string;
   submitLabel: string;
-  /** Resolves true when the comment went through, so the draft can clear. */
   onSubmit: (body: string) => Promise<boolean>;
   onCancel?: () => void;
 }) {
   const dir = useWorkDirectory();
-  const decoded = useMemo(() => decodeMentions(initial, (id) => dir.person(id)?.name ?? null), [initial, dir]);
-  const [text, setText] = useState(decoded.text);
-  const [picked, setPicked] = useState<PickedMention[]>(decoded.picked);
-  const [query, setQuery] = useState<{ start: number; query: string } | null>(null);
-  const [active, setActive] = useState(0);
-  const [pending, startTransition] = useTransition();
-  const field = useRef<HTMLTextAreaElement>(null);
-
-  const candidates = useMemo(
-    () => (query ? mentionCandidates(dir.people, project, memberIds, query.query, dir.viewerId) : []),
-    [query, dir, project, memberIds]
-  );
-
-  const track = (value: string, caret: number) => {
-    setText(value);
-    setQuery(mentionQuery(value, caret));
-    setActive(0);
-  };
-
-  const pick = (person: { userId: string; name: string }) => {
-    const el = field.current;
-    if (!el || !query) return;
-    const next = insertMention(text, query.start, el.selectionStart, person.name);
-    setText(next.text);
-    setPicked((current) => [...current.filter((p) => p.id !== person.userId), { id: person.userId, name: person.name }]);
-    setQuery(null);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(next.caret, next.caret);
-    });
-  };
-
-  const send = () => {
-    const body = encodeMentions(text.trim(), picked);
-    if (!body || pending) return;
-    startTransition(async () => {
-      if (!(await onSubmit(body))) return;
-      setText("");
-      setPicked([]);
-    });
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (query && candidates.length) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        setActive((i) => (i + (event.key === "ArrowDown" ? 1 : -1) + candidates.length) % candidates.length);
-        return;
-      }
-      if (event.key === "Enter" || event.key === "Tab") {
-        event.preventDefault();
-        pick(candidates[active]!);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setQuery(null);
-        return;
-      }
-    }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      send();
-    }
-    if (event.key === "Escape" && onCancel) {
-      event.stopPropagation();
-      onCancel();
-    }
-  };
-
-  const listId = useId();
   return (
-    <div className="relative mt-1">
-      <div className="focus-within:border-ring focus-within:ring-ring/50 rounded-xl border transition-[border-color,box-shadow] focus-within:ring-3">
-        <Textarea
-          ref={field}
-          value={text}
-          rows={2}
-          maxLength={10000}
-          placeholder="Leave a comment. @ to mention someone."
-          aria-label={initial ? "Edit comment" : "Comment"}
-          role="combobox"
-          aria-expanded={Boolean(query && candidates.length)}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={query && candidates.length ? `${listId}-${active}` : undefined}
-          autoFocus={Boolean(initial)}
-          onChange={(event) => track(event.target.value, event.target.selectionStart)}
-          onKeyDown={onKeyDown}
-          onBlur={() => setTimeout(() => setQuery(null), 120)}
-          className="min-h-16 resize-none border-0 shadow-none focus-visible:ring-0"
-        />
-        <div className="flex items-center justify-end gap-2 px-2 pb-2">
-          <span className="text-muted-foreground mr-auto pl-1 text-xs">
-            <kbd className="font-sans">⌘</kbd>/<kbd className="font-sans">Ctrl</kbd> + Enter to send
-          </span>
-          {onCancel && (
-            <Button size="sm" variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-          <Button size="sm" disabled={!text.trim()} loading={pending} onClick={send}>
-            {submitLabel}
-          </Button>
-        </div>
-      </div>
-      {query && candidates.length > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Mention someone"
-          className="bg-popover text-popover-foreground shadow-strong border-alpha-medium absolute top-full left-2 z-20 mt-1 w-64 overflow-hidden rounded-lg border p-1"
-        >
-          {candidates.map((person, i) => (
-            <li
-              key={person.userId}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                pick(person);
-              }}
-              onMouseEnter={() => setActive(i)}
-              className="aria-selected:bg-alpha-light flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
-            >
-              <WorkAvatar person={person} size="sm" />
-              <span className="min-w-0 flex-1 truncate">{person.name}</span>
-              <span className="text-muted-foreground truncate text-xs">{person.email}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <MentionComposer
+      candidatesFor={(query) => mentionCandidates(dir.people, project, memberIds, query, dir.viewerId)}
+      nameOf={(id) => dir.person(id)?.name ?? null}
+      placeholder="Leave a comment. @ to mention someone."
+      label={initial ? "Edit comment" : "Comment"}
+      initial={initial}
+      submitLabel={submitLabel}
+      onSubmit={onSubmit}
+      onCancel={onCancel}
+    />
   );
 }

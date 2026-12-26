@@ -57,6 +57,9 @@ describe("runtime public interface", () => {
       "alertKeys",
       // A turn read back whole, for callers that cannot read a stream.
       "answerConversationTurn",
+      // Email as Conversations (B09): the webhook route and the Inbox's reply
+      // port are the host's, so the runtime half is public.
+      "applyDeliveryEvent",
       // Which sources can serve one model, for the source-tagged pickers.
       "availableModelSources",
       "beginWebsiteCrawl",
@@ -80,6 +83,10 @@ describe("runtime public interface", () => {
       // CYB-19); the cron tick composing them is runSecurityDetections.
       "discoverApplicationConnectionScopes",
       "discoverRemoteMcpTools",
+      // The reply proposed to the Member who holds a Conversation.
+      "draftOperatorReply",
+      "emailAttachments",
+      "emailFileUrl",
       // The Agent memory layer's writer (#771). Public because the job ledger
       // and the cron drain both reach it; nothing else should.
       "embedConcept",
@@ -106,10 +113,13 @@ describe("runtime public interface", () => {
       "finalizeWebsiteCrawl",
       "findFaqDuplicates",
       "getEnterpriseCapabilities",
+      "inboundEmailConfig",
       "loadConnectorOptions",
       "parseAgUiTurn",
       "persistConcept",
       "providerAvailability",
+      "readReceivedEmail",
+      "receiveEmail",
       "recordRemoteMcpApprovalOutcome",
       "refuseHttpFlow",
       "registerEnterpriseCapabilities",
@@ -137,6 +147,7 @@ describe("runtime public interface", () => {
       "runDueRoutines",
       "runDueSlackMentionJobs",
       "runDueWebhookJobs",
+      "runFlowTest",
       "runHttpFlow",
       "runPreflightDriftReplay",
       "runSecurityDetections",
@@ -145,6 +156,7 @@ describe("runtime public interface", () => {
       "scheduleImprovementReplay",
       // Retrieval without a turn: passages + Sources for an outside model.
       "searchKnowledge",
+      "sendConversationEmail",
       "sendEmail",
       "sendEscalationApiRequest",
       "sessionMetadata",
@@ -154,6 +166,9 @@ describe("runtime public interface", () => {
       // `streamConversationTurn` is for one turn.
       "streamChannelChain",
       "streamConversationTurn",
+      // Tasks proposed for a Member to review; stores nothing.
+      "suggestTasks",
+      "summariseConversation",
       "summariseDocument",
       "summariseEscalation",
       // The retention drains: deleted Task comments (#1055), traces (#573),
@@ -163,10 +178,13 @@ describe("runtime public interface", () => {
       "sweepDataRetention",
       "sweepDeletedTaskComments",
       "sweepDueRecrawls",
+      "sweepExpiredFlowRuns",
       "sweepExpiredMemberNotifications",
       "sweepExpiredObjectAccess",
       "sweepExpiredTraces",
       "sweepExpiredTranscripts",
+      // What has been in the Trash for 30 days, with its uploads.
+      "sweepExpiredTrash",
       "teammateComputer",
       "teammateExecutionOptions",
       "testApiRequest",
@@ -189,6 +207,8 @@ describe("runtime public interface", () => {
       "verifyReviewLinkToken",
       "verifyWebhookCallbackToken",
       "websiteCrawlerCapabilities",
+      // A Meeting's summary and decisions; the operation stores them.
+      "writeMeetingNotes",
     ]);
   });
 

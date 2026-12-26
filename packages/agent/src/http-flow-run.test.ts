@@ -5,7 +5,7 @@ vi.mock("./egress", async (importOriginal) => ({
   egressFetch: vi.fn(),
 }));
 
-import type { Assistant, Flow, FlowActionSettings } from "@agent-hub/core";
+import type { Assistant, Flow, FlowActionSettings, FlowActionStep } from "@agent-hub/core";
 import { egressFetch } from "./egress";
 import { ACTION_HANDLERS } from "./actions";
 import { emailIdempotencyKey, refuseHttpFlow, runHttpFlow } from "./http-flow-run";
@@ -348,5 +348,26 @@ describe("emailIdempotencyKey", () => {
   it("fits the transport's 256-character header budget", () => {
     expect(emailIdempotencyKey("f1", 0, { ...request, body: "x".repeat(100_000) }).length)
       .toBeLessThanOrEqual(256);
+  });
+});
+
+describe("a Branch in an inbound Flow", () => {
+  it("answers with the Path the request asked for", async () => {
+    const respond = (id: string, body: string, pathId: string) => ({
+      id, action: "respond" as const, settings: { respond: { status: 200, bodyTemplate: body } }, path: { branchId: "b", pathId },
+    });
+    const steps: FlowActionStep[] = [
+      { id: "b", action: "branch", settings: { branch: { paths: [
+        { id: "vip", label: "VIP", rules: [{ id: "r", kind: "value", variable: "request.query.tier", operator: "is", value: "vip" }] },
+      ] } } },
+      respond("v", "gold", "vip"),
+      respond("o", "plain", "else"),
+    ];
+    const f = flow(steps.map((step) => step.action), { steps });
+    const { db, runs } = fakeDb();
+    const call = (query: Record<string, string>) => runHttpFlow({ db, assistant, flow: f, request: { ...request, query }, publicationId: "pub-1" });
+    expect((await call({ tier: "VIP" })).body).toBe("gold");
+    expect((await call({})).body).toBe("plain");
+    expect(runs.map((run) => (run.steps as { detail?: string }[])[0].detail)).toEqual(["Path taken: VIP", "Path taken: Otherwise"]);
   });
 });

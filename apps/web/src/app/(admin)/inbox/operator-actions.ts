@@ -4,6 +4,7 @@ import {
   OperationError,
   getConversationOp,
   listQuickTextsOp,
+  listResponseTargetsOp,
   listWaitingConversationsOp,
   setHelpDeskOperatorsOp,
   setOperatorStatusOp,
@@ -12,12 +13,14 @@ import {
   replyToConversationOp,
   takeOverConversationOp,
   type ConversationLive,
+  type OperatorReply,
   type TakeOverResult,
   type WaitingConversation,
 } from "@ciele/ops";
-import type { OperatorStatus, QuickText, StoredMessage } from "@agent-hub/core";
+import type { OperatorStatus, QuickText, ResponseTarget } from "@agent-hub/core";
 import { resolveQuickText } from "@agent-hub/agent";
 import { CapabilityRefusedError } from "@/lib/authz";
+import { wakeEventFlows } from "@/lib/event-flows";
 import { runOperation } from "@/lib/operations";
 
 /**
@@ -41,13 +44,15 @@ async function attempt<T>(run: () => Promise<T>): Promise<OperatorActionResult<T
 export async function takeOverConversationAction(
   conversationId: string
 ): Promise<OperatorActionResult<TakeOverResult>> {
-  return attempt(() => runOperation(takeOverConversationOp, { id: conversationId }));
+  const result = await attempt(() => runOperation(takeOverConversationOp, { id: conversationId }));
+  if (result.ok) wakeEventFlows();
+  return result;
 }
 
 export async function replyToConversationAction(
   conversationId: string,
   text: string
-): Promise<OperatorActionResult<StoredMessage>> {
+): Promise<OperatorActionResult<OperatorReply>> {
   return attempt(() => runOperation(replyToConversationOp, { id: conversationId, text }));
 }
 
@@ -61,6 +66,29 @@ export async function listWaitingConversationsAction(): Promise<
   OperatorActionResult<WaitingConversation[]>
 > {
   return attempt(() => runOperation(listWaitingConversationsOp, {}));
+}
+
+/** The most ids one read takes. */
+const TARGET_BATCH = 500;
+
+/** The response clocks of the loaded Conversations. */
+export async function listResponseTargetsAction(
+  conversationIds: string[]
+): Promise<OperatorActionResult<ResponseTarget[]>> {
+  return attempt(async () => {
+    const batches = Array.from({ length: Math.ceil(conversationIds.length / TARGET_BATCH) }, (_, index) =>
+      runOperation(listResponseTargetsOp, {
+        conversationIds: conversationIds.slice(index * TARGET_BATCH, (index + 1) * TARGET_BATCH),
+      })
+    );
+    return (await Promise.all(batches)).flat();
+  });
+}
+
+/** The Conversations with a running clock past its due time, for the Late filter. */
+export async function listLateConversationIdsAction(): Promise<string[]> {
+  const late = await runOperation(listResponseTargetsOp, { late: true });
+  return [...new Set(late.map((target) => target.conversationId))];
 }
 
 /** Staff a Help Desk's Live operator channel (#1084). */

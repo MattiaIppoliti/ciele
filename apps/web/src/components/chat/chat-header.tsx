@@ -35,6 +35,7 @@ export function ChatHeader({
   historyOpen,
   onToggleHistory,
   historyMenu,
+  actions,
   onNewChat,
   onClose,
   fullscreen,
@@ -48,6 +49,8 @@ export function ChatHeader({
   historyOpen?: boolean;
   onToggleHistory?: () => void;
   historyMenu?: ReactNode;
+  /** The host's own controls, before New chat. Only the Teammate chat has one. */
+  actions?: ReactNode;
   onNewChat?: () => void;
   onClose?: () => void;
   fullscreen?: boolean;
@@ -123,6 +126,7 @@ export function ChatHeader({
         <span className="truncate">{nickname}</span>
       </span>
 
+      {actions}
       {onNewChat && <Hint label="New chat">
         <Button
           variant="ghost"

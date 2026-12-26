@@ -44,6 +44,18 @@ export {
   resolveDanglingSourceAlerts,
 } from "./teammate-scope";
 
+// A Member's notices with what they point at, for the page and the email job.
+export {
+  joinMemberNotices,
+  listMembersWhoCan,
+  memberNoticeReader,
+  openMemberNotices,
+  type NoticeItem,
+  type NoticeReader,
+  type NotificationItem,
+  type WorkNotificationItem,
+} from "./member-notices";
+
 // The demo org the in-memory adapter seeds.
 export { DEMO_MEMBER, DEMO_ORG } from "./mock";
 
@@ -53,6 +65,9 @@ export { OrgPinnedDbError, createOrgPinnedDb } from "./org-pinned";
 
 // A memory document write whose version precondition failed (lost update).
 export { MemoryDocumentConflictError } from "./memory-conflict";
+
+// A delete the Trash refused, with the words to show.
+export { TrashRefusal } from "./trash";
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(

@@ -6,7 +6,7 @@
 export const PROJECT_VIEW_COOKIE = "ciele.project-view";
 
 /** The built-in views a remembered value may name; a Saved View is never the default. */
-export const DEFAULT_PROJECT_VIEWS = ["overview", "list", "board", "table", "calendar", "timeline", "files", "activity"] as const;
+export const DEFAULT_PROJECT_VIEWS = ["overview", "list", "board", "table", "calendar", "timeline", "meetings", "files", "activity"] as const;
 export type DefaultProjectView = (typeof DEFAULT_PROJECT_VIEWS)[number];
 
 /** The view to open: the remembered one when it is still a view, else the List. */

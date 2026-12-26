@@ -1,6 +1,5 @@
 "use client";
 
-import type { Alert } from "@agent-hub/core";
 import type { ChannelMention, NotificationItem } from "@ciele/ops";
 import { IngestionActivityCard } from "@/components/notifications/ingestion-activity-card";
 import { NotificationCenter } from "@/components/notifications/notification-center";
@@ -9,7 +8,7 @@ import { RIGHT_RAIL_TRANSITION_VAR } from "@/components/shell/right-rail";
 /**
  * The bottom-right corner, and everything that floats in it.
  *
- * Two occupants now: the notification banner (alerts and mentions) above
+ * Two occupants now: the notification banner (Member Notifications and Group mentions) above
  * the ingestion activity card (a crawl or an Import in flight). They share one
  * container so neither has to know the other's height, and so the corner has
  * one owner of its inset rather than two that drift apart.
@@ -23,9 +22,7 @@ import { RIGHT_RAIL_TRANSITION_VAR } from "@/components/shell/right-rail";
  * than from the viewport: a docked live preview is user-resizable, and floating
  * over it hid the panel's composer. `--right-rail-width` is 0 wherever the rail
  * is empty, and the offset starts at `md` because that is the breakpoint at
- * which the rail's panel enters the flow at all. Raising z-index instead would
- * have hidden the alerts, which is the wrong way round: an active alert has to
- * stay readable.
+ * which the rail's panel enters the flow at all.
  *
  * The offset is a `translateX`, not a moving `right`: the rail's collapse
  * animates it over 200ms, and a transform travels on the compositor where
@@ -41,17 +38,15 @@ import { RIGHT_RAIL_TRANSITION_VAR } from "@/components/shell/right-rail";
  * size; the insets above are the same at every width.
  */
 export function NotificationDock({
-  alerts,
-  totalAlertCount,
   mentions,
   work,
+  viewerId,
   ingestionActive,
 }: {
-  alerts: Alert[];
-  totalAlertCount: number;
   mentions?: ChannelMention[];
   /** Unread Member Notifications (#1067). */
   work?: NotificationItem[];
+  viewerId: string;
   /** Was knowledge already being built when this page rendered? */
   ingestionActive?: boolean;
 }) {
@@ -61,12 +56,7 @@ export function NotificationDock({
       data-slot="notification-dock"
       className="pointer-events-none fixed right-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom)_+_var(--bottom-bar-inset))] z-40 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:right-6 sm:bottom-[calc(1rem_+_env(safe-area-inset-bottom)_+_var(--bottom-bar-inset))] sm:max-w-[calc(100vw-3rem)] md:[transform:translateX(calc(var(--right-rail-width)*-1))] md:max-w-[calc(100vw_-_var(--right-rail-width)_-_3rem)]"
     >
-      <NotificationCenter
-        alerts={alerts}
-        totalAlertCount={totalAlertCount}
-        mentions={mentions}
-        work={work}
-      />
+      <NotificationCenter mentions={mentions} work={work} viewerId={viewerId} />
       <IngestionActivityCard initialActive={ingestionActive} />
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Flow, FlowAction, FlowTrigger, RespondSettings } from "./types";
+import type { Flow, FlowAction, FlowActionStepSettings, FlowTrigger, RespondSettings } from "./types";
 
 /**
  * The inbound-HTTP trigger (#843): a Flow another system calls.
@@ -16,12 +16,13 @@ import type { Flow, FlowAction, FlowTrigger, RespondSettings } from "./types";
  * route does the I/O and asks these.
  */
 
-/** What starts a Flow, in the three shapes the runtime actually distinguishes. */
-export type FlowTriggerKind = "message" | "proactive" | "http";
+/** What starts a Flow, in the four shapes the runtime actually distinguishes. */
+export type FlowTriggerKind = "message" | "proactive" | "http" | "event";
 
 export function flowTriggerKind(trigger: FlowTrigger): FlowTriggerKind {
   if (trigger === "message") return "message";
   if (trigger === "http_request") return "http";
+  if (trigger === "internal_event") return "event";
   return "proactive";
 }
 
@@ -38,7 +39,7 @@ export function isHttpTrigger(trigger: FlowTrigger): boolean {
  * socket is the wrong place for it. If that turns out to be wanted, it wants
  * its own decision about latency and cost, not an entry in this list.
  *
- * So are the two gates, `human_review` and `http_webhook`. Both stop a turn and
+ * So are the gates, `human_review`, `http_webhook` and `wait`. They stop a turn and
  * resume it later from a Conversation, and an inbound run has no Conversation
  * to resume into: the caller is holding a socket, and there is nowhere to
  * continue *to*. Offering them would be offering a step that halts the Flow and
@@ -50,8 +51,22 @@ export const HTTP_FLOW_ACTIONS: readonly FlowAction[] = [
   "connector",
   "send_email",
   "improvement",
+  "create_task",
+  "branch",
   "respond",
 ] as const;
+
+/** The title of a Task a Flow creates, until somebody writes another one. */
+export const DEFAULT_TASK_TITLE = "{{workflow.message}}";
+
+/** What Create task still needs, or null. */
+export function createTaskSettingsIssue(settings: FlowActionStepSettings["create_task"]): string | null {
+  if (!settings?.projectId) return "Choose the project for the task";
+  return (settings.title ?? DEFAULT_TASK_TITLE).trim() ? null : "Enter a title for the task";
+}
+
+/** What a Flow started by an internal event may run: the same, minus an answer nobody waits for. */
+export const EVENT_FLOW_ACTIONS: readonly FlowAction[] = HTTP_FLOW_ACTIONS.filter((action) => action !== "respond");
 
 /** Methods this build will serve on a Flow endpoint. */
 export const HTTP_FLOW_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;

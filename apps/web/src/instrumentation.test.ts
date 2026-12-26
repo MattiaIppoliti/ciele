@@ -83,6 +83,7 @@ describe("instrumentation register()", () => {
     expect(Object.keys(ports).sort()).toEqual([
       "allowRelaxedEgress",
       "approvalGateEnabled",
+      "createFlowTask",
       "getPlatformSystemPrompt",
       "getSystemDb",
       "preflightRoutingEnabled",

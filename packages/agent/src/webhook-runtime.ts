@@ -15,6 +15,7 @@ import {
 import type { Db } from "@agent-hub/db";
 import { reportError } from "@agent-hub/diagnostics";
 import { executeApiRequest, extractApiJsonPaths } from "./api-request";
+import { stopFlowRun } from "./flow-run";
 import { resumeGateTurn } from "./resume-gate-turn";
 import type { GateCheckpointFactory } from "./flow-continuation";
 import { gateTokens } from "./gate-token";
@@ -431,6 +432,7 @@ export async function resumeWebhookConversation(
       content: closed,
       flowId: subscription.flowId,
     });
+    await stopFlowRun(db, continuation, subscription.status === "expired" ? "No callback came in time." : "The callback gate failed.");
   }
 
   const now = (deps.now ?? (() => new Date()))().toISOString();

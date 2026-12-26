@@ -36,6 +36,13 @@ describe("middleware local connector relay", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
+  it("lets the mail provider reach only its signature-authenticated webhook", async () => {
+    const open = await middleware(new NextRequest("https://ciele.test/api/email/inbound", { method: "POST" }));
+    expect(open.headers.get("x-middleware-next")).toBe("1");
+    const files = await middleware(new NextRequest("https://ciele.example.com/api/inbox/emails/m1/files/f1"));
+    expect(files.headers.get("x-middleware-next")).toBeNull();
+  });
+
   it("lets Vercel cron requests reach their bearer-authenticated routes", async () => {
     const response = await middleware(
       new NextRequest("https://ciele.test/api/cron/run-slack")
@@ -340,15 +347,14 @@ describe("middleware local connector relay", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
-  it("keeps the root as the app for an authenticated user", async () => {
+  it("opens the start page, not the public home, for an authenticated user", async () => {
     mocks.getClaims.mockResolvedValueOnce({
       data: { claims: { sub: "user-1" } },
     } as never);
 
     const response = await middleware(withSession("https://ciele.example.com/"));
 
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("location")).toBe("https://ciele.example.com/assistants");
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   });
 
@@ -522,9 +528,8 @@ describe("middleware local connector relay", () => {
   describe("moved console pages", () => {
     const MOVED = [
       ["/settings", "/settings/preferences"],
-      ["/assistants", "/"],
       // No page of its own, so a hand-typed address got the public 404.
-      ["/setup", "/"],
+      ["/setup", "/assistants"],
     ];
 
     it("redirects a signed-in load before rendering and keeps a refreshed session", async () => {
@@ -557,10 +562,56 @@ describe("middleware local connector relay", () => {
 
     it("leaves the pages below them alone", async () => {
       vi.unstubAllEnvs();
-      for (const path of ["/assistants/a1/general", "/setup/knowledge"]) {
+      for (const path of ["/assistants", "/dashboard", "/assistants/a1/general", "/setup/knowledge"]) {
         const response = await middleware(new NextRequest(`https://ciele.example.com${path}`));
         expect(response.headers.get("location")).toBeNull();
       }
+    });
+  });
+
+  describe("the start page", () => {
+    const CHOICES = [
+      [undefined, "/assistants"],
+      ["assistants", "/assistants"],
+      ["dashboard", "/dashboard"],
+      ["https://evil.example", "/assistants"],
+    ] as const;
+    const chosen = (request: NextRequest, choice: string | undefined) => {
+      if (choice) request.cookies.set("ciele.start-page", choice);
+      return request;
+    };
+
+    it("opens a signed-in visit to the console address on the chosen page", async () => {
+      for (const [choice, path] of CHOICES) {
+        mocks.getClaims.mockImplementationOnce(async () => ({ data: { claims: { sub: "user-1" } } }) as never);
+        const response = await middleware(chosen(withSession("https://ciele.example.com/?q=help"), choice));
+        expect(response.status, choice).toBe(307);
+        expect(response.headers.get("location"), choice).toBe(`https://ciele.example.com${path}?q=help`);
+      }
+    });
+
+    it("keeps a signed-out visitor on the public home, whatever the cookie says", async () => {
+      const response = await middleware(chosen(new NextRequest("https://ciele.app/"), "dashboard"));
+      expect(new URL(response.headers.get("x-middleware-rewrite")!).pathname).toBe("/home");
+      expect(response.headers.get("location")).toBeNull();
+    });
+
+    it("follows the choice in demo mode", async () => {
+      vi.unstubAllEnvs();
+      for (const [choice, path] of CHOICES) {
+        const response = await middleware(chosen(new NextRequest("https://ciele.example.com/"), choice));
+        expect(response.headers.get("location"), choice).toBe(`https://ciele.example.com${path}`);
+      }
+    });
+
+    it("still opens the public demo on the chat once, then on the start page", async () => {
+      vi.unstubAllEnvs();
+      vi.stubEnv("NEXT_PUBLIC_CIELE_DEMO", "1");
+      const first = await middleware(new NextRequest("https://demo.example.com/"));
+      expect(new URL(first.headers.get("location")!).pathname).toBe("/teammates");
+      const again = new NextRequest("https://demo.example.com/");
+      again.cookies.set("ciele_demo_started", "1");
+      expect(new URL((await middleware(chosen(again, "dashboard"))).headers.get("location")!).pathname).toBe("/dashboard");
     });
   });
 });

@@ -35,6 +35,7 @@ import { useGuardedLinkClick, useGuardedNavigate } from "@/components/teammates/
 import { TeammateAvatar } from "@/components/teammates/teammate-avatar";
 import { threadEntryLabel } from "@/lib/teammates/thread-label";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { useDates } from "@/components/date-format-provider";
 
 /** "en" so the faces sort the same on the server and in any browser. */
@@ -127,12 +128,11 @@ function TeammateFace({
     confirmDelete({
       title: `Delete ${teammate.name}?`,
       description:
-        "You can still read past conversations, but no one can chat with this teammate again.",
+        "Past conversations stay readable, but nobody can chat with it. You can restore it from Trash for 30 days.",
       confirmLabel: "Delete teammate",
       onConfirm: async () => {
         try {
-          await deleteTeammateAction(teammate.id);
-          toast.success(`${teammate.name} was deleted`);
+          toastTrashed("Teammate", [await deleteTeammateAction(teammate.id)]);
           if (active) router.push("/teammates");
         } catch (error) {
           toast.error(actionErrorMessage(error, "Could not delete"));

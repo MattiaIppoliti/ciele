@@ -501,6 +501,13 @@ describe.skipIf(!BIN && !REQUIRED)("ciele-api parity with the TypeScript operati
       [organizationId, foreignOrganizationId]
     );
     await pg.query(
+      `insert into public.business_hours (id, organization_id, name, timezone, hours) values ('bh-parity', $1, 'Office', 'UTC', '{}')`,
+      [organizationId]
+    );
+    await pg.query(
+      `update public.help_desks set first_reply_target_minutes = 15, target_business_hours_id = 'bh-parity' where id = 'hd-none'`
+    );
+    await pg.query(
       `insert into public.organization_invites (organization_id, email, role, token, created_at, accepted_at) values
        ($1, 'new@parity-test.edu', 'editor', 'tok-1', timestamptz '2026-10-20 12:00:00+00', null),
        ($1, 'newer@parity-test.edu', 'viewer', 'tok-2', timestamptz '2026-10-21 12:00:00+00', null),

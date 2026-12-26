@@ -6,7 +6,7 @@ import type {
   Teammate,
   TeammatePatch,
 } from "@agent-hub/core";
-import { feedbackReactionScore, isCieleAi, visibleTeammates } from "@agent-hub/core";
+import { TEAMMATE_STARTER_CAP, TEAMMATE_STARTER_MAX_CHARS, feedbackReactionScore, isCieleAi, visibleTeammates } from "@agent-hub/core";
 import {
   raiseAlertsForAddedScope,
   raiseAlertsForAddedSourceScope,
@@ -19,6 +19,7 @@ import {
   requireEditableTeammate,
   requireReadableTeammate,
 } from "./teammate-access";
+import { moveToTrash } from "./trash";
 
 /**
  * The Teammates domain (#768): the AI Teammate as an org resource.
@@ -52,6 +53,11 @@ const collectionIdsSchema = z.array(z.string().min(1)).max(50);
  * an unbounded list is an unbounded `in (...)` on every search.
  */
 const sourceIdsSchema = z.array(z.string().min(1)).max(200);
+/** Lines under the empty chat. Null clears them. */
+const startersSchema = z
+  .array(z.string().trim().min(1).max(TEAMMATE_STARTER_MAX_CHARS))
+  .max(TEAMMATE_STARTER_CAP)
+  .nullable();
 
 export const teammatePatchSchema = z
   .object({
@@ -59,6 +65,7 @@ export const teammatePatchSchema = z
     title: z.string().max(120),
     roleDescription: z.string().max(10000),
     avatarSeed: z.string().max(120),
+    starters: startersSchema,
     visibility: visibilitySchema,
     collectionIds: collectionIdsSchema,
     sourceIds: sourceIdsSchema,
@@ -191,6 +198,7 @@ export const teammateInputSchema = z.object({
   title: z.string().max(120).optional(),
   roleDescription: z.string().max(10000).optional(),
   avatarSeed: z.string().max(120).optional(),
+  starters: startersSchema.optional(),
   visibility: visibilitySchema.optional(),
   collectionIds: collectionIdsSchema.optional(),
   sourceIds: sourceIdsSchema.optional(),
@@ -292,8 +300,9 @@ export const deleteTeammateOp = defineOperation({
   entities: ({ id }) => [
     { kind: "teammate" as const, id },
     { kind: "teammateList" as const },
+    { kind: "trash" as const },
   ],
-  run: async (ctx, { id }): Promise<void> => {
+  run: async (ctx, { id }): Promise<{ trashId: string }> => {
     const teammate = await requireEditableTeammate(ctx, id);
     // Ciele AI always exists: it can be renamed and reconfigured like any
     // Teammate, and it is the one thing this operation refuses.
@@ -302,9 +311,7 @@ export const deleteTeammateOp = defineOperation({
     }
     // A tombstone, not a delete: the Conversations this Teammate had are the
     // record of work that happened, and they stay readable (#767).
-    await ctx.db
-      .table("teammates")
-      .update(id, { deletedAt: new Date().toISOString() });
+    const trashId = await moveToTrash(ctx, "teammate", id);
     // A retired Teammate searches nothing, so it stops holding a dangling-scope
     // Alert open on its own, in either half of the scope (#769).
     if (teammate.collectionIds.length > 0) {
@@ -321,6 +328,7 @@ export const deleteTeammateOp = defineOperation({
         teammate.sourceIds
       );
     }
+    return { trashId };
   },
 });
 

@@ -58,6 +58,10 @@ interface PageEntry {
 }
 
 const entries = {
+  dashboard: {
+    blurb: "The cards you chose: who is waiting, your tasks, alerts and the main numbers.",
+    wireframe: "dashboard",
+  },
   assistants: {
     blurb: "Every assistant in the organization. Create, duplicate and open them here.",
     wireframe: "cards",
@@ -72,6 +76,10 @@ const entries = {
     blurb: "What visitors and members asked, with the answers and how each was handled.",
     wireframe: "list",
     fill: { rows: "conversation" },
+  },
+  contacts: {
+    blurb: "People who signed in or left an email in a conversation, with their history.",
+    wireframe: "table",
   },
   teammates: {
     blurb: "AI colleagues your team chats with inside the console.",
@@ -218,10 +226,11 @@ export const FIND_ROUTES = {
 const under = (segment: string) => new RegExp(`^/${segment}(?:/|$)`);
 
 const ROUTES: Array<[RegExp, PageTopic]> = [
-  [/^\/?$/, "assistants"],
   [/^\/assistants\/?$/, "assistants"],
+  [under("dashboard"), "dashboard"],
   [under("help-desks"), "help_desks_page"],
   [under("inbox"), "inbox"],
+  [under("contacts"), "contacts"],
   [under("teammates"), "teammates"],
   [under("improvements"), "improvements"],
   [under("insights"), "insights"],

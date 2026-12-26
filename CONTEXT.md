@@ -131,12 +131,16 @@ _Avoid_: HTTP Webhook (the callback gate), callback subscription, integration ac
 One event sent to one Outbound Webhook Subscription, with its attempts, last response status and delivery time. A failed delivery retries for up to 24 hours; terminal failure raises an Alert, cleared by the next successful delivery to that subscription.
 
 **Flow Continuation**:
-The remaining actions of a Flow paused for Human Review or an HTTP Webhook, using the Flow definition and accumulated values admitted before the pause. Ordinary edits apply to new executions; an explicit disable or unpublish stops pending continuations, and resumed actions remain subject to current authorization.
+The remaining actions of a Flow paused for Human Review, an HTTP Webhook, a Wait or the Visitor's choice in a Branch, using the Flow definition and accumulated values admitted before the pause. Ordinary edits apply to new executions; an explicit disable or unpublish stops pending continuations, and resumed actions remain subject to current authorization.
 _Avoid_: replay (repeats earlier work), restart (begins a new execution), background turn
 
 **On HTTP request**:
-The fifth **Flow Trigger** (`http_request`): another system calls a Flow of a published Assistant at its own endpoint, authorized by an Organization API key, and holds the socket for the answer. A run is not a Conversation: no Visitor, no transcript, no Intent Classification (the URL names the Flow) and no conditions. The request reaches the actions as template variables (`{{request.body}}`, `{{request.query.*}}`, `{{request.header.*}}`, never the credential headers). It may run only the doing actions plus a **Response**; the two gates (Human Review, HTTP Webhook) are excluded because there is nowhere to resume to.
+The fifth **Flow Trigger** (`http_request`): another system calls a Flow of a published Assistant at its own endpoint, authorized by an Organization API key, and holds the socket for the answer. Its **Flow Run** has no Conversation: no Visitor, no transcript, no Intent Classification (the URL names the Flow) and no conditions. The request reaches the actions as template variables (`{{request.body}}`, `{{request.query.*}}`, `{{request.header.*}}`, never the credential headers). It may run only the doing actions plus a **Response**; the two gates (Human Review, HTTP Webhook) are excluded because there is nowhere to resume to.
 _Avoid_: webhook trigger, endpoint Flow, API trigger
+
+**Internal event**:
+The sixth **Flow Trigger** (`internal_event`, "When an event happens"): something that happened in the product, such as an escalation, a low rating or a failed knowledge sync, starts a Flow of the Assistant it belongs to. The events are the outbound webhook ones, one catalogue. The run is a background job with no Conversation Turn, no Visitor, no conditions and no model, it never repeats a step, and it uses the latest Publication while the live Flow is on. Improvement cannot follow "An improvement is created", because the Flow would start itself.
+_Avoid_: automation, system trigger, event hook
 
 **Response**:
 The Flow Action (`respond`) that answers an On HTTP request run: a status code, optional headers and an optional body, each accepting template variables. It ends the Flow, because what a caller has been told cannot be changed by a later action. A Flow that ends without one answers 204; a Flow whose action fails before one answers 500. Meaningless on any other trigger.
@@ -189,6 +193,15 @@ _Avoid_: user (ambiguous with Member), student, customer
 A persisted chat thread between one Visitor (or Member, in Preview) and one Assistant, optionally anchored to a Knowledge Collection; listed in the History sidebar.
 _Avoid_: chat, session, thread
 
+**Shared Chat**:
+A link a Member makes to one of their own Conversations with a Teammate or Ciele AI, for signed-in
+colleagues of the same Organization to read. It is a row that points at the Conversation and says up
+to when it was shared, never a copy: a later message stays private until the Member adds it, and a
+deleted one is gone from the link. The reader gets the words, the tables and the Sources they may
+open, never the trace, the actions or a composer. It ends when the Member stops it, deletes the chat
+or leaves. Private Teammates' chats cannot be shared.
+_Avoid_: public link, snapshot, export, group (that is a **Teammate Channel**, which people work in)
+
 **Context Hint**:
 A parameter the host page passes to the embedded widget (e.g. which Knowledge Collection to anchor), how the "Current course" chip gets pre-filled.
 _Avoid_: page context, metadata
@@ -206,15 +219,39 @@ A rule attached to an Assistant that starts on a **Flow Trigger** and executes a
 _Avoid_: workflow, intent
 
 **Flow Trigger**:
-The event that starts a Flow: **User sends a message** (the reactive path), one of the three **proactive** events, **On page load**, **Time on page** (after a configured dwell), **Chat opens**, or **On HTTP request** (another system calls the Flow). Exactly one per Flow. A proactive Flow needs no Intent Classification and runs a single **Notification**; an inbound HTTP Flow needs none either and answers with a **Response**.
+The event that starts a Flow: **User sends a message** (the reactive path), one of the three **proactive** events, **On page load**, **Time on page** (after a configured dwell), **Chat opens**, **On HTTP request** (another system calls the Flow), or an **Internal event** (**When an event happens**). Exactly one per Flow. A proactive Flow needs no Intent Classification and runs a single **Notification**; an inbound HTTP Flow needs none either and answers with a **Response**; an event Flow needs none and runs in the background.
 _Avoid_: event (alone), hook
 
 **Flow Action**:
-One step a matched Flow executes: search knowledge, custom message, basic reply, suggest help desk, follow-up questions, notification, and the doing actions (API request, Connector Action, send email, improvement), the two gates (**Human Review**, **HTTP Webhook**) and **Response**. Which actions a trigger may run is one rule (`actionAllowedForTrigger`), applied at save and again at dispatch.
+One step a matched Flow executes: search knowledge, custom message, basic reply, suggest help desk, follow-up questions, notification, and the doing actions (API request, Connector Action, send email, improvement, **create task**), the two gates (**Human Review**, **HTTP Webhook**), **Branch**, **Wait** and **Response**. Create task adds a Task to an active, Organization-visible Project and runs only where nobody chats (On HTTP request and Internal event). Which actions a trigger may run is one rule (`actionAllowedForTrigger`), applied at save and again at dispatch.
 _Avoid_: step, tool
 
 **Flow Action Step**:
 An individually configured occurrence of a Flow Action, with its own stable identity. Copying it preserves its configuration and creates another identity; legacy Flows share settings by action type until individual occurrences are materialized.
+
+**Branch**:
+A Flow Action that decides which **Path** runs. It asks its Paths in order when the Flow reaches it, and the first whose rules match is taken. Rules read template variables, values earlier actions extracted, and live business hours, and it then produces nothing the Visitor sees. In the **Visitor's choice** mode it asks a question with a button per Path instead, and the Visitor's next message decides.
+_Avoid_: condition (that decides whether the whole Flow runs), split, switch
+
+**Path**:
+One named outcome of a Branch and the Flow Action Steps that belong to it; **Otherwise** is the one that runs when no other matches, and does not exist when the Visitor chooses. A step outside every Path runs whichever was taken. A Path holds no Branch of its own.
+_Avoid_: lane (the drawing), arm, route
+
+**Wait**:
+A Flow Action that pauses the Flow for a set time, one minute to seven days, and then goes on at the first check after it. It never goes on early. It ends without a message when the Flow was stopped, when a Member holds the Conversation, or when the Visitor wrote again and its settings say so.
+_Avoid_: delay, timer, sleep
+
+**Flow Run**:
+The record of one time a published Flow ran, whatever triggered it: its steps with state and duration, the first failure and why, and the Conversation it belongs to when there is one. It never holds what the Visitor wrote or what a step sent. A run paused on a gate is one row that the resumed turn finishes. Kept 30 days; the Preview and Teammate turns write none.
+_Avoid_: execution, workflow run
+
+**Flow Test**:
+One run of the Flow on the Editor's screen, unsaved edits included, with a sample they typed. It goes through the real routing and the real steps, but a step with an effect is described unless its switch is on for that one test, and a gate never waits. It leaves no Conversation, no Flow Run and nothing in Insights, only an audit entry and the model usage.
+_Avoid_: dry run, simulation, Preview (that is the chat)
+
+**Flow Template**:
+A shipped starting point for a new Flow; opening one stores nothing. It fills the Editor's unsaved draft and leaves blank what only the Organization knows. A copy of an existing Flow opens the same way and is not a template.
+_Avoid_: preset, recipe
 
 **Assistant Availability Check**:
 An independent request to a published Assistant's configuration endpoint. Observed uptime is the proportion of checks that return a valid configuration. Slow responses remain available but degraded. Unmeasured intervals are unknown. This does not measure generative-answer availability.
@@ -305,6 +342,18 @@ Sources"). Derived into the persona prompt layer at turn time, so an edit applie
 a Teammate has no Publication and therefore no republish.
 _Avoid_: system prompt (that is the platform layer), instructions, persona (that is the whole layer)
 
+**Teammate Template**:
+A starting point Ciele ships for a new Teammate: a name, a title, a Standing Role, Starters, and the
+Action Grants and Routines it suggests. It fills the create form and nothing else. What the Member leaves in the
+form is what is created, and the Teammate does not remember which template it came from.
+_Avoid_: preset, role (that is a Member's), persona
+
+**Starter**:
+One short line under a Teammate's empty chat, at most four per Teammate. Selecting one fills the
+message box and does not send it. An Organization Skill has one starter line of its own, shown after
+the Teammate's.
+_Avoid_: suggestion, prompt, quick reply (that is the Widget's button)
+
 **Knowledge Scope**:
 What a Teammate may search, chosen from the Library: whole **Knowledge Collections**, plus
 individual **Sources** (a website, a file, an FAQ) named one at a time. The two are a union, and a
@@ -369,7 +418,9 @@ five statuses (Backlog / To do / In progress / In review / Done), a priority (Ur
 / Low / No priority), at most one **Assignee**, start and due dates, an estimate in minutes,
 **Labels**, an optional recurrence, and a place in its Project's manual order. Its key is the
 Project's key and a number (`WEB-12`); moving it to another Project gives it a new number there. A
-Task may name the one **Improvement** it resolves. Archived Tasks leave every view and can be
+Task may name the one **Improvement** it resolves, and the one Assistant **Conversation** it came
+from: set at creation, shown only to people who can open that Conversation, and emptied when it is
+deleted while the Task keeps its words. Archived Tasks leave every view and can be
 restored; deleted ones are gone.
 _Avoid_: ticket, issue (that is an **Improvement**), todo, card (that is how the Board draws it),
 work item. Not a **Routine** (a Teammate's standing instruction), a **Review Request** (an approval a
@@ -388,15 +439,24 @@ _Avoid_: link, relation, prerequisite
 
 **Assignee**:
 The one Member (at least an Editor) a Task is given to, or nobody. The record allows an **AI
-Teammate** instead, which the console does not yet offer.
+Teammate** instead, which the console does not yet offer. A Conversation has one too: a Member who may
+triage it. That says whose work it is, never who answers the Visitor (a **Takeover** does).
 _Avoid_: owner (a Teammate's owner is someone else), responsible
 
 **Lead**:
 The Member who answers for a Project as a whole. Informational; it grants nothing.
 _Avoid_: owner, manager, admin
 
+**Meeting**:
+A record inside one Project of a conversation between people: a title, a day, the Members who were there
+and the names of others, a summary, up to twenty decisions, and at most one **transcript**. Whoever reads
+the Project reads it. The Tasks created from it name it and outlive it, and so do the decisions copied to
+the Project's Memory Document. Its transcript alone is deleted by retention.
+_Avoid_: call, recording (Ciele keeps none), event, note, Conversation (that is with a Visitor or a Teammate)
+
 **Label**:
-An Organization-wide name and colour attached to Tasks to group and filter them, managed by Editors.
+An Organization-wide name and colour attached to Tasks and Conversations to group and filter them,
+managed by Editors.
 Distinct from an Improvement's free-text **tags**.
 _Avoid_: tag (the Improvement's), category
 
@@ -425,10 +485,12 @@ acting for one), what changed, when. Feeds the Activity tabs and Member Notifica
 _Avoid_: audit log, history, feed, events
 
 **Member Notification**:
-A notice addressed to one Member about the work: assigned to them, mentioned, commented on or
-changed status on a Task they are on. It can also target a live Conversation assigned to an operator. Persisted with a read state, triaged on the Notifications
+A notice addressed to one Member: something was given to them, someone mentioned them, or something
+they answer for needs a look. It points at exactly one Task, Conversation, Improvement, Alert, stopped
+action or export, and answers to one **notification event**, which the Member switches on or off in
+the app and by email. Persisted with a read state, triaged on the Notifications
 page, and arriving in the console's notification stack. Distinct from a **Notification** (the
-Visitor-facing Flow Action) and an **Alert** (an org-wide health notice).
+Visitor-facing Flow Action) and an **Alert** (an org-wide health notice, which can raise one for each Member who may resolve it).
 _Avoid_: notification (unqualified), inbox (that is Visitor Conversations), alert, activity
 
 **Routine**:
@@ -438,6 +500,12 @@ the current *slot*, so a drifting cron tick produces one run per period and neve
 run persists a Conversation in its author's thread, marked as unattended; a failure raises an Alert
 that clears on the next success.
 _Avoid_: schedule, cron, job, automation, task
+
+**Routine Template**:
+A ready instruction and schedule Ciele ships for a Routine, with the Action Grants it needs. It fills
+the form and is not linked to the Routine afterwards. Each one names a single report or operation,
+which decides what the run reads, so the model only writes the text.
+_Avoid_: preset, built-in routine
 
 **Referral**:
 An AI Teammate handing a request to a colleague better placed to answer it, as a card in the
@@ -481,6 +549,7 @@ _Avoid_: fan-out (that is the behaviour, not the unit), cascade, run, session, l
 - A **Project** owns many **Tasks**, **Milestones** and **Saved Views**; every Task belongs to exactly one Project; a private Project lists the **Members** who may see it
 - A **Task** has 0..1 parent Task (one level), 0..N **Dependencies** inside its Project, 0..N **Labels**, 0..1 **Assignee** (a Member, or a Teammate, never both) and 0..N **Comments**
 - A **Task** resolves 0..1 **Improvement**; an Improvement may be resolved by many Tasks
+- A **Task** names 0..1 Assistant **Conversation** it came from; a Conversation may be named by many Tasks
 - A **Member** has many **Favorites** and **Member Notifications**, each visible only to that Member
 - A **Teammate** owns 0..5 **Routines**; a Routine run acts only on that Teammate's **Action Grants**, with no invoking **Member**
 - A **Teammate** may **refer** a Member to any org-visible Teammate; the continuation is a second **Conversation** carrying a summary, and each of the two points at the other
@@ -565,6 +634,67 @@ counted as AI answers (Insights, Answer Verdict, Trust Tier and feedback read AI
 Neither an Escalation (nothing leaves Ciele) nor a Handover (no second Assistant).
 _Avoid_: handoff, transfer, live chat (that is a Support Channel type that links out).
 
+**Response Target**:
+How fast a Help Desk's team should answer a Visitor who asked for a person in the chat: a **first
+reply** within a time, and the Conversation closed (**solve**) within a time, counted all the time or
+by one Business hours schedule. When the wait starts, each target becomes a clock with a fixed due
+time on the Conversation. Whether it is late is read from the clock, never stored. Only the Live
+operator Support Channel starts one.
+_Avoid_: service level, deadline, timer
+
+**Conversation Status**:
+Where a Conversation stands as work for a person: `open` (a person has something to do), `closed`
+(done), or none (the Assistant handles it). An Escalation, a wait and a Takeover open it, and a new
+Visitor message opens a closed one again. Sorting a Conversation by status, priority, **Labels** and
+**Assignee** is triage; nothing of it reaches the Visitor.
+_Avoid_: resolved, pending, ticket state. Not the state of a **Takeover** (held, waiting)
+
+**Suggested Task**:
+A Task the AI proposes from a Conversation, an Improvement, a Project's description or pasted text, for
+the Member who asked to review. It is never stored: the Member creates it as an ordinary **Task**, or it is gone.
+_Avoid_: draft task, proposal (a **Suggested Fix** is stored, this is not)
+
+**Conversation Summary**:
+What the Visitor wants, what was answered and what is still open, written by the AI when a Member
+asks for it in the Inbox. One per Conversation, shared by its readers, out of date once a newer
+message arrives, and deleted when retention deletes any of its messages. Not the **Chat summary** an
+Escalation carries to a Help Desk, and not a Document's **Summary**.
+_Avoid_: recap, digest, notes
+
+**Internal Note**:
+What a Member writes to colleagues about one Conversation, in the Inbox's Details column. Read by
+Members who may view that Conversation, changed by its author only, and frozen under legal hold. It
+is never a message: no Visitor, model, export, escalation or API reads one, and it moves neither the
+Conversation's last activity nor its message count. A mention in one raises a **Member Notification**
+that never carries its words.
+_Avoid_: comment (a Task's), message, private reply
+
+**Contact**:
+A person behind Visitor Conversations: somebody who signed in through SSO, or who typed an email in a
+Help Desk form. The database makes one and links its Conversations, a signed-in person by their
+subject, a typed email for that one Conversation alone. It is not an identity: a typed email is
+unverified, nothing is granted from it, and no Visitor, model or API reads a Contact. It carries a
+name, fields and notes the team writes, and erasing it deletes its Conversations and memories too.
+_Avoid_: customer, lead, user, profile. Not a **Member**, and not a **Support Channel**'s contact details
+
+**Email Address**:
+The one address, on the deployment's own mail domain, whose mail becomes Conversations of one Assistant.
+Ciele names it, a Member who may publish turns it on. Off, it takes no new email, and replies in
+existing threads still arrive.
+_Avoid_: mailbox, support address (that is the customer's own, which forwards to this one).
+
+**Correspondent**:
+The one address the replies of an email Conversation go to: the Reply-To of the first email, else its sender.
+Only their mail continues the thread. It proves nothing about who they are, so it is never a Visitor's
+`userEmail`, and it makes no **Contact**.
+_Avoid_: sender (a website form sends for somebody else), contact, customer.
+
+**Operator Draft**:
+A reply the AI proposes to the Member who holds a Conversation, at their request, written from the
+transcript and the Assistant's knowledge. Its Sources are shown to the Member only. It is never a
+message until that Member sends it, and then it is an ordinary operator message.
+_Avoid_: suggested reply, AI answer (nothing the Visitor reads came from the AI unreviewed).
+
 **Improvement**:
 A problem record about answer quality (status/priority/tags/assignee, `IMP-n`) carrying its
 evidence, the flagged AI message(s), and at most one Suggested Fix. Created by people ("Improve
@@ -591,6 +721,12 @@ _Avoid_: verification (a status), test result (a replay checks only the stated t
 A system-raised operational health notice (e.g. an integration whose credentials stopped working)
 that persists until an admin resolves it or it auto-clears.
 _Avoid_: notification, warning.
+
+**Trash**:
+Where a deleted Assistant, Flow, Help Desk, Source, Teammate or Project file stays for 30 days, out of
+reach of every other surface, until a Member restores it or it is deleted for good. A restored thing keeps its id. What
+retention deletes never goes there.
+_Avoid_: archive (an archived thing is still there), recycle bin, soft delete.
 
 **Transcript Retention**:
 An Organization's window, in days, after which the nightly sweep deletes a Conversation whose last
@@ -775,6 +911,17 @@ domain it presents ("Flows API"). Present only where the page has an /api/v1 dom
 Role each snippet names is the Role an **API key** must carry, never the Role of the Member reading it.
 _Avoid_: API drawer, code sidebar, developer mode.
 
+**Dashboard**:
+The console page of cards one Member arranged for themselves: which cards, their order and their size. It
+only repeats what other pages own, follows the person across Organizations, and lists a card only when
+their Role opens the page behind it.
+_Avoid_: home page, and "dashboard" for an Insights page (Costs, Observability) or for the Assistants list.
+
+**Start page**:
+The page the console opens on, Assistants or the Dashboard, chosen by each person per browser. Home and the
+console address lead to it.
+_Avoid_: home page, landing page.
+
 ## Functional surface index
 
 Nine assistant SETUP sections: **General, Knowledge (Websites/Courses/Applications/Files/EdTech
@@ -810,6 +957,13 @@ A versioned, portable configuration of one Assistant, including its Flows and Sk
 
 **Export Schedule**:
 An Organization's recurring Insights report definition. Its **Export Schedule Cadence** selects a weekly weekday or monthly calendar day at a UTC hour. Each due slot creates one export and notifies current Member recipients after the file is ready.
+
+**Presence**:
+Which Members have the same Conversation open at this moment, and who of them is writing a reply or an
+Internal Note. It informs and never locks: a takeover stays the one lock. It is kept for 90 seconds, has
+no history, and reaches no Visitor, model, export, API key or audit record. A Member who hides does not
+see others either.
+_Avoid_: online status, last seen, Available (see **Operator Presence Lease**)
 
 **Operator Presence Lease**:
 The short interval during which an operator's Available status remains effective. An active console renews it. Closing the console or losing the session stops renewal. A heartbeat cannot revive an explicit Away status.

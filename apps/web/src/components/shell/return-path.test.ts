@@ -4,7 +4,7 @@ import { safeReturnPath } from "./return-path";
 describe("safeReturnPath", () => {
   it("keeps a console page with its query", () => {
     expect(safeReturnPath("/inbox?view=waiting")).toBe("/inbox?view=waiting");
-    expect(safeReturnPath("/?navigation=home")).toBe("/");
+    expect(safeReturnPath("/dashboard?navigation=home")).toBe("/dashboard");
   });
 
   it("refuses Settings itself and anything off this origin", () => {

@@ -59,7 +59,7 @@ describe("settings groups by Role", () => {
 
   it("shows Editors the tabs their Capabilities open", () => {
     expect(slugs(as("editor")).slice(1)).toEqual([
-      ["admin", "members", "roles"],
+      ["admin", "members", "roles", "trash"],
       ["features", "business-hours", "quick-texts"],
     ]);
   });

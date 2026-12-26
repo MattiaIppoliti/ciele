@@ -125,7 +125,7 @@ export function AssistantOptionsMenu({
       assistantTitle={assistantTitle}
       open={confirmDelete}
       onClose={() => setConfirmDelete(false)}
-      onDeleted={() => router.push("/")}
+      onDeleted={() => router.push("/assistants")}
     />
     </>
   );

@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ChevronsUpDown, Search } from "lucide-react";
+import { ChevronsUpDown, LayoutGrid } from "lucide-react";
 import { PreviewPane } from "@/components/home/preview-panes";
-import { GLOBAL_NAV, SETUP_SECTIONS } from "@/components/shell/nav";
+import { PreviewSidebar } from "@/components/home/preview-sidebar";
 import { cn } from "@/lib/utils";
 import type { FeatureShot } from "@/components/marketing/feature-catalog";
 import {
@@ -45,35 +45,13 @@ const MOCKS = {
   developers: DevelopersMock,
 } as const;
 
-function SidebarRow({
-  icon: Icon,
-  label,
-  active,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  active: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm",
-        active ? "bg-muted text-foreground font-medium" : "text-muted-foreground"
-      )}
-    >
-      <Icon className="size-4 shrink-0" />
-      <span className="truncate">{label}</span>
-    </span>
-  );
-}
-
 export function FeatureWindow({ shot, label }: { shot: FeatureShot; label: string }) {
   // Which sidebar row reads as current: an org-wide screen, or the editor
   // section this feature lives in.
-  // Teammates is an org-wide screen like the five panes, it just has no pane
-  // in the home-page mock, so it names its row directly.
+  // The Teammates shot is animated, so it is not one of the mock's panes and
+  // names its row directly; so does Alerts, which has no pane there.
   const activeGlobal: string | null =
-    shot.kind === "pane" ? shot.view : shot.kind === "teammates" ? "Teammates" : null;
+    shot.kind === "pane" ? shot.view : shot.kind === "teammates" ? "Teammates" : shot.mock === "alerts" ? "Alerts" : null;
   const activeSetup =
     shot.kind === "mock"
       ? { knowledge: "knowledge", flows: "flows", publishing: "publish", authentication: "authentication", alerts: null, developers: "flows" }[
@@ -105,61 +83,22 @@ export function FeatureWindow({ shot, label }: { shot: FeatureShot; label: strin
         WebkitMaskImage: `linear-gradient(to bottom, black ${maskStop}, transparent 100%)`,
       }}
       className={cn(
-        "bg-background text-foreground flex overflow-hidden rounded-2xl border",
+        "console-mock bg-shell text-foreground flex overflow-hidden rounded-2xl border",
         flows ? "h-[500px] sm:h-[640px]" : "h-[420px] sm:h-[520px]"
       )}
     >
       {/* Sidebar, hidden on phones, where it would leave no room for the pane. */}
-      <aside className="hidden w-52 shrink-0 flex-col gap-1 border-r px-3 py-3 md:flex">
-        <div className="flex items-center gap-2 px-1.5 pb-2">
-          <span className="bg-muted size-6 shrink-0 rounded-full border" />
-          <span className="text-sm font-semibold">Acme …</span>
-          <ChevronsUpDown className="text-muted-foreground ml-auto size-3.5" />
-        </div>
-        <div className="text-muted-foreground mb-2 flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm">
-          <Search className="size-3.5" />
-          Find…
-        </div>
+      <PreviewSidebar current={activeGlobal} setup={activeSetup} compact className="hidden w-52 md:flex" />
 
-        {GLOBAL_NAV.filter((item) => !item.bottom).map((item) => (
-          <SidebarRow
-            key={item.label}
-            icon={item.icon}
-            label={item.label}
-            active={item.label === activeGlobal}
-          />
-        ))}
-
-        <div className="my-2 border-t" />
-
-        {SETUP_SECTIONS.slice(0, 6).map((section) => (
-          <SidebarRow
-            key={section.slug}
-            icon={section.icon}
-            label={section.label}
-            active={section.slug === activeSetup}
-          />
-        ))}
-
-        <div className="mt-auto border-t pt-2">
-          {GLOBAL_NAV.filter((item) => item.bottom).map((item) => (
-            <SidebarRow
-              key={item.label}
-              icon={item.icon}
-              label={item.label}
-              active={item.label === "Alerts" && shot.kind === "mock" && shot.mock === "alerts"}
-            />
-          ))}
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-3 border-b px-5 text-sm">
-          <span className="text-muted-foreground">All Assistants</span>
-          <span className="text-muted-foreground/50">/</span>
-          <span className="font-medium">{label}</span>
+      <div className="bg-content flex min-w-0 flex-1 flex-col md:my-(--shell-gap,0px) md:rounded-l-(--shell-radius,0px) md:border md:border-r-0">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4 text-sm font-medium">
+          <LayoutGrid strokeWidth={1.5} className="text-muted-foreground size-4" />
+          <span className="hidden sm:inline">All Assistants</span>
+          <ChevronsUpDown strokeWidth={1.5} className="text-muted-foreground size-3.5" />
+          <span className="text-muted-foreground/50 text-lg font-light">/</span>
+          <span>{label}</span>
         </header>
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {shot.kind === "teammates" ? (
             <TeammateChatDemo />
           ) : Mock ? (

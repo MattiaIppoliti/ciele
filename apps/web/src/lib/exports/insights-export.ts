@@ -42,6 +42,8 @@ function datapointsTable(overview: InsightsOverview): ExportTable {
   const rows: Array<[string, string | number]> = [
     ["Conversations", s.total],
     ["Escalated to human", s.escalated],
+    ["First reply on time (%)", cell(s.firstReplyOnTime ?? null)],
+    ["Solved on time (%)", cell(s.solvedOnTime ?? null)],
     ["AI resolution rate (%)", cell(s.resolutionRate)],
     ["Answer rating (%)", s.answerRating],
     ["Positive ratings", s.positive],
@@ -57,6 +59,8 @@ function datapointsTable(overview: InsightsOverview): ExportTable {
     ["Languages spoken", s.languages.length],
     ["Escalation intent (%)", cell(s.escalationIntentRate)],
     ["Implicit satisfaction (%)", cell(s.implicitSatisfaction)],
+    ["Customer satisfaction (%)", cell(s.csatPercent ?? null)],
+    ["Satisfaction ratings", s.csatRatings ?? 0],
   ];
   return { headers: ["metric", "value"], rows };
 }

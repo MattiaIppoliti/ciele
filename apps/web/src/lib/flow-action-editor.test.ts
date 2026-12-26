@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { draftFromFlow, applyTriggerChange, flowDraftStatus, flowSavePayload, type FlowDraft } from "./flow-editor";
-import { draftActionSteps, duplicateActionStep, moveActionStep, patchDraftActionSettings, patchDraftCustomMessage, removeActionStep, replaceDraftActions } from "./flow-action-editor";
-import { projectFlowCanvas, dropIndexAt, layoutFlowCanvas } from "./flow-canvas";
+import { draftActionSteps, duplicateActionStep, insertDraftAction, moveActionStep, newBranchPath, nextStepId, patchDraftActionSettings, patchDraftCustomMessage, removeActionStep, removeBranchPath, replaceDraftActions, setStepPath } from "./flow-action-editor";
+import { projectFlowCanvas, dropIndexAt, dropPathAt, layoutFlowCanvas, paletteForDraft } from "./flow-canvas";
 import { parseStoredDraft, serializeDraft } from "./flow-draft-storage";
 import { createDraftHistory, recordDraft, undoDraft, redoDraft } from "./flow-draft-history";
 
@@ -94,5 +94,146 @@ describe("independent copies of flow actions", () => {
     expect(parseStoredDraft(serializeDraft(duplicateId, before, new Date()), before)).toBeNull();
     const mismatch = { ...copied, actions: ["show_button" as const] };
     expect(parseStoredDraft(serializeDraft(mismatch, before, new Date()), before)).toBeNull();
+  });
+});
+
+describe("a Wait", () => {
+  it("starts with a time that can be saved, and may be copied up to three times", () => {
+    const status = (draft: FlowDraft) => flowDraftStatus(draft, { isDefaultFlow: false, isEdit: false });
+    let draft = insertDraftAction({ ...draftFromFlow(null), name: "New", trigger: "message", actions: ["custom_message"], customMessage: "Hi" }, "wait");
+    const [, wait] = draftActionSteps(draft);
+    expect(wait?.settings.wait).toEqual({ amount: 10, unit: "minutes" });
+    expect(status(draft).canSave).toBe(true);
+    for (const copy of ["w1", "w2"]) draft = duplicateActionStep(draft, wait!.id, copy);
+    expect(status(draft).canSave).toBe(true);
+    expect(status(duplicateActionStep(draft, wait!.id, "w3"))).toMatchObject({ canSave: false, disabledHint: "Use at most 3 waits in a flow." });
+    expect(status(patchDraftActionSettings(draft, "wait", { amount: 0, unit: "days" }, wait!.id)).disabledHint).toBe("A wait must be between 1 minute and 7 days.");
+  });
+});
+
+describe("the Paths of a Branch", () => {
+  const staff = { branchId: "action:branch", pathId: "path-1" };
+  const other = { branchId: "action:branch", pathId: "else" };
+  const ids = (draft: FlowDraft) => draftActionSteps(draft).map((step) => step.id);
+  /** message, branch [path-1: message, iframe] [else: iframe], button */
+  function branched(): FlowDraft {
+    let draft: FlowDraft = { ...draftFromFlow(null), name: "Paths", trigger: "message", actions: ["custom_message"], customMessage: "Hello" };
+    draft = insertDraftAction(draft, "branch");
+    draft = patchDraftActionSettings(draft, "branch", { paths: [
+      { id: "path-1", label: "Staff", rules: [{ id: "r", kind: "value", variable: "user.email", operator: "has_value" }] },
+    ] });
+    draft = insertDraftAction(draft, "show_button");
+    draft = insertDraftAction(draft, "custom_message", undefined, staff);
+    draft = insertDraftAction(draft, "iframe", undefined, other);
+    return insertDraftAction(draft, "iframe", undefined, staff);
+  }
+  const complete = (draft: FlowDraft) =>
+    draftActionSteps(draft).reduce((next, step) =>
+      step.action === "custom_message" ? patchDraftCustomMessage(next, "Hi", step.id)
+        : step.action === "iframe" ? patchDraftActionSettings(next, "iframe", { url: "https://example.com" }, step.id)
+          : step.action === "show_button" ? patchDraftActionSettings(next, "show_button", { url: "https://example.com" }, step.id) : next, draft);
+
+  it("adds steps to a Path with their own settings, and keeps the list grouped", () => {
+    const draft = branched();
+    expect(ids(draft)).toEqual(["action:custom_message", "action:branch", "action:custom_message:1", "action:iframe:1", "action:iframe", "action:show_button"]);
+    expect(draftActionSteps(draft)[2]).toMatchObject({ path: staff, customMessage: "" });
+    expect(insertDraftAction(draft, "branch", undefined, staff)).toBe(draft);
+    expect(insertDraftAction(draft, "iframe", undefined, staff)).toBe(draft);
+    expect(nextStepId(draft, "iframe")).toBe("action:iframe:2");
+    expect(nextStepId(draft, "improvement")).toBe("action:improvement");
+  });
+
+  it("starts a Branch with one Path that needs setup", () => {
+    const draft = insertDraftAction({ ...draftFromFlow(null), name: "New", trigger: "message" }, "branch");
+    expect(draftActionSteps(draft)[0]?.settings.branch?.paths).toMatchObject([{ id: "path-1", label: "Path 1" }]);
+    expect(flowDraftStatus(draft, { isDefaultFlow: false, isEdit: false })).toMatchObject({ canSave: false, disabledHint: "Complete every rule in Path 1." });
+  });
+
+  it("moves a step among the steps of its Path, and a Branch with its steps", () => {
+    const draft = branched();
+    expect(ids(moveActionStep(draft, "action:iframe:1", 0)).slice(2, 5)).toEqual(["action:iframe:1", "action:custom_message:1", "action:iframe"]);
+    expect(ids(moveActionStep(draft, "action:branch", 2))).toEqual(["action:custom_message", "action:show_button", "action:branch", "action:custom_message:1", "action:iframe:1", "action:iframe"]);
+    expect(ids(moveActionStep(draft, "action:show_button", 0))[0]).toBe("action:show_button");
+  });
+
+  it("puts a step in a Path and back behind the Branch", () => {
+    const inside = setStepPath(branched(), "action:show_button", other);
+    expect(ids(inside).at(-1)).toBe("action:show_button");
+    expect(draftActionSteps(inside).at(-1)?.path).toEqual(other);
+    const shared = setStepPath(inside, "action:iframe:1");
+    expect(ids(shared).at(-1)).toBe("action:iframe:1");
+    expect(draftActionSteps(shared).at(-1)).not.toHaveProperty("path");
+  });
+
+  it("copies a Branch with its steps, and removes them with it or with their Path", () => {
+    const draft = branched();
+    const copied = duplicateActionStep(draft, "action:branch", "copy");
+    expect(ids(copied).slice(5)).toEqual(["copy", "copy:1", "copy:2", "copy:3", "action:show_button"]);
+    expect(draftActionSteps(copied)[6]).toMatchObject({ path: { branchId: "copy", pathId: "path-1" }, copiedFromId: "action:custom_message:1" });
+    expect(ids(removeActionStep(copied, "action:branch"))).toEqual(["action:custom_message", "copy", "copy:1", "copy:2", "copy:3", "action:show_button"]);
+    const removed = removeBranchPath(draft, "action:branch", "path-1");
+    expect(ids(removed)).toEqual(["action:custom_message", "action:branch", "action:iframe", "action:show_button"]);
+    expect(draftActionSteps(removed)[1]?.settings.branch?.paths).toEqual([]);
+  });
+
+  it("does not copy a Branch that would pass 20 steps", () => {
+    let draft = branched();
+    for (let n = 0; n < 11; n += 1) draft = duplicateActionStep(draft, "action:show_button", `b${n}`);
+    expect(draft.actions).toHaveLength(17);
+    expect(duplicateActionStep(draft, "action:branch", "copy")).toBe(draft);
+  });
+
+  it("saves and restores the Paths, and drops a stored draft with a broken one", () => {
+    const draft = complete(branched());
+    expect(flowDraftStatus(draft, { isDefaultFlow: false, isEdit: false })).toMatchObject({ canSave: true, disabledHint: null });
+    const raw = serializeDraft(draft, draftFromFlow(null), new Date())!;
+    expect(parseStoredDraft(raw, draftFromFlow(null))?.draft).toEqual(draft);
+    expect(parseStoredDraft(raw.replace('"pathId":"else"', '"pathId":7'), draftFromFlow(null))).toBeNull();
+    expect(applyTriggerChange(draft, "http_request").actions).toEqual(["branch"]);
+  });
+
+  it("draws one lane per Path, joined again at the next shared step", () => {
+    const { nodes, edges } = projectFlowCanvas(branched(), { isDefaultFlow: false });
+    expect(nodes.map(({ id, index, lane }) => [id, index, lane ?? 0])).toEqual([
+      ["trigger", 0, 0], ["conditions", 1, 0], ["action:custom_message", 2, 0], ["action:branch", 3, 0],
+      ["action:branch/path/path-1", 4, -0.5], ["action:custom_message:1", 5, -0.5], ["action:iframe:1", 6, -0.5],
+      ["action:branch/path/else", 4, 0.5], ["action:iframe", 5, 0.5],
+      ["action:show_button", 7, 0],
+    ]);
+    expect(edges.filter((edge) => edge.target === "action:show_button").map((edge) => edge.source)).toEqual(["action:iframe:1", "action:iframe"]);
+    expect(edges.filter((edge) => edge.source === "action:branch")).toHaveLength(2);
+  });
+
+  it.each(["horizontal", "vertical"] as const)("finds the Path and the place a step is dropped on (%s)", (direction) => {
+    const { nodes } = projectFlowCanvas(branched(), { isDefaultFlow: false });
+    const positions = layoutFlowCanvas(nodes, {}, direction);
+    const centre = (id: string) => ({ x: positions[id]!.x + 124, y: positions[id]!.y + 38 });
+    expect(dropPathAt(nodes, positions, centre("action:custom_message:1"), direction)).toEqual(staff);
+    expect(dropPathAt(nodes, positions, centre("action:iframe"), direction)).toEqual(other);
+    expect(dropPathAt(nodes, positions, centre("action:show_button"), direction)).toBeUndefined();
+    expect(dropPathAt(nodes, positions, centre("action:custom_message"), direction)).toBeUndefined();
+    const at = centre("action:iframe:1");
+    expect(dropIndexAt(nodes, positions, (direction === "vertical" ? at.y : at.x) + 1, null, direction, undefined, staff)).toBe(2);
+  });
+
+  it("has no Otherwise when the Visitor chooses", () => {
+    let draft = removeActionStep(complete(branched()), "action:iframe");
+    const { paths } = draft.settings.steps!.find((step) => step.action === "branch")!.settings.branch!;
+    draft = patchDraftActionSettings(draft, "branch", { mode: "choice", question: "Who are you?", paths: [...paths, newBranchPath(paths)] });
+    expect(flowDraftStatus(draft, { isDefaultFlow: false, isEdit: false })).toMatchObject({ canSave: true });
+    const { nodes } = projectFlowCanvas(draft, { isDefaultFlow: false });
+    expect(nodes.filter((node) => node.kind === "path").map((node) => node.title)).toEqual(["Staff", "Path 2"]);
+    expect(nodes.find((node) => node.kind === "path")?.subtitle).toBe("When the Visitor picks it");
+    const raw = serializeDraft(draft, draftFromFlow(null), new Date())!;
+    expect(parseStoredDraft(raw, draftFromFlow(null))?.draft).toEqual(draft);
+  });
+
+  it("offers in a Path what it does not hold yet, and never a Branch", () => {
+    const draft = branched();
+    const inPath = paletteForDraft(draft, { isDefaultFlow: false }, other).actions;
+    expect(inPath).toContain("custom_message");
+    expect(inPath).not.toContain("iframe");
+    expect(inPath).not.toContain("branch");
+    expect(paletteForDraft(draft, { isDefaultFlow: false }).actions).not.toContain("custom_message");
   });
 });

@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { KNOWLEDGE_ORIGINALS_BUCKET } from "@/lib/storage/assets";
 
 /**
- * Removes knowledge originals no Source row points at any more.
+ * Removes knowledge originals no Source row points at any more, in the Library
+ * or in the Trash.
  *
  * Deleting a Source now removes its file (the `removeKnowledgeOriginals` port),
  * but two cases are out of that path's reach: an Organization deleted whole,
@@ -21,6 +22,7 @@ export interface KnowledgeOrphanSweepReport {
 
 const PAGE = 1000;
 const REMOVE_CHUNK = 100;
+const TRASH = ["trash_items", "object_path"] as const;
 
 export async function sweepOrphanedKnowledgeOriginals(
   client: SupabaseClient,
@@ -49,17 +51,24 @@ export async function sweepOrphanedKnowledgeOriginals(
     const prefix = `org/${folder.name}/knowledge`;
 
     const referenced = new Set<string>();
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await client
-        .from("sources")
-        .select("original_object_path")
-        .like("original_object_path", `${prefix}/%`)
-        .range(from, from + PAGE - 1);
-      if (error) throw error;
-      for (const row of (data ?? []) as { original_object_path: string | null }[]) {
-        if (row.original_object_path) referenced.add(row.original_object_path);
+    // The Trash on both sides of the Library: a Source that is deleted or
+    // restored while this runs is in one of the three reads.
+    for (const [table, column] of [TRASH, ["sources", "original_object_path"], TRASH] as const) {
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await client
+          .from(table)
+          .select(column)
+          .like(column, `${prefix}/%`)
+          .range(from, from + PAGE - 1);
+        // One migration behind (20261230100000): there is no Trash yet.
+        if (error && table === "trash_items" && ["42P01", "PGRST205"].includes(error.code)) break;
+        if (error) throw error;
+        for (const row of (data ?? []) as Record<string, string | null>[]) {
+          const path = row[column];
+          if (path) referenced.add(path);
+        }
+        if (!data || data.length < PAGE) break;
       }
-      if (!data || data.length < PAGE) break;
     }
 
     const orphans: string[] = [];

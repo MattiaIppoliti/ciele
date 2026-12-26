@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb } from "@agent-hub/db";
+import { capabilitiesForLadderRole } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import { provisionTeammateOp } from "./teammate-provision";
 import { listTeammateGrantsOp } from "./teammate-grants";
@@ -40,6 +41,31 @@ describe("provisioning a Teammate", () => {
     expect(
       await listRoutinesOp.run(context, { teammateId: result.teammate.id })
     ).toHaveLength(1);
+  });
+
+  it("keeps the Starters, trimmed, and refuses a fifth", async () => {
+    const input = provisionTeammateOp.input.parse({ name: "Sam", starters: ["What is late? "] });
+    const { teammate } = await provisionTeammateOp.run(ctx(), input);
+    expect(teammate.starters).toEqual(["What is late?"]);
+    const tooMany = { name: "Sam", starters: ["a", "b", "c", "d", "e"] };
+    expect(provisionTeammateOp.input.safeParse(tooMany).success).toBe(false);
+  });
+
+  it("grants nothing, and schedules nothing, past what the granter's Role allows", async () => {
+    // A custom Role in the admin tier: it may grant, and it cannot edit knowledge.
+    const context = {
+      ...ctx("admin"),
+      capabilities: capabilitiesForLadderRole("admin").filter((capability) => capability !== "knowledge:edit"),
+    };
+    const result = await provisionTeammateOp.run(context, {
+      name: "Iris",
+      grants: ["improvements", "knowledge"],
+      routines: [{ instruction: "Report the gaps", cadence: "weekly" }],
+    });
+    expect(result.partial).toBe("grants");
+    expect(result.reason).toContain("knowledge:edit");
+    expect(result.routines).toEqual([]);
+    expect((await listTeammateGrantsOp.run(context, { id: result.teammate.id })).domains).toEqual([]);
   });
 
   it("leaves a Teammate that answers and cannot act when nothing is granted", async () => {

@@ -31,7 +31,7 @@ Columns:
 | `assistants.get` | member | `GET /api/v1/assistants/{id}` | |
 | `assistants.create` | edit | `POST /api/v1/assistants` | |
 | `assistants.update` | edit | `PATCH /api/v1/assistants/{id}` | |
-| `assistants.delete` | publish | `DELETE /api/v1/assistants/{id}` | graph purge per Collection via the `purgeCollectionGraph` port |
+| `assistants.delete` | publish | `DELETE /api/v1/assistants/{id}` | moved to the Trash through `ports.trash` (30 days); its Conversations are deleted now |
 | `assistants.duplicate` | edit | `POST /api/v1/assistants/{id}/duplicate` |, (multi-step Db orchestration: config, Skills, Flows) |
 | `assistants.ask` | member | `POST /api/v1/assistants/{id}/ask` | one Conversation Turn on the latest Publication via the `askAssistant` port (see below) |
 
@@ -43,16 +43,16 @@ lands in the Knowledge slice).
 
 | Operation | Capability | Route | Beyond Db |
 |---|---|---|---|
-| `flows.catalog` | member | `GET /api/v1/flows/catalog` | reads no Db; derived from `flow-schema.ts`'s own zod enums and its pairing from `actionAllowedForTrigger`, so the catalogue cannot describe a Flow the create call would refuse |
+| `flows.catalog` | member | `GET /api/v1/flows/catalog` | reads no Db; derived from `flow-schema.ts`'s own zod enums and its pairing from `actionAllowedForTrigger`, so the catalogue cannot describe a Flow the create call would refuse. `events` lists what `triggerSettings.internalEvent.type` may be and the `{{event.*}}` values of each |
 | `flows.list` | member | `GET /api/v1/assistants/{id}/flows` | |
 | `flows.get` | member | `GET /api/v1/flows/{id}` | |
 | `flows.create` | edit | `POST /api/v1/assistants/{id}/flows` | trigger/action pairing rule (#541); structural config schema in `flow-schema.ts` (#837), loose on unknown keys so an older client's patch never strips a newer build's field |
 | `flows.update` | edit | `PATCH /api/v1/flows/{id}` | pairing rule on the stored pair |
-| `flows.delete` | edit | `DELETE /api/v1/flows/{id}` | Default behavior locked (409) |
+| `flows.delete` | edit | `DELETE /api/v1/flows/{id}` | moved to the Trash; Default behavior locked (409) |
 | `flows.reorder` | edit | `POST /api/v1/assistants/{id}/flows/reorder` | Default pinned last by the adapter |
 | `flows.draft` | edit | `POST /api/v1/flows/draft` | stores nothing; returns the patch after the pairing rule and the human-review gate inserted ahead of a Connector write (#841), which is the only way to see that insertion before saving |
 | `flows.propose` | edit | `POST /api/v1/assistants/{id}/flows/validate` | the same, for a whole Flow |
-| `flows.http.runs` | member | `GET /api/v1/flows/{id}/runs` | the inbound trigger's own record (#843); not the Inbox, because a run is not a Conversation |
+| `flows.http.runs` | member | `GET /api/v1/flows/{id}/runs` | every recorded run of a published Flow, newest first, 30 days; `state`, `limit` and `offset` filter it. Preview and Teammate turns write none |
 | `flows.agent.thread` | member | `GET /api/v1/assistants/{id}/flows-agent/thread` | the key minter's own thread, `?flowId=` omitted means the new-Flow canvas |
 | `flows.agent.conversation` | member | `GET /api/v1/assistants/{id}/flows-agent/conversations/{conversationId}` | |
 
@@ -65,7 +65,7 @@ lands in the Knowledge slice).
 | `knowledge.sources.get` | member | `GET /api/v1/sources/{id}` | status poll |
 | `knowledge.sources.add` | edit | `POST /api/v1/collections/{id}/sources` | extraction + original storage at the surface; ingestion job via `enqueueIngest` port |
 | `knowledge.org.sources.add` | edit | `POST /api/v1/knowledge/sources` | resolves the org Knowledge Library, then delegates to `knowledge.sources.add`; the only add path for a caller holding an Assistant id and no Collection |
-| `knowledge.sources.delete` | edit | `DELETE /api/v1/sources/{id}` | per-Concept graph retirement via `removeConceptGraph` port |
+| `knowledge.sources.delete` | edit | `DELETE /api/v1/sources/{id}` | moved to the Trash (an `application` Source is deleted for good), and the caller needs the Capability on every linked Assistant (409) |
 | `knowledge.faqs.create` | edit | `POST /api/v1/collections/{id}/faqs` | OKF persist via `persistFaq` port |
 | `knowledge.faqs.import` | edit | `POST /api/v1/collections/{id}/faqs/import` | CSV parsing at the surface; indexed paths + CSV provenance |
 | `knowledge.sources.recrawl` | edit | `POST /api/v1/sources/{id}/recrawl` | crawl restart via `restartCrawl` port |
@@ -139,9 +139,9 @@ Teammate that could answer questions and do nothing else.
 |---|---|---|---|
 | `teammates.list` | member | `GET /api/v1/teammates` | visibility filter, the key acts as its minter |
 | `teammates.get` | member | `GET /api/v1/teammates/{id}` | |
-| `teammates.create` | edit | `POST /api/v1/teammates` | raises a `knowledge` Alert for a scope naming a deleted Collection |
+| `teammates.create` | edit | `POST /api/v1/teammates` | `starters` holds at most 4 lines of 200 characters; raises a `knowledge` Alert for a scope naming a deleted Collection |
 | `teammates.update` | edit | `PATCH /api/v1/teammates/{id}` | same scope check on an edited scope |
-| `teammates.delete` | edit | `DELETE /api/v1/teammates/{id}` | soft delete: it answers nothing more, its Conversations stay readable |
+| `teammates.delete` | edit | `DELETE /api/v1/teammates/{id}` | moved to the Trash (30 days): it answers nothing more, its Conversations stay readable |
 | `teammates.thread` | member | `GET /api/v1/teammates/{id}/conversations` | the *minter's* own thread, not everyone's |
 | `teammates.conversation` | member | `GET /api/v1/teammates/{id}/conversations/{conversationId}` | |
 | `teammates.grants.list` | member | `GET /api/v1/teammates/{id}/grants` | domains + ceiling + bypass as one governance view |
@@ -168,6 +168,19 @@ that nobody closes one by mistake:
 | `teammates.hide` / `.unhide` | A preference on one Member's own roster. `requireRosterOwner` refuses a key outright and says so in the message, so there is nothing for a route to call. |
 | `channels.read` / `channels.mentions` | Per-Member seat state (a read marker, an unread list). Over a key they would answer for whoever minted it, which is a confusing thing for a key to do and the same objection that keeps `memory.me.*` out. |
 | `channels.messages.post` | A message starts a bounded chain of model turns, which belongs to the streaming console surface rather than to a request/response API. |
+| `inbox.conversations.summarise` | Spends model credit to write a summary for the Inbox. A key holder can already read the transcript and summarize it with their own model, and a stored summary is in `metadata.summary` of `GET /api/v1/conversations/{id}`. |
+| `inbox.conversations.digest` / `improvements.gaps` / `tasks.overdue` | The dated, shortened reads behind the ready Routines, sized for one model answer. A key reads the same rows in full from `GET /api/v1/conversations`, `/improvements` and `/tasks`. |
+| `tasks.suggest` | Spends model credit to propose Tasks a Member reviews on screen, and stores nothing. A key holder can read the same source, use their own model and create each Task with `POST /api/v1/tasks`. |
+| `meetings.*` | A transcript is what colleagues said in a room, and a key would carry it out of the Organization. Ciele AI may read and change Meetings with the asking Member's own Role, except writing the notes and copying decisions to the Project. Teammates get none of it. A Task's `meetingId` is a plain id. |
+| `inbox.notes.*` | Internal notes are what colleagues write to each other about a Visitor. The console is their only reader, so no key, CLI, MCP client, Teammate or Ciele AI can carry one out, and `GET /api/v1/conversations/{id}` never contains them. |
+| `presence.touch` | Who has a Conversation open right now, between colleagues in the console. A key is nobody who can be somewhere, and the answer would say where a Member is. |
+| `emailAddresses.*` | Set on an Assistant's Publish page, and only where the deployment receives email. Answering has no route either, so a key could open an address and never read or answer what arrives. |
+| `inbox.conversations.emails` / `.emailFile` / `.resendEmail` | The email side of a Conversation, for the Member who answers it. Takeover and reply have no route, so neither has this. The text of each email is in the messages of `GET /api/v1/conversations/{id}`. |
+| `chats.shares.*` | A link to a Member's own Teammate chat. A share belongs to a signed-in person, and an Organization key has none, which is also why thread preferences have no route. The table is hidden from the org-pinned `Db`, and `chats.shares.` is excluded from Ciele AI and Teammates, because an agent never widens who reads a chat. |
+| `contacts.*` | Personal data about the people who write to the Organization. A Member limited to some Assistants sees a Contact only through the Conversations they may open, and that rule lives in RLS. An API key runs on the service role, where RLS does not apply, so a route would first need the same rule in `withMemberAssistantAccess`. The three tables are hidden from the org-pinned `Db`, and `contacts.` is excluded from Ciele AI and Teammates. |
+| `inbox.responseTargets.list` | The Inbox reads the clocks of the rows it shows. A key sets the targets with `PATCH /api/v1/help-desks/{id}` and reads the result in Insights. |
+| `inbox.conversations.triage` / `inbox.triage.options` | Sorting the Inbox is work people do in the console, and Ciele AI does for a Member with their own Role. A key reads the result: `GET /api/v1/conversations` and `/{id}` carry `triage`. |
+| `flows.test` | Runs the unsaved draft on an Editor's screen, spends model credit, and can send for real the steps they turn on for that one test. An agent that edits Flows hands the draft back to the canvas, and a person tests it there. |
 | `teammates.referral.start` | The accept half of a deliberately human-mediated flow (#773): the tool emits a card and stops, and a Member clicks. A key that could accept its own referrals is the autonomous agent-to-agent chain #773 refused; that belongs to channels. |
 
 Two more are console lifecycle rather than API surface, and they are the last

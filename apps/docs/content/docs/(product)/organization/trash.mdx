@@ -1,0 +1,57 @@
+---
+title: Trash
+description: Restore Assistants, Flows, Help Desks, knowledge, Teammates and project files for 30 days after you delete them.
+---
+
+A deleted Assistant, Flow, Help Desk, Source, Teammate or project file goes to **Trash**. It stops working at once and leaves every page, the API and the widget. You can restore it for 30 days. After 30 days, Ciele deletes it for good.
+
+## Restore something
+
+1. Open **Settings**.
+2. Select the **Trash** tab.
+3. Find the row. It shows who deleted the item and how many days are left.
+4. Select **Restore**.
+
+The message that shows after a delete also has **Undo**. It does the same.
+
+You see only what you can delete. For example, a Member who can edit one Assistant sees the deleted Flows of that Assistant and no others.
+
+## What comes back
+
+| Item | What Ciele restores | What does not come back |
+| --- | --- | --- |
+| Assistant | Settings, Flows, publications, goals, API integration, assistant access and Source links | Its Conversations and test conversations, which Ciele deletes at once |
+| Flow | The Flow with its settings and its place in the order | Its run history and any run that was waiting |
+| Help Desk | Channels, forms, operators and the ticket record | Requests that were waiting for an operator |
+| FAQ | The question, the answer, its History and its Assistant links | Nothing |
+| Website, file or text Source | Its Documents, the original file and its Assistant links | The memories taken from its Documents |
+| Teammate | The Teammate with its permissions, Routines and memory | Nothing |
+| Project file | The file, in its Project and Task | Nothing |
+
+A restored item keeps its ID. Embed codes, links and API calls that use the ID work again.
+
+When you restore a published Assistant, its widget goes live again on every page that still has the embed code. Ciele asks you to confirm.
+
+Some parts can be missing after a restore. A link to something that was deleted in the meantime is left out. If another Assistant now uses the email address, the restored Assistant returns without it.
+
+Ciele indexes a restored Source again. Its Documents become searchable a short time after the restore. A Source that was deleted while it was processing returns with an error. Refresh it or add it again.
+
+## When you cannot restore
+
+Restore a Flow only while its Assistant exists. If the Assistant is also in **Trash**, restore the Assistant first.
+
+When you delete a Project, Ciele also deletes the files of that Project that are in **Trash**.
+
+You cannot delete an Assistant while one of its Conversations is on legal hold. Release the hold first. See [Data retention](/organization/data-retention#legal-hold).
+
+## Delete for good
+
+Select **Delete for good** to remove one item before the 30 days end. You cannot undo this.
+
+A deleted Assistant keeps the encrypted credential of its API integration while it is in **Trash**. Select **Delete for good** to erase the credential now. Also revoke the credential in the other system if you no longer use it.
+
+## What does not go to Trash
+
+Everything else that you delete is gone at once. This includes Conversations, Projects, Tasks, single Documents and Sources from [Applications](/knowledge/applications). Data that the retention sweep deletes does not go to **Trash** either.
+
+The API, the CLI and the MCP server also move these items to **Trash**. Restore them in the console.

@@ -211,8 +211,8 @@ describe("ciele MCP tools", () => {
       expect(result.isError, action).toBeUndefined();
     }
 
-    await callTool(tool("manage_flows"), { action: "runs", id: "f1" }, false);
-    expect(calls[4].url).toContain("/flows/f1/runs");
+    await callTool(tool("manage_flows"), { action: "runs", id: "f1", state: "failed", offset: 20 }, false);
+    expect(calls[4].url).toContain("/flows/f1/runs?offset=20&state=failed");
   });
 
   it("arms a Teammate: grants as a whole set, routines by id", async () => {

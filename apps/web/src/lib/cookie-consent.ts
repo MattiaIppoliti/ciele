@@ -24,6 +24,7 @@
  */
 
 import { DATE_FORMAT_COOKIE } from "@/lib/date-format";
+import { START_PAGE_COOKIE } from "@/lib/start-page";
 import type { CookieConsentConfig } from "vanilla-cookieconsent";
 import { PREFS, PREF_NAMES } from "@/lib/appearance/preferences";
 
@@ -215,6 +216,14 @@ export function consentCategories(brand: ConsentBrand): ConsentCategory[] {
           provider: brand.name,
           purpose:
             "Remembers how you want dates written in the console. Set only because you asked for it, and holds no identifier.",
+          duration: "1 year",
+          kind: "Cookie",
+        },
+        {
+          name: START_PAGE_COOKIE,
+          provider: brand.name,
+          purpose:
+            "Remembers the page you want the console to open on. Set only because you asked for it, and holds no identifier.",
           duration: "1 year",
           kind: "Cookie",
         },

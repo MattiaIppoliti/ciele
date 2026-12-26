@@ -74,6 +74,11 @@ configured; only **Search knowledge** and the **Default behavior** run the gener
 ## 2. Triggers (what starts a flow)
 
 - **User sends a message**: the common path; drives intent classification.
+- **When an event happens** (ours, `internal_event`): a background run for something that happens in the product, no
+  model, no Visitor. `private.emit_outbound_webhook_event` queues one `run_event_flow` job per live, enabled Flow in the
+  transaction of the change; `packages/agent/src/event-flow-run.ts` runs the published Flow through the loop the HTTP
+  trigger uses (`detached-flow.ts`). The run row has the job's id and is written before the first step, so a step never
+  repeats. 100 runs per Flow per hour, then events are skipped with an Alert. Rules in `packages/core/src/flow-events.ts`.
 - **On page load**: proactive flow when the host page loads (e.g. greeting/announcement).
 - **Time on page**: fire after a dwell threshold; config is a duration (**minutes + seconds**).
 - **Chat opens**: fire when the widget is opened.
@@ -182,6 +187,16 @@ external-data aliases, so actions personalize from SSO profile + imported User d
   Specific email / Conversation participant.
 - **Improvement**: create a task in Improvements ("Improvement task").
 - **Handover** [beta]: select the target **Assistant** to continue the conversation in.
+- **Branch** (ours): up to four named Paths with rules (template or extracted variables, live business
+  hours), plus Otherwise; the first match is taken. The step list stays flat and each step names its Path
+  (`packages/core/src/flow-paths.ts`), so every dispatch loop asks one function, `stepRuns`. With `mode: "choice"` it asks a question with a
+  button per Path and pauses on a Flow Continuation of kind `wait` (`packages/agent/src/wait-runtime.ts`);
+  the next Visitor message settles it by compare-and-set, and an exact label runs the frozen Flow in that turn.
+- **Create task** (ours): a Task in an active Project the whole Organization can see; HTTP and event triggers only. The
+  handler returns a `create_task` effect and the host port `createFlowTask` writes it (`apps/web/src/lib/flow-tasks.ts`).
+- **Wait** (ours): 1 minute to 7 days, message trigger only, at most 3 per Flow (`packages/core/src/flow-wait.ts`). It
+  uses the same continuation with a `resume_at`; the `resume_flow_wait` job runs the rest as a turn with the request id
+  `wait-<id>`, or ends it silently (`resumeFlowWait`). An operator surface shows the card and goes on.
 - **Study Mode** / **Start H5P interactive**: enter the quiz shell / launch an interactive exercise.
 
 Some actions are single-instance per flow (Search knowledge, Iframe, Handover, Study Mode, H5P grey

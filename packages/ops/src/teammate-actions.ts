@@ -39,6 +39,7 @@ import {
 import { draftFlowOp, getFlowOp, listFlowsOp, proposeFlowOp } from "./flows";
 import { createTaskOp, getTaskOp, listTasksOp, updateTaskOp } from "./tasks";
 import { createTaskCommentOp, listTaskCommentsOp } from "./task-comments";
+import { knowledgeGapsOp, openConversationsDigestOp, overdueTasksOp } from "./routine-reports";
 
 /**
  * What a granted domain actually lets an AI Teammate do (#770).
@@ -122,6 +123,13 @@ const IMPROVEMENTS: TeammateActionSpec[] = [
     domain: "improvements",
     description:
       "Read one improvement in full: its description, the flagged answers linked to it, and any Suggested Fix already drafted.",
+  },
+  {
+    operation: knowledgeGapsOp,
+    label: "Read the knowledge gaps report",
+    domain: "improvements",
+    description:
+      "Read the knowledge gaps report: up to 20 questions from the last 7 days that visitors rated down or that went to a person, newest first, with the open improvement on each and a link. Takes no arguments and is already limited, so call it once.",
   },
   {
     operation: updateImprovementOp,
@@ -224,6 +232,13 @@ const INBOX: TeammateActionSpec[] = [
     domain: "inbox",
     description:
       "List the conversations visitors had with this organization's assistants.",
+  },
+  {
+    operation: openConversationsDigestOp,
+    label: "Read the open conversations digest",
+    domain: "inbox",
+    description:
+      "Read the open conversations digest: how many conversations were new, escalated and rated down in the last 7 days, and the 15 oldest open ones with a link and why they are open. Takes no arguments and is already limited, so call it once.",
   },
   {
     operation: getConversationOp,
@@ -343,6 +358,13 @@ const TASKS: TeammateActionSpec[] = [
     domain: "tasks",
     description:
       "List tasks in the projects you can see: one project's or every project's, optionally only one person's or only some statuses.",
+  },
+  {
+    operation: overdueTasksOp,
+    label: "Read the overdue Tasks report",
+    domain: "tasks",
+    description:
+      "Read the overdue Tasks report: up to 25 unfinished tasks past their due date, oldest first, with the assignee's name, the days late and a link. `remind` marks the ones to leave a reminder comment on now, 10 at most. Takes no arguments and is already limited, so call it once.",
   },
   {
     operation: getTaskOp,

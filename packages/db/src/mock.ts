@@ -1,9 +1,25 @@
+import {
+  CONTACTS_PAGE_SIZE,
+  type MockContactIdentity,
+  decodeContactCursor,
+  deleteExpiredMockContacts,
+  dropMockContact,
+  encodeContactCursor,
+  identifyMockContact,
+  linkMockSsoConversation,
+  listMockContacts,
+  mergeMockContacts,
+  mockContactSummary,
+  mockErasureConversations,
+  mockErasurePreview,
+  touchMockContactLink,
+} from "./contacts";
 import { createHash } from "node:crypto";
 import { exportScheduleDue, exportScheduleSlot, exportScheduleWindow, type ExportSchedule } from "@agent-hub/core";
-import { toOrganizationBrand } from "@agent-hub/core";
+import { branchCalendarIds, flowRunFailure, toOrganizationBrand } from "@agent-hub/core";
 import { AUDIT_SYSTEM_ACTOR, trustTier, sourceUsage, documentReview, documentEditFrontmatter } from "@agent-hub/core";
-import { inviteExpiry, inviteRefusal, isInviteExpired } from "@agent-hub/core";
-import type { ImprovementValidation, MemberGrant, OrgRole } from "@agent-hub/core";
+import type { ImprovementValidation, MemberGrant, MemberNotification, NotificationTarget, OrgRole } from "@agent-hub/core";
+import { inviteExpiry, inviteRefusal, isInviteExpired, memberDisplayName, notificationEventOf, notificationWants } from "@agent-hub/core";
 import {
   BUILTIN_ROLE_KEYS,
   builtinOrgRole,
@@ -15,6 +31,7 @@ import {
   roleLabel,
   roleTierFor,
 } from "@agent-hub/core";
+import { PRESENCE_LEASE_MS, PRESENCE_WRITING_MS, type PresenceWriting } from "@agent-hub/core";
 import { requireValidationTargets } from "./improvement-validation";
 import { capPerSource, lexicalScore, lexicalTokens } from "./hybrid-search";
 import {
@@ -95,7 +112,6 @@ import type {
   OrgApiKeyInput,
   OrgBudget,
   Organization,
-  OrganizationPatch,
   PlatformEvalModel,
   Profile,
   ProfilePatch,
@@ -107,7 +123,7 @@ import type {
   KnowledgeMemoryExtraction,
   ActionApproval,
   ReviewRequest,
-  HttpFlowRun,
+  FlowRun,
   WebhookSubscription,
   RuntimeEventInput,
   Skill,
@@ -123,9 +139,13 @@ import type {
   TeammateRosterHidden,
   TeammateRoutine,
   Task,
+  ConversationNote,
+  ConversationShare,
   TaskComment,
   TicketingIntegration,
   EscalationTicket,
+  ResponseTarget,
+  EmailAddress,
   TrustSignal,
   UsageDailyRow,
   UsageEventInput,
@@ -136,6 +156,11 @@ import type {
 } from "@agent-hub/core";
 import {
   AI_OPERATOR,
+  MAX_CONVERSATION_LABELS,
+  NO_TRIAGE,
+  settleConversationTriage,
+  isFlowEvent,
+  type FlowEvent,
   MAX_WAIT_TIMEOUT_MINUTES,
   ASSISTANT_GOAL_CAP,
   crawlMeterCredentialKind,
@@ -157,6 +182,7 @@ import {
   nextCrawlDue,
   okfActor,
   parseMentionTokens,
+  sharedReplyParts,
   capMemoryDocument,
   compareOrgKnowledgeSources,
   compareSourceDocuments,
@@ -182,6 +208,8 @@ import {
 import type { Db } from "./types";
 import { resolveApplicationConnectionOwner } from "./application-connections";
 import { MemoryDocumentConflictError } from "./memory-conflict";
+import { restoreMockTrash, snapshotForTrash, type MockTrashItem } from "./mock-trash";
+import { TRASH_GONE, TRASH_HELD, TrashRefusal } from "./trash";
 import { isPublicDemoStore, seedPublicDemo } from "./public-demo-seed";
 
 /** Link row: an improvement associated with an assistant message. */
@@ -219,14 +247,25 @@ const DEMO_TEAMMATES: Member[] = [
   { userId: "u-andrea", email: "andrea.bell@example.com", role: "editor", username: "andrea.bell", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-06T00:00:00.000Z" },
 ];
 
+interface MockPresence {
+  organizationId: string;
+  memberId: string;
+  seenAt: number;
+  writing: PresenceWriting | null;
+  writingAt: number;
+}
+
 export interface MockStore {
   organization: Organization;
   profiles: Map<string, Profile>;
   availabilityChecks: Map<string, AssistantAvailabilityCheck>;
   assistants: Map<string, Assistant>;
+  /** What was deleted and can come back, by its own id. */
+  trash: Map<string, MockTrashItem>;
   flows: Map<string, Flow>;
   helpDesks: Map<string, HelpDesk>;
   escalationTickets: Map<string, EscalationTicket>;
+  responseTargets: Map<string, ResponseTarget>;
   supportChannels: Map<string, SupportChannel>;
   members: Map<string, Member>;
   /** Roles (#1164), seeded with the six built-ins as `role-<key>`. */
@@ -249,6 +288,7 @@ export interface MockStore {
   teammateGrants: Map<string, TeammateGrant>;
   teammateRosterHidden: Map<string, TeammateRosterHidden>;
   threadPreferences: Map<string, import("@agent-hub/core").ThreadPreference>;
+  conversationShares: Map<string, ConversationShare>;
   exportSchedules: Map<string, ExportSchedule>;
   teammateRoutines: Map<string, TeammateRoutine>;
   teammateChannels: Map<string, TeammateChannel>;
@@ -264,6 +304,8 @@ export interface MockStore {
   taskDependencies: Map<string, import("@agent-hub/core").TaskDependency>;
   taskLabels: Map<string, import("@agent-hub/core").TaskLabel>;
   helpDeskOperators: Map<string, import("@agent-hub/core").HelpDeskOperator>;
+  /** The furthest notice each response clock raised (`warned_at`, `missed_notified_at`). */
+  responseTargetNotices: Map<string, "warned" | "missed">;
   assistantAccess: Map<
     string,
     { assistantId: string; userId: string; role: AssistantAccessRole; roleId?: string | null; grantedAt: string; grantedBy: string | null }
@@ -278,14 +320,27 @@ export interface MockStore {
   webhookDeliveries: Map<string, import("@agent-hub/core").WebhookDelivery>;
   quickTexts: Map<string, import("@agent-hub/core").QuickText>;
   operatorPresence: Map<string, import("@agent-hub/core").OperatorPresence>;
+  /** Presence beats by kind, target and Member. */
+  memberPresence: Map<string, MockPresence>;
   taskLabelLinks: Map<string, import("@agent-hub/core").TaskLabelLink>;
   savedViews: Map<string, import("@agent-hub/core").SavedView>;
   workFavorites: Map<string, import("@agent-hub/core").WorkFavorite>;
   projectFiles: Map<string, import("@agent-hub/core").ProjectFile>;
+  projectMeetings: Map<string, import("@agent-hub/core").ProjectMeeting>;
+  meetingTranscripts: Map<string, import("@agent-hub/core").MeetingTranscript>;
   taskComments: Map<string, import("@agent-hub/core").TaskComment>;
   taskCommentReactions: Map<string, import("@agent-hub/core").TaskCommentReaction>;
   workActivity: Map<string, import("@agent-hub/core").WorkActivity>;
   memberNotifications: Map<string, import("@agent-hub/core").MemberNotification>;
+  conversationNotes: Map<string, import("@agent-hub/core").ConversationNote>;
+  contacts: Map<string, import("@agent-hub/core").Contact>;
+  contactNotes: Map<string, import("@agent-hub/core").ContactNote>;
+  emailAddresses: Map<string, EmailAddress>;
+  emailThreads: Map<string, import("@agent-hub/core").EmailThread>;
+  emailMessages: Map<string, import("@agent-hub/core").ConversationEmail>;
+  /** By conversation id. */
+  contactConversations: Map<string, import("@agent-hub/core").ContactConversation>;
+  contactIdentities: Map<string, MockContactIdentity>;
   notificationPreferences: Map<string, import("@agent-hub/core").NotificationPreferences>;
   /** projectId -> the next Task number, the mock's `task_counters`. */
   taskCounters: Map<string, number>;
@@ -372,7 +427,7 @@ export interface MockStore {
   /** Keyed `<sourceId>::<documentPath>`, the pair that survives a re-crawl. */
   memoryExtractions: Map<string, KnowledgeMemoryExtraction>;
   webhookSubscriptions: Map<string, WebhookSubscription>;
-  httpFlowRuns: Map<string, HttpFlowRun>;
+  httpFlowRuns: Map<string, FlowRun>;
   /** messageId → verdict row (one per message). */
   answerVerdicts: Map<string, AnswerVerdictInput & { createdAt: string }>;
   /** messageId → verifier claim stamp (lease before grading). */
@@ -623,9 +678,11 @@ function emptyStore(): MockStore {
     ),
     availabilityChecks: new Map(),
     assistants: new Map(),
+    trash: new Map(),
     flows: new Map(),
     helpDesks: new Map(),
     escalationTickets: new Map(),
+    responseTargets: new Map(),
     supportChannels: new Map(),
     members: new Map(
       [DEMO_MEMBER, ...DEMO_TEAMMATES].map((m) => [m.userId, m] as const)
@@ -645,6 +702,7 @@ function emptyStore(): MockStore {
     teammateGrants: new Map(),
     teammateRosterHidden: new Map(),
     threadPreferences: new Map(),
+    conversationShares: new Map(),
     exportSchedules: new Map(),
     teammateRoutines: new Map(),
     teammateChannels: new Map(),
@@ -658,6 +716,7 @@ function emptyStore(): MockStore {
     taskDependencies: new Map(),
     taskLabels: new Map(),
     helpDeskOperators: new Map(),
+    responseTargetNotices: new Map(),
     assistantAccess: new Map(),
     auditEntries: new Map(),
     faqHistory: new Map(),
@@ -669,14 +728,25 @@ function emptyStore(): MockStore {
     webhookDeliveries: new Map(),
     quickTexts: new Map(),
     operatorPresence: new Map(),
+    memberPresence: new Map(),
     taskLabelLinks: new Map(),
     savedViews: new Map(),
     workFavorites: new Map(),
     projectFiles: new Map(),
+    projectMeetings: new Map(),
+    meetingTranscripts: new Map(),
     taskComments: new Map(),
     taskCommentReactions: new Map(),
     workActivity: new Map(),
     memberNotifications: new Map(),
+    conversationNotes: new Map(),
+    contacts: new Map(),
+    contactNotes: new Map(),
+    emailAddresses: new Map(),
+    emailThreads: new Map(),
+    emailMessages: new Map(),
+    contactConversations: new Map(),
+    contactIdentities: new Map(),
     notificationPreferences: new Map(),
     taskCounters: new Map(),
     improvementValidations: new Map(),
@@ -988,6 +1058,9 @@ function createStore(): MockStore {
       autoGenerateImprovements: false,
       ticketingIntegration: null,
       ticketingTarget: null,
+      firstReplyTargetMinutes: null,
+      solveTargetMinutes: null,
+      targetBusinessHoursId: null,
       createdAt: seededAt,
       updatedAt: seededAt,
     });
@@ -1003,9 +1076,52 @@ function createStore(): MockStore {
   // Work demo data (#1063) for the demo build. Not under the test runner: the
   // operation and contract suites assert exact Project keys and task counts
   // against an empty work domain.
-  if (!process.env.VITEST) seedWorkDemo(store);
+  if (!process.env.VITEST) {
+    seedWorkDemo(store);
+    seedFlowRunsDemo(store);
+  }
 
   return store;
+}
+
+/** Three runs of the demo Assistant's knowledge Flow, one per result the Runs page filters on. */
+function seedFlowRunsDemo(store: MockStore): void {
+  const flow = [...store.flows.values()].find((f) => f.name === "Search knowledge") ?? [...store.flows.values()][0];
+  if (!flow) return;
+  const runs: { state: FlowRun["state"]; steps: FlowRun["steps"] }[] = [
+    { state: "succeeded", steps: [{ path: "0", type: "search_knowledge", state: "succeeded", durationMs: 2140 }] },
+    {
+      state: "failed",
+      steps: [
+        { path: "0", type: "search_knowledge", state: "succeeded", durationMs: 1980 },
+        { path: "1", type: "api_request", state: "failed", durationMs: 310, detail: "The service answered 503." },
+      ],
+    },
+    { state: "waiting", steps: [{ path: "0", type: "human_review", state: "waiting", durationMs: 12 }] },
+  ];
+  runs.forEach(({ state, steps }, index) => {
+    const id = `demo-flow-run-${index}`;
+    const createdAt = new Date(Date.now() - (index + 1) * 5 * 3_600_000).toISOString();
+    store.httpFlowRuns.set(id, {
+      id,
+      organizationId: DEMO_ORG.id,
+      assistantId: flow.assistantId,
+      flowId: flow.id,
+      publicationId: null,
+      trigger: "message",
+      eventType: null,
+      method: null,
+      status: null,
+      state,
+      steps,
+      conversationId: null,
+      ran: steps.map((step) => step.type as FlowRun["ran"][number]),
+      ...flowRunFailure(steps),
+      durationMs: steps.reduce((total, step) => total + step.durationMs, 0),
+      createdAt,
+      finishedAt: state === "waiting" ? null : createdAt,
+    });
+  });
 }
 
 /**
@@ -1061,7 +1177,7 @@ function seedWorkDemo(store: MockStore): void {
       assigneeMemberId: assignee, assigneeTeammateId: null,
       startDate: dueOffset !== null && dueOffset > 2 ? day(dueOffset - 2) : null,
       dueDate: dueOffset === null ? null : day(dueOffset), estimateMinutes: index % 3 === 0 ? 240 : null,
-      recurrence: id === "tsk-7" ? "weekly" : null, rank: `${String.fromCharCode(65 + index)}V`, improvementId: null,
+      recurrence: id === "tsk-7" ? "weekly" : null, rank: `${String.fromCharCode(65 + index)}V`, improvementId: null, conversationId: null, meetingId: null,
       completedAt: status === "done" ? iso : null, archivedAt: null, createdBy: DEMO_MEMBER.userId, createdAt: iso, updatedAt: iso,
     });
     for (const labelId of labelIds) {
@@ -1874,6 +1990,8 @@ function seedInboxDemo(store: MockStore) {
       city: "Rome",
       resolution: "1470x923",
       escalated: false,
+      csatScore: 4,
+      csatComment: "Quick and clear.",
     },
     sessionState: {},
     sessionVersion: 0,
@@ -1882,6 +2000,19 @@ function seedInboxDemo(store: MockStore) {
     updatedAt: at(7, 45),
   };
   store.conversations.set(conversation.id, conversation);
+  // A Visitor nobody has written to yet, so the late chip has something to show.
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  store.responseTargets.set("target-demo-late", {
+    id: "target-demo-late",
+    organizationId: DEMO_ORG.id,
+    conversationId: conversation.id,
+    helpDeskId: [...store.helpDesks.values()].find((desk) => desk.name === "IT Support")?.id ?? null,
+    kind: "first_reply",
+    startedAt: minutesAgo(9),
+    warnAt: minutesAgo(5),
+    dueAt: minutesAgo(4),
+    doneAt: null,
+  });
 
   const messages: StoredMessage[] = [
     {
@@ -1979,6 +2110,8 @@ function seedInboxDemo(store: MockStore) {
     },
   ];
   for (const m of messages) store.messages.set(m.id, m);
+  // This Visitor left an email in a form, so the Contacts page has a person.
+  identifyMockContact(store, conversation.id, "giulia.rossi@example.com", "Giulia Rossi");
 
   const improvement: Improvement = {
     id: "imp-demo-hello",
@@ -2239,9 +2372,10 @@ function getStore(): MockStore {
     }
   }
   for (const [id, conversation] of store.conversations) {
-    if (!conversation.metadata || conversation.pinned === undefined) {
+    if (!conversation.metadata || conversation.pinned === undefined || !conversation.triage) {
       store.conversations.set(id, {
         ...conversation,
+        triage: conversation.triage ?? NO_TRIAGE,
         metadata: conversation.metadata ?? {},
         pinned: conversation.pinned ?? false,
       });
@@ -2262,6 +2396,21 @@ function getStore(): MockStore {
 function queueMockContinuation(row: import("@agent-hub/core").FlowContinuation): void {
   const store = getStore();
   if (!row.originStatus) return;
+  if (row.gateKind === "wait") {
+    if (!row.resumeAt || row.settledAt) return;
+    const id = `resume_flow_wait:${row.gateId}`;
+    const at = new Date().toISOString();
+    const nextRunAt = row.stoppedAt ? at : row.resumeAt;
+    const queued = store.backgroundJobs.get(id);
+    if (!queued) {
+      store.backgroundJobs.set(id, { id, organizationId: row.organizationId, kind: "resume_flow_wait", sourceId: null, status: "queued",
+        payload: { waitId: row.gateId, organizationId: row.organizationId },
+        attempts: 0, maxAttempts: 3, nextRunAt, lockedAt: null, lockedBy: null, leaseToken: null, error: "", createdAt: at, updatedAt: at });
+    } else if (queued.status === "queued" && nextRunAt < queued.nextRunAt) {
+      store.backgroundJobs.set(id, { ...queued, nextRunAt });
+    }
+    return;
+  }
   const gate = row.gateKind === "review" ? store.reviewRequests.get(row.gateId) : store.webhookSubscriptions.get(row.gateId);
   if (!gate || gate.resumedAt || (!row.stoppedAt && gate.status === "pending")) return;
   const kind = row.gateKind === "review" ? "resume_reviewed_conversation" : "resume_webhook_conversation";
@@ -2305,18 +2454,34 @@ function stopMockContinuations(assistantId: string, flowId: string | null, reaso
  * so the retention sweep and the Inbox delete button agree.
  */
 function dropConversation(store: MockStore, id: string): void {
-  for (const [key, row] of store.memberNotifications) if (row.kind === "conversation_assigned" && row.conversationId === id) store.memberNotifications.delete(key);
+  for (const [key, row] of store.memberNotifications) if (row.conversationId === id) store.memberNotifications.delete(key);
+  for (const [key, row] of store.conversationNotes) if (row.conversationId === id) store.conversationNotes.delete(key);
+  store.contactConversations.delete(id);
+  store.emailThreads.delete(id);
+  for (const [key, row] of store.emailMessages) if (row.conversationId === id) store.emailMessages.delete(key);
   for (const [key, row] of store.threadPreferences) if (row.conversationId === id) store.threadPreferences.delete(key);
+  for (const [key, row] of store.conversationShares) if (row.conversationId === id) store.conversationShares.delete(key);
+  for (const [key, row] of store.responseTargets) if (row.conversationId === id) store.responseTargets.delete(key);
+  // `on delete set null`: the Task keeps its words and loses the link.
+  for (const [key, row] of store.tasks) if (row.conversationId === id) store.tasks.set(key, { ...row, conversationId: null });
   store.conversations.delete(id);
   for (const [key, row] of store.flowContinuations) if (row.conversationId === id) store.flowContinuations.delete(key);
   for (const [key, row] of store.reviewRequests) if (row.conversationId === id) store.reviewRequests.delete(key);
   for (const [key, row] of store.webhookSubscriptions) if (row.conversationId === id) store.webhookSubscriptions.delete(key);
+  for (const [key, row] of store.httpFlowRuns) if (row.conversationId === id) store.httpFlowRuns.delete(key);
   for (const [messageId, message] of store.messages) {
     if (message.conversationId !== id) continue;
     store.messages.delete(messageId);
     for (const [linkId, link] of store.improvementMessages) {
       if (link.messageId === messageId) store.improvementMessages.delete(linkId);
     }
+  }
+}
+
+/** Mirrors `on delete cascade` on a notice's target. */
+function dropMockNotices(store: MockStore, column: keyof NotificationTarget, id: string): void {
+  for (const [key, row] of store.memberNotifications) {
+    if ((row as NotificationTarget)[column] === id) store.memberNotifications.delete(key);
   }
 }
 
@@ -2327,6 +2492,40 @@ function requireMockConversation(store: MockStore, id: string): Conversation {
     throw new Error(`Conversation ${id} was not changed: not found or not permitted`);
   }
   return conversation;
+}
+
+/** Stores a changed Conversation with the triage `private.guard_conversation_triage` would leave. */
+async function storeTriaged(store: MockStore, before: Conversation, after: Conversation): Promise<Conversation> {
+  const next = { ...after, triage: settleConversationTriage(before, after, new Date().toISOString()) };
+  store.conversations.set(next.id, next);
+  // Mirrors `conversations_finish_targets` (20261227150000).
+  const closedAt = before.triage?.closedAt ? null : next.triage.closedAt;
+  if (closedAt) {
+    for (const [key, target] of store.responseTargets) {
+      if (target.conversationId !== next.id || target.doneAt) continue;
+      if (target.kind === "first_reply" && target.dueAt >= closedAt) {
+        store.responseTargets.delete(key);
+        dropMockNotices(store, "responseTargetId", key);
+      } else finishMockTarget(key, closedAt);
+    }
+  }
+  // Mirrors `private.emit_conversation_triaged` (20261228150000).
+  const assistant = next.assistantId ? store.assistants.get(next.assistantId) : null;
+  if (!assistant) return next;
+  const data = {
+    conversationId: next.id, assistantId: assistant.id, assistantName: assistant.title, inboxUrl: `/inbox?conversation=${next.id}`,
+  };
+  const assigneeId = next.triage.assigneeMemberId;
+  if (assigneeId && assigneeId !== before.triage?.assigneeMemberId) {
+    const member = store.members.get(assigneeId);
+    await emitMockWebhook(assistant.organizationId, "conversation.assigned", {
+      ...data, assigneeId, assigneeName: member ? memberDisplayName(member) : assigneeId,
+    });
+  }
+  if (next.triage.status === "closed" && before.triage?.status !== "closed") {
+    await emitMockWebhook(assistant.organizationId, "conversation.closed", data);
+  }
+  return next;
 }
 
 /** Mirrors `conversations_refuse_held_delete` (20260927120000). */
@@ -2359,6 +2558,7 @@ const MOCK_TABLE_STORES: {
   teammateGrants: () => getStore().teammateGrants,
   teammateRosterHidden: () => getStore().teammateRosterHidden,
   threadPreferences: () => getStore().threadPreferences,
+  conversationShares: () => getStore().conversationShares,
   exportSchedules: () => getStore().exportSchedules,
   teammateRoutines: () => getStore().teammateRoutines,
   teammateChannels: () => getStore().teammateChannels,
@@ -2382,10 +2582,19 @@ const MOCK_TABLE_STORES: {
   savedViews: () => getStore().savedViews,
   workFavorites: () => getStore().workFavorites,
   projectFiles: () => getStore().projectFiles,
+  projectMeetings: () => getStore().projectMeetings,
+  meetingTranscripts: () => getStore().meetingTranscripts,
   taskComments: () => getStore().taskComments,
   taskCommentReactions: () => getStore().taskCommentReactions,
   workActivity: () => getStore().workActivity,
   memberNotifications: () => getStore().memberNotifications,
+  conversationNotes: () => getStore().conversationNotes,
+  contacts: () => getStore().contacts,
+  contactNotes: () => getStore().contactNotes,
+  emailAddresses: () => getStore().emailAddresses,
+  emailThreads: () => getStore().emailThreads,
+  emailMessages: () => getStore().emailMessages,
+  contactConversations: () => getStore().contactConversations,
   notificationPreferences: () => getStore().notificationPreferences,
   improvementValidations: () => getStore().improvementValidations,
   localConnectorPairings: () => getStore().localConnectorPairings,
@@ -2504,6 +2713,12 @@ const MOCK_CASCADES: Partial<
     { rows: () => getStore().workFavorites as Map<string, unknown>, column: "projectId" },
     { rows: () => getStore().workActivity as Map<string, unknown>, column: "projectId" },
     { rows: () => getStore().projectFiles as Map<string, unknown>, column: "projectId" },
+    { rows: () => getStore().projectMeetings as Map<string, unknown>, column: "projectId", table: "projectMeetings" },
+  ],
+  projectMeetings: [
+    { rows: () => getStore().meetingTranscripts as Map<string, unknown>, column: "meetingId" },
+    // The Tasks a Meeting led to outlive it.
+    { rows: () => getStore().tasks as Map<string, unknown>, column: "meetingId", onDelete: "null" },
   ],
   tasks: [
     // Subtasks go with their parent (`parent_id ... on delete cascade`).
@@ -2522,6 +2737,9 @@ const MOCK_CASCADES: Partial<
   taskComments: [
     { rows: () => getStore().taskCommentReactions as Map<string, unknown>, column: "commentId" },
     { rows: () => getStore().memberNotifications as Map<string, unknown>, column: "commentId" },
+  ],
+  conversationNotes: [
+    { rows: () => getStore().memberNotifications as Map<string, unknown>, column: "noteId" },
   ],
   taskLabels: [
     { rows: () => getStore().taskLabelLinks as Map<string, unknown>, column: "labelId" },
@@ -2733,11 +2951,21 @@ function mockTable<K extends DbTableName>(name: K): DbTableAccessor<K> {
         ...(spec.touchesUpdatedAt ? { updatedAt: now } : {}),
         ...spec.defaults,
         ...defined(values as unknown as Record<string, unknown>),
-        id: newTableRowId(spec),
+        id: (values as { id?: string }).id ?? newTableRowId(spec),
       } as unknown as DbTableRow<K> & { id: string };
-      if (name === "tasks") requireParentInProject(row as unknown as Task);
-      if (name === "taskComments") deriveMentions(row as unknown as TaskComment);
+      if (store().has(row.id)) throw new Error(`duplicate key: ${spec.table} ${row.id}`);
+      if (name === "emailAddresses") refuseTakenEmailAddress(row as unknown as EmailAddress);
+      if (name === "tasks") {
+        requireParentInProject(row as unknown as Task);
+        requireConversationInOrg(row as unknown as Task);
+      }
+      if (name === "taskComments" || name === "conversationNotes") deriveMentions(row as unknown as TaskComment);
+      if (name === "conversationShares") guardMockShare(row as unknown as ConversationShare, true);
+      if (name === "memberNotifications") {
+        return (await insertMockNotification(row as unknown as Record<string, unknown>)) as unknown as DbTableRow<K>;
+      }
       store().set(row.id, row);
+      if (name === "actionApprovals") await noticeMockApproval(row as unknown as ActionApproval);
       return row;
     },
 
@@ -2750,11 +2978,16 @@ function mockTable<K extends DbTableName>(name: K): DbTableAccessor<K> {
         ...(spec.touchesUpdatedAt ? { updatedAt: new Date().toISOString() } : {}),
       } as DbTableRow<K>;
       if (name === "tasks") requireParentInProject(updated as unknown as Task);
-      if (name === "taskComments") deriveMentions(updated as unknown as TaskComment);
+      if (name === "taskComments" || name === "conversationNotes") deriveMentions(updated as unknown as TaskComment);
+      if (name === "conversationNotes") refuseHeldNoteChange(current as unknown as ConversationNote, updated as unknown as ConversationNote);
+      if (name === "conversationShares") guardMockShare(updated as unknown as ConversationShare, false);
       store().set(id, updated);
       const before = (current as unknown as Record<string, unknown>).projectId;
       const after = (updated as unknown as Record<string, unknown>).projectId;
       if (name === "tasks" && before !== after) moveTaskChildren(id, after as string);
+      if (name === "actionApprovals" && (current as unknown as ActionApproval).status !== (updated as unknown as ActionApproval).status) {
+        await noticeMockApproval(updated as unknown as ActionApproval);
+      }
       return updated;
     },
 
@@ -2778,8 +3011,47 @@ function requireParentInProject(task: Task): void {
   }
 }
 
-/** Mirrors `private.guard_task_comment`: a comment's mentions are its body's tokens. */
-function deriveMentions(comment: TaskComment): void {
+/** Mirrors `private.guard_task_conversation`: an Assistant Conversation of the Task's own Organization. */
+function requireConversationInOrg(task: Task): void {
+  if (!task.conversationId) return;
+  const assistantId = getStore().conversations.get(task.conversationId)?.assistantId;
+  if (!assistantId || getStore().assistants.get(assistantId)?.organizationId !== task.organizationId) {
+    throw new Error("A Task names a Conversation of its own Organization.");
+  }
+}
+
+/** Mirrors `private.guard_conversation_share` and the unique Conversation. */
+function guardMockShare(share: ConversationShare, isNew: boolean): void {
+  const store = getStore();
+  if (isNew && [...store.conversationShares.values()].some((row) => row.conversationId === share.conversationId)) {
+    throw new Error("duplicate key value violates unique constraint on conversation_shares");
+  }
+  const newest = [...store.messages.values()]
+    .filter((message) => message.conversationId === share.conversationId)
+    .reduce<string | null>((latest, { createdAt }) => (latest && latest > createdAt ? latest : createdAt), null);
+  if (!newest) throw new Error("This chat has no messages to share.");
+  share.sharedThrough = newest;
+}
+
+/** Mirrors the unique columns of `email_addresses`. */
+function refuseTakenEmailAddress(row: EmailAddress): void {
+  for (const other of getStore().emailAddresses.values()) {
+    if (other.assistantId === row.assistantId || other.localPart === row.localPart) {
+      throw new Error("duplicate key value violates unique constraint on email_addresses");
+    }
+  }
+}
+
+/** Mirrors `private.guard_conversation_note`: a legal hold preserves what was written. */
+function refuseHeldNoteChange(before: ConversationNote, after: ConversationNote): void {
+  if (!getStore().conversations.get(before.conversationId)?.legalHold) return;
+  if (after.body !== before.body || (after.deletedAt && after.deletedAt !== before.deletedAt)) {
+    throw new Error("This conversation is under legal hold. Its notes cannot be edited or deleted.");
+  }
+}
+
+/** Mirrors `private.guard_task_comment` and `private.guard_conversation_note`: mentions are the body's tokens. */
+function deriveMentions(comment: Pick<TaskComment, "body" | "mentions">): void {
   comment.mentions = parseMentionTokens(comment.body);
 }
 
@@ -2816,6 +3088,14 @@ function moveTaskChildren(taskId: string, projectId: string): void {
  */
 function cascadeMockDelete(name: DbTableName, id: string): void {
   if (name === "mcpServerConnections") getStore().mcpServerTokens.delete(id);
+  if (name === "taskLabels") {
+    // Mirrors task_labels_drop_from_conversations (20261227140000).
+    const { conversations } = getStore();
+    for (const [key, row] of conversations) {
+      if (!row.triage?.labelIds.includes(id)) continue;
+      conversations.set(key, { ...row, triage: { ...row.triage, labelIds: row.triage.labelIds.filter((label) => label !== id) } });
+    }
+  }
   if (name === "outboundWebhookSubscriptions") getStore().outboundWebhookSecrets.delete(id);
   for (const { rows, column, onDelete = "delete", table } of MOCK_CASCADES[name] ?? []) {
     for (const [childId, child] of [...rows()]) {
@@ -3191,6 +3471,159 @@ async function emitMockWebhook(organizationId: string, type: string, data: unkno
   const event = { id: shortId(), type, createdAt: new Date().toISOString(), organizationId, data };
   if (!isOutboundWebhookEvent(event)) throw new Error(`Invalid ${type} webhook payload`);
   await mockDb.queueOutboundWebhookEvent(organizationId, event);
+  if (isFlowEvent(event)) await queueMockEventFlows(event);
+}
+
+/** Mirrors `private.queue_event_flows` (20261228150000): one job per listening Flow. */
+async function queueMockEventFlows(event: FlowEvent): Promise<void> {
+  const store = getStore();
+  const { data } = event;
+  if ("conversationId" in data && store.conversations.get(data.conversationId)?.subjectType === "member") return;
+  const targets = event.type === "knowledge.sync_failed"
+    ? [
+        ...[...store.assistantSources.values()].flatMap((link) => (link.sourceId === event.data.sourceId ? [link.assistantId] : [])),
+        ...(store.applicationImports.get(event.data.importId ?? "")?.assistantIds ?? []),
+      ]
+    : [event.data.assistantId];
+  const rated = event.type === "conversation.rated";
+  for (const flow of store.flows.values()) {
+    if (flow.trigger !== "internal_event" || !flow.enabled || !targets.includes(flow.assistantId)) continue;
+    if (store.assistants.get(flow.assistantId)?.organizationId !== event.organizationId) continue;
+    await mockDb.createBackgroundJob({
+      id: rated ? `event-flow:rated:${event.data.conversationId}:${flow.id}` : `event-flow:${event.id}:${flow.id}`,
+      organizationId: event.organizationId,
+      kind: "run_event_flow",
+      payload: { flowId: flow.id, event: structuredClone(event) },
+      maxAttempts: 3,
+      nextRunAt: new Date(Date.now() + (rated ? 120_000 : 0)).toISOString(),
+    });
+  }
+}
+
+/** Mirrors `private.emit_alert_changed`, the raised half with its knowledge failure. */
+async function emitMockAlertRaised(alert: Alert): Promise<void> {
+  await emitMockWebhook(alert.organizationId, "alert.raised", { id: alert.id, type: alert.type, title: alert.title });
+  const [, kind, subject] = /^(website-source|ingest-source|application-import):(.+)$/.exec(alert.sourceKey ?? "") ?? [];
+  if (!kind || !subject) return;
+  const store = getStore();
+  const isImport = kind === "application-import";
+  await emitMockWebhook(alert.organizationId, "knowledge.sync_failed", {
+    sourceId: isImport ? null : subject,
+    importId: isImport ? subject : null,
+    name: (isImport ? store.applicationImports.get(subject)?.name : store.sources.get(subject)?.name) ?? alert.title,
+  });
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Mirrors `prepare_member_notification` and `queue_member_mail`
+ * (20261228133000): the event, the channels, and the email job of its moment.
+ */
+async function insertMockNotification(input: Record<string, unknown>): Promise<MemberNotification> {
+  const store = getStore();
+  const now = Date.now();
+  const row = {
+    id: shortId(), projectId: null, taskId: null, commentId: null, conversationId: null, noteId: null,
+    improvementId: null, alertId: null, approvalId: null, exportJobId: null, responseTargetId: null,
+    actorMemberId: null, actorTeammateId: null, createdAt: new Date(now).toISOString(),
+    readAt: null, archivedAt: null, snoozedUntil: null, ...input,
+  } as unknown as MemberNotification;
+  const event = notificationEventOf(row);
+  const { organizationId, recipientId } = row;
+  const preferences = [...store.notificationPreferences.values()].find(
+    (item) => item.organizationId === organizationId && item.userId === recipientId
+  );
+  const scheduled = row.kind === "export_ready" && Boolean(store.exportJobs.get(row.exportJobId)?.params.scheduleId);
+  let due: number | null = null;
+  if (notificationWants(preferences, event, "email") && !scheduled) {
+    if (event === "approval_waiting") due = now + 600_000;
+    else if (preferences?.emailCadence === "daily" && event !== "target_warning") {
+      due = Math.floor(now / DAY_MS) * DAY_MS + 150 * 60_000;
+      if (due <= now) due += DAY_MS;
+    } else due = now;
+  }
+  Object.assign(row, {
+    event,
+    inApp: notificationWants(preferences, event, "inApp"),
+    emailDueAt: due === null ? null : new Date(due).toISOString(),
+    emailedAt: null,
+  });
+  store.memberNotifications.set(row.id, row);
+  if (due === null) return row;
+  const prefix = `member-mail:${organizationId}:${recipientId}:`;
+  const slot = Math.floor(now / 900_000);
+  const queue = async (id: string, at: number) => {
+    if (store.backgroundJobs.has(id)) return false;
+    await mockDb.createBackgroundJob({
+      id, organizationId, kind: "deliver_member_mail", payload: { memberId: recipientId },
+      maxAttempts: 5, nextRunAt: new Date(at).toISOString(),
+    });
+    return true;
+  };
+  if (event === "approval_waiting") await queue(`member-mail:approval:${row.id}`, due);
+  else if (due > now) await queue(`${prefix}day:${new Date(due).toISOString().slice(0, 10)}`, due);
+  else if (!(await queue(`${prefix}${slot}:first`, due))) await queue(`${prefix}${slot}:rest`, (slot + 1) * 900_000 + 60_000);
+  return row;
+}
+
+/** What settling a target does to its notices: they are read. */
+function readMockNotices(column: "alertId" | "approvalId" | "responseTargetId", id: string): void {
+  const rows = getStore().memberNotifications;
+  for (const [key, row] of rows) {
+    if ((row as NotificationTarget)[column] === id && !row.readAt) rows.set(key, { ...row, readAt: new Date().toISOString() });
+  }
+}
+
+/** Mirrors `notify_alert_changed`. */
+async function noticeMockAlert(alert: Alert): Promise<void> {
+  if (alert.status !== "active") return readMockNotices("alertId", alert.id);
+  const store = getStore();
+  const { organizationId } = alert;
+  const members = await mockDb.listMembers(organizationId);
+  const routine = alert.sourceKey?.startsWith("routine:")
+    ? store.teammateRoutines.get(alert.sourceKey.slice("routine:".length))
+    : undefined;
+  const author = routine?.organizationId === organizationId ? routine.createdBy : null;
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  for (const member of members) {
+    const isAuthor = member.userId === author;
+    if (!isAuthor && member.role !== "owner" && !mockMemberRole(member)?.capabilities.includes("alerts:edit")) continue;
+    const told = [...store.memberNotifications.values()].some((row) => {
+      if (row.kind !== "alert_raised" || row.recipientId !== member.userId || row.createdAt <= since) return false;
+      const key = store.alerts.get(row.alertId)?.sourceKey;
+      return row.organizationId === organizationId && (row.alertId === alert.id || (!!key && key === alert.sourceKey));
+    });
+    if (told) continue;
+    await insertMockNotification({
+      organizationId, recipientId: member.userId, kind: "alert_raised",
+      event: isAuthor ? "routine_failed" : "alerts", alertId: alert.id,
+    });
+  }
+}
+
+/** Mirrors `notify_action_approval`. */
+async function noticeMockApproval(approval: ActionApproval): Promise<void> {
+  if (approval.status !== "pending") return readMockNotices("approvalId", approval.id);
+  const teammate = getStore().teammates.get(approval.teammateId ?? "");
+  if (!teammate || teammate.systemKind) return;
+  for (const member of await mockDb.listMembers(approval.organizationId)) {
+    const asked = approval.requestedBy
+      ? member.userId === approval.requestedBy
+      : member.role === "owner" || member.role === "admin";
+    if (!asked) continue;
+    await insertMockNotification({
+      organizationId: approval.organizationId, recipientId: member.userId, kind: "approval_requested",
+      approvalId: approval.id, actorTeammateId: approval.teammateId,
+    });
+  }
+}
+
+/** Ends a clock, and with it whatever warned about it. */
+function finishMockTarget(id: string, doneAt: string): void {
+  const store = getStore();
+  store.responseTargets.set(id, { ...store.responseTargets.get(id)!, doneAt });
+  readMockNotices("responseTargetId", id);
 }
 
 /** The Role a demo Member holds: their roleId, else the built-in of their ladder name. */
@@ -3264,13 +3697,14 @@ export const mockDb: Db = {
     return DEMO_ORG.id;
   },
 
-  async updateOrganization(_organizationId, patch: OrganizationPatch) {
+  async updateOrganization(_organizationId, patch) {
     const store = getStore();
     store.organization = {
       ...store.organization,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.logoUrl !== undefined ? { logoUrl: patch.logoUrl } : {}),
       ...(patch.branding !== undefined ? { branding: patch.branding } : {}),
+      ...(patch.requireTwoFactor !== undefined ? { requireTwoFactor: patch.requireTwoFactor } : {}),
       ...(patch.traceRetentionDays !== undefined
         ? { traceRetentionDays: patch.traceRetentionDays }
         : {}),
@@ -3311,6 +3745,8 @@ export const mockDb: Db = {
       ...(patch.lastName !== undefined ? { lastName: patch.lastName } : {}),
       ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),
       ...(patch.sidebarPreferences !== undefined ? { sidebarPreferences: patch.sidebarPreferences } : {}),
+      ...(patch.dashboardPreferences !== undefined ? { dashboardPreferences: patch.dashboardPreferences } : {}),
+      ...(patch.presenceVisible !== undefined ? { presenceVisible: patch.presenceVisible } : {}),
     };
     store.profiles.set(DEMO_MEMBER.userId, updated);
     const member = store.members.get(DEMO_MEMBER.userId);
@@ -3527,6 +3963,19 @@ export const mockDb: Db = {
         if (entry.documentId === id) store.memoryDocumentEntries.delete(entryId);
       }
     }
+    // Mirrors organization_members_remove_shares (20261230120000).
+    for (const [id, share] of store.conversationShares) {
+      if (share.organizationId === orgId && share.memberId === userId) store.conversationShares.delete(id);
+    }
+    // Mirrors organization_members_unassign_conversations (20261227140000).
+    for (const conversation of [...store.conversations.values()]) {
+      if (conversation.triage?.assigneeMemberId !== userId || !conversation.assistantId) continue;
+      if (store.assistants.get(conversation.assistantId)?.organizationId !== orgId) continue;
+      await storeTriaged(store, conversation, {
+        ...conversation,
+        triage: { ...conversation.triage, assigneeMemberId: null },
+      });
+    }
     // Mirrors organization_members_unassign_tasks (20261009100000, #1047).
     for (const [id, task] of store.tasks) {
       if (task.organizationId === orgId && task.assigneeMemberId === userId) {
@@ -3719,6 +4168,7 @@ export const mockDb: Db = {
     }
     for (const conversation of [...store.conversations.values()]) if (conversation.assistantId === id) dropConversation(store, conversation.id);
     store.assistants.delete(id);
+    for (const [key, row] of store.emailAddresses) if (row.assistantId === id) store.emailAddresses.delete(key);
     for (const [fid, f] of store.flows) {
       if (f.assistantId === id) store.flows.delete(fid);
     }
@@ -3902,6 +4352,9 @@ export const mockDb: Db = {
       autoGenerateImprovements: false,
       ticketingIntegration: null,
       ticketingTarget: null,
+      firstReplyTargetMinutes: null,
+      solveTargetMinutes: null,
+      targetBusinessHoursId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -3930,6 +4383,9 @@ export const mockDb: Db = {
     }
     for (const [tid, ticket] of store.escalationTickets) {
       if (ticket.helpDeskId === id) store.escalationTickets.delete(tid);
+    }
+    for (const [key, target] of store.responseTargets) {
+      if (target.helpDeskId === id) store.responseTargets.set(key, { ...target, helpDeskId: null });
     }
   },
 
@@ -4110,12 +4566,21 @@ export const mockDb: Db = {
     const current = store.businessHours.get(id);
     if (!current || current.organizationId !== organizationId) throw new Error("Business hours not found");
     const assistants = new Set([...store.assistants.values()].filter(row => row.organizationId === organizationId).map(row => row.id));
-    const refers = (flow: Flow) => flow.conditions.some(condition => condition.kind === "schedule" && condition.mode === "business_hours" && condition.businessHoursId === id);
+    const refers = (flow: Flow) => branchCalendarIds(flow).includes(id) || flow.conditions.some(condition => condition.kind === "schedule" && condition.mode === "business_hours" && condition.businessHoursId === id);
     const labels = [...store.supportChannels.values()].filter(channel => store.helpDesks.get(channel.helpDeskId)?.organizationId === organizationId && channel.availability.mode === "business_hours" && channel.availability.businessHoursId === id).map(channel => `Channel ${channel.name}`);
     for (const flow of store.flows.values()) if (assistants.has(flow.assistantId) && refers(flow)) labels.push(`Flow ${flow.name}`);
+    for (const desk of store.helpDesks.values()) if (desk.organizationId === organizationId && desk.targetBusinessHoursId === id) labels.push(`Help desk ${desk.name}`);
     const latest = new Map<string, Publication>();
     for (const publication of store.publications.values()) if (assistants.has(publication.assistantId) && publication.version > (latest.get(publication.assistantId)?.version ?? 0)) latest.set(publication.assistantId, publication);
     for (const publication of latest.values()) for (const flow of publication.config.flows) if (refers(flow)) labels.push(`Published Flow ${flow.name}`);
+    for (const item of store.trash.values()) {
+      if (item.organizationId !== organizationId || item.expiresAt <= new Date().toISOString()) continue;
+      // Like the SQL: only an Assistant's latest version counts.
+      const versions = item.rows.filter((row) => row.map === "publications").map((row) => row.value as Publication);
+      const newest = versions.sort((a, b) => b.version - a.version)[0];
+      const held = item.rows.filter((row) => ["flows", "supportChannels", "helpDesks"].includes(row.map)).map((row) => row.value);
+      if (JSON.stringify([held, newest?.config ?? null]).includes(`"${id}"`)) labels.push(`${item.name} in the Trash`);
+    }
     if (labels.length) throw new Error(`Business hours is used by: ${[...new Set(labels)].sort().join(", ")}`);
     store.businessHours.delete(id);
     const remaining = [...store.businessHours.values()].filter(row => row.organizationId === organizationId).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -5579,6 +6044,8 @@ export const mockDb: Db = {
       maxAttempts: 3,
       lockedAt: null,
       lockedBy: null,
+      // The database stamps auth.uid(); the demo has one signed-in Member.
+      requestedBy: input.params.scheduleId ? null : DEMO_MEMBER.userId,
       createdAt: now,
       updatedAt: now,
     };
@@ -5633,6 +6100,14 @@ export const mockDb: Db = {
       ...patch,
       updatedAt: new Date().toISOString(),
     });
+    if (patch.status === "done" && job.status !== "done" && patch.storagePath) {
+      // Mirrors `notify_export_ready` (20261228133000).
+      const schedule = store.exportSchedules.get(String(job.params.scheduleId));
+      for (const member of await mockDb.listMembers(job.organizationId)) {
+        if (member.userId !== job.requestedBy && !schedule?.recipientMemberIds.includes(member.userId)) continue;
+        await insertMockNotification({ organizationId: job.organizationId, recipientId: member.userId, kind: "export_ready", exportJobId: id });
+      }
+    }
     if (patch.status === "done" && job.status !== "done" && patch.storagePath && typeof job.params.scheduleId === "string") await mockDb.createBackgroundJob({ id: `export-ready:${job.id}`, organizationId: job.organizationId, kind: "notify_export_ready", payload: { jobId: job.id }, maxAttempts: 5 });
   },
 
@@ -6306,10 +6781,12 @@ export const mockDb: Db = {
       sessionState: {},
       sessionVersion: 0,
       pinned: false,
+      triage: NO_TRIAGE,
       createdAt: now,
       updatedAt: now,
     };
     getStore().conversations.set(conversation.id, conversation);
+    linkMockSsoConversation(getStore(), conversation);
     return conversation;
   },
 
@@ -6396,6 +6873,30 @@ export const mockDb: Db = {
     return getStore().conversations.get(id) ?? null;
   },
 
+  /** Mirrors `read_shared_chat`, but for the caller's Capability, which only the database knows. */
+  async readSharedChat(shareId) {
+    const store = getStore();
+    const share = store.conversationShares.get(shareId);
+    const conversation = share && store.conversations.get(share.conversationId);
+    const teammate = conversation?.teammateId ? store.teammates.get(conversation.teammateId) : undefined;
+    if (!share || !conversation || !teammate || teammate.visibility !== "org") return null;
+    const messages = await mockDb.listMessages(conversation.id);
+    return {
+      organizationId: share.organizationId,
+      memberId: share.memberId,
+      teammateId: teammate.id,
+      title: conversation.title,
+      sharedAt: share.createdAt,
+      sharedThrough: share.sharedThrough,
+      messagesDeletedThrough: conversation.messagesDeletedThrough ?? null,
+      messages: messages.flatMap(({ id, role, createdAt, content }) =>
+        createdAt <= share.sharedThrough && (role === "user" || role === "assistant")
+          ? [{ id, role, createdAt, ...sharedReplyParts(content, (sourceId) => store.sources.has(sourceId)) }]
+          : []
+      ),
+    };
+  },
+
   async getConversationForMessage(messageId) {
     const store = getStore();
     const message = store.messages.get(messageId);
@@ -6407,6 +6908,67 @@ export const mockDb: Db = {
     const store = getStore();
     const conversation = requireMockConversation(store, id);
     store.conversations.set(id, { ...conversation, pinned });
+  },
+
+  async triageConversations({ ids, patch, actorId }) {
+    const store = getStore();
+    const now = new Date();
+    const changed: Conversation[] = [];
+    for (const id of ids) {
+      const conversation = store.conversations.get(id);
+      if (!conversation?.assistantId) continue;
+      if (patch.status === "closed" && effectiveOperatorState(conversation.operator, now) !== "ai") continue;
+      const organizationId = store.assistants.get(conversation.assistantId)?.organizationId;
+      const triage = conversation.triage ?? NO_TRIAGE;
+      const labelIds = [...new Set([...triage.labelIds, ...(patch.addLabelIds ?? [])])].filter(
+        (label) => !patch.removeLabelIds?.includes(label)
+      );
+      if (labelIds.some((label) => !triage.labelIds.includes(label) && store.taskLabels.get(label)?.organizationId !== organizationId)) {
+        throw new Error("That label does not belong to this organization.");
+      }
+      if (labelIds.length > MAX_CONVERSATION_LABELS) throw new Error("conversations_triage_label_count");
+      if (patch.assigneeId && patch.assigneeId !== triage.assigneeMemberId && !store.members.has(patch.assigneeId)) {
+        throw new Error("The assignee is not a member of this organization.");
+      }
+      changed.push(
+        await storeTriaged(store, conversation, {
+          ...conversation,
+          triage: {
+            ...triage,
+            ...("status" in patch ? { status: patch.status ?? null } : {}),
+            priority: patch.priority ?? triage.priority,
+            ...("assigneeId" in patch ? { assigneeMemberId: patch.assigneeId ?? null, assignedBy: actorId } : {}),
+            labelIds,
+          },
+        })
+      );
+    }
+    return changed;
+  },
+
+  async startResponseTargets(targets) {
+    const store = getStore();
+    for (const target of targets) {
+      const running = [...store.responseTargets.values()].some(
+        (row) => row.conversationId === target.conversationId && row.kind === target.kind && !row.doneAt
+      );
+      if (running) continue;
+      const id = shortId();
+      store.responseTargets.set(id, { id, ...target, doneAt: null });
+    }
+  },
+
+  async listResponseTargets(organizationId, query) {
+    const rows = [...getStore().responseTargets.values()].filter((row) => row.organizationId === organizationId);
+    if ("lateAt" in query) {
+      return rows
+        .filter((row) => !row.doneAt && row.dueAt < query.lateAt)
+        .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+        .slice(0, query.limit);
+    }
+    return rows
+      .filter((row) => query.conversationIds.includes(row.conversationId))
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   },
 
   async setConversationLegalHold(id, legalHold) {
@@ -6433,8 +6995,7 @@ export const mockDb: Db = {
       },
       updatedAt: now,
     };
-    store.conversations.set(conversationId, next);
-    return next;
+    return storeTriaged(store, conversation, next);
   },
 
   async releaseConversation({ conversationId, memberId }) {
@@ -6470,14 +7031,49 @@ export const mockDb: Db = {
       },
       updatedAt: input.now,
     };
-    store.conversations.set(input.conversationId, next);
-    return next;
+    return storeTriaged(store, conversation, next);
   },
 
   async renewOperatorPresence({ organizationId, memberId, now }) {
     const row = [...getStore().operatorPresence.values()].find(item => item.organizationId === organizationId && item.memberId === memberId);
     if (!row || row.status !== "available" || Date.parse(row.updatedAt) <= Date.parse(now) - 120_000) return false;
     row.updatedAt = now; return true;
+  },
+
+  async touchMemberPresence({ organizationId, memberId, kind, id, writing, leave }) {
+    const store = getStore();
+    const beats = store.memberPresence;
+    const target = `${kind}:${id}:`;
+    if (leave) {
+      beats.delete(target + memberId);
+      return [];
+    }
+    // Conversations only: the console sends nothing else yet. The caller's
+    // capability is the database's rule, which a mock without RLS leaves out.
+    const assistantId = kind === "conversation" ? store.conversations.get(id)?.assistantId : null;
+    if (!assistantId || store.assistants.get(assistantId)?.organizationId !== organizationId) return null;
+    const visible = (userId: string) => store.profiles.get(userId)?.presenceVisible !== false;
+    const now = Date.now();
+    for (const [key, beat] of beats) {
+      if (beat.memberId === memberId && (!visible(memberId) || beat.seenAt < now - PRESENCE_LEASE_MS)) beats.delete(key);
+    }
+    if (!visible(memberId)) return [];
+    const mine = beats.get(target + memberId);
+    beats.set(target + memberId, {
+      organizationId,
+      memberId,
+      seenAt: now,
+      writing: writing ?? mine?.writing ?? null,
+      writingAt: writing ? now : (mine?.writingAt ?? 0),
+    });
+    return [...beats]
+      .filter(([key, beat]) =>
+        key.startsWith(target) && beat.organizationId === organizationId && beat.memberId !== memberId &&
+        beat.seenAt >= now - PRESENCE_LEASE_MS && visible(beat.memberId))
+      .map(([, beat]) => ({
+        memberId: beat.memberId,
+        writing: beat.writingAt >= now - PRESENCE_WRITING_MS ? beat.writing : null,
+      }));
   },
 
   async assignWaitingConversation({ conversationId, memberId, now }) {
@@ -6492,6 +7088,7 @@ export const mockDb: Db = {
     if (!staffing || !canOperateConversations(store.members.get(memberId)?.role) || effectiveOperatorStatus(presence, at) !== "available" || effectiveOperatorState(conversation.operator, at) !== "waiting") return null;
     const load = [...store.conversations.values()].filter(row => {
       if (!row.assistantId || store.assistants.get(row.assistantId)?.organizationId !== organizationId) return false;
+      if (row.metadata.origin === "email") return false;
       const state = effectiveOperatorState(row.operator, at);
       return state === "held" ? row.operator?.memberId === memberId : state === "waiting" && row.operator?.assignedMemberId === memberId;
     }).length;
@@ -6502,8 +7099,7 @@ export const mockDb: Db = {
     };
     store.conversations.set(conversationId, next);
     if (organizationId) {
-      const id = shortId();
-      store.memberNotifications.set(id, { id, organizationId, recipientId: memberId, kind: "conversation_assigned", conversationId, projectId: null, taskId: null, commentId: null, actorMemberId: null, actorTeammateId: null, createdAt: now, readAt: null, archivedAt: null, snoozedUntil: null });
+      await insertMockNotification({ organizationId, recipientId: memberId, kind: "conversation_assigned", conversationId, createdAt: now });
     }
     return next;
   },
@@ -6551,10 +7147,7 @@ export const mockDb: Db = {
     const conversation = store.conversations.get(id);
     if (conversation) {
       const metadata = { ...conversation.metadata, ...patch };
-      store.conversations.set(id, {
-        ...conversation,
-        metadata,
-      });
+      linkMockSsoConversation(store, await storeTriaged(store, conversation, { ...conversation, metadata }), conversation);
       if (metadata.escalated === true && conversation.metadata?.escalated !== true) {
         const assistant = conversation.assistantId ? store.assistants.get(conversation.assistantId) : null;
         const desk = metadata.escalationHelpDeskId ? store.helpDesks.get(metadata.escalationHelpDeskId) : null;
@@ -6565,6 +7158,13 @@ export const mockDb: Db = {
           channelId: channel?.helpDeskId === desk.id ? channel.id : null,
           channelName: channel?.helpDeskId === desk.id ? channel.name : null,
           inboxUrl: metadata.escalationInboxUrl ?? `/inbox?conversation=${id}`,
+        });
+      }
+      if (typeof metadata.csatScore === "number" && metadata.csatScore !== conversation.metadata?.csatScore) {
+        const assistant = conversation.assistantId ? store.assistants.get(conversation.assistantId) : null;
+        if (assistant) await emitMockWebhook(assistant.organizationId, "conversation.rated", {
+          conversationId: id, assistantId: assistant.id, assistantName: assistant.title,
+          score: metadata.csatScore, inboxUrl: `/inbox?conversation=${id}`,
         });
       }
     }
@@ -6582,7 +7182,7 @@ export const mockDb: Db = {
   },
   async openFlowGate(input) {
     const store = getStore();
-    const continuation = structuredClone(input.continuation);
+    const continuation = { resumeAt: null, settledAt: null, settledBy: null, outcome: null, ...structuredClone(input.continuation) };
     const assistant = store.assistants.get(input.gate.assistantId);
     const flow = store.flows.get(input.gate.flowId);
     if (!assistant || !flow || flow.assistantId !== assistant.id || assistant.organizationId !== input.gate.organizationId) throw new Error("Flow continuation target is unavailable");
@@ -6594,6 +7194,7 @@ export const mockDb: Db = {
     }
     if (store.gateAdmissionClosed.has(`assistant:${assistant.id}`) || store.gateAdmissionClosed.has(`conversation:${continuation.conversationId}`)) throw new Error("Flow gate admission is closed for deletion");
     store.flowContinuations.set(continuation.id, continuation);
+    if (input.kind === "wait") return { kind: "wait" };
     const now = new Date().toISOString();
     if (input.kind === "review") {
       const gate: ReviewRequest = {
@@ -6610,6 +7211,14 @@ export const mockDb: Db = {
     };
     store.webhookSubscriptions.set(gate.id, gate);
     return { kind: "webhook", gate };
+  },
+  async settleFlowWait(id, { outcome, settledBy }) {
+    const store = getStore();
+    const current = store.flowContinuations.get(id);
+    if (!current || current.gateKind !== "wait" || current.settledAt) return false;
+    const now = new Date().toISOString();
+    store.flowContinuations.set(id, { ...current, settledAt: now, settledBy, outcome, updatedAt: now });
+    return true;
   },
   async closeFlowGateAdmission(target) {
     getStore().gateAdmissionClosed.add("assistantId" in target ? `assistant:${target.assistantId}` : `conversation:${target.conversationId}`);
@@ -6637,6 +7246,10 @@ export const mockDb: Db = {
         payload: kind === "review" ? { reviewId: gate.id, organizationId: gate.organizationId } : { subscriptionId: gate.id, organizationId: gate.organizationId } });
       recovered += 1;
     }
+    for (const row of store.flowContinuations.values()) {
+      if (row.gateKind !== "wait" || !row.resumeAt || (row.resumeAt > new Date().toISOString() && !row.stoppedAt)) continue;
+      queueMockContinuation(row);
+    }
   },
   async readFlowContinuation(id) {
     const continuation = getStore().flowContinuations.get(id) ?? null;
@@ -6650,6 +7263,7 @@ export const mockDb: Db = {
     if (!current || current.status !== "pending") return null;
     const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
     store.actionApprovals.set(id, next);
+    if (next.status !== current.status) await noticeMockApproval(next);
     return next;
   },
 
@@ -6887,6 +7501,14 @@ export const mockDb: Db = {
     if (conversation) {
       store.conversations.set(conversation.id, { ...conversation, updatedAt: createdAt });
     }
+    // Mirrors `messages_finish_first_reply_target` (20261227150000).
+    if (input.role === "operator") {
+      for (const [key, target] of store.responseTargets) {
+        if (target.conversationId === input.conversationId && target.kind === "first_reply" && !target.doneAt) {
+          finishMockTarget(key, createdAt);
+        }
+      }
+    }
     return message;
   },
 
@@ -6924,6 +7546,7 @@ export const mockDb: Db = {
         input.requestId;
     }
     store.messages.set(message.id, message);
+    if (input.role === "user") touchMockContactLink(store, input.conversationId, message.createdAt);
     if (input.role === "assistant" && input.deferredEffects?.length) {
       enqueueMockTurnEffects(
         store,
@@ -6935,8 +7558,14 @@ export const mockDb: Db = {
     }
     const conversation = store.conversations.get(input.conversationId);
     if (conversation) {
-      store.conversations.set(conversation.id, {
+      // Mirrors `messages_reopen_conversation` (20261228170000): an email with
+      // no status is nobody's yet, so it opens too.
+      const status = conversation.triage?.status;
+      const reopens =
+        input.role === "user" && (status === "closed" || (!status && conversation.metadata.origin === "email"));
+      await storeTriaged(store, conversation, {
         ...conversation,
+        ...(reopens ? { triage: { ...(conversation.triage ?? NO_TRIAGE), status: "open" as const } } : {}),
         updatedAt: message.createdAt,
       });
     }
@@ -7221,17 +7850,35 @@ export const mockDb: Db = {
         : undefined;
       if ((assistant?.organizationId ?? teammate?.organizationId) !== organizationId) continue;
       store.messages.delete(id);
+      store.emailMessages.delete(id);
       // The link goes with the message; the Improvement stays.
       for (const [linkId, link] of store.improvementMessages) {
         if (link.messageId === id) store.improvementMessages.delete(linkId);
       }
       const through = conversation.messagesDeletedThrough;
+      // A summary must not outlive the messages it describes.
+      const metadata = { ...conversation.metadata };
+      delete metadata.summary;
+      delete metadata.escalationSummary;
+      delete metadata.escalationSummaryKey;
       store.conversations.set(conversation.id, {
         ...conversation,
+        metadata,
         messagesDeletedThrough:
           through && through > message.createdAt ? through : message.createdAt,
       });
       deleted += 1;
+    }
+    const notes = [...store.conversationNotes.values()]
+      .filter((note) =>
+        note.organizationId === organizationId &&
+        Date.parse(note.createdAt) < cutoff &&
+        !store.conversations.get(note.conversationId)?.legalHold)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .slice(0, limit);
+    for (const note of notes) {
+      store.conversationNotes.delete(note.id);
+      cascadeMockDelete("conversationNotes", note.id);
     }
     return deleted;
   },
@@ -7253,6 +7900,13 @@ export const mockDb: Db = {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
       .slice(0, Math.max(limit, 1));
     for (const row of expired) rows.delete(row.id);
+    // Meeting transcripts follow the same window and are not counted.
+    const transcripts = getStore().meetingTranscripts;
+    [...transcripts.values()]
+      .filter((row) => row.organizationId === organizationId && row.createdAt < cutoffIso)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .slice(0, Math.max(limit, 1))
+      .forEach((row) => transcripts.delete(row.id));
     return expired.length;
   },
 
@@ -7428,6 +8082,7 @@ export const mockDb: Db = {
   async deleteImprovement(id) {
     const store = getStore();
     store.improvements.delete(id);
+    dropMockNotices(store, "improvementId", id);
     for (const [key, row] of store.improvementValidations) if (row.improvementId === id) store.improvementValidations.delete(key);
     for (const [lid, link] of store.improvementMessages) {
       if (link.improvementId === id) store.improvementMessages.delete(lid);
@@ -8051,7 +8706,8 @@ export const mockDb: Db = {
       listMockInsightsMessages(organizationId),
       assistants,
       listMockWebsiteSources(organizationId),
-      filters
+      filters,
+      [...getStore().responseTargets.values()]
     );
   },
 
@@ -8114,7 +8770,8 @@ export const mockDb: Db = {
       resolvedBy: null,
     };
     store.alerts.set(alert.id, alert);
-    await emitMockWebhook(organizationId, "alert.raised", { id: alert.id, type: alert.type, title: alert.title });
+    await noticeMockAlert(alert);
+    await emitMockAlertRaised(alert);
     return alert;
   },
 
@@ -8126,7 +8783,11 @@ export const mockDb: Db = {
       ...(patch.status ? { resolvedAt: patch.status === "resolved" ? new Date().toISOString() : null,
         resolvedBy: patch.status === "resolved" ? updatedBy ?? null : null } : {}) };
     store.alerts.set(id, next);
-    if (next.status !== current.status) await emitMockWebhook(next.organizationId, next.status === "active" ? "alert.raised" : "alert.resolved", { id, type: next.type, title: next.title });
+    if (next.status !== current.status) await noticeMockAlert(next);
+    if (next.status !== current.status) {
+      if (next.status === "active") await emitMockAlertRaised(next);
+      else await emitMockWebhook(next.organizationId, "alert.resolved", { id, type: next.type, title: next.title });
+    }
     return next;
   },
 
@@ -8141,6 +8802,7 @@ export const mockDb: Db = {
       resolvedBy: resolvedBy ?? null,
     };
     store.alerts.set(id, resolved);
+    readMockNotices("alertId", id);
     if (current.status !== "resolved") await emitMockWebhook(resolved.organizationId, "alert.resolved", { id, type: resolved.type, title: resolved.title });
     return resolved;
   },
@@ -8160,6 +8822,7 @@ export const mockDb: Db = {
           resolvedAt: now,
           resolvedBy: null,
         });
+        readMockNotices("alertId", id);
         await emitMockWebhook(organizationId, "alert.resolved", { id, type: alert.type, title: alert.title });
       }
     }
@@ -8631,7 +9294,7 @@ export const mockDb: Db = {
     // The Insights population: Assistant-owned, Member Preview excluded.
     const conversations = new Map<string, DashboardFacts["conversations"][number]>();
     for (const c of store.conversations.values()) {
-      if (!c.assistantId || c.subjectType === "member" || !inWindow(c.createdAt)) continue;
+      if (!c.assistantId || c.subjectType === "member" || c.metadata.origin === "email" || !inWindow(c.createdAt)) continue;
       const assistant = store.assistants.get(c.assistantId);
       if (!assistant || assistant.organizationId !== organizationId) continue;
       const base = {
@@ -8689,6 +9352,68 @@ export const mockDb: Db = {
       .slice(offset, offset + (options?.limit ?? 100));
   },
 
+  async purgeExpiredFlowRuns(cutoffIso, limit = 5000) {
+    const rows = getStore().httpFlowRuns;
+    const expired = [...rows.values()]
+      .filter((row) => row.createdAt < cutoffIso)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .slice(0, Math.max(limit, 1));
+    for (const row of expired) rows.delete(row.id);
+    return expired.length;
+  },
+
+  async raiseResponseTargetNotices(organizationId, now, limit = 200) {
+    const store = getStore();
+    const at = Date.parse(now);
+    const due = [...store.responseTargets.values()]
+      .filter((target) => {
+        if (target.doneAt || (organizationId && target.organizationId !== organizationId)) return false;
+        const told = store.responseTargetNotices.get(target.id);
+        const late = Date.parse(target.dueAt) < at;
+        return late ? told !== "missed" : Date.parse(target.warnAt) <= at && !told;
+      })
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+      .slice(0, limit);
+    let raised = 0;
+    for (const target of due) {
+      const late = Date.parse(target.dueAt) < at;
+      store.responseTargetNotices.set(target.id, late ? "missed" : "warned");
+      const conversation = store.conversations.get(target.conversationId);
+      // Mirrors `private.emit_response_target_missed` (20261228150000).
+      const assistant = conversation?.assistantId ? store.assistants.get(conversation.assistantId) : null;
+      if (late && assistant) await emitMockWebhook(assistant.organizationId, "response_target.missed", {
+        conversationId: target.conversationId, assistantId: assistant.id, assistantName: assistant.title,
+        helpDeskId: target.helpDeskId, helpDeskName: store.helpDesks.get(target.helpDeskId ?? "")?.name ?? null,
+        target: target.kind, dueAt: target.dueAt, inboxUrl: `/inbox?conversation=${target.conversationId}`,
+      });
+      const holder =
+        conversation?.triage?.assigneeMemberId ??
+        (conversation?.operator?.state === "held" ? conversation.operator.memberId : null);
+      const recipients = holder
+        ? [holder]
+        : [...store.helpDeskOperators.values()].flatMap((row) => (row.helpDeskId === target.helpDeskId ? [row.memberId] : []));
+      const members = await mockDb.listMembers(target.organizationId);
+      for (const recipientId of recipients) {
+        if (!members.some((member) => member.userId === recipientId)) continue;
+        await insertMockNotification({
+          organizationId: target.organizationId, recipientId,
+          kind: late ? "response_target_missed" : "response_target_due_soon",
+          conversationId: target.conversationId, responseTargetId: target.id,
+        });
+        raised += 1;
+      }
+    }
+    return raised;
+  },
+
+  async markMemberNotificationsEmailed(ids, at) {
+    const rows = getStore().memberNotifications;
+    for (const id of ids) {
+      const row = rows.get(id);
+      if (row) rows.set(id, { ...row, emailedAt: at });
+    }
+  },
+
   async purgeExpiredMemberNotifications(cutoffIso, limit = 5000) {
     const rows = getStore().memberNotifications;
     const expired = [...rows.values()]
@@ -8708,6 +9433,20 @@ export const mockDb: Db = {
     for (const row of purged) {
       store.taskComments.delete(row.id);
       cascadeMockDelete("taskComments", row.id);
+    }
+    return purged.length;
+  },
+
+  async purgeDeletedConversationNotes(cutoffIso, limit = 5000) {
+    const store = getStore();
+    const purged = [...store.conversationNotes.values()]
+      .filter((row) => row.deletedAt !== null && row.deletedAt < cutoffIso)
+      .filter((row) => !store.conversations.get(row.conversationId)?.legalHold)
+      .sort((a, b) => a.deletedAt!.localeCompare(b.deletedAt!) || a.id.localeCompare(b.id))
+      .slice(0, Math.max(limit, 1));
+    for (const row of purged) {
+      store.conversationNotes.delete(row.id);
+      cascadeMockDelete("conversationNotes", row.id);
     }
     return purged.length;
   },
@@ -9531,6 +10270,119 @@ export const mockDb: Db = {
     return results
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, query.limit ?? 5);
+  },
+
+  // --- Contacts --------------------------------------------------------
+
+  async identifyConversationContact(conversationId, email, name) {
+    identifyMockContact(getStore(), conversationId, email, name ?? null);
+  },
+
+  async getContactsPage(organizationId, query) {
+    const cursor = decodeContactCursor(query.cursor);
+    const limit = clampPageLimit(query.limit ?? CONTACTS_PAGE_SIZE);
+    const rows = listMockContacts(getStore(), organizationId, query.search?.trim() ?? "").filter(
+      (row) => !cursor || row.sortAt < cursor.sortAt || (row.sortAt === cursor.sortAt && row.id < cursor.id)
+    );
+    const page = finalizePage(rows.slice(0, limit + 1), limit, (last) => encodeContactCursor(last.sortAt, last.id));
+    return {
+      contacts: page.items.map(({ sortAt: _sortAt, ...contact }) => contact),
+      nextCursor: page.nextCursor,
+      available: true,
+    };
+  },
+
+  async getContactSummary(contactId) {
+    return mockContactSummary(getStore(), contactId);
+  },
+
+  async mergeContacts(keepId, droppedId) {
+    mergeMockContacts(getStore(), keepId, droppedId);
+  },
+
+  async previewContactErasure(contactId) {
+    return mockErasurePreview(getStore(), contactId);
+  },
+
+  async eraseContact(contactId) {
+    const store = getStore();
+    const summary = mockContactSummary(store, contactId);
+    if (!summary) return;
+    const conversations = mockErasureConversations(store, contactId);
+    const held = conversations.filter((conversation) => conversation.legalHold).length;
+    if (held) throw new Error(`${held} conversations are under legal hold. Release them first.`);
+    for (const subjectId of summary.subjects) {
+      await mockDb.deleteSubjectMemories({ organizationId: summary.contact.organizationId, subjectId });
+    }
+    for (const conversation of conversations) dropConversation(store, conversation.id);
+    dropMockContact(store, contactId);
+  },
+
+  async deleteExpiredContacts(organizationId, cutoffIso, limit = 5000) {
+    return deleteExpiredMockContacts(getStore(), organizationId, cutoffIso, limit);
+  },
+
+  // --- Trash ------------------------------------------------------------
+
+  async moveToTrash(organizationId, kind, id, memberId) {
+    const store = getStore();
+    const item = snapshotForTrash(store, organizationId, kind, id, memberId);
+    if (!item) throw new TrashRefusal(TRASH_GONE);
+    if (kind === "assistant") {
+      if ([...store.conversations.values()].some((row) => row.assistantId === id && row.legalHold)) {
+        throw new TrashRefusal(TRASH_HELD);
+      }
+      await mockDb.deleteAssistant(id);
+    } else if (kind === "flow") await mockDb.deleteFlow(id);
+    else if (kind === "help_desk") await mockDb.deleteHelpDesk(id);
+    else if (kind === "faq" || kind === "source") await mockDb.deleteSource(id);
+    else if (kind === "teammate") {
+      store.teammates.set(id, { ...store.teammates.get(id)!, deletedAt: item.deletedAt });
+    }
+    for (const row of item.rows) (store[row.map] as Map<string, unknown>).delete(row.key);
+    store.trash.set(item.id, item);
+    return item.id;
+  },
+
+  async listTrash(organizationId) {
+    const now = new Date().toISOString();
+    return [...getStore().trash.values()]
+      .filter((item) => item.organizationId === organizationId && item.expiresAt > now)
+      .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+      .map(({ rows: _rows, objectPath: _path, ...item }) => structuredClone(item));
+  },
+
+  async restoreFromTrash(organizationId, trashId) {
+    const store = getStore();
+    const item = store.trash.get(trashId);
+    if (!item || item.organizationId !== organizationId || item.expiresAt <= new Date().toISOString()) return "gone";
+    if (!restoreMockTrash(store, item)) return "orphaned";
+    store.trash.delete(trashId);
+    if (item.kind === "source") {
+      await mockDb.createBackgroundJob({
+        id: `reindex-source:${item.id}`,
+        organizationId,
+        kind: "reindex_source",
+        sourceId: item.entityId,
+        payload: { sourceId: item.entityId },
+        maxAttempts: 3,
+      });
+    }
+    return "restored";
+  },
+
+  async purgeTrash(target, limit = 500) {
+    const store = getStore();
+    const now = new Date().toISOString();
+    const gone = [...store.trash.values()]
+      .filter((item) => (target ? item.id === target.id && item.organizationId === target.organizationId : item.expiresAt <= now))
+      .slice(0, limit);
+    for (const item of gone) {
+      store.trash.delete(item.id);
+      if (item.kind !== "assistant") continue;
+      for (const [key, other] of store.trash) if (other.kind === "flow" && other.parentId === item.entityId) store.trash.delete(key);
+    }
+    return { removed: gone.length, objectPaths: gone.flatMap((item) => (item.objectPath ? [item.objectPath] : [])) };
   },
 
   // --- Generic table access (ADR-0016) ---------------------------------

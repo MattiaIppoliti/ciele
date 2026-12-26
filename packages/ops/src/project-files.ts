@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ProjectFile } from "@agent-hub/core";
 import { OperationError, defineOperation, type OperationContext } from "./operation";
+import { moveToTrash } from "./trash";
 import { recordActivity, requireReadableProject, requireWritableProject, requireWritableTask, taskSnapshot } from "./work-access";
 import { workId as id } from "./work-schemas";
 
@@ -241,15 +242,17 @@ export const renameProjectFileOp = defineOperation({
 export const deleteProjectFileOp = defineOperation({
   name: "files.delete",
   capability: "projects:edit",
-  // The bytes go too, and there is no undo.
   effect: "consequential",
   input: z.object({ id }),
-  entities: (_input, result: { projectId: string; taskId: string | null }) => fileEntities(result.projectId, result.taskId),
-  run: async (ctx, input): Promise<{ deleted: true; projectId: string; taskId: string | null }> => {
+  entities: (_input, result: { trashId: string; projectId: string; taskId: string | null }) => [
+    ...fileEntities(result.projectId, result.taskId),
+    { kind: "trash" as const },
+  ],
+  run: async (ctx, input): Promise<{ deleted: true; trashId: string; projectId: string; taskId: string | null }> => {
     const file = await requireFile(ctx, input.id);
     const { project } = await requireWritableProject(ctx, file.projectId);
-    await ctx.db.table("projectFiles").delete(file.id);
-    await removeFileObjects(ctx, [file.storagePath]);
+    // The bytes stay in storage until the Trash lets the file go.
+    const trashId = await moveToTrash(ctx, "project_file", file.id);
     if (file.taskId) {
       const task = await ctx.db.table("tasks").get(file.taskId);
       if (task) {
@@ -258,6 +261,6 @@ export const deleteProjectFileOp = defineOperation({
         ]);
       }
     }
-    return { deleted: true, projectId: project.id, taskId: file.taskId };
+    return { deleted: true, trashId, projectId: project.id, taskId: file.taskId };
   },
 });

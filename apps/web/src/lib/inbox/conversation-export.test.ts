@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAgenticTrace } from "@agent-hub/core";
+import { NO_TRIAGE, parseAgenticTrace } from "@agent-hub/core";
 import type { InboxConversation, StoredMessage } from "@agent-hub/core";
 import { parseCsv } from "@ciele/ops/csv";
 import {
@@ -169,10 +169,16 @@ describe("conversationExportRows", () => {
     }
   });
 
+  it("exports the satisfaction rating and its comment", () => {
+    const row = rowFor({ metadata: { csatScore: 4, csatComment: "Quick and clear" } });
+    expect(row["CSAT Score"]).toBe("4");
+    expect(row["CSAT Comment"]).toBe("Quick and clear");
+  });
+
   it("exports a field with no producing feature as an empty string", () => {
     const row = rowFor();
-    // LMS course anchoring and the CSAT survey do not exist yet: the shape is
-    // right, the data fills in when they land.
+    // LMS course anchoring does not exist yet, and this Visitor gave no
+    // rating: the shape is right, the data fills in when there is some.
     for (const field of [
       "Student ID",
       "Course ID",
@@ -395,6 +401,7 @@ describe("conversationSummaryCsv", () => {
     "id", "assistant", "user", "role", "title", "collection", "messages",
     "notificationOnly", "workflows", "feedback", "escalated", "language",
     "location", "city", "os", "browser", "ip", "createdAt",
+    "status", "priority", "labels", "assignee",
   ];
 
   it("writes the summary columns in order, one row per Conversation", () => {
@@ -402,6 +409,18 @@ describe("conversationSummaryCsv", () => {
     expect(header).toEqual(SUMMARY_COLUMNS);
     expect(row[0]).toBe("c-1");
     expect(row[header.indexOf("title")]).toBe("Where are the videos?");
+  });
+
+  it("ends with the triage, under the names people know", () => {
+    const triage = { ...NO_TRIAGE, status: "open" as const, priority: "high" as const, labelIds: ["l-1", "l-2", "gone"], assigneeMemberId: "m-1" };
+    const [, sorted, plain] = parseCsv(
+      conversationSummaryCsv([conversation({ triage }), conversation({ triage: NO_TRIAGE })], {
+        labels: [{ id: "l-1", name: "Refund" }, { id: "l-2", name: "Fees" }],
+        people: [{ userId: "m-1", name: "Dana" }],
+      })
+    );
+    expect(sorted.slice(-4)).toEqual(["open", "high", "Refund; Fees", "Dana"]);
+    expect(plain.slice(-4)).toEqual(["", "", "", ""]);
   });
 
   it("still writes the header for an empty export", () => {

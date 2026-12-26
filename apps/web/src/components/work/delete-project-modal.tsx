@@ -14,8 +14,8 @@ import { deleteWorkProjectAction, projectDeletionSummaryAction } from "@/app/wor
 
 /**
  * Deleting a Project (#1046): it takes every Task, subtask, comment, file,
- * milestone and Saved View with it, so the confirmation names how many Tasks
- * and files go, offers Archive as the reversible path, and is crossed with
+ * Meeting, milestone and Saved View with it, so the confirmation names how many
+ * Tasks, files and Meetings go, offers Archive as the reversible path, and is crossed with
  * `slide-to-confirm` (DESIGN.md §3), the same two steps the Assistant delete
  * and a Member removal take.
  */
@@ -35,7 +35,7 @@ export function DeleteProjectModal({
 }) {
   const [view, setView] = useState<"warning" | "confirm">("warning");
   const [busy, setBusy] = useState(false);
-  const [summary, setSummary] = useState<{ id: string; tasks: number; files: number } | { id: string; error: string } | null>(null);
+  const [summary, setSummary] = useState<{ id: string; tasks: number; files: number; meetings: number } | { id: string; error: string } | null>(null);
 
   // Reset to the first step each time the modal opens (adjust-during-render).
   const [prevOpen, setPrevOpen] = useState(open);
@@ -59,7 +59,11 @@ export function DeleteProjectModal({
 
   const current = summary?.id === project.id ? summary : null;
   const counts = current && "tasks" in current ? current : null;
-  const what = counts ? `${count(counts.tasks, "task")} and ${count(counts.files, "file")}` : null;
+  const what = counts
+    ? counts.meetings
+      ? `${count(counts.tasks, "task")}, ${count(counts.files, "file")} and ${count(counts.meetings, "meeting")}`
+      : `${count(counts.tasks, "task")} and ${count(counts.files, "file")}`
+    : null;
 
   function close() {
     if (busy) return;
@@ -98,7 +102,7 @@ export function DeleteProjectModal({
               {what
                 ? `Its ${what} are deleted with it, with every subtask, comment, milestone and saved view.`
                 : current && "error" in current
-                  ? "Every task, subtask, comment, file, milestone and saved view in it is deleted."
+                  ? "Every task, subtask, comment, file, meeting, milestone and saved view in it is deleted."
                   : "Counting what goes with it…"}{" "}
               Teammates, channels and Improvements that point at it are detached. This cannot be undone.
             </p>

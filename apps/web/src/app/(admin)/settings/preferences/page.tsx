@@ -5,7 +5,7 @@ export default function PreferencesPage() {
   return (
     <SettingsPanel
       title="Preferences"
-      description="How Ciele looks for you in this browser."
+      description="How Ciele looks and opens for you in this browser."
     >
       <PreferencesClient today={new Date().toISOString().slice(0, 10)} />
     </SettingsPanel>

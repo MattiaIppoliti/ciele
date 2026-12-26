@@ -39,7 +39,7 @@ async function checkState(title) {
   return state;
 }
 try {
-  await open("/");
+  await open("/assistants");
   await page
     .locator('[data-testid="assistants-search"]:visible')
     .first()

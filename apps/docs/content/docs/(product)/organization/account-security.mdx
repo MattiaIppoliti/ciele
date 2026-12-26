@@ -1,0 +1,74 @@
+---
+title: Account security
+description: Turn on two-factor sign-in, keep recovery codes, and sign out devices that you do not use.
+---
+
+Open **Settings → Security**. This page is about your own sign-in. Each member has it, with every Role.
+
+If the page shows **Not available yet.**, the deployment does not enforce these controls. Ask the person who operates it.
+
+## Turn on two-factor sign-in
+
+With two-factor sign-in, Ciele asks for a code from your phone after your password. You need an authenticator app, for example the app of your password manager.
+
+1. In **Two-factor sign-in**, select **Turn on**.
+2. Scan the code with your authenticator app. If you cannot scan it, enter the key.
+3. Enter the 6-digit code from the app and select **Turn on**. This signs you out on your other devices.
+4. Copy or download your 10 recovery codes. Ciele does not show them again.
+5. Select **I saved them**.
+
+To use a second phone, select **Add another app**. Each app gives valid codes.
+
+With two or more apps, the page lists them. To remove one, select **Remove** and enter a code from a different app.
+
+## Sign in with a code
+
+After your password, open your authenticator app and enter the 6-digit code.
+
+If Ciele does not accept a correct code, check that the time on your phone is automatic. If you see **Too many attempts**, wait a minute.
+
+## Use a recovery code
+
+Use a recovery code if you do not have your phone. On the code page, select **Use a recovery code**.
+
+A recovery code turns two-factor sign-in off. It also removes your apps and your other codes, and signs out your other devices. Then turn two-factor sign-in on again.
+
+Keep the codes in a place that is not your phone. The page shows how many codes you have. To replace them, select **Create new codes** and enter a code from your app. The old codes stop working.
+
+If you have no phone and no codes, ask an Admin or an Owner of your Organization to [reset your two-factor sign-in](/organization/members-and-roles#reset-two-factor-sign-in). If you belong to more than one Organization, or nobody else can help, ask the person who operates the deployment.
+
+## Turn off two-factor sign-in
+
+Select **Turn off** and enter a code from your app. Your recovery codes stop working. Ciele sends you an email.
+
+The audit log of each of your Organizations shows when you turn two-factor sign-in on or off. It also shows when you use a recovery code.
+
+## If your Organization requires it
+
+An Organization can [require two-factor sign-in](/organization/members-and-roles#require-two-factor-sign-in). If you do not use it, Ciele asks you to set it up before you can continue.
+
+The rule applies to your account. If one of your Organizations requires it, you need a code for all of them. You cannot turn it off, and you cannot remove your last app.
+
+## See where you are signed in
+
+**Where you are signed in** lists your devices. Each row shows the browser, the system, the sign-in date and the last activity. The badge **This device** marks the browser that you use now.
+
+A row can show **Unknown device** until that device connects again.
+
+The list does not show an IP address or a place.
+
+## Sign out a device
+
+- Select **Sign out** beside a device to sign out that device only.
+- Select **Sign out others** to sign out all devices except this one.
+
+The other device must sign in again before it can open a page or save a change. An answer that is already in progress can finish.
+
+These items stay connected when you sign out a device:
+
+- Organization API keys. Revoke a key in **Settings → API Keys**.
+- A local connector for a personal AI subscription. Disconnect it in **Settings → AI Provider**.
+
+<Callout type="warn" title="A device you do not know">
+Sign out that device. Then ask the person who operates the deployment for a new password.
+</Callout>

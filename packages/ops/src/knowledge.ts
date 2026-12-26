@@ -18,6 +18,7 @@ import { raiseDanglingSourceAlerts } from "@agent-hub/db";
 import type { OperationContext } from "./operation";
 import { writingActor } from "./actor";
 import { OperationError, defineOperation } from "./operation";
+import { mayDeleteSource, moveToTrash } from "./trash";
 import { requireAssistant } from "./assistants";
 import { assistantEditors } from "./entities";
 
@@ -347,12 +348,13 @@ export const deleteSourceOp = defineOperation({
   capability: "knowledge:delete",
   effect: "consequential",
   input: z.object({ id: z.string().min(1) }),
-  entities: (_input, result: { assistantIds: string[] }) => [
+  entities: (_input, result: RemovedSource) => [
     ...assistantEditors(result.assistantIds),
     { kind: "knowledgeHub" as const },
+    { kind: "trash" as const },
   ],
   assistant: (ctx, { id }) => soleSourceAssistant(ctx, [id]),
-  run: async (ctx, { id }) => ({ assistantIds: await removeSource(ctx, id) }),
+  run: (ctx, { id }) => removeSource(ctx, id),
 });
 
 /**
@@ -371,31 +373,55 @@ export const deleteSourcesOp = defineOperation({
   input: z.object({
     ids: z.array(z.string().min(1)).min(1).max(100),
   }),
-  entities: (_input, result: { assistantIds: string[] }) => [
+  entities: (_input, result: { assistantIds: string[]; trashIds: string[] }) => [
     ...assistantEditors(result.assistantIds),
     { kind: "knowledgeHub" as const },
+    { kind: "trash" as const },
   ],
   assistant: (ctx, { ids }) => soleSourceAssistant(ctx, ids),
   run: async (ctx, { ids }) => {
     const assistantIds = new Set<string>();
+    const trashIds: string[] = [];
     for (const id of ids) {
-      for (const assistantId of await removeSource(ctx, id)) {
-        assistantIds.add(assistantId);
-      }
+      const removed = await removeSource(ctx, id);
+      for (const assistantId of removed.assistantIds) assistantIds.add(assistantId);
+      if (removed.trashId) trashIds.push(removed.trashId);
     }
-    return { assistantIds: [...assistantIds] };
+    return { assistantIds: [...assistantIds], trashIds };
   },
 });
 
-/** Deletes one Source and returns the Assistants whose editors it touched. */
+interface RemovedSource {
+  assistantIds: string[];
+  /** Null when this kind is deleted for good. */
+  trashId: string | null;
+}
+
+/** Deletes one Source and says which Assistants' editors it touched. */
 async function removeSource(
   ctx: OperationContext,
   id: string
-): Promise<string[]> {
+): Promise<RemovedSource> {
   const { source } = await requireSource(ctx, id);
   // Every linked Assistant's editor needs revalidating, capture the links
   // before the delete cascades them away.
   const links = await ctx.db.listSourceAssistantLinks(id);
+  const assistantIds = links.map((link) => link.assistantId);
+  // The Trash writes on the system Db, so the rule the row policies hold is
+  // asked here. The port also names the Assistants this caller cannot see.
+  const linked = (await ctx.ports?.sourceAssistantIds?.(id)) ?? assistantIds;
+  if (!(await mayDeleteSource(ctx, linked))) {
+    throw new OperationError(
+      "conflict",
+      "This knowledge also answers for an assistant you cannot edit."
+    );
+  }
+  // An application Source is what a sync wrote: the next one brings it back.
+  if (source.kind !== "application") {
+    const trashId = await moveToTrash(ctx, source.kind === "faq" ? "faq" : "source", id);
+    await raiseDanglingSourceAlerts(ctx.db, ctx.organizationId, id, source.name);
+    return { assistantIds, trashId };
+  }
   await ctx.db.deleteSource(id);
   // The uploaded original outlived its row before: nothing removed it from the
   // bucket, so an erased Source's file stayed there for good. Only a path under
@@ -412,7 +438,7 @@ async function removeSource(
   // is not a foreign key: the delete leaves it pointed at nothing, so the
   // operational surface says so rather than letting the scope go quiet (#769).
   await raiseDanglingSourceAlerts(ctx.db, ctx.organizationId, id, source.name);
-  return links.map((l) => l.assistantId);
+  return { assistantIds, trashId: null };
 }
 
 /**

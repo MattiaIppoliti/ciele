@@ -47,6 +47,7 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("next/headers", () => ({
   headers: async () => state.headers,
   cookies: async () => ({
+    get: () => undefined,
     set: (name: string, value: string) => state.cookies.push({ name, value }),
   }),
 }));
@@ -312,7 +313,7 @@ describe("accepting an invitation", () => {
   it("opens the Organization that was joined", async () => {
     state.session = { userId: "u1", email: "ada@northfield.example", demo: false };
     db.acceptInvite.mockResolvedValue("org-1");
-    await expect(accept()).rejects.toThrow("REDIRECT:/");
+    await expect(accept()).rejects.toThrow("REDIRECT:/assistants");
     expect(state.cookies).toEqual([{ name: "active_org_id", value: "org-1" }]);
     expect(audit.recordAuditOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: "org-1", userId: "u1", role: "editor" }),

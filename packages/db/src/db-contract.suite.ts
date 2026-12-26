@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   AiUsageStage,
+  ConversationTriagePatch,
+  InboxQuery,
   TurnTimings,
   ExportJobFormat,
   ExportJobKind,
@@ -16,9 +18,15 @@ import {
   IMPROVEMENT_STATUS_VALUES,
   MEMORIES_PER_SUBJECT_CAP,
   OUTBOUND_WEBHOOK_EXAMPLES,
+  TRASH_DAYS,
+  type TrashKind,
+  trashDaysLeft,
+  type FlowEventType,
+  type FlowEvent,
   OUTBOUND_WEBHOOK_EVENTS,
   isOutboundWebhookEvent,
   isOutboundWebhookEventType,
+  memberDisplayName,
   USAGE_OPERATIONS,
   USAGE_SURFACES,
   apiKeySecretHint,
@@ -29,9 +37,11 @@ import {
   generateApiKeySecret,
   hashApiKeySecret,
   mentionToken,
+  notificationWants,
   shortId,
 } from "@agent-hub/core";
 import { OrgPinnedDbError, createOrgPinnedDb } from "./org-pinned";
+import { TRASH_GONE, TRASH_HELD } from "./trash";
 import type { Db } from "./types";
 
 /**
@@ -215,6 +225,15 @@ export function describeDbContract(
         await db.updateProfile({ username: "ada" });
         expect((await db.getProfile())?.sidebarPreferences).toEqual(sidebarPreferences);
         expect((await db.updateProfile({ sidebarPreferences: null })).sidebarPreferences ?? null).toBeNull();
+      });
+
+      it("keeps the caller's Dashboard, an empty one included, until it is cleared", async () => {
+        const dashboardPreferences = { cards: [{ id: "alerts", size: "small" as const }, { id: "later", size: "large" as const }] };
+        expect((await db.updateProfile({ dashboardPreferences })).dashboardPreferences).toEqual(dashboardPreferences);
+        await db.updateProfile({ username: "ada" });
+        expect((await db.getProfile())?.dashboardPreferences).toEqual(dashboardPreferences);
+        expect((await db.updateProfile({ dashboardPreferences: { cards: [] } })).dashboardPreferences).toEqual({ cards: [] });
+        expect((await db.updateProfile({ dashboardPreferences: null })).dashboardPreferences ?? null).toBeNull();
       });
 
       it("patches org name and logo partially, admin+ only in RLS", async () => {
@@ -817,6 +836,13 @@ export function describeDbContract(
           simplifiedThinking: false,
         });
         expect(off.simplifiedThinking).toBe(false);
+      });
+
+      it("defaults the satisfaction rating off and round-trips the toggle", async () => {
+        const assistant = await newAssistant();
+        expect(assistant.satisfactionSurvey ?? false).toBe(false);
+        await db.updateAssistant(assistant.id, { satisfactionSurvey: true });
+        expect((await db.getAssistant(assistant.id))?.satisfactionSurvey).toBe(true);
       });
 
       it("scopes listAssistants to the organization", async () => {
@@ -1812,6 +1838,17 @@ export function describeDbContract(
         expect((await db.table("teammates").get(teammate.id))?.projectId).toBeNull();
       });
 
+      it("keeps a Teammate's Starters, and none until some are written", async () => {
+        const table = db.table("teammates");
+        const owned = { organizationId: ctx.organizationId, ownerId: ctx.userId };
+        const plain = await table.insert({ ...owned, name: "No starters" });
+        expect(plain.starters ?? null).toBeNull();
+        const starters = ["What is late?", "Draft a reply: "];
+        const teammate = await table.insert({ ...owned, name: "Starters", starters });
+        expect((await table.get(teammate.id))?.starters).toEqual(starters);
+        expect((await table.update(teammate.id, { starters: null })).starters).toBeNull();
+      });
+
       it("reads a Teammate's model source as automatic until one is pinned", async () => {
         const teammate = await db.table("teammates").insert({
           organizationId: ctx.organizationId,
@@ -1979,6 +2016,216 @@ export function describeDbContract(
         const offset = all.findIndex((item) => item.id === run.id);
         expect(await runs.list({ organizationId: ctx.organizationId }, { orderBy: "createdAt", ascending: true, limit: 1, offset })).toEqual([finished]);
         expect(await runs.list({ organizationId: ctx.foreignOrganizationId })).not.toContainEqual(finished);
+      });
+    });
+
+    describe("Contacts", () => {
+      const sso = async (subjectId: string, metadata: Record<string, string> = {}) => {
+        const assistant = await newAssistant();
+        return db.createConversation({ assistantId: assistant.id, subjectType: "sso", subjectId, metadata });
+      };
+      const visitor = async (subjectId = `visitor-${shortId()}`) => {
+        const assistant = await newAssistant();
+        return db.createConversation({ assistantId: assistant.id, subjectType: "visitor", subjectId });
+      };
+      const linkOf = async (conversationId: string) =>
+        (await db.table("contactConversations").list({ conversationId }, { orderBy: "firstSeenAt", limit: 1 }))[0] ?? null;
+      const contactOf = async (conversationId: string) => (await linkOf(conversationId))!.contactId;
+      const mail = (name: string) => `${name}-${shortId().toLowerCase()}@contacts.example`;
+      const say = (conversationId: string) =>
+        db.appendMessage({ conversationId, role: "user", content: [{ type: "text", text: "hi" }] });
+
+      it("makes one Contact for one sign-in, whatever the Assistant", async () => {
+        const subject = `sub-${shortId()}`;
+        const email = mail("Ada");
+        const first = await sso(subject, { ssoClaimName: "name", ssoClaimValue: "Ada Rossi" });
+        const second = await sso(subject);
+        const id = await contactOf(first.id);
+        expect(await linkOf(second.id)).toMatchObject({ contactId: id, matchedBy: "sso", organizationId: ctx.organizationId });
+
+        // The identity claim can arrive after the row.
+        await db.updateConversationMetadata(second.id, { userEmail: email });
+        const message = await say(first.id);
+        const summary = (await db.getContactSummary(id))!;
+        expect(summary).toMatchObject({
+          contact: { id, name: "Ada Rossi", email: email.toLowerCase(), fields: [] },
+          subjects: [subject],
+          seesEveryAssistant: true,
+          sameEmailContactId: null,
+          conversationCount: 2,
+          ratingAverage: null,
+          ratingCount: 0,
+          tickets: [],
+        });
+        expect(Date.parse(summary.lastSeenAt!)).toBe(Date.parse(message.createdAt));
+      });
+
+      it("counts ratings, escalations, thumbs and the latest language", async () => {
+        const subject = `sub-${shortId()}`;
+        const first = await sso(subject);
+        const second = await sso(subject);
+        await db.updateConversationMetadata(first.id, { csatScore: 5, escalated: true, language: "en-US" });
+        await db.updateConversationMetadata(second.id, { csatScore: 4, language: "it-IT" });
+        const answer = await db.appendMessage({ conversationId: first.id, role: "assistant", content: [{ type: "text", text: "a" }] });
+        await db.setMessageFeedback(answer.id, 1);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await say(second.id);
+        expect(await db.getContactSummary(await contactOf(first.id))).toMatchObject({
+          ratingAverage: 4.5, ratingCount: 2, escalatedCount: 1, thumbsUp: 1, thumbsDown: 0, language: "it-IT",
+        });
+      });
+
+      it("joins a verified email to a Contact that only typed it", async () => {
+        const email = mail("Bo");
+        const typed = await visitor();
+        await say(typed.id);
+        await systemDb.identifyConversationContact(typed.id, ` ${email.toUpperCase()} `, "Bo Typed");
+        const id = await contactOf(typed.id);
+        expect((await linkOf(typed.id))?.matchedBy).toBe("typed_email");
+        const row = async () =>
+          (await db.getContactsPage(ctx.organizationId, { search: email })).contacts;
+        expect(await row()).toMatchObject([{ id, name: "Bo Typed", email: email.toLowerCase(), signedIn: false, conversationCount: 1 }]);
+
+        const signedIn = await sso(`sub-${shortId()}`, { userEmail: email });
+        expect(await contactOf(signedIn.id)).toBe(id);
+        expect(await row()).toMatchObject([{ id, name: "Bo Typed", signedIn: true, conversationCount: 2 }]);
+      });
+
+      it("links nobody else, and never lets a typed value speak for a sign-in", async () => {
+        const email = mail("Cy");
+        const signedIn = await sso(`sub-${shortId()}`, { userEmail: email });
+        const id = await contactOf(signedIn.id);
+        await systemDb.identifyConversationContact(signedIn.id, mail("Other"), "Other");
+        expect((await db.getContactSummary(id))?.contact).toMatchObject({ email: email.toLowerCase(), name: null });
+
+        // Somebody types that address: their Conversation joins, their name does not.
+        const typed = await visitor();
+        await systemDb.identifyConversationContact(typed.id, email, "Not Cy");
+        expect(await contactOf(typed.id)).toBe(id);
+        expect((await db.getContactSummary(id))?.contact.name).toBeNull();
+        // A second form changes nothing, and neither does a value that is no email.
+        await systemDb.identifyConversationContact(typed.id, mail("Second"));
+        expect(await contactOf(typed.id)).toBe(id);
+        const plain = await visitor();
+        await systemDb.identifyConversationContact(plain.id, "not an email", "Dee");
+        expect(await linkOf(plain.id)).toBeNull();
+
+        const assistant = await newAssistant();
+        const preview = await db.createConversation({
+          assistantId: assistant.id, subjectType: "member", subjectId: ctx.userId, metadata: { userEmail: mail("Member") },
+        });
+        const teammate = await db.table("teammates").insert({ organizationId: ctx.organizationId, name: "Contact mate", ownerId: ctx.userId });
+        const chat = await db.createConversation({ teammateId: teammate.id, subjectType: "member", subjectId: ctx.userId });
+        for (const conversation of [preview, chat]) {
+          await systemDb.identifyConversationContact(conversation.id, mail("Member"));
+          expect(await linkOf(conversation.id)).toBeNull();
+        }
+      });
+
+      it("pages newest last seen first, inside one Organization", async () => {
+        const tag = shortId().toLowerCase();
+        const ids: string[] = [];
+        for (const name of ["one", "two", "three"]) {
+          const conversation = await visitor();
+          await systemDb.identifyConversationContact(conversation.id, `${name}@${tag}.example`, name);
+          await say(conversation.id);
+          ids.unshift(await contactOf(conversation.id));
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        const first = await db.getContactsPage(ctx.organizationId, { search: tag, limit: 2 });
+        const second = await db.getContactsPage(ctx.organizationId, { search: tag, limit: 2, cursor: first.nextCursor });
+        expect([...first.contacts, ...second.contacts].map((contact) => contact.id)).toEqual(ids);
+        expect([first.available, second.nextCursor]).toEqual([true, null]);
+        expect((await db.getContactsPage(ctx.foreignOrganizationId, { search: tag })).contacts).toEqual([]);
+      });
+
+      it("merges two Contacts, and the kept one wins", async () => {
+        const keepConversation = await visitor();
+        const dropConversation = await sso(`sub-${shortId()}`, { ssoClaimName: "name", ssoClaimValue: "Dropped" });
+        const email = mail("Keep");
+        await systemDb.identifyConversationContact(keepConversation.id, email);
+        const [keep, dropped] = [await contactOf(keepConversation.id), await contactOf(dropConversation.id)];
+        await db.table("contacts").update(keep, { fields: [{ label: "Plan", value: "kept" }] });
+        await db.table("contacts").update(dropped, { fields: [{ label: " plan ", value: "lost" }, { label: "City", value: "Rome" }] });
+        await db.table("contactNotes").insert({ organizationId: ctx.organizationId, contactId: dropped, authorMemberId: ctx.userId, body: "note" });
+
+        await expect(db.mergeContacts(keep, keep)).rejects.toThrow(/itself/);
+        await db.mergeContacts(keep, dropped);
+        expect(await db.getContactSummary(dropped)).toBeNull();
+        expect(await db.getContactSummary(keep)).toMatchObject({
+          contact: {
+            name: "Dropped", email: email.toLowerCase(),
+            fields: [{ label: "Plan", value: "kept" }, { label: "City", value: "Rome" }],
+          },
+          subjects: [dropConversation.subjectId],
+          conversationCount: 2,
+        });
+        expect(await db.table("contactNotes").list({ contactId: keep })).toMatchObject([{ body: "note", editedAt: null }]);
+
+        const other = await visitor();
+        await systemDb.identifyConversationContact(other.id, mail("Full"));
+        const full = await contactOf(other.id);
+        await db.table("contacts").update(full, {
+          fields: Array.from({ length: 19 }, (_, index) => ({ label: `L${index}`, value: "v" })),
+        });
+        await expect(db.mergeContacts(keep, full)).rejects.toThrow(/more than 20 fields/);
+        expect(await db.getContactSummary(full)).not.toBeNull();
+      });
+
+      it("erases a person whole, or nothing at all under legal hold", async () => {
+        const subject = `sub-${shortId()}`;
+        const email = mail("Eve");
+        const first = await sso(subject, { userEmail: email });
+        const second = await sso(subject);
+        const id = await contactOf(first.id);
+        const answer = await db.appendMessage({ conversationId: first.id, role: "assistant", content: [{ type: "text", text: "a" }] });
+        const improvement = await db.createImprovement(ctx.organizationId, { title: "Quotes Eve" });
+        await db.linkImprovementMessage(improvement.id, answer.id);
+        const memorySubject = { organizationId: ctx.organizationId, subjectId: subject };
+        const fact = { text: "Likes tea", embedding: null, conversationId: first.id };
+        await db.upsertMemories(memorySubject, [fact]);
+        await db.table("contactNotes").insert({ organizationId: ctx.organizationId, contactId: id, authorMemberId: ctx.userId, body: "note" });
+
+        await db.setConversationLegalHold(second.id, true);
+        expect(await db.previewContactErasure(id)).toMatchObject({
+          conversations: 2, held: 1, memories: 1, notes: 1, webhookConversationIds: [], tickets: [],
+          improvements: [{ id: improvement.id, seq: improvement.seq }],
+        });
+        await expect(db.eraseContact(id)).rejects.toThrow(/legal hold/);
+        expect(await db.getContactSummary(id)).toMatchObject({ conversationCount: 2 });
+        expect(await db.listMemories(memorySubject)).toHaveLength(1);
+
+        await db.setConversationLegalHold(second.id, false);
+        await db.eraseContact(id);
+        expect(await db.getContactSummary(id)).toBeNull();
+        expect([await db.getConversation(first.id), await db.getConversation(second.id)]).toEqual([null, null]);
+        expect(await db.listMemories(memorySubject)).toEqual([]);
+        expect(await db.table("contactNotes").list({ contactId: id })).toEqual([]);
+        expect(await db.getImprovement(improvement.id)).not.toBeNull();
+
+        // Writing again starts from nothing.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const back = await sso(subject, { userEmail: email });
+        const fresh = await contactOf(back.id);
+        expect(fresh).not.toBe(id);
+        expect(await db.getContactSummary(fresh)).toMatchObject({ conversationCount: 1, contact: { fields: [] } });
+      });
+
+      it("sweeps a Contact only once it has no Conversation left", async () => {
+        const conversation = await visitor();
+        await systemDb.identifyConversationContact(conversation.id, mail("Fay"));
+        const id = await contactOf(conversation.id);
+        const past = new Date(Date.now() - 86_400_000).toISOString();
+        const future = new Date(Date.now() + 86_400_000).toISOString();
+        await systemDb.deleteExpiredContacts(ctx.organizationId, future);
+        expect(await db.getContactSummary(id)).not.toBeNull();
+        await db.deleteConversation(conversation.id);
+        expect(await db.getContactSummary(id)).toMatchObject({ conversationCount: 0, lastSeenAt: null });
+        await systemDb.deleteExpiredContacts(ctx.organizationId, past);
+        await systemDb.deleteExpiredContacts(ctx.foreignOrganizationId, future);
+        expect(await db.getContactSummary(id)).not.toBeNull();
+        expect(await systemDb.deleteExpiredContacts(ctx.organizationId, future)).toBeGreaterThanOrEqual(1);
+        expect(await db.getContactSummary(id)).toBeNull();
       });
     });
 
@@ -2451,6 +2698,203 @@ export function describeDbContract(
           await db.table("operatorPresence").delete(presence.id);
         });
 
+        it("opens a Conversation when a person has something to do, and only then", async () => {
+          const assistant = await newAssistant();
+          const wait = (conversationId: string, now: string) =>
+            db.startConversationWait({ conversationId, helpDeskId: "desk", channelId: "channel", timeoutMinutes: 5, now });
+          const triage = async (id: string) => (await db.getConversation(id))?.triage;
+          const say = (conversationId: string, role: "user" | "assistant", requestId?: string) =>
+            db.appendMessage({ conversationId, role, requestId, content: [{ type: "text", text: "hi" }] });
+          const change = (id: string, patch: ConversationTriagePatch) =>
+            db.triageConversations({ ids: [id], patch, actorId: ctx.userId });
+
+          const plain = await newConversation(assistant.id);
+          expect(plain.triage).toEqual({
+            status: null, openedAt: null, closedAt: null, priority: "none", labelIds: [],
+            assigneeMemberId: null, assignedAt: null, assignedBy: null,
+          });
+          await say(plain.id, "user");
+          expect((await triage(plain.id))?.status).toBeNull();
+
+          // An escalation opens; a second one reopens; other metadata does nothing.
+          await db.updateConversationMetadata(plain.id, { browser: "Safari" });
+          expect((await triage(plain.id))?.status).toBeNull();
+          await db.updateConversationMetadata(plain.id, { escalated: true, escalatedAt: "2026-12-01T10:00:00.000Z" });
+          expect(await triage(plain.id)).toMatchObject({ status: "open", openedAt: expect.any(String), closedAt: null });
+          const [closed] = await change(plain.id, { status: "closed" });
+          expect(closed?.triage).toMatchObject({ status: "closed", openedAt: null, closedAt: expect.any(String) });
+          await db.updateConversationMetadata(plain.id, { browser: "Firefox" });
+          expect((await triage(plain.id))?.status).toBe("closed");
+          await db.updateConversationMetadata(plain.id, { escalated: true, escalatedAt: "2026-12-01T11:00:00.000Z" });
+          expect((await triage(plain.id))?.status).toBe("open");
+
+          // Only a new Visitor message reopens a closed one, and a retried turn writes none.
+          await say(plain.id, "user", "turn-1");
+          await change(plain.id, { status: "closed", priority: "high" });
+          await say(plain.id, "assistant");
+          await say(plain.id, "user", "turn-1");
+          await db.appendOperatorMessage({ conversationId: plain.id, role: "system", text: "Dana left", authorMemberId: ctx.userId, authorName: "Dana" });
+          expect((await triage(plain.id))?.status).toBe("closed");
+          await say(plain.id, "user", "turn-2");
+          expect(await triage(plain.id)).toMatchObject({ status: "open", priority: "high" });
+
+          // Assigning opens one without a status, and leaves a closed one closed.
+          const assigned = await newConversation(assistant.id);
+          expect((await change(assigned.id, { assigneeId: ctx.userId }))[0]?.triage).toMatchObject({
+            status: "open", assigneeMemberId: ctx.userId, assignedAt: expect.any(String), assignedBy: ctx.userId,
+          });
+          await change(assigned.id, { status: "closed", assigneeId: null });
+          expect(await triage(assigned.id)).toMatchObject({ assigneeMemberId: null, assignedAt: null, assignedBy: null });
+          expect((await change(assigned.id, { assigneeId: ctx.userId }))[0]?.triage?.status).toBe("closed");
+
+          // A wait opens, and opens again when it restarts. A takeover assigns the holder.
+          const waited = await newConversation(assistant.id);
+          expect((await wait(waited.id, new Date().toISOString()))?.triage?.status).toBe("open");
+          expect(await change(waited.id, { status: "closed" })).toEqual([]);
+          // A wait that ran out can be closed.
+          await wait(waited.id, "2026-01-01T10:00:00.000Z");
+          expect((await change(waited.id, { status: "closed" }))[0]?.triage?.status).toBe("closed");
+          expect((await wait(waited.id, "2026-01-01T11:00:00.000Z"))?.triage?.status).toBe("open");
+          const held = await db.takeOverConversation({
+            conversationId: waited.id, memberId: ctx.userId, memberName: "Dana", now: new Date().toISOString(),
+          });
+          expect(held?.triage).toMatchObject({ status: "open", assigneeMemberId: ctx.userId, assignedBy: ctx.userId });
+          expect(await change(waited.id, { status: "closed", priority: "low" })).toEqual([]);
+          expect(await triage(waited.id)).toMatchObject({ status: "open", priority: "none" });
+          const released = await db.releaseConversation({ conversationId: waited.id, memberId: ctx.userId });
+          expect(released?.triage).toMatchObject({ status: "open", assigneeMemberId: ctx.userId });
+        });
+
+        it("starts response clocks once, and ends them with the first reply and the close", async () => {
+          const assistant = await newAssistant();
+          const desk = await db.createHelpDesk(ctx.organizationId, { name: "Clock desk" });
+          const system = ctx.systemDb ?? db;
+          const { id: conversationId } = await newConversation(assistant.id);
+          const start = (kind: "first_reply" | "solve", startedAt: string, dueAt: string, on = conversationId) =>
+            system.startResponseTargets([
+              { organizationId: ctx.organizationId, conversationId: on, helpDeskId: desk.id, kind, startedAt, warnAt: startedAt, dueAt },
+            ]);
+          const clocks = async (on = conversationId) =>
+            (await db.listResponseTargets(ctx.organizationId, { conversationIds: [on] })).map((row) => ({
+              ...row,
+              startedAt: new Date(row.startedAt).toISOString(),
+            }));
+          const say = (role: "system" | "operator", on = conversationId) =>
+            db.appendOperatorMessage({ conversationId: on, role, text: "Hi", authorMemberId: ctx.userId, authorName: "Dana" });
+          const setStatus = (status: "open" | "closed", on = conversationId) =>
+            db.triageConversations({ ids: [on], patch: { status }, actorId: ctx.userId });
+          const [old, past, future] = ["2020-01-01T10:00:00.000Z", "2020-01-01T11:00:00.000Z", "2100-01-01T00:00:00.000Z"];
+
+          await start("first_reply", old, future);
+          await start("solve", old, future);
+          // A second request before any reply keeps the first start.
+          await start("first_reply", past, future);
+          expect((await clocks()).map((row) => [row.kind, row.startedAt, row.doneAt]).sort()).toEqual([
+            ["first_reply", old, null],
+            ["solve", old, null],
+          ]);
+
+          // Taking over writes a system line, which is not a reply.
+          await say("system");
+          expect((await clocks()).every((row) => row.doneAt === null)).toBe(true);
+          await say("operator");
+          const replied = (await clocks()).find((row) => row.kind === "first_reply");
+          expect(replied).toMatchObject({ doneAt: expect.any(String), helpDeskId: desk.id, conversationId });
+          await say("operator");
+          expect((await clocks()).find((row) => row.kind === "first_reply")).toEqual(replied);
+
+          // A new request after a reply: a new reply clock, the same solve clock.
+          await start("first_reply", past, future);
+          await start("solve", past, future);
+          expect((await clocks()).map((row) => row.kind).sort()).toEqual(["first_reply", "first_reply", "solve"]);
+
+          // Closed in time without a reply, that clock goes; the solve clock ends.
+          await setStatus("closed");
+          expect((await clocks()).map((row) => row.kind).sort()).toEqual(["first_reply", "solve"]);
+          const solved = (await clocks()).find((row) => row.kind === "solve");
+          expect(solved?.doneAt).toEqual(expect.any(String));
+          await setStatus("open");
+          await setStatus("closed");
+          expect((await clocks()).find((row) => row.kind === "solve")).toEqual(solved);
+
+          // Closed late without a reply, it stays as missed.
+          const late = await newConversation(assistant.id);
+          const later = await newConversation(assistant.id);
+          await start("first_reply", old, past, late.id);
+          await start("first_reply", old, "2020-01-02T00:00:00.000Z", later.id);
+          await start("solve", old, future, later.id);
+          const dueBy = async (limit: number) =>
+            (await db.listResponseTargets(ctx.organizationId, { lateAt: "2021-01-01T00:00:00.000Z", limit })).map((row) => row.conversationId);
+          expect(await dueBy(10)).toEqual([late.id, later.id]);
+          expect(await dueBy(1)).toEqual([late.id]);
+          expect(await db.listResponseTargets(ctx.missingOrganizationId, { conversationIds: [late.id] })).toEqual([]);
+          await setStatus("open", late.id);
+          await setStatus("closed", late.id);
+          expect(await clocks(late.id)).toMatchObject([{ kind: "first_reply", doneAt: expect.any(String) }]);
+          expect(await dueBy(10)).toEqual([later.id]);
+
+          await db.deleteHelpDesk(desk.id);
+          expect((await clocks(later.id)).map((row) => row.helpDeskId)).toEqual([null, null]);
+          await db.deleteConversation(later.id);
+          expect(await clocks(later.id)).toEqual([]);
+        });
+
+        it("sorts many Conversations, filters by each value, and never moves the row", async () => {
+          const assistant = await newAssistant();
+          const label = (name: string) =>
+            db.table("taskLabels").insert({ organizationId: ctx.organizationId, name: `${name} ${assistant.id}`, color: "blue" });
+          const [refund, urgent] = [await label("Refund"), await label("Urgent")];
+          const [a, b, c] = [await newConversation(assistant.id), await newConversation(assistant.id), await newConversation(assistant.id)];
+          const updatedAt = (await db.getConversation(a.id))?.updatedAt;
+          const written = await db.triageConversations({
+            ids: [a.id, b.id, "missing"],
+            patch: { status: "open", priority: "urgent", addLabelIds: [refund.id, urgent.id, refund.id] },
+            actorId: ctx.userId,
+          });
+          expect(written.map((row) => row.id).sort()).toEqual([a.id, b.id].sort());
+          expect(written[0]?.triage?.labelIds).toEqual([refund.id, urgent.id]);
+          await db.triageConversations({
+            ids: [b.id],
+            patch: { status: "closed", assigneeId: ctx.userId, removeLabelIds: [urgent.id] },
+            actorId: ctx.userId,
+          });
+          expect((await db.getConversation(b.id))?.triage).toMatchObject({ priority: "urgent", labelIds: [refund.id] });
+          expect((await db.getConversation(a.id))?.updatedAt).toBe(updatedAt);
+
+          const found = async (query: Partial<InboxQuery>) =>
+            (await db.getInboxPage(ctx.organizationId, { assistantId: assistant.id, staff: "include", ...query })).conversations
+              .map((row) => row.id)
+              .sort();
+          expect(await found({ status: "open" })).toEqual([a.id]);
+          expect(await found({ status: "closed" })).toEqual([b.id]);
+          expect(await found({ status: "none" })).toEqual([c.id]);
+          expect(await found({ priority: "urgent" })).toEqual([a.id, b.id].sort());
+          expect(await found({ priority: "none" })).toEqual([c.id]);
+          expect(await found({ assigneeId: ctx.userId })).toEqual([b.id]);
+          expect(await found({ assigneeId: "none" })).toEqual([a.id, c.id].sort());
+          expect(await found({ labelId: refund.id })).toEqual([a.id, b.id].sort());
+          expect(await found({ labelId: refund.id, status: "closed", assigneeId: ctx.userId, priority: "urgent" })).toEqual([b.id]);
+          expect(await found({ labelId: urgent.id, status: "closed" })).toEqual([]);
+
+          const first = await db.getInboxPage(ctx.organizationId, { assistantId: assistant.id, priority: "urgent", limit: 1 });
+          const second = await db.getInboxPage(ctx.organizationId, {
+            assistantId: assistant.id, priority: "urgent", limit: 1, cursor: first.nextCursor,
+          });
+          expect([...first.conversations, ...second.conversations].map((row) => row.id).sort()).toEqual([a.id, b.id].sort());
+          expect(second.nextCursor).toBeNull();
+          expect(first.conversations[0]?.triage).toMatchObject({ priority: "urgent" });
+
+          await systemDb.updateConversationMetadata(a.id, { flaggedAnswer: true });
+          await systemDb.updateConversationMetadata(b.id, { flaggedAnswer: true });
+          expect(await found({ flaggedAnswer: true, status: "open" })).toEqual([a.id]);
+
+          // Deleting a Label takes it off every Conversation, and touches nothing else.
+          await db.table("taskLabels").delete(refund.id);
+          expect((await db.getConversation(a.id))?.triage).toMatchObject({ status: "open", labelIds: [urgent.id] });
+          expect((await db.getConversation(b.id))?.triage?.labelIds).toEqual([]);
+          await db.table("taskLabels").delete(urgent.id);
+        });
+
         it("stores Organization Quick Texts with an optional folder (#1085)", async () => {
           const quickText = await db.table("quickTexts").insert({
             organizationId: ctx.organizationId,
@@ -2465,6 +2909,51 @@ export function describeDbContract(
           ).toContain(quickText.id);
           await db.table("quickTexts").delete(quickText.id);
           expect(await db.table("quickTexts").get(quickText.id)).toBeNull();
+        });
+
+        it("keeps an email thread beside its Conversation, open for a person from the first message", async () => {
+          const assistant = await db.createAssistant(ctx.organizationId, { title: "Mail", description: "" });
+          const addresses = systemDb.table("emailAddresses");
+          const localPart = `mail-${shortId().toLowerCase()}`;
+          const address = await addresses.insert({ organizationId: ctx.organizationId, assistantId: assistant.id, localPart });
+          expect(address).toMatchObject({ enabled: true, createdBy: null });
+          await expect(
+            addresses.insert({ organizationId: ctx.organizationId, assistantId: assistant.id, localPart: `${localPart}-2` })
+          ).rejects.toThrow();
+          expect((await addresses.update(address.id, { enabled: false })).enabled).toBe(false);
+
+          const conversation = await systemDb.createConversation({
+            assistantId: assistant.id, subjectType: "visitor", subjectId: `s-${shortId()}`, title: "Invoice", metadata: { origin: "email" },
+          });
+          const chat = await systemDb.createConversation({
+            assistantId: assistant.id, subjectType: "visitor", subjectId: `s-${shortId()}`, title: "Chat",
+          });
+          const correspondent = "ada@example.com";
+          const thread = await systemDb.table("emailThreads").insert({
+            id: conversation.id, organizationId: ctx.organizationId, addressId: address.id,
+            replyToken: shortId(), correspondent, subject: "Invoice",
+          });
+          expect(await systemDb.table("emailThreads").get(conversation.id)).toEqual(thread);
+          const append = (id: string) =>
+            systemDb.appendMessage({ conversationId: id, role: "user", content: [{ type: "text", text: "hi" }], requestId: `email-${id}` });
+          const message = await append(conversation.id);
+          await append(chat.id);
+          expect((await db.getConversation(conversation.id))?.triage?.status).toBe("open");
+          expect((await db.getConversation(chat.id))?.triage?.status).toBeNull();
+
+          const row = {
+            id: message.id, organizationId: ctx.organizationId, conversationId: conversation.id, addressId: address.id,
+            correspondent, direction: "in" as const, status: "received" as const, providerEmailId: `re-${message.id}`,
+            attachments: [{ id: "f1", name: "a.pdf", size: 7 }], authentication: { dmarc: "pass" },
+          };
+          await systemDb.table("emailMessages").insert(row);
+          await expect(systemDb.table("emailMessages").insert(row)).rejects.toThrow();
+          expect(await db.table("emailMessages").list({ conversationId: conversation.id })).toMatchObject([
+            { ...row, automatic: false, quotedText: null, sender: null },
+          ]);
+          await db.deleteConversation(conversation.id);
+          expect(await db.table("emailMessages").get(message.id)).toBeNull();
+          expect(await systemDb.table("emailThreads").get(conversation.id)).toBeNull();
         });
 
         it("stores desk operators with a default capacity and a Member's presence (#1084)", async () => {
@@ -3329,6 +3818,17 @@ export function describeDbContract(
           content: [{ type: "text", text: "kept under hold" }],
         });
         await db.setConversationLegalHold(held.id, true);
+        const summary = {
+          wants: "A refund",
+          answered: "",
+          open: "",
+          throughMessageId: message.id,
+          generatedAt: "2026-12-01T10:00:00.000Z",
+          modelId: "test",
+        };
+        const summaries = { browser: "Safari", summary, escalationSummary: "Sent", escalationSummaryKey: "k" };
+        await db.updateConversationMetadata(conversation.id, summaries);
+        await db.updateConversationMetadata(held.id, summaries);
         const futureCutoff = new Date(Date.now() + 86_400_000).toISOString();
         try {
           await db.updateOrganization(ctx.organizationId, { messageRetentionDays: 30 });
@@ -3345,6 +3845,9 @@ export function describeDbContract(
           expect(kept?.messagesDeletedThrough).toBeTruthy();
           expect(await db.listMessages(conversation.id)).toEqual([]);
           expect(await db.listMessages(held.id)).toHaveLength(1);
+          // Summaries go with the messages they describe; the rest stays.
+          expect(kept?.metadata).toEqual({ browser: "Safari" });
+          expect((await db.getConversation(held.id))?.metadata).toMatchObject(summaries);
           // The Improvement stays, without the deleted message.
           const items = await db.listImprovements(ctx.organizationId);
           const survivor = items.find((item) => item.id === improvement.id);
@@ -3356,6 +3859,82 @@ export function describeDbContract(
           await db.updateOrganization(ctx.organizationId, { messageRetentionDays: null });
         }
         expect(await db.listRetentionPolicies("messages")).toEqual([]);
+      });
+
+      it("keeps Internal Notes beside a Conversation, and sweeps them with its messages", async () => {
+        const writer = systemDb ?? db;
+        const assistant = await newAssistant();
+        const start = async (subjectId: string) => {
+          const row = await db.createConversation({ assistantId: assistant.id, subjectType: "visitor", subjectId });
+          await db.appendMessage({ conversationId: row.id, role: "user", content: [{ type: "text", text: "hi" }] });
+          return row.id;
+        };
+        const open = await start("visitor-notes-open");
+        const held = await start("visitor-notes-held");
+        const note = (conversationId: string, body: string) =>
+          db.table("conversationNotes").insert({
+            organizationId: ctx.organizationId,
+            conversationId,
+            authorMemberId: ctx.userId,
+            body,
+            // A caller's list never wins over the body's tokens.
+            mentions: ["11111111-1111-4111-8111-111111111111"],
+          });
+        const before = await db.getConversation(open);
+        const kept = await note(open, `ask @[Me](member:${ctx.userId})`);
+        const deleted = await note(open, "oops");
+        const heldDeleted = await note(held, "deleted before the hold");
+        await writer.table("memberNotifications").insert({
+          organizationId: ctx.organizationId,
+          recipientId: ctx.userId,
+          kind: "conversation_mentioned",
+          conversationId: open,
+          noteId: kept.id,
+          projectId: null,
+          taskId: null,
+        });
+        const notices = () => db.table("memberNotifications").list({ conversationId: open });
+
+        expect(await db.table("conversationNotes").list({ conversationId: open })).toMatchObject([
+          { id: kept.id, mentions: [ctx.userId], editedAt: null, deletedAt: null },
+          { id: deleted.id, mentions: [] },
+        ]);
+        expect((await db.getConversation(open))?.updatedAt).toBe(before?.updatedAt);
+        const page = await db.getInboxPage(ctx.organizationId, { conversationIds: [open], staff: "include" });
+        expect(page.conversations[0]?.messageCount).toBe(1);
+
+        const at = new Date(Date.now() - 1000).toISOString();
+        for (const row of [deleted, heldDeleted]) await db.table("conversationNotes").update(row.id, { deletedAt: at });
+        await db.setConversationLegalHold(held, true);
+        const heldNote = await note(held, "added under hold");
+        const future = new Date(Date.now() + 86_400_000).toISOString();
+        try {
+          await expect(db.table("conversationNotes").update(heldNote.id, { body: "changed" })).rejects.toThrow(/legal hold/);
+          await expect(db.table("conversationNotes").update(heldNote.id, { deletedAt: at })).rejects.toThrow(/legal hold/);
+          await db.table("conversationNotes").update(heldDeleted.id, { deletedAt: null });
+
+          expect(await writer.purgeDeletedConversationNotes("2000-01-01T00:00:00.000Z")).toBe(0);
+          expect(await writer.purgeDeletedConversationNotes(future)).toBe(1);
+          expect(await db.table("conversationNotes").get(deleted.id)).toBeNull();
+          expect(await notices()).toMatchObject([{ kind: "conversation_mentioned", noteId: kept.id }]);
+
+          await writer.deleteExpiredMessages(ctx.foreignOrganizationId, future);
+          expect(await db.table("conversationNotes").get(kept.id)).not.toBeNull();
+          await writer.deleteExpiredMessages(ctx.organizationId, future);
+          expect(await db.table("conversationNotes").list({ conversationId: open })).toEqual([]);
+          expect(await notices()).toEqual([]);
+          expect(await db.table("conversationNotes").list({ conversationId: held })).toHaveLength(2);
+
+          const late = await note(open, "after the sweep");
+          const stamp = (await db.getConversation(open))?.messagesDeletedThrough;
+          expect(await writer.deleteExpiredMessages(ctx.organizationId, future)).toBe(0);
+          expect(await db.table("conversationNotes").get(late.id)).toBeNull();
+          expect((await db.getConversation(open))?.messagesDeletedThrough).toBe(stamp);
+        } finally {
+          await db.setConversationLegalHold(held, false);
+        }
+        await db.deleteConversation(held);
+        expect(await db.table("conversationNotes").list({ conversationId: held })).toEqual([]);
       });
 
       it("deletes improvements not updated within their window, whatever their status", async () => {
@@ -7183,6 +7762,10 @@ export function describeDbContract(
           agent_memory: true,
           decide: true,
           escalation_summary: true,
+          operator_draft: true,
+          conversation_summary: true,
+          task_suggestion: true,
+          meeting_notes: true,
         };
         const stages = Object.keys(allStages) as AiUsageStage[];
         await db.recordAiUsage(
@@ -8623,6 +9206,159 @@ export function describeDbContract(
       });
     });
 
+    describe("the Trash", () => {
+      const trash = (kind: TrashKind, id: string) => systemDb.moveToTrash(ctx.organizationId, kind, id, ctx.userId);
+      const restore = (id: string) => systemDb.restoreFromTrash(ctx.organizationId, id);
+      const listed = async (id: string) => (await systemDb.listTrash(ctx.organizationId)).find((item) => item.id === id);
+
+      it("takes an Assistant with everything it owns and puts it back under the same ids", async () => {
+        const assistant = await newAssistant();
+        const flow = await db.createFlow(assistant.id, { name: "Kept", actions: ["custom_message"] });
+        const flows = await db.listFlows(assistant.id);
+        const publication = await db.createPublication(assistant.id, buildPublicationConfig(assistant, flows, []));
+        const collection = await db.createCollection(assistant.id, { name: "Trash fixture" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Shared", kind: "text", config: {} });
+        await db.setSourceAssistantLinks(source.id, [assistant.id]);
+        const localPart = `trash-${shortId().toLowerCase()}`;
+        await systemDb.table("emailAddresses").insert({ organizationId: ctx.organizationId, assistantId: assistant.id, localPart });
+
+        const id = await trash("assistant", assistant.id);
+        expect(await db.getAssistant(assistant.id)).toBeNull();
+        expect(await systemDb.getLatestPublication(assistant.id)).toBeNull();
+        expect(await db.listFlows(assistant.id)).toEqual([]);
+        expect(await systemDb.table("emailAddresses").list({ assistantId: assistant.id })).toEqual([]);
+        const item = await listed(id);
+        expect(item).toMatchObject({ kind: "assistant", entityId: assistant.id, name: assistant.title, deletedBy: ctx.userId });
+        expect(Object.keys(item!)).not.toContain("rows");
+        expect(trashDaysLeft(item!.expiresAt)).toBe(TRASH_DAYS);
+
+        expect(await systemDb.restoreFromTrash(ctx.foreignOrganizationId, id)).toBe("gone");
+        expect(await restore(id)).toBe("restored");
+        expect((await db.getAssistant(assistant.id))?.title).toBe(assistant.title);
+        expect((await db.listFlows(assistant.id)).map((row) => row.id)).toEqual(flows.map((row) => row.id));
+        expect((await systemDb.getLatestPublication(assistant.id))?.id).toBe(publication.id);
+        expect(await db.listAssistantSourceIds(assistant.id)).toContain(source.id);
+        expect(await systemDb.table("emailAddresses").list({ assistantId: assistant.id })).toMatchObject([{ localPart }]);
+        expect((await db.updateFlow(flow.id, { name: "Still editable" })).name).toBe("Still editable");
+        expect(await listed(id)).toBeUndefined();
+        expect(await restore(id)).toBe("gone");
+      });
+
+      it("keeps an Assistant that has a conversation under legal hold", async () => {
+        const assistant = await newAssistant();
+        const conversation = await db.createConversation({ assistantId: assistant.id, subjectType: "visitor", subjectId: "held" });
+        await systemDb.setConversationLegalHold(conversation.id, true);
+        await expect(trash("assistant", assistant.id)).rejects.toThrow(TRASH_HELD);
+        expect(await db.getAssistant(assistant.id)).not.toBeNull();
+        expect((await systemDb.listTrash(ctx.organizationId)).some((item) => item.entityId === assistant.id)).toBe(false);
+        await systemDb.setConversationLegalHold(conversation.id, false);
+      });
+
+      it("refuses what another Organization owns, or what is not there", async () => {
+        await expect(trash("assistant", ctx.foreignAssistantId)).rejects.toThrow(TRASH_GONE);
+        await expect(trash("help_desk", "missing")).rejects.toThrow(TRASH_GONE);
+      });
+
+      it("restores a Flow, but not without its Assistant, and drops it with it", async () => {
+        const assistant = await newAssistant();
+        const flow = await db.createFlow(assistant.id, { name: "Lost", actions: ["custom_message"] });
+        const first = await trash("flow", flow.id);
+        expect((await db.listFlows(assistant.id)).some((row) => row.id === flow.id)).toBe(false);
+        expect(await listed(first)).toMatchObject({ name: "Lost", parentId: assistant.id });
+        expect(await restore(first)).toBe("restored");
+        expect((await db.listFlows(assistant.id)).some((row) => row.id === flow.id)).toBe(true);
+
+        const flowItem = await trash("flow", flow.id);
+        const assistantItem = await trash("assistant", assistant.id);
+        expect(await restore(flowItem)).toBe("orphaned");
+        expect(await listed(flowItem)).toBeDefined();
+        await systemDb.purgeTrash({ organizationId: ctx.foreignOrganizationId, id: assistantItem });
+        expect(await listed(assistantItem)).toBeDefined();
+        expect((await systemDb.purgeTrash({ organizationId: ctx.organizationId, id: assistantItem })).removed).toBe(1);
+        expect(await listed(assistantItem)).toBeUndefined();
+        expect(await listed(flowItem)).toBeUndefined();
+      });
+
+      it("restores a Help Desk with its channels, and keeps its Business hours from being deleted", async () => {
+        const schedule = await db.saveBusinessHours(ctx.organizationId, null, {
+          name: "Trash hours", timezone: "UTC", hours: defaultChannelAvailability().hours, holidays: [], isDefault: false,
+        });
+        const desk = await db.createHelpDesk(ctx.organizationId, { name: "Front desk" });
+        await db.updateHelpDesk(desk.id, { targetBusinessHoursId: schedule.id, firstReplyTargetMinutes: 15 });
+        const channel = await db.createSupportChannel(desk.id, {
+          name: "Mail", kind: "email", availability: { ...defaultChannelAvailability(), mode: "business_hours", businessHoursId: schedule.id },
+        });
+        const id = await trash("help_desk", desk.id);
+        expect(await db.getHelpDesk(desk.id)).toBeNull();
+        await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Front desk in the Trash");
+        expect(await restore(id)).toBe("restored");
+        const back = await db.getHelpDesk(desk.id);
+        expect(back).toMatchObject({ name: "Front desk", firstReplyTargetMinutes: 15, targetBusinessHoursId: schedule.id });
+        expect((await db.listSupportChannels(desk.id)).map((row) => row.id)).toEqual([channel.id]);
+        await db.deleteHelpDesk(desk.id);
+        await db.deleteBusinessHours(ctx.organizationId, schedule.id);
+      });
+
+      it("restores a FAQ with its answer and its history", async () => {
+        const assistant = await newAssistant();
+        const collection = await db.createCollection(assistant.id, { name: "Trash FAQs" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Opening?", kind: "faq", config: {} });
+        const frontmatter = { type: "FAQ" as const, title: "Opening?" };
+        const concept = await db.createConcept({ collectionId: collection.id, sourceId: source.id, path: "faq/open.md", frontmatter, body: "At eight." });
+        await db.updateConcept(concept.id, { frontmatter, body: "At nine." });
+        await db.setSourceAssistantLinks(source.id, [assistant.id]);
+        await expect(trash("source", source.id)).rejects.toThrow();
+        const id = await trash("faq", source.id);
+        expect(await db.getConcept(concept.id)).toBeNull();
+        expect(await listed(id)).toMatchObject({ name: "Opening?", assistantIds: [assistant.id] });
+        expect(await restore(id)).toBe("restored");
+        expect((await db.getConcept(concept.id))?.body).toBe("At nine.");
+        expect(await db.table("faqHistory").list({ sourceId: source.id })).toMatchObject([{ answer: "At eight." }]);
+        expect(await db.listAssistantSourceIds(assistant.id)).toEqual([source.id]);
+      });
+
+      it("keeps a Source's upload until it is purged, and indexes it again on restore", async () => {
+        const assistant = await newAssistant();
+        const collection = await db.createCollection(assistant.id, { name: "Trash files" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Guide.pdf", kind: "file", config: {} });
+        const path = `org/${ctx.organizationId}/knowledge/${source.id}/guide.pdf`;
+        await db.updateSource(source.id, { originalObjectPath: path, status: "ready" });
+        const concept = await db.createConcept({ collectionId: collection.id, sourceId: source.id, path: "guide.md", frontmatter: { type: "Document", title: "Guide" }, body: "Words." });
+        const id = await trash("source", source.id);
+        expect(await db.getSource(source.id)).toBeNull();
+        expect(await restore(id)).toBe("restored");
+        expect((await db.getConcept(concept.id))?.body).toBe("Words.");
+        expect((await systemDb.listBackgroundJobsForSource(source.id)).map((job) => job.kind)).toContain("reindex_source");
+        const again = await trash("source", source.id);
+        expect(await systemDb.purgeTrash({ organizationId: ctx.organizationId, id: again })).toEqual({ removed: 1, objectPaths: [path] });
+      });
+
+      it("restores a project file without a Task that is gone, and a Teammate as it was", async () => {
+        const project = await db.table("projects").insert({
+          organizationId: ctx.organizationId, createdBy: ctx.userId, key: projectKey(), name: "Trash project",
+        });
+        const storagePath = `org/${ctx.organizationId}/projects/${project.id}/plan.pdf`;
+        const file = await db.table("projectFiles").insert({
+          organizationId: ctx.organizationId, projectId: project.id, taskId: null, name: "plan.pdf",
+          storagePath, contentType: "application/pdf", sizeBytes: 3, uploadedBy: ctx.userId,
+        });
+        const fileItem = await trash("project_file", file.id);
+        expect(await db.table("projectFiles").get(file.id)).toBeNull();
+        expect(await restore(fileItem)).toBe("restored");
+        expect(await db.table("projectFiles").get(file.id)).toMatchObject({ name: "plan.pdf", storagePath });
+        const gone = await trash("project_file", file.id);
+        await db.table("projects").delete(project.id);
+        expect(await restore(gone)).toBe("orphaned");
+
+        const teammate = await db.table("teammates").insert({ organizationId: ctx.organizationId, name: "Ada", ownerId: ctx.userId });
+        const teammateItem = await trash("teammate", teammate.id);
+        expect((await db.table("teammates").get(teammate.id))?.deletedAt).not.toBeNull();
+        expect(await listed(teammateItem)).toMatchObject({ name: "Ada", kind: "teammate" });
+        expect(await restore(teammateItem)).toBe("restored");
+        expect((await db.table("teammates").get(teammate.id))?.deletedAt).toBeNull();
+      });
+    });
+
     describe("Source usage", () => {
       it("matches the pure oracle and excludes Member and notification answers", async () => {
         const assistant = await newAssistant();
@@ -8741,12 +9477,26 @@ export function describeDbContract(
         const channel = await db.createSupportChannel(desk.id, { name: "Office Email", kind: "email", availability: { ...defaultChannelAvailability(), mode: "business_hours", businessHoursId: schedule.id } });
         await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Office Email");
         await db.deleteSupportChannel(channel.id);
+        expect(desk).toMatchObject({ firstReplyTargetMinutes: null, solveTargetMinutes: null, targetBusinessHoursId: null });
+        const targets = { firstReplyTargetMinutes: 15, solveTargetMinutes: 480, targetBusinessHoursId: schedule.id };
+        expect(await db.updateHelpDesk(desk.id, targets)).toMatchObject(targets);
+        expect(await db.updateHelpDesk(desk.id, { description: "New" })).toMatchObject(targets);
+        await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Help desk Reference Desk");
+        await db.updateHelpDesk(desk.id, { targetBusinessHoursId: null });
         const assistant = await db.createAssistant(ctx.organizationId, { title: "Hours fixture" });
         const flow = await db.createFlow(assistant.id, { name: "After hours", conditions: [{ id: "hours", kind: "schedule", mode: "business_hours", businessHoursId: schedule.id, direction: "outside" }] });
         await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("After hours");
         await db.createPublication(assistant.id, buildPublicationConfig(assistant, [flow], []));
         await db.deleteFlow(flow.id);
         await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Published Flow After hours");
+        await db.createPublication(assistant.id, buildPublicationConfig(assistant, [], []));
+        const branching = await db.createFlow(assistant.id, { name: "Night desk", actions: ["branch"], actionSettings: { steps: [{ id: "b", action: "branch", settings: { branch: {
+          paths: [{ id: "p", label: "Open", rules: [{ id: "r", kind: "business_hours", businessHoursId: schedule.id, match: "open" }] }],
+        } } }] } });
+        await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Flow Night desk");
+        await db.createPublication(assistant.id, buildPublicationConfig(assistant, [branching], []));
+        await db.deleteFlow(branching.id);
+        await expect(db.deleteBusinessHours(ctx.organizationId, schedule.id)).rejects.toThrow("Published Flow Night desk");
         await db.createPublication(assistant.id, buildPublicationConfig(assistant, [], []));
         await db.deleteBusinessHours(ctx.organizationId, schedule.id);
       });
@@ -8770,6 +9520,135 @@ export function describeDbContract(
       });
     });
 
+    describe("Flows an internal event starts", () => {
+      const listener = async (assistantId: string, type: FlowEventType, enabled = true) => {
+        const flow = await db.createFlow(assistantId, {
+          name: `On ${type}`, trigger: "internal_event", triggerSettings: { internalEvent: { type } }, actions: ["improvement"],
+        });
+        return enabled ? flow : db.updateFlow(flow.id, { enabled: false });
+      };
+      /** Payloads of the jobs queued since the last call, whatever moment they are due. */
+      const claimed = async () => {
+        const jobs = await systemDb.claimBackgroundJobs({
+          kind: "run_event_flow", workerId: "event-flows", now: new Date(Date.now() + 180_000).toISOString(),
+          staleBefore: "2000-01-01T00:00:00Z", limit: 100,
+        });
+        return jobs.map((job) => job.payload);
+      };
+      const queued = async () => (await claimed()).map((payload) => payload.flowId);
+      const events = async () => (await claimed()).map((payload) => (payload.event as FlowEvent).type);
+      const visit = (assistantId: string, subjectType: "visitor" | "member" = "visitor") =>
+        db.createConversation({ assistantId, subjectType, subjectId: crypto.randomUUID(), title: "" });
+
+      it("queues one job per listening Flow of the Assistant, and none for a Preview, a switched off Flow or another Assistant", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Listens" });
+        const other = await db.createAssistant(ctx.organizationId, { title: "Elsewhere" });
+        const [first, second] = [await listener(assistant.id, "conversation.rated"), await listener(assistant.id, "conversation.rated")];
+        await listener(assistant.id, "conversation.rated", false);
+        await listener(other.id, "conversation.rated");
+        await db.createFlow(assistant.id, { name: "Chat", trigger: "message", actions: ["improvement"] });
+        await queued();
+
+        const conversation = await visit(assistant.id);
+        // Three ratings in one Conversation are one run, which reads the last.
+        for (const csatScore of [1, 5, 2]) await db.updateConversationMetadata(conversation.id, { csatScore });
+        expect((await queued()).sort()).toEqual([first.id, second.id].sort());
+
+        await db.updateConversationMetadata((await visit(assistant.id, "member")).id, { csatScore: 1 });
+        expect(await queued()).toEqual([]);
+      });
+
+      it("starts nothing for an Improvement without an Assistant or for a test webhook event", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Improves" });
+        const flow = await listener(assistant.id, "improvement.created");
+        await queued();
+        await db.createImprovement(ctx.organizationId, { title: "No assistant" });
+        await systemDb.queueOutboundWebhookEvent(ctx.organizationId, {
+          id: shortId(), type: "improvement.created", createdAt: new Date().toISOString(), organizationId: ctx.organizationId,
+          data: { ...OUTBOUND_WEBHOOK_EXAMPLES["improvement.created"], assistantId: assistant.id },
+        });
+        expect(await queued()).toEqual([]);
+        await db.createImprovement(ctx.organizationId, { title: "With assistant", assistantId: assistant.id });
+        expect(await queued()).toEqual([flow.id]);
+      });
+
+      it("tells the Assistants that use the knowledge, once per outage", async () => {
+        const [linked, stranger] = [await db.createAssistant(ctx.organizationId, { title: "Linked" }), await db.createAssistant(ctx.organizationId, { title: "Stranger" })];
+        const flow = await listener(linked.id, "knowledge.sync_failed");
+        await listener(stranger.id, "knowledge.sync_failed");
+        const collection = await db.createCollection(linked.id, { name: "Event knowledge" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Handbook", kind: "file" });
+        await db.setSourceAssistantLinks(source.id, [linked.id]);
+        await queued();
+        const fail = () => db.raiseAlert(ctx.organizationId, { type: "ingestion", title: "Failed", detail: "", sourceKey: `ingest-source:${source.id}` });
+        await fail();
+        await fail();
+        expect(await queued()).toEqual([flow.id]);
+        await db.resolveAlertsByKey(ctx.organizationId, `ingest-source:${source.id}`);
+        expect(await queued()).toEqual([]);
+        await fail();
+        expect(await queued()).toEqual([flow.id]);
+      });
+
+      it("runs on every close and on a takeover, and not when an assignee is removed", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Sorted" });
+        await listener(assistant.id, "conversation.closed");
+        const conversation = await visit(assistant.id);
+        const status = (next: "open" | "closed") => db.triageConversations({ ids: [conversation.id], patch: { status: next }, actorId: ctx.userId });
+        await events();
+        await status("closed");
+        expect(await events()).toEqual(["conversation.closed"]);
+        await status("open");
+        expect(await events()).toEqual([]);
+        await status("closed");
+        expect(await events()).toEqual(["conversation.closed"]);
+
+        await db.takeOverConversation({ conversationId: conversation.id, memberId: ctx.userId, memberName: "Dana", now: new Date().toISOString() });
+        expect(await events()).toEqual(["conversation.assigned"]);
+        await db.triageConversations({ ids: [conversation.id], patch: { assigneeId: null }, actorId: ctx.userId });
+        expect(await events()).toEqual([]);
+
+        const preview = await visit(assistant.id, "member");
+        await db.triageConversations({ ids: [preview.id], patch: { assigneeId: ctx.userId, status: "closed" }, actorId: ctx.userId });
+        expect(await events()).toEqual([]);
+      });
+
+      it("runs once for each missed response target, also when nobody is told, and not for a warning", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Late" });
+        await listener(assistant.id, "response_target.missed");
+        const conversation = await visit(assistant.id);
+        await systemDb.startResponseTargets(
+          (["first_reply", "solve"] as const).map((kind) => ({
+            organizationId: ctx.organizationId, conversationId: conversation.id, helpDeskId: null, kind,
+            startedAt: "2099-03-01T10:00:00.000Z", warnAt: "2099-03-01T10:45:00.000Z",
+            dueAt: kind === "solve" ? "2099-03-01T13:00:00.000Z" : "2099-03-01T11:00:00.000Z",
+          }))
+        );
+        await events();
+        const raise = (time: string) => systemDb.raiseResponseTargetNotices(ctx.organizationId, `2099-03-01T${time}:00.000Z`);
+        expect(await raise("10:50")).toBe(0);
+        expect(await events()).toEqual([]);
+        await raise("11:30");
+        await raise("12:00");
+        expect(await events()).toEqual(["response_target.missed"]);
+        await raise("13:30");
+        expect(await events()).toEqual(["response_target.missed"]);
+      });
+
+      it("keeps the event of a run on its row", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Runs" });
+        const flow = await listener(assistant.id, "feedback.negative");
+        const run = await systemDb.table("httpFlowRuns").insert({
+          id: `event-flow:${shortId()}`, organizationId: ctx.organizationId, assistantId: assistant.id, flowId: flow.id, publicationId: null,
+          trigger: "internal_event", eventType: "feedback.negative", state: "stopped", steps: [], ran: [],
+          failedAction: null, failedMessage: null, durationMs: 0, finishedAt: null,
+        });
+        const finishedAt = new Date().toISOString();
+        await systemDb.table("httpFlowRuns").update(run.id, { state: "succeeded", finishedAt });
+        expect(await db.table("httpFlowRuns").get(run.id)).toMatchObject({ eventType: "feedback.negative", trigger: "internal_event", state: "succeeded" });
+      });
+    });
+
     describe("outbound webhook delivery ledger", () => {
       it("emits every declared event with metadata only and deduplicates repeated state writes", async () => {
         const subscription = await db.createOutboundWebhookSubscription(ctx.organizationId, {
@@ -8787,6 +9666,20 @@ export function describeDbContract(
           escalationInboxUrl: `https://ciele.app/inbox?conversation=${conversation.id}`,
         });
         await db.updateConversationMetadata(conversation.id, { escalated: true });
+        await db.updateConversationMetadata(conversation.id, { csatScore: 2, csatComment: "Private comment 731942" });
+        await db.updateConversationMetadata(conversation.id, { csatScore: 2 });
+        await systemDb.startResponseTargets([
+          { organizationId: ctx.organizationId, conversationId: conversation.id, helpDeskId: desk.id, kind: "solve",
+            startedAt: "2099-02-01T10:00:00.000Z", warnAt: "2099-02-01T10:45:00.000Z", dueAt: "2099-02-01T11:00:00.000Z" },
+        ]);
+        // A warning first, then late, then late again: one event.
+        for (const minute of ["10:50", "11:30", "12:00"]) await systemDb.raiseResponseTargetNotices(ctx.organizationId, `2099-02-01T${minute}:00.000Z`);
+        for (const patch of [{ assigneeId: ctx.userId }, { priority: "high" as const }, { status: "closed" as const }, { status: "closed" as const }]) {
+          await db.triageConversations({ ids: [conversation.id], patch, actorId: ctx.userId });
+        }
+        const collection = await db.createCollection(assistant.id, { name: "Webhook knowledge" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Webhook website", kind: "url" });
+        const outage = await db.raiseAlert(ctx.organizationId, { type: "crawl", title: "Crawl failed", detail: "Private visitor detail 731942", sourceKey: `website-source:${source.id}` });
         await db.setMessageFeedback(answer.id, -1);
         await db.setMessageFeedback(answer.id, -1);
         const improvement = await db.createImprovement(ctx.organizationId, { title: "Private visitor message 731942", messageId: answer.id, source: "escalation" });
@@ -8796,7 +9689,19 @@ export function describeDbContract(
         await db.resolveAlert(alert.id, ctx.userId);
         await db.createPublication(assistant.id, buildPublicationConfig(assistant, [], [], []), ctx.userId);
         const deliveries = await db.table("webhookDeliveries").list({ subscriptionId: subscription.id });
-        expect(deliveries.map((row) => row.event.type).sort()).toEqual(Object.keys(OUTBOUND_WEBHOOK_EVENTS).sort());
+        // The knowledge outage is an Alert too, so that event is there twice.
+        const once = deliveries.filter((row) => row.event.type !== "alert.raised" || row.event.data.id !== outage.id);
+        expect(once.map((row) => row.event.type).sort()).toEqual(Object.keys(OUTBOUND_WEBHOOK_EVENTS).sort());
+        expect(once.find((row) => row.event.type === "conversation.rated")?.event.data).toMatchObject({ score: 2, assistantName: "Webhook Assistant" });
+        const assignee = (await db.listMembers(ctx.organizationId)).find((member) => member.userId === ctx.userId)!;
+        expect(once.find((row) => row.event.type === "conversation.assigned")?.event.data).toEqual({
+          conversationId: conversation.id, assistantId: assistant.id, assistantName: "Webhook Assistant",
+          assigneeId: ctx.userId, assigneeName: memberDisplayName(assignee), inboxUrl: `/inbox?conversation=${conversation.id}`,
+        });
+        const missed = once.find((row) => row.event.type === "response_target.missed")!.event;
+        expect(missed.data).toMatchObject({ helpDeskId: desk.id, helpDeskName: "Webhook Desk", target: "solve", assistantName: "Webhook Assistant" });
+        expect(Date.parse((missed.data as { dueAt: string }).dueAt)).toBe(Date.parse("2099-02-01T11:00:00.000Z"));
+        expect(once.find((row) => row.event.type === "knowledge.sync_failed")?.event.data).toEqual({ sourceId: source.id, importId: null, name: "Webhook website" });
         for (const delivery of deliveries) {
           expect(isOutboundWebhookEvent(delivery.event)).toBe(true);
           expect(delivery.event.organizationId).toBe(ctx.organizationId);
@@ -9531,6 +10436,77 @@ export function describeDbContract(
         expect(await table.get(row.id)).toBeNull();
       });
 
+      it("a chat share reaches the newest message, moves on a refresh and goes with the chat", async () => {
+        const teammate = await newTeammate();
+        const assistant = await newAssistant();
+        const collection = await db.createCollection(assistant.id, { name: "Shared" });
+        const source = await db.createSource({ collectionId: collection.id, name: "Handbook", kind: "text" });
+        const conversation = await db.createConversation({ teammateId: teammate.id, subjectType: "member", subjectId: ctx.userId });
+        const shares = db.table("conversationShares");
+        const mine = { organizationId: ctx.organizationId, conversationId: conversation.id, memberId: ctx.userId };
+        await expect(shares.insert(mine)).rejects.toThrow(/no messages to share/);
+
+        const say = (role: "user" | "assistant", content: unknown[]) =>
+          db.appendMessage({ conversationId: conversation.id, role, content });
+        const table = (name: string) => ({ type: "component", action: "search_knowledge", name, props: { rows: [] }, callId: name });
+        const cited = (sourceId: string | null) => ({ conceptTitle: "C", collectionName: "K", sourceName: "S", sourceId });
+        await say("user", [{ type: "text", text: "Which plan?" }]);
+        // One of every `ChatReplyPart`, and one this version does not know.
+        const reply = [
+          { type: "text", action: "search_knowledge", text: "This one." },
+          { type: "clarify", action: "search_knowledge", question: "Which year?" },
+          table("table"), table("records_table"), table("filter_table"), table("study_exercise"),
+          { type: "sources", action: "search_knowledge", sources: [cited(source.id), cited("gone"), cited(null)] },
+          { type: "sources", action: "search_knowledge", sources: [cited("gone")] },
+          { type: "action_approval", action: "approval_gate", approvalId: "a", label: "Delete", title: "?", arguments: { secret: 1 }, reason: "x", reversibility: null },
+          { type: "teammate_referral", action: "refer_teammate", teammateId: "t", teammateName: "T", reason: "r", summary: "private" },
+          { type: "tool_calls", calls: [{ tool: "x", label: "x", ok: true, summary: "private" }] },
+          { type: "progress", action: "search_knowledge", text: "Looking" },
+          { type: "help_desk", action: "show_button", label: "Help" },
+          { type: "follow_ups", action: "follow_up_questions", questions: ["?"] },
+          { type: "wait", action: "wait", waitId: null, resumeAt: null, amount: 1, unit: "minutes" },
+          { type: "button", action: "show_button", label: "b", buttonType: "external_link", url: "https://example.com" },
+          { type: "iframe", action: "iframe", url: "https://example.com" },
+          { type: "notification", action: "notification", content: "n" },
+          { type: "human_review", action: "human_review", reviewId: "r", title: "t", status: "pending", simulated: true },
+          { type: "webhook", action: "http_webhook", subscriptionId: "s", subscribeUrl: "https://example.com", expiresAt: "2030-01-01T00:00:00Z", simulated: true },
+          { type: "http_response", action: "respond", status: 200, headers: {}, body: "b" },
+          { type: "something_new", text: "private" },
+        ];
+        await say("assistant", reply);
+
+        const share = await shares.insert(mine);
+        await expect(shares.insert(mine)).rejects.toThrow(/duplicate|unique/);
+        expect(await db.readSharedChat("not-a-uuid")).toBeNull();
+        expect(await db.readSharedChat("7a1f8c80-0000-4000-8000-000000000000")).toBeNull();
+        const read = await db.readSharedChat(share.id);
+        expect(read).toMatchObject({
+          organizationId: ctx.organizationId, memberId: ctx.userId, teammateId: teammate.id, messagesDeletedThrough: null,
+          messages: [{ role: "user", omitted: false }, { role: "assistant", omitted: true }],
+        });
+        expect(Object.keys(read!.messages[1]!).sort()).toEqual(["content", "createdAt", "id", "omitted", "role"]);
+        expect(read!.messages[1]!.content).toEqual([
+          ...reply.slice(0, 5),
+          { type: "sources", action: "search_knowledge", sources: [cited(source.id), cited(null)] },
+        ]);
+
+        // Later words stay private until the Member adds them.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await say("user", [{ type: "text", text: "Between us" }]);
+        expect((await db.readSharedChat(share.id))?.messages).toHaveLength(2);
+        const moved = await shares.update(share.id, {});
+        expect(Date.parse(moved.sharedThrough)).toBeGreaterThan(Date.parse(share.sharedThrough));
+        expect(moved.id).toBe(share.id);
+        expect((await db.readSharedChat(share.id))?.messages).toHaveLength(3);
+
+        await teammates().update(teammate.id, { visibility: "private" });
+        expect(await db.readSharedChat(share.id)).toBeNull();
+        await teammates().update(teammate.id, { visibility: "org" });
+        await db.deleteConversation(conversation.id);
+        expect(await shares.get(share.id)).toBeNull();
+        expect(await db.readSharedChat(share.id)).toBeNull();
+      });
+
       it("hiding: one Member's roster, and nobody else's", async () => {
         const hidden = () => db.table("teammateRosterHidden");
         const teammate = await newTeammate();
@@ -10122,6 +11098,24 @@ export function describeDbContract(
         expect(listed.map((t) => t.id)).toEqual([early.id, late.id]);
       });
 
+      it("keeps the Conversation a Task came from, until that Conversation is deleted", async () => {
+        const project = await newProject();
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Task source" });
+        const conversation = await db.createConversation({
+          assistantId: assistant.id,
+          subjectType: "visitor",
+          subjectId: "v-task",
+          title: "Refund",
+        });
+        const task = await newTask(project.id, { conversationId: conversation.id });
+        expect(task.conversationId).toBe(conversation.id);
+        expect((await newTask(project.id, { rank: "W" })).conversationId).toBeNull();
+        expect((await db.table("tasks").list({ conversationId: conversation.id })).map((t) => t.id)).toEqual([task.id]);
+        await expect(newTask(project.id, { rank: "X", conversationId: "missing" })).rejects.toThrow();
+        await db.deleteConversation(conversation.id);
+        expect(await db.table("tasks").get(task.id)).toMatchObject({ title: task.title, conversationId: null });
+      });
+
       it("deleting a Task takes its subtasks, comments, reactions and links, and detaches activity", async () => {
         const project = await newProject();
         const parent = await newTask(project.id);
@@ -10311,6 +11305,57 @@ export function describeDbContract(
         expect(await db.table("projectFiles").get(loose.id)).toBeNull();
       });
 
+      it("keeps a Meeting's transcript apart, and its Tasks when the Meeting goes", async () => {
+        const project = await newProject();
+        const task = await newTask(project.id);
+        expect(task.meetingId).toBeNull();
+        const meeting = await db.table("projectMeetings").insert({
+          organizationId: ctx.organizationId,
+          projectId: project.id,
+          title: "Kickoff",
+          metOn: "2026-12-01",
+          attendeeIds: [ctx.userId],
+          createdBy: ctx.userId,
+        });
+        expect(meeting).toMatchObject({
+          metOn: expect.stringMatching(/^2026-12-01/), attendeeIds: [ctx.userId], guests: "", summary: "", decisions: [], notesModel: null,
+        });
+        const changed = await db
+          .table("projectMeetings")
+          .update(meeting.id, { summary: "We agreed.", decisions: ["One, with a comma", 'Two "quoted"'], notesModel: "m-1" });
+        expect(changed).toMatchObject({ decisions: ["One, with a comma", 'Two "quoted"'], notesModel: "m-1" });
+        const transcript = await db.table("meetingTranscripts").insert({
+          organizationId: ctx.organizationId, projectId: project.id, meetingId: meeting.id, body: "Ana: hello",
+        });
+        const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...copy } = task;
+        const linked = await db.table("tasks").insert({
+          ...copy, seq: await db.nextTaskSeq(project.id), meetingId: meeting.id,
+        });
+        expect((await db.table("tasks").list({ meetingId: meeting.id })).map((row) => row.id)).toEqual([linked.id]);
+
+        await db.table("projectMeetings").delete(meeting.id);
+        expect(await db.table("meetingTranscripts").get(transcript.id)).toBeNull();
+        expect((await db.table("tasks").get(linked.id))?.meetingId).toBeNull();
+      });
+
+      it("deletes a transcript with the retention window and keeps its Meeting", async () => {
+        const project = await newProject();
+        const writer = systemDb ?? db;
+        const meeting = await db.table("projectMeetings").insert({
+          organizationId: ctx.organizationId, projectId: project.id, title: "Old one", metOn: "2020-01-01", createdBy: ctx.userId,
+        });
+        const transcript = await db.table("meetingTranscripts").insert({
+          organizationId: ctx.organizationId, projectId: project.id, meetingId: meeting.id, body: "first",
+        });
+        // The window counts from the day the text was added, not from the meeting.
+        await writer.deleteExpiredWorkActivity(ctx.organizationId, new Date(Date.now() - 60_000).toISOString());
+        expect(await db.table("meetingTranscripts").get(transcript.id)).not.toBeNull();
+        await db.table("meetingTranscripts").update(transcript.id, { body: "second", createdAt: "2020-01-02T00:00:00.000Z" });
+        await writer.deleteExpiredWorkActivity(ctx.organizationId, "2021-01-01T00:00:00.000Z");
+        expect(await db.table("meetingTranscripts").get(transcript.id)).toBeNull();
+        expect(await db.table("projectMeetings").get(meeting.id)).not.toBeNull();
+      });
+
       it("marks a notification read", async () => {
         const project = await newProject();
         const task = await newTask(project.id);
@@ -10387,14 +11432,87 @@ export function describeDbContract(
         expect(await writer.table("workActivity").list({ projectId: project.id })).toEqual([]);
       });
 
-      it("keeps one preferences row per Member, defaulting to every email on", async () => {
+      it("raises one notice per Alert, stamps its channels, and reads it when the Alert is resolved", async () => {
+        const writer = systemDb ?? db;
+        const sourceKey = `test:${shortId()}`;
+        const alert = await writer.raiseAlert(ctx.organizationId, { type: "system", title: "Broken", detail: "", sourceKey });
+        const notices = async (alertId: string) =>
+          (await db.table("memberNotifications").list({ recipientId: ctx.userId, kind: "alert_raised" })).filter(
+            (row) => row.kind === "alert_raised" && row.alertId === alertId
+          );
+        const [row] = await notices(alert.id);
+        expect(row).toMatchObject({ event: "alerts", inApp: true, emailDueAt: null, emailedAt: null, readAt: null });
+        await writer.raiseAlert(ctx.organizationId, { type: "system", title: "Still broken", detail: "", sourceKey });
+        expect(await notices(alert.id)).toHaveLength(1);
+        await writer.resolveAlertsByKey(ctx.organizationId, sourceKey);
+        expect((await notices(alert.id))[0]?.readAt).not.toBeNull();
+        // It flaps: the same key raises no second notice within a day.
+        const again = await writer.raiseAlert(ctx.organizationId, { type: "system", title: "Broken", detail: "", sourceKey });
+        expect(again.id).not.toBe(alert.id);
+        expect(await notices(again.id)).toEqual([]);
+      });
+
+      it("queues the first email at once and the rest of the window in one more", async () => {
+        const project = await newProject();
+        const task = await newTask(project.id);
+        const writer = systemDb ?? db;
+        const notify = (kind: "assigned" | "commented") =>
+          writer.table("memberNotifications").insert({
+            organizationId: ctx.organizationId, recipientId: ctx.userId, kind, projectId: project.id, taskId: task.id,
+          });
+        expect((await notify("commented")).emailDueAt).toBeNull();
+        const rows = [await notify("assigned"), await notify("assigned"), await notify("assigned")];
+        expect(rows.every((row) => row.event === "task_assigned" && row.emailDueAt)).toBe(true);
+        const slot = Math.floor(Date.parse(rows[0]!.emailDueAt!) / 900_000);
+        const id = `member-mail:${ctx.organizationId}:${ctx.userId}:${slot}`;
+        // A create under a known id answers with the row already there.
+        const queued = (jobId: string) =>
+          writer.createBackgroundJob({ id: jobId, organizationId: ctx.organizationId, kind: "deliver_member_mail", payload: {} });
+        expect(await queued(`${id}:first`)).toMatchObject({
+          kind: "deliver_member_mail", payload: { memberId: ctx.userId }, maxAttempts: 5,
+        });
+        expect(Date.parse((await queued(`${id}:rest`)).nextRunAt)).toBe((slot + 1) * 900_000 + 60_000);
+        const at = new Date().toISOString();
+        await writer.markMemberNotificationsEmailed(rows.map((row) => row.id), at);
+        expect((await db.table("memberNotifications").get(rows[0]!.id))?.emailedAt).not.toBeNull();
+      });
+
+      it("warns about a response clock once, then that it is late, and reads both when it ends", async () => {
+        const writer = systemDb ?? db;
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Clock notices" });
+        const conversation = await writer.createConversation({ assistantId: assistant.id, subjectType: "visitor", subjectId: "v-clock" });
+        await db.triageConversations({ ids: [conversation.id], patch: { assigneeId: ctx.userId }, actorId: ctx.userId });
+        await writer.startResponseTargets([
+          { organizationId: ctx.organizationId, conversationId: conversation.id, helpDeskId: null, kind: "solve",
+            startedAt: "2099-01-01T10:00:00.000Z", warnAt: "2099-01-01T10:45:00.000Z", dueAt: "2099-01-01T11:00:00.000Z" },
+        ]);
+        const raise = (now: string) => writer.raiseResponseTargetNotices(ctx.organizationId, now);
+        expect(await raise("2099-01-01T10:30:00.000Z")).toBe(0);
+        expect(await raise("2099-01-01T10:50:00.000Z")).toBe(1);
+        expect(await raise("2099-01-01T10:55:00.000Z")).toBe(0);
+        expect(await raise("2099-01-01T11:30:00.000Z")).toBe(1);
+        expect(await raise("2099-01-01T12:00:00.000Z")).toBe(0);
+        const rows = async () =>
+          (await db.table("memberNotifications").list({ recipientId: ctx.userId, conversationId: conversation.id })).map(
+            (row) => [row.kind, row.event, row.readAt !== null]
+          );
+        expect((await rows()).sort()).toEqual([
+          ["response_target_due_soon", "target_warning", false],
+          ["response_target_missed", "target_warning", false],
+        ]);
+        await db.triageConversations({ ids: [conversation.id], patch: { status: "closed" }, actorId: ctx.userId });
+        expect((await rows()).every((row) => row[2])).toBe(true);
+      });
+
+      it("keeps one preferences row per Member, with the switches they changed", async () => {
         const prefs = await db.table("notificationPreferences").insert({
           organizationId: ctx.organizationId,
           userId: ctx.userId,
         });
-        expect(prefs).toMatchObject({ emailAssigned: true, emailMentioned: true });
-        const off = await db.table("notificationPreferences").update(prefs.id, { emailMentioned: false });
-        expect(off.emailMentioned).toBe(false);
+        expect(notificationWants(prefs, "mentioned", "email")).toBe(true);
+        const channels = { mentioned: { email: false }, alerts: { in_app: false, email: true } };
+        const off = await db.table("notificationPreferences").update(prefs.id, { channels, emailCadence: "daily" });
+        expect(off).toMatchObject({ channels, emailCadence: "daily" });
       });
     });
 
@@ -11236,6 +12354,47 @@ export function describeDbContract(
         expect(runs.map((run) => run.id)).toEqual([second.id, first.id]);
         expect(runs[0]).toMatchObject({ status: 500, failedAction: "api_request", ran: ["api_request"] });
       });
+
+      it("keeps a paused run as one row, dropped with its Conversation", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Paused" });
+        const conversation = await db.createConversation({
+          assistantId: assistant.id, subjectType: "visitor", subjectId: `visitor-${crypto.randomUUID()}`, title: "Refund",
+        });
+        const table = db.table("httpFlowRuns");
+        const id = `run-${crypto.randomUUID()}`;
+        const values = {
+          id, organizationId: ctx.organizationId, assistantId: assistant.id, flowId: "flow-paused", publicationId: null,
+          trigger: "message" as const, state: "waiting" as const, conversationId: conversation.id,
+          steps: [{ path: "0", type: "human_review", state: "waiting" as const, durationMs: 3 }],
+          ran: ["human_review" as const], failedAction: null, failedMessage: null, durationMs: 3,
+        };
+        expect(await table.insert(values)).toMatchObject({
+          id, trigger: "message", state: "waiting", method: null, status: null, finishedAt: null, steps: values.steps,
+        });
+        await expect(table.insert(values)).rejects.toThrow();
+        const finishedAt = "2026-12-28T10:00:00.000Z";
+        const done = await table.update(id, { state: "succeeded", steps: [{ ...values.steps[0]!, state: "succeeded" }], finishedAt });
+        expect(done.state).toBe("succeeded");
+        expect(new Date(done.finishedAt!).toISOString()).toBe(finishedAt);
+        expect(await table.list({ flowId: "flow-paused", state: "waiting" })).toEqual([]);
+        await db.deleteConversation(conversation.id);
+        expect(await table.get(id)).toBeNull();
+      });
+
+      it("purges the oldest runs first, a batch at a time", async () => {
+        const assistant = await db.createAssistant(ctx.organizationId, { title: "Old runs" });
+        const run = (createdAt: string) => db.table("httpFlowRuns").insert({
+          createdAt, organizationId: ctx.organizationId, assistantId: assistant.id, flowId: "flow-old", publicationId: null,
+          ran: [], failedAction: null, failedMessage: null, durationMs: 1,
+        });
+        await run("1998-01-02T00:00:00.000Z");
+        const second = await run("1998-01-03T00:00:00.000Z");
+        const cutoff = "1998-02-01T00:00:00.000Z";
+        expect(await systemDb.purgeExpiredFlowRuns(cutoff, 1)).toBe(1);
+        expect((await db.table("httpFlowRuns").list({ flowId: "flow-old" })).map((row) => row.id)).toEqual([second.id]);
+        expect(await systemDb.purgeExpiredFlowRuns(cutoff, 10)).toBe(1);
+        expect(await systemDb.purgeExpiredFlowRuns(cutoff, 10)).toBe(0);
+      });
     });
 
     describe("action approval runs (#958)", () => {
@@ -11404,6 +12563,55 @@ export function describeDbContract(
         expect(saved.continuation?.originStatus).toBe("completed");
         expect(await queued(jobId)).toMatchObject({ status: "running" });
         expect(() => createOrgPinnedDb(systemDb, ctx.organizationId).readFlowContinuation(f.continuation.id)).toThrow();
+      });
+      it("opens a wait without a gate row and settles it exactly once", async () => {
+        const f = await admit();
+        const gateId = shortId();
+        const id = `wait:${gateId}`;
+        const { organizationId, id: assistantId } = f.assistant;
+        const opened = await systemDb.openFlowGate({
+          kind: "wait", gate: { organizationId, assistantId, conversationId: f.conversation.id, flowId: f.flow.id },
+          continuation: { ...f.continuation, id, gateId, gateKind: "wait", snapshot: { ...f.continuation.snapshot, actionIndex: 0 } },
+        });
+        expect(opened).toEqual({ kind: "wait" });
+        expect((await systemDb.readFlowContinuation(id)).continuation).toMatchObject({ gateKind: "wait", settledAt: null, snapshot: { actionIndex: 0 } });
+        expect(await systemDb.settleFlowWait(id, { outcome: "path:a", settledBy: "one" })).toBe(true);
+        expect(await systemDb.settleFlowWait(id, { outcome: "path:b", settledBy: "two" })).toBe(false);
+        expect((await systemDb.readFlowContinuation(id)).continuation).toMatchObject({ outcome: "path:a", settledBy: "one" });
+        expect(await systemDb.settleFlowWait(f.continuation.id, { outcome: "x", settledBy: "x" })).toBe(false);
+        expect(() => createOrgPinnedDb(systemDb, ctx.organizationId).settleFlowWait(id, { outcome: "x", settledBy: "x" })).toThrow();
+      });
+      it("queues a timed wait for its own time once the origin commits, and at once when it is stopped", async () => {
+        const f = await admit();
+        const open = async (resumeAt: string | null) => {
+          const gateId = shortId();
+          const { organizationId, id: assistantId } = f.assistant;
+          await systemDb.openFlowGate({
+            kind: "wait", gate: { organizationId, assistantId, conversationId: f.conversation.id, flowId: f.flow.id },
+            continuation: { ...f.continuation, id: `wait:${gateId}`, gateId, gateKind: "wait", resumeAt },
+          });
+          return gateId;
+        };
+        const due = async (now: number) => {
+          const at = new Date(now).toISOString();
+          return (await systemDb.claimBackgroundJobs({ kind: "resume_flow_wait", workerId: "wait-contract", now: at, staleBefore: new Date(0).toISOString(), limit: 100 })).map((job) => job.id);
+        };
+        const later = Date.now() + 3_600_000;
+        const soon = await open(new Date(later).toISOString());
+        const far = await open(new Date(later + 86_400_000).toISOString());
+        const settled = await open(new Date(later).toISOString());
+        const choice = await open(null);
+        await systemDb.settleFlowWait(`wait:${settled}`, { outcome: "stopped", settledBy: "message" });
+        expect(await due(later + 1000)).not.toContain(`resume_flow_wait:${soon}`);
+        await systemDb.commitConversationTurn({ conversationId: f.conversation.id, requestId: f.requestId, leaseToken: f.claim.leaseToken!, content: [], now: f.now });
+        expect(await due(later - 1000)).not.toContain(`resume_flow_wait:${soon}`);
+        const ready = await due(later + 1000);
+        expect(ready).toContain(`resume_flow_wait:${soon}`);
+        for (const id of [far, settled, choice]) expect(ready).not.toContain(`resume_flow_wait:${id}`);
+        expect((await systemDb.readFlowContinuation(`wait:${far}`)).continuation?.resumeAt).toBeTruthy();
+        await db.updateFlow(f.flow.id, { enabled: false });
+        expect(await due(Date.now() + 1000)).toContain(`resume_flow_wait:${far}`);
+        await systemDb.recoverFlowContinuations();
       });
       it("keeps a disable permanent after re-enable and queues pending cleanup", async () => {
         const f = await admit();

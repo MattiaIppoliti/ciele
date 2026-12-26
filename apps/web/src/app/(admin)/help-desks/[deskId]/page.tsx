@@ -1,7 +1,9 @@
+import { listBusinessHoursOp } from "@ciele/ops";
 import { notFound } from "next/navigation";
 import { PageCrumb } from "@/components/shell/top-bar-slots";
 import { HelpDeskManage } from "@/components/help-desks/help-desk-manage";
 import { requirePageMember } from "@/lib/authz";
+import { runOperation } from "@/lib/operations";
 import { can } from "@/lib/rbac";
 import { ticketingConnectionOptions } from "@/lib/ticketing-integrations";
 
@@ -18,12 +20,16 @@ export default async function ManageHelpDeskPage({
 
   const desk = await db.getHelpDesk(deskId);
   if (!desk || desk.organizationId !== organizationId) notFound();
-  const [channels, connections, members, operators] = await Promise.all([
+  const [channels, connections, members, operators, schedules] = await Promise.all([
     db.listSupportChannels(desk.id),
     db.listApplicationConnections(organizationId),
     db.listMembers(organizationId),
     // One migration behind (#1084 not applied): the desk simply has none yet.
     db.table("helpDeskOperators").list({ helpDeskId: desk.id }).catch(() => []),
+    // The names a response target may count by; the desk opens without them.
+    can(access, "businessHours:view")
+      ? runOperation(listBusinessHoursOp, {}).then(({ items }) => items).catch(() => [])
+      : [],
   ]);
 
   // Never send the sealed clientSecret/password ciphertext to the browser.
@@ -67,6 +73,7 @@ export default async function ManageHelpDeskPage({
           member.email,
       }))}
       operators={operators.map((row) => ({ memberId: row.memberId, capacity: row.capacity }))}
+      schedules={schedules.map(({ id, name }) => ({ id, name }))}
     />
     </>
   );

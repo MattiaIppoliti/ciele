@@ -55,6 +55,8 @@ Select **On HTTP request** as the Flow's trigger to give it an endpoint another 
 
 The Flow's own settings show the endpoint and the methods it accepts. A saved Flow answers `POST` unless you choose otherwise. An unsaved Flow has no endpoint yet.
 
+To start from an example, use the **Daily routine from a scheduler** template. See [Start from a template](/flows/building-a-flow#start-from-a-template).
+
 Call it with an Organization API key as a Bearer token:
 
 ```bash
@@ -90,9 +92,11 @@ An inbound Flow has no chat window. It offers only the steps that do something.
 - Connector
 - Send email
 - Improvement
+- Create task
+- Branch
 - Response
 
-HTTP webhook and Human review are not offered. See [Limits](#limits). The editor refuses them when you save, and the runtime skips them if a saved Flow still contains one.
+HTTP webhook, Human review and Wait are not offered. See [Limits](#limits). The editor refuses them when you save, and the runtime skips them if a saved Flow still contains one.
 
 It has no conditions either. The caller already chose the Flow by its URL.
 
@@ -108,9 +112,9 @@ A Flow that finishes without a Response answers `204 No Content`. A Flow whose s
 
 ### Run history
 
-Each call is recorded. Open the Flow and select the trigger to see the latest 20 runs. Each run shows when the call came in, its method, the status the caller received, which steps ran, and how long it took. A failed step is named. A run is not a conversation. It does not appear in the Inbox or in Insights.
+Each call is recorded. Open the Flow, select the trigger and select **See all runs**. Each run shows the method, the status the caller received, each step and how long it took. See [Runs](/flows/testing-and-runs#read-the-runs-of-a-flow).
 
-The record does not keep the request body or the response body.
+A call is not a conversation. It does not appear in the Inbox or in Insights. The record does not keep the request body or the response body.
 
 ## Limits
 

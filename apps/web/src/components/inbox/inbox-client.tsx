@@ -5,9 +5,12 @@ import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/c
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, Suspense, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   AnswerVerdict,
+  Conversation,
+  ConversationOperator,
+  ConversationSummary,
   ImprovementMessageLink,
   InboxConversation,
   InboxFacets,
@@ -27,6 +30,7 @@ import {
 } from "@agent-hub/core";
 import { useExitTransition } from "@/components/motion/use-exit-transition";
 
+import type { TriageOptions } from "@ciele/ops";
 import type { ChatReplyPart } from "@agent-hub/agent/client";
 import { CirclePlay, Download, ExternalLink, MessageSquareDashed, Search, ShieldCheck, SquareCheck, WandSparkles, Wrench, X } from "lucide-react";
 import { ChevronLeft, Headphones, HelpCircle, Info, ListFilter, Radio, ShieldAlert } from "lucide-react";
@@ -51,15 +55,20 @@ import { transcriptDocument } from "@/lib/inbox/transcript-print";
 import {
   defaultInboxFilters,
   defaultInboxUrlState,
+  ignoresDefaultDates,
   inboxQueryFromFilters,
+  narrowToConversations,
   subjectName,
   type InboxFilters,
 } from "@/lib/inbox/conversation-filter";
+import { listLateConversationIdsAction } from "@/app/(admin)/inbox/operator-actions";
+import type { ReadEmails } from "@/lib/inbox/email";
+import type { ReadTargets } from "@/components/inbox/response-target-chip";
+import { hasTriageLine } from "@/lib/inbox/triage";
 import { replaceFilterParams } from "@/lib/url-state";
 import { StudyProvider } from "@/components/chat/study-context";
 import { ProgressLine } from "@/components/chat/progress-line";
 import { PreflightRecordPanel } from "@/components/inbox/preflight-record";
-import { OperatorPanel } from "@/components/inbox/operator-panel";
 import { WaitingQueue } from "@/components/inbox/waiting-queue";
 import { mergeById } from "@/lib/widget-live";
 import {
@@ -120,6 +129,85 @@ const ImproveAnswerDialog = dynamic(() =>
     (module) => module.ImproveAnswerDialog,
   ),
 );
+// `loading` gives each of these its own Suspense boundary: without one, the
+// first to load suspends the whole route and drops keyboard focus.
+const ConversationNotes = dynamic(
+  () => import("@/components/inbox/conversation-notes").then((module) => module.ConversationNotes),
+  { loading: () => null },
+);
+
+const ConversationOverview = dynamic(
+  () => import("@/components/inbox/conversation-overview").then((module) => module.ConversationOverview),
+  { loading: () => null },
+);
+const ContactLink = dynamic(
+  () => import("@/components/inbox/contact-link").then((module) => module.ContactLink),
+  { loading: () => null },
+);
+const PresenceFaces = dynamic(
+  () => import("@/components/presence/presence-faces").then((module) => module.PresenceFaces),
+  { loading: () => null },
+);
+const OperatorPanel = dynamic(
+  () => import("@/components/inbox/operator-panel").then((module) => module.OperatorPanel),
+  { loading: () => null },
+);
+const TriageBar = dynamic(
+  () => import("@/components/inbox/triage-bar").then((module) => module.TriageBar),
+  { loading: () => <div className="h-7" /> },
+);
+const TriageBulkBar = dynamic(
+  () => import("@/components/inbox/triage-bulk-bar").then((module) => module.TriageBulkBar),
+  { loading: () => null },
+);
+const TriageBadges = dynamic(
+  () => import("@/components/inbox/triage-badges").then((module) => module.TriageBadges),
+  { loading: () => null },
+);
+const TriageToggles = dynamic(
+  () => import("@/components/inbox/triage-list-tools").then((module) => module.TriageToggles),
+  { loading: () => null },
+);
+const TriageFilterFields = dynamic(
+  () => import("@/components/inbox/triage-list-tools").then((module) => module.TriageFilterFields),
+  { loading: () => null },
+);
+const ResponseTargetReader = dynamic(
+  () => import("@/components/inbox/response-target-chip").then((module) => module.ResponseTargetReader),
+  { loading: () => null },
+);
+const ResponseTargetChip = dynamic(
+  () => import("@/components/inbox/response-target-chip").then((module) => module.ResponseTargetChip),
+  { loading: () => null },
+);
+const ResponseTargetCard = dynamic(
+  () => import("@/components/inbox/response-target-chip").then((module) => module.ResponseTargetCard),
+  { loading: () => null },
+);
+const WaitMarker = dynamic(
+  () => import("@/components/inbox/wait-marker").then((module) => module.WaitMarker),
+  { loading: () => null },
+);
+const EmailPart = dynamic(
+  () => import("@/components/inbox/email-part").then((module) => module.EmailPart),
+  { loading: () => null },
+);
+const CopyConversationLink = dynamic(
+  () => import("@/components/inbox/conversation-link").then((module) => module.CopyConversationLink),
+  { loading: () => null },
+);
+const ConversationUnavailable = dynamic(
+  () => import("@/components/inbox/conversation-link").then((module) => module.ConversationUnavailable),
+  { loading: () => null },
+);
+const Checkbox = dynamic(
+  () => import("@/components/ui/checkbox").then((module) => module.Checkbox),
+  { loading: () => null },
+);
+
+const NO_OPTIONS: TriageOptions = { people: [], assignableIds: [], labels: [], editableAssistantIds: [] };
+/** The most rows one bulk change takes. */
+const MAX_PICKED = 100;
 
 interface AssistantOption {
   id: string;
@@ -178,6 +266,8 @@ function replaceConversationParam(id: string | null) {
   const params = new URLSearchParams(window.location.search);
   if (id) params.set("conversation", id);
   else params.delete("conversation");
+  // Asked for by one notification's link, and spent on opening it.
+  params.delete("notes");
   const query = params.toString();
   window.history.replaceState(
     window.history.state,
@@ -238,21 +328,19 @@ function DetailRow({ label, value }: { label: string; value?: string | null }) {
 }
 
 /**
- * The "Pending reviews" filter (#841): the Inbox query has no review column,
- * so the ids of Conversations waiting on a Human review are read from the
- * review rows and passed through the existing `conversationIds` narrowing. An
- * empty set has to yield an empty page, hence the impossible id.
+ * The "Pending reviews" (#841) and "Late" filters: the Inbox query has a column
+ * for neither, so the ids are read from their own rows and passed through the
+ * existing `conversationIds` narrowing. Both together keep what is in both.
  */
-async function withPendingReviews(
+async function withRowFilters(
   query: InboxQuery,
-  review: InboxFilters["review"],
+  { review, target }: Pick<InboxFilters, "review" | "target">,
 ): Promise<InboxQuery> {
-  if (review !== "pending") return query;
-  const ids = await listPendingReviewConversationIdsAction();
-  const narrowed = query.conversationIds
-    ? ids.filter((id) => query.conversationIds!.includes(id))
-    : ids;
-  return { ...query, conversationIds: narrowed.length > 0 ? narrowed : ["__no_pending_reviews__"] };
+  const sets = await Promise.all([
+    ...(review === "pending" ? [listPendingReviewConversationIdsAction()] : []),
+    ...(target === "late" ? [listLateConversationIdsAction()] : []),
+  ]);
+  return sets.reduce(narrowToConversations, query);
 }
 
 function MessagePart({ part }: { part: ChatReplyPart }) {
@@ -440,6 +528,9 @@ export function InboxClient({
   canManageRetention = false,
   canOperate = false,
   currentUserId = "",
+  initialTriageOptions = NO_OPTIONS,
+  canCreateLabels = false,
+  canCreateTasks = false,
 }: {
   initialPage: InboxPage;
   /** The filters the URL asked for; the server already read this page with them. */
@@ -464,6 +555,10 @@ export function InboxClient({
   canOperate?: boolean;
   /** The signed-in Member, to tell "you hold it" from "a colleague does". */
   currentUserId?: string;
+  /** Who and which Labels the list names; the pickers read their own. */
+  initialTriageOptions?: TriageOptions;
+  canCreateLabels?: boolean;
+  canCreateTasks?: boolean;
 }) {
   const dates = useDates();
   const [conversations, setConversations] = useState(
@@ -471,6 +566,15 @@ export function InboxClient({
   );
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [moderationAvailable, setModerationAvailable] = useState(initialPage.qualityAvailable !== false);
+  const [triageAvailable, setTriageAvailable] = useState(initialPage.triageAvailable !== false);
+  const [triageOptions, setTriageOptions] = useState(initialTriageOptions);
+  const [targets, setTargets] = useState<ReadTargets>({ rows: [], now: 0 });
+  // Raised when something here may have ended a clock, to read them at once.
+  const [targetsVersion, setTargetsVersion] = useState(0);
+  const [operator, setOperator] = useState<ConversationOperator | null>(null);
+  const [emails, setEmails] = useState<ReadEmails | null>(null);
+  // Null outside selection mode.
+  const [picked, setPicked] = useState<string[] | null>(null);
   const [loadingList, setLoadingList] = useState(false);
   const [facets, setFacets] = useState<InboxFacets | null>(null);
   const [loadingFacets, setLoadingFacets] = useState(false);
@@ -504,11 +608,14 @@ export function InboxClient({
     replaceFilterParams({ ...filters, q: deferredSearch }, defaultInboxUrlState());
   }, [filters, deferredSearch]);
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
+  // The address names a Conversation this Member cannot open.
+  const [missing, setMissing] = useState(requestedId !== null && initialId === null);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [messages, setMessages] = useState<StoredMessage[] | null>(null);
   const [transcriptError, setTranscriptError] = useState(false);
   const [links, setLinks] = useState<ImprovementMessageLink[]>([]);
   const [reviews, setReviews] = useState<ReviewRequest[]>([]);
+  const [summary, setSummary] = useState<ConversationSummary | null>(null);
   const [verdicts, setVerdicts] = useState<AnswerVerdict[]>([]);
   const [improveMessageId, setImproveMessageId] = useState<string | null>(null);
   const improveTrigger = useRef<HTMLElement | null>(null);
@@ -528,7 +635,11 @@ export function InboxClient({
   // Only consulted below `xl`, where the details column is a sheet rather than
   // a pane. Reset on every selection so a new conversation opens on its
   // transcript, not on the previous one's metadata.
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  // `notes=1` is a mention's link: it opens on the internal notes instead.
+  const [detailsOpen, setDetailsOpen] = useState(
+    initialId !== null && searchParams.get("notes") === "1",
+  );
+  const [noteCount, setNoteCount] = useState(0);
   const firstQuery = useRef(true);
   const listGeneration = useRef(0);
   const reviewGeneration = useRef(0);
@@ -561,9 +672,9 @@ export function InboxClient({
       setLoadingList(true);
       try {
         const page = await getInboxPageAction(
-          await withPendingReviews(
-            inboxQueryFromFilters({ ...filters, search: deferredSearch }, { limit: 50 }),
-            filters.review,
+          await withRowFilters(
+            inboxQueryFromFilters({ ...filters, search: deferredSearch }, { limit: 50 }, currentUserId),
+            filters,
           ),
         );
         if (cancelled || generation !== listGeneration.current) return;
@@ -577,6 +688,7 @@ export function InboxClient({
         });
         setNextCursor(page.nextCursor);
         setModerationAvailable(page.qualityAvailable !== false);
+        setTriageAvailable(page.triageAvailable !== false);
       } catch {
         if (!cancelled && generation === listGeneration.current) {
           toast.error("Could not refresh conversations.");
@@ -591,7 +703,7 @@ export function InboxClient({
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [filters, deferredSearch]);
+  }, [filters, deferredSearch, currentUserId]);
 
   async function loadMore() {
     if (!nextCursor || loadingList) return;
@@ -599,12 +711,13 @@ export function InboxClient({
     setLoadingList(true);
     try {
       const page = await getInboxPageAction(
-        await withPendingReviews(
+        await withRowFilters(
           inboxQueryFromFilters(
             { ...filters, search: deferredSearch },
             { cursor: nextCursor, limit: 50 },
+            currentUserId,
           ),
-          filters.review,
+          filters,
         ),
       );
       if (generation !== listGeneration.current) return;
@@ -668,6 +781,25 @@ export function InboxClient({
   // A selected conversation should show even if the current filters would hide
   // it (e.g. when opened via a deep link outside the default date range).
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
+
+  const patchFilters = (patch: Partial<InboxFilters>) => setFilters((current) => ({ ...current, ...patch }));
+  /** Keeps an edited row in the list even when it no longer matches the filters, so Undo has its row. */
+  const applyTriage = useCallback((rows: Pick<Conversation, "id" | "triage">[]) => {
+    const next = new Map(rows.map((row) => [row.id, row.triage]));
+    setConversations((current) =>
+      current.map((row) => (next.has(row.id) ? { ...row, triage: next.get(row.id) } : row)),
+    );
+    setTargetsVersion((version) => version + 1);
+  }, []);
+  // A row read before the columns existed says nothing about triage.
+  const triageOn = conversations.every((row) => row.triage);
+  const pickedRows = picked ? visibleConversations.filter((row) => picked.includes(row.id)) : [];
+  function togglePicked(id: string) {
+    if (!picked) return;
+    if (picked.includes(id)) setPicked(picked.filter((row) => row !== id));
+    else if (pickedRows.length >= MAX_PICKED) toast.info(`Select up to ${MAX_PICKED} conversations at a time.`);
+    else setPicked([...picked, id]);
+  }
 
   async function toggleLegalHold(conversationId: string, next: boolean) {
     // Optimistic, then reconciled: the sweep runs nightly, so a stale flag for
@@ -739,6 +871,7 @@ export function InboxClient({
     const generation = ++reviewGeneration.current;
     selectedIdRef.current = id;
     setSelectedId(id);
+    setMissing(false);
     // The open conversation lives in the address bar, so a reload or a copied
     // link lands on it. replaceState, not the router: page.tsx reads the same
     // param, and a navigation would refetch the page to learn nothing new.
@@ -750,6 +883,8 @@ export function InboxClient({
     setLinks([]);
     setVerdicts([]);
     setReviews([]);
+    setSummary(null);
+    setOperator(null);
     try {
       const review = await getInboxConversationReviewAction(id);
       if (generation !== reviewGeneration.current) return;
@@ -769,6 +904,8 @@ export function InboxClient({
     setLinks(review.improvementLinks);
     setVerdicts(review.answerVerdicts);
     setReviews(review.reviews);
+    setSummary(review.summary);
+    if (review.triage) applyTriage([{ id: selectedIdRef.current!, triage: review.triage }]);
   }
 
   function select(conversation: InboxConversation) {
@@ -853,7 +990,7 @@ export function InboxClient({
   async function exportFiltered(kind: "csv" | "json") {
     setExporting(true);
     try {
-      const query = inboxQueryFromFilters({ ...filters, search });
+      const query = await withRowFilters(inboxQueryFromFilters({ ...filters, search }, {}, currentUserId), filters);
       let result: { truncated: boolean; limit: number };
       if (kind === "json") {
         const json = await exportInboxConversationsAction(query);
@@ -866,7 +1003,7 @@ export function InboxClient({
       } else {
         const csv = await exportInboxSummariesAction(query);
         downloadFile(
-          conversationSummaryCsv(csv.conversations),
+          conversationSummaryCsv(csv.conversations, triageOptions),
           "text/csv",
           "conversations.csv"
         );
@@ -921,6 +1058,17 @@ export function InboxClient({
   }
 
   const meta = selected?.metadata;
+  const byEmail = meta?.origin === "email";
+  const emailOf = (message: StoredMessage) =>
+    byEmail && (
+      <EmailPart
+        view="message"
+        message={message}
+        emails={emails}
+        mine={canOperate && operator?.state === "held" && operator.memberId === currentUserId}
+        onRead={setEmails}
+      />
+    );
   const studyReplies = useMemo(
     () => (messages ?? []).map((message) => message.content as ChatReplyPart[]),
     [messages],
@@ -1179,6 +1327,15 @@ export function InboxClient({
                   })
                 }
               />
+              {triageOn && (
+                <TriageFilterFields
+                  filters={filters}
+                  onChange={patchFilters}
+                  options={triageOptions}
+                  available={triageAvailable}
+                  viewerId={currentUserId}
+                />
+              )}
               <FilterSelect label="Answer moderation" value={filters.answerModeration} placeholder="Any" options={[{ value: "flagged", label: "Flagged answers" }]} onChange={value => setFilters({ ...filters, answerModeration: value === "flagged" ? "flagged" : "" })} />
               {!moderationAvailable && <p className="text-muted-foreground text-xs">This filter isn&apos;t available yet. Try again in a few minutes.</p>}
               <FilterSelect
@@ -1188,6 +1345,15 @@ export function InboxClient({
                 options={[{ value: "pending", label: "Pending reviews" }]}
                 onChange={(review) =>
                   setFilters({ ...filters, review: review as InboxFilters["review"] })
+                }
+              />
+              <FilterSelect
+                label="Response target"
+                value={filters.target}
+                placeholder="Any"
+                options={[{ value: "late", label: "Late" }]}
+                onChange={(target) =>
+                  setFilters({ ...filters, target: target as InboxFilters["target"] })
                 }
               />
               <FilterSelect
@@ -1225,7 +1391,7 @@ export function InboxClient({
           aria-label="Conversations"
           aria-busy={loadingList}
           className={`touch-scroll-clearance w-full shrink-0 flex-col overflow-y-auto border-r lg:flex lg:w-72 ${
-            selected ? "hidden" : "flex"
+            selected || missing ? "hidden" : "flex"
           }`}
         >
           <div className="flex items-center gap-2 px-4 py-3">
@@ -1243,6 +1409,11 @@ export function InboxClient({
                   conversations.length === 1 ? "conversation" : "conversations"
                 }`}
           </p>
+          <ResponseTargetReader
+            conversationIds={conversations.map((row) => row.id)}
+            version={targetsVersion}
+            onRead={setTargets}
+          />
           <WaitingQueue
             currentUserId={currentUserId}
             onSelect={(id) => {
@@ -1250,7 +1421,9 @@ export function InboxClient({
               void loadConversation(id);
             }}
           />
-          <p className="text-muted-foreground px-4 pb-2 text-xs">Latest activity first</p>
+          <p className="text-muted-foreground px-4 pb-2 text-xs">
+            {ignoresDefaultDates(filters) ? "Open conversations from any date" : "Latest activity first"}
+          </p>
           {!loadingList && conversations.length === 0 && (
             <EmptyState
               size="sm"
@@ -1261,19 +1434,77 @@ export function InboxClient({
             />
           )}
           <ThreadListControls value={threadView} onChange={setThreadView} />
+          {triageOn && (
+            <TriageToggles
+              filters={filters}
+              onChange={patchFilters}
+              selecting={picked !== null}
+              onSelecting={canEdit ? (selecting) => setPicked(selecting ? [] : null) : undefined}
+            />
+          )}
+          {picked && (
+            <TriageBulkBar
+              selected={pickedRows}
+              options={triageOptions}
+              onOptions={setTriageOptions}
+              onChanged={applyTriage}
+              onClear={() => setPicked([])}
+              currentUserId={currentUserId}
+              canCreateLabels={canCreateLabels}
+            />
+          )}
           {!loadingList && conversations.length > 0 && visibleConversations.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">No {threadView} conversations in this loaded window.</p>}
           {/* A block, not the aside's flex column: a swipe row clips its own
               overflow, so as a flex item it shrinks to nothing in a long list
               instead of making the list scroll. */}
           <div className="shrink-0">
-          {visibleConversations.map((c, index) => (
-            // A link, so Cmd/Ctrl/middle-click opens the conversation in a new
-            // tab; a plain click selects it in place.
+          {visibleConversations.map((c, index) => {
+            const clocks = targets.rows.filter((target) => target.conversationId === c.id && !target.doneAt);
+            const row = (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                  <RollInText text={subjectName(c)} />
+                </span>
+                <span className="text-muted-foreground block truncate text-xs">
+                  {c.metadata.origin === "email" && <EmailPart view="mark" />}
+                  <RollInText text={c.title || "Untitled conversation"} />
+                </span>
+                {/* The assistant spoke first and nobody answered, a nudge, not a
+                    conversation. Marked so the queue isn't padded with these. */}
+                {c.notificationOnly && (
+                  <span className="text-muted-foreground mt-1 mr-1 inline-block max-w-full truncate rounded-full border border-dashed px-2 py-0.5 text-2xs font-medium">
+                    Notification only
+                  </span>
+                )}
+                {c.collectionName && (
+                  <span className="mt-1 inline-block max-w-full truncate rounded-full border px-2 py-0.5 text-2xs font-medium">
+                    <RollInText text={c.collectionName} />
+                  </span>
+                )}
+                {clocks.length > 0 && <ResponseTargetChip targets={clocks} now={targets.now} />}
+                {c.triage && hasTriageLine(c.triage) && <TriageBadges triage={c.triage} options={triageOptions} />}
+                <span className="text-muted-foreground mt-1 block text-xs">
+                  <RollInText text={dates.day(c.updatedAt)} />
+                </span>
+              </span>
+            );
+            return (
             <RollRow key={c.id} index={index}>
-            <ThreadRow target={{ kind: "inbox", id: c.id }} label={c.title || subjectName(c)} href={conversationHref(c.id)} height={`calc(var(--row-inbox) + ${(c.notificationOnly ? 20 : 0) + (c.collectionName ? 20 : 0)}px)`} canDelete={!c.legalHold} onDeleted={() => {
+            <ThreadRow target={{ kind: "inbox", id: c.id }} label={c.title || subjectName(c)} href={conversationHref(c.id)} height={`calc(var(--row-inbox) + ${(c.notificationOnly ? 20 : 0) + (c.collectionName ? 20 : 0) + (hasTriageLine(c.triage) ? 20 : 0) + (clocks.length > 0 ? 24 : 0)}px)`} disabled={picked !== null} dimmed={false} canDelete={!c.legalHold} onDeleted={() => {
               setConversations(current => current.filter(row => row.id !== c.id));
               if (selectedId === c.id) { setSelectedId(null); replaceConversationParam(null); }
             }}>
+            {picked ? (
+              // Not a checkbox inside the link: while selecting, the row is its box.
+              <label className="hover:bg-muted/50 flex h-full w-full cursor-pointer gap-3 border-b py-3 pr-8 pl-4 text-left transition-colors">
+                <span className="flex size-9 shrink-0 items-center justify-center">
+                  <Checkbox checked={picked.includes(c.id)} onCheckedChange={() => togglePicked(c.id)} />
+                </span>
+                {row}
+              </label>
+            ) : (
+            // A link, so Cmd/Ctrl/middle-click opens the conversation in a new
+            // tab; a plain click selects it in place.
             <a
               href={conversationHref(c.id)}
               data-conversation-row={c.id}
@@ -1290,33 +1521,13 @@ export function InboxClient({
               <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
                 {subjectInitials(c)}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
-                  <RollInText text={subjectName(c)} />
-                </span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  <RollInText text={c.title || "Untitled conversation"} />
-                </span>
-                {/* The assistant spoke first and nobody answered, a nudge, not a
-                    conversation. Marked so the queue isn't padded with these. */}
-                {c.notificationOnly && (
-                  <span className="text-muted-foreground mt-1 mr-1 inline-block max-w-full truncate rounded-full border border-dashed px-2 py-0.5 text-2xs font-medium">
-                    Notification only
-                  </span>
-                )}
-                {c.collectionName && (
-                  <span className="mt-1 inline-block max-w-full truncate rounded-full border px-2 py-0.5 text-2xs font-medium">
-                    <RollInText text={c.collectionName} />
-                  </span>
-                )}
-                <span className="text-muted-foreground mt-1 block text-xs">
-                  <RollInText text={dates.day(c.updatedAt)} />
-                </span>
-              </span>
+              {row}
             </a>
+            )}
             </ThreadRow>
             </RollRow>
-          ))}
+            );
+          })}
           </div>
           {nextCursor && (
             <Button
@@ -1335,10 +1546,18 @@ export function InboxClient({
         <section
           aria-label="Transcript"
           className={`touch-scroll-clearance min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 lg:block ${
-            selected ? "block" : "hidden"
+            selected || missing ? "block" : "hidden"
           }`}
         >
-          {!selected && (
+          {missing && (
+            <ConversationUnavailable
+              onBack={() => {
+                setMissing(false);
+                replaceConversationParam(null);
+              }}
+            />
+          )}
+          {!selected && !missing && (
             <EmptyState className="h-full justify-center" icon={<MessageSquareDashed size={24} />} title="Select a conversation"  />
           )}
 
@@ -1366,9 +1585,19 @@ export function InboxClient({
                   size="sm"
                   className="ml-auto"
                   aria-expanded={detailsOpen}
+                  aria-label={
+                    noteCount > 0
+                      ? `Details, ${noteCount} internal ${noteCount === 1 ? "note" : "notes"}`
+                      : undefined
+                  }
                   onClick={() => setDetailsOpen(true)}
                 >
                   <Info className="size-4" /> Details
+                  {noteCount > 0 && (
+                    <Badge>
+                      <RollingNumber value={noteCount} />
+                    </Badge>
+                  )}
                 </Button>
               </div>
 
@@ -1384,11 +1613,24 @@ export function InboxClient({
                   >
                     {subjectName(selected)}
                   </h2>
-                  <p className="text-muted-foreground truncate text-sm">
-                    {selected.metadata.userEmail ?? selected.subjectId}
+                  <p className={`text-muted-foreground text-sm ${byEmail ? "[overflow-wrap:anywhere]" : "truncate"}`}>
+                    {byEmail ? (
+                      <EmailPart
+                        key={`email-${selected.id}`}
+                        view="sender"
+                        conversationId={selected.id}
+                        messageCount={messages?.length ?? 0}
+                        emails={emails}
+                        onRead={setEmails}
+                      />
+                    ) : (
+                      selected.metadata.userEmail ?? selected.subjectId
+                    )}
                     {selected.metadata.userRole ? ` • ${selected.metadata.userRole}` : ""}
                   </p>
                 </div>
+                <ContactLink key={`contact-${selected.id}`} conversationId={selected.id} />
+                <PresenceFaces conversationId={selected.id} />
                 {/* A full UUID does not fit beside a name on a phone; the
                     Details pane carries it there. */}
                 <Badge
@@ -1399,7 +1641,23 @@ export function InboxClient({
                 >
                   <span className="truncate">ID {selected.id}</span>
                 </Badge>
+                <CopyConversationLink href={conversationHref(selected.id)} />
               </div>
+
+              {selected.triage && selected.assistantId && (
+                <TriageBar
+                  key={`triage-${selected.id}`}
+                  conversation={{ id: selected.id, assistantId: selected.assistantId }}
+                  triage={selected.triage}
+                  operator={operator}
+                  options={triageOptions}
+                  onOptions={setTriageOptions}
+                  onChanged={applyTriage}
+                  currentUserId={currentUserId}
+                  canEdit={canEdit}
+                  canCreateLabels={canCreateLabels}
+                />
+              )}
 
               <p className="text-muted-foreground text-xs font-medium">
                 <RollingNumber value={selected.messageCount} />{" "}
@@ -1429,6 +1687,15 @@ export function InboxClient({
                   </Button>
                 </div>
               )}
+
+              <ConversationOverview
+                key={`overview-${selected.id}`}
+                conversationId={selected.id}
+                messages={messages}
+                initialSummary={summary}
+                canSummarize={canEdit}
+                canCreateTasks={canCreateTasks}
+              />
 
               {messages !== null && selected.messagesDeletedThrough && (
                 <p
@@ -1480,6 +1747,7 @@ export function InboxClient({
                         {messageText(m.content)}
                       </div>
                       <MessageTime iso={m.createdAt} />
+                      {emailOf(m)}
                     </div>
                   );
                 }
@@ -1498,6 +1766,7 @@ export function InboxClient({
                         <div className="bg-primary text-primary-foreground max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
                           {messageText(m.content)}
                         </div>
+                        {emailOf(m)}
                         <ReactionRecord reactions={reactions.filter((reaction) => reaction.messageId === m.id)} />
                     <MessageTime iso={m.createdAt} />
                       </div>
@@ -1533,7 +1802,9 @@ export function InboxClient({
                       )}
                       {trace?.preflight && <PreflightRecordPanel record={trace.preflight} />}
                       {(m.content as ChatReplyPart[]).map((part, i) => (
-                        <MessagePart key={i} part={part} />
+                        part.type === "wait"
+                          ? <WaitMarker key={i} part={part} pendingWait={meta?.pendingWait} messages={messages ?? []} />
+                          : <MessagePart key={i} part={part} />
                       ))}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -1657,9 +1928,14 @@ export function InboxClient({
                 conversationId={selected.id}
                 canOperate={canOperate}
                 currentUserId={currentUserId}
-                onMessages={(incoming) =>
-                  setMessages((current) => (current ? mergeById(current, incoming) : current))
-                }
+                onMessages={(incoming) => {
+                  setMessages((current) => (current ? mergeById(current, incoming) : current));
+                  if (incoming.some((message) => message.role === "operator")) setTargetsVersion((version) => version + 1);
+                }}
+                onOperator={setOperator}
+                byEmail={byEmail}
+                emails={emails}
+                onConversation={(conversation) => applyTriage([conversation])}
               />
             </div>
           )}
@@ -1712,6 +1988,11 @@ export function InboxClient({
                 <X aria-hidden="true" className="size-4" />
               </Button>
             </div>
+            <ConversationNotes
+              key={selected.id}
+              conversationId={selected.id}
+              onCount={setNoteCount}
+            />
             <Card size="sm" className="gap-3 p-4">
               <h3 className="text-sm font-medium">Conversation details</h3>
               <DetailRow label="Assistant" value={selected.assistantTitle} />
@@ -1779,7 +2060,7 @@ export function InboxClient({
                   {/* The Chat summary sent with the escalation (#1081). */}
                   {meta.escalationSummary && (
                     <div className="space-y-1">
-                      <p className="text-muted-foreground text-xs font-medium">Summary</p>
+                      <p className="text-muted-foreground text-xs font-medium">Summary sent</p>
                       <p className="text-sm leading-relaxed whitespace-pre-wrap">{meta.escalationSummary}</p>
                     </div>
                   )}
@@ -1802,6 +2083,24 @@ export function InboxClient({
                 </div>
               )}
             </Card>
+
+            <ResponseTargetCard
+              targets={targets.rows.filter((target) => target.conversationId === selected.id)}
+              now={targets.now}
+            />
+
+            {meta?.csatScore !== undefined && (
+              <Card size="sm" className="gap-3 p-4">
+                <h3 className="font-semibold">Satisfaction</h3>
+                <DetailRow label="Rating" value={`${meta.csatScore} of 5`} />
+                {meta.csatComment && (
+                  <div>
+                    <p className="text-muted-foreground text-xs">Comment</p>
+                    <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{meta.csatComment}</p>
+                  </div>
+                )}
+              </Card>
+            )}
 
             {reviews.length > 0 && (
               <Card size="sm" className="gap-3 p-4">

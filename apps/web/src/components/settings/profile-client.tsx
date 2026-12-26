@@ -12,6 +12,7 @@ import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@agent-hub/ui";
 import { Input } from "@agent-hub/ui";
+import { Switch } from "@/components/ui/switch";
 
 export function ProfileClient({
   email,
@@ -32,6 +33,7 @@ export function ProfileClient({
     firstName: profile?.firstName ?? "",
     lastName: profile?.lastName ?? "",
     username: profile?.username ?? "",
+    presenceVisible: profile?.presenceVisible !== false,
   };
   const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [form, setForm] = useState(initialProfile);
@@ -42,10 +44,11 @@ export function ProfileClient({
   const dirty =
     form.firstName !== savedProfile.firstName ||
     form.lastName !== savedProfile.lastName ||
-    form.username !== savedProfile.username;
+    form.username !== savedProfile.username ||
+    form.presenceVisible !== savedProfile.presenceVisible;
   useSettingsDirty(dirty);
 
-  function edit(key: keyof typeof form) {
+  function edit(key: "firstName" | "lastName" | "username") {
     return (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
       setForm((current) => ({ ...current, [key]: value }));
@@ -62,17 +65,25 @@ export function ProfileClient({
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       username: form.username.trim(),
+      presenceVisible: form.presenceVisible,
     };
     const previousProfile = form;
     setForm(nextProfile);
     setSaveStatus("saving");
     startTransition(async () => {
       try {
-        const saved = await updateProfileAction(nextProfile);
+        // The switch goes along only when it moved: its column can be missing
+        // for the minutes between a deploy and its migration, and a name must
+        // still save then.
+        const { presenceVisible, ...names } = nextProfile;
+        const saved = await updateProfileAction(
+          presenceVisible === savedProfile.presenceVisible ? names : nextProfile,
+        );
         const savedFields = {
           firstName: saved.firstName,
           lastName: saved.lastName,
           username: saved.username,
+          presenceVisible: saved.presenceVisible !== false,
         };
         setForm(savedFields);
         setSavedProfile(savedFields);
@@ -182,6 +193,18 @@ export function ProfileClient({
           </SettingsRow>
           <SettingsRow setting="profile.email">
             <p className="text-muted-foreground text-sm break-all">{email}</p>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title="Visibility" rows>
+          <SettingsRow setting="profile.presence" htmlFor="profile-presence">
+            <Switch
+              id="profile-presence"
+              checked={form.presenceVisible}
+              onCheckedChange={(presenceVisible) => {
+                setForm((current) => ({ ...current, presenceVisible }));
+                setSaveStatus("idle");
+              }}
+            />
           </SettingsRow>
         </SettingsSection>
       </SettingsSections>

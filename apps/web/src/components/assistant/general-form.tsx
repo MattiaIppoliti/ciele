@@ -153,6 +153,9 @@ function GeneralFormBody({
   const [simplifiedThinking, setSimplifiedThinking] = useState(
     assistant.simplifiedThinking
   );
+  const [satisfactionSurvey, setSatisfactionSurvey] = useState(
+    assistant.satisfactionSurvey ?? false
+  );
   const [modelProvider, setModelProvider] = useState<Provider>(
     assistant.modelProvider
   );
@@ -187,8 +190,10 @@ function GeneralFormBody({
   // duplicate of it rather than storing the same model twice.
   const extraModels = allowedModels.filter((ref) => !sameModel(ref, configured));
   const modelSourceDirty = modelSource !== (assistant.modelSource ?? null);
+  const satisfactionDirty = satisfactionSurvey !== (assistant.satisfactionSurvey ?? false);
   const dirty =
     voiceDirty ||
+    satisfactionDirty ||
     title !== assistant.title ||
     nickname !== assistant.nickname ||
     description !== assistant.description ||
@@ -248,6 +253,7 @@ function GeneralFormBody({
         // Only when it moved, so saving the rest of the form never needs the
         // `model_source` column during the deploy window before it exists.
         ...(modelSourceDirty ? { modelSource } : {}),
+        ...(satisfactionDirty ? { satisfactionSurvey } : {}),
         allowedModels: extraModels,
         attachmentsEnabled,
         ...(voiceDirty ? { voice } : {}),
@@ -578,6 +584,31 @@ function GeneralFormBody({
               checked={simplifiedThinking}
               onCheckedChange={setSimplifiedThinking}
               aria-label="Simplified thinking"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Satisfaction rating */}
+      <div className="border-t pt-5">
+        <div className="flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-4">
+          <div className="min-w-0">
+            <FieldHeader
+              title="Satisfaction rating"
+              htmlFor={`${fieldId}-satisfaction`}
+              hint="Ask visitors to rate the chat when it ends."
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <StatePill on={satisfactionSurvey}>
+              <RollInText text={satisfactionSurvey ? "On" : "Off"} />
+            </StatePill>
+            <Switch
+              id={`${fieldId}-satisfaction`}
+              aria-describedby={`${fieldId}-satisfaction-hint`}
+              checked={satisfactionSurvey}
+              onCheckedChange={setSatisfactionSurvey}
+              aria-label="Satisfaction rating"
             />
           </div>
         </div>

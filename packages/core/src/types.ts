@@ -19,6 +19,7 @@ import type { PreflightTraceRecord } from "./preflight";
  * before adding a type here.
  */
 
+import type { FlowEventType } from "./flow-events";
 import type { ConceptFrontmatter, OkfActorStamp } from "./okf";
 
 export type FlowAction =
@@ -31,6 +32,7 @@ export type FlowAction =
   | "api_request"
   | "send_email"
   | "improvement"
+  | "create_task"
   | "handover"
   /**
    * The courtesy primitive (Basic Interaction, #565): one conversational reply
@@ -74,7 +76,14 @@ export type FlowAction =
    * caller that trigger has waiting, and it ends the Flow, since nothing after
    * it can change what that caller was told.
    */
-  | "respond";
+  | "respond"
+  /**
+   * Takes one of several Paths (`flow-paths.ts`). Its steps follow it in the
+   * same flat list, each naming its Path; the steps after them run for all.
+   */
+  | "branch"
+  /** Pauses the Flow for a set time (`flow-wait.ts`), then goes on. */
+  | "wait";
 
 /** How a Human review reaches its assignees. */
 export type ReviewChannel = "email" | "slack";
@@ -404,35 +413,75 @@ export type WebhookSubscriptionInput = Omit<
   | "updatedAt"
 > & { id?: string };
 
+export type FlowRunStepState = "succeeded" | "failed" | "skipped" | "waiting" | "stopped";
+
+/** One step of a Flow Run, in the order it ran. */
+export interface FlowRunStep {
+  /** Position in the Flow: "0", "1". A nested step adds segments. */
+  path: string;
+  stepId?: string;
+  /** A FlowAction today, kept open for steps that are not actions. */
+  type: string;
+  state: FlowRunStepState;
+  durationMs: number;
+  /**
+   * A fixed sentence or a code, never what a Visitor wrote, a body, a resolved
+   * URL or an address: reading runs does not need the right to read the Inbox.
+   */
+  detail?: string;
+}
+
+/** How a Flow Run stands. Failed means at least one step failed. */
+export type FlowRunState = "succeeded" | "failed" | "waiting" | "stopped";
+
 /**
- * One inbound run of an HTTP-triggered Flow (#843). Not a Conversation, by
+ * One real run of a published Flow, whatever started it: a message, a widget
+ * event or an inbound HTTP request (#843). An HTTP run has no Conversation, by
  * decision: a machine-to-machine call has no Visitor, and a Conversation for
  * it would enter the Inbox and the Insights population ADR-0010 keeps for
- * people. So the record is its own row, read from the trigger's own panel.
- * It keeps what an operator needs to diagnose a silent or failing endpoint,
- * never the request body: that may carry a caller's data and is not ours to
- * archive.
+ * people. The row keeps what an operator needs to diagnose a failing Flow,
+ * never the words or bodies that went through it. Preview and tests leave none.
  */
-export interface HttpFlowRun {
+export interface FlowRun {
   id: string;
   organizationId: string;
   assistantId: string;
   flowId: string;
   /** The Publication the Flow was read from. */
   publicationId: string | null;
-  method: string;
-  /** What the caller was answered. */
-  status: number;
+  /** What started it. */
+  trigger: FlowTrigger;
+  /** The internal event that started it; null for every other trigger. */
+  eventType: string | null;
+  /** The HTTP method; null unless a request started it. */
+  method: string | null;
+  /** The HTTP code the caller was answered; `state` is the result. */
+  status: number | null;
+  state: FlowRunState;
+  steps: FlowRunStep[];
+  /** Null for a run no Conversation holds. */
+  conversationId: string | null;
   /** Actions that ran, in order. */
   ran: FlowAction[];
-  /** The action that threw and its message, when one did. */
+  /** The first step that failed and why, when one did. */
   failedAction: string | null;
   failedMessage: string | null;
+  /** Working time: waiting for a person or a callback is not counted. */
   durationMs: number;
   createdAt: string;
+  /** Null while the run waits. */
+  finishedAt: string | null;
 }
 
-export type HttpFlowRunInput = Omit<HttpFlowRun, "id" | "createdAt"> & { id?: string };
+/** The name the ledger had while only HTTP requests wrote to it. */
+export type HttpFlowRun = FlowRun;
+
+type FlowRunColumns = Omit<FlowRun, "id" | "createdAt">;
+/** What a run waiting on a gate still changes. */
+export type FlowRunPatch = Partial<Pick<FlowRun, "state" | "steps" | "ran" | "failedAction" | "failedMessage" | "durationMs" | "finishedAt">>;
+type FlowRunDefaulted = "trigger" | "eventType" | "method" | "status" | "state" | "steps" | "conversationId" | "finishedAt";
+export type FlowRunInput = Omit<FlowRunColumns, FlowRunDefaulted> &
+  Partial<Pick<FlowRunColumns, FlowRunDefaulted>> & { id?: string; createdAt?: string };
 
 export type WebhookSubscriptionPatch = Partial<
   Pick<
@@ -511,7 +560,9 @@ export type FlowTrigger =
    * waiting on a status code, which is why it is its own kind rather than a
    * fifth proactive one.
    */
-  | "http_request";
+  | "http_request"
+  /** Something happened in the product (`flow-events.ts`). It runs in the background: no Visitor, no caller. */
+  | "internal_event";
 
 /**
  * Configuration owned by the *trigger* rather than by an action. Separate from
@@ -532,6 +583,12 @@ export interface FlowTriggerSettings {
   httpRequest?: {
     /** Methods the endpoint accepts. Empty or unset means POST only. */
     methods?: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE")[];
+  };
+  /** "When an event happens". */
+  internalEvent?: {
+    type?: FlowEventType;
+    /** A low rating only: the highest score that starts the Flow. Absent reads as 2. */
+    maxScore?: 1 | 2 | 3 | 4;
   };
 }
 
@@ -660,6 +717,60 @@ export interface NotificationButton {
 
 export type FlowActionStepSettings = Omit<FlowActionSettings, "steps">;
 
+/** The Path of a Branch a step belongs to; `pathId` "else" is Otherwise. */
+export interface FlowStepPath {
+  branchId: string;
+  pathId: string;
+}
+
+export type BranchOperator =
+  | "is"
+  | "is_not"
+  | "contains"
+  | "not_contains"
+  | "greater_than"
+  | "less_than"
+  | "has_value"
+  | "is_empty";
+
+/** One fact a Path asks about when the Flow reaches the Branch. */
+export type BranchRule =
+  | {
+      id: string;
+      kind: "value";
+      /** A template variable's name, or one an earlier step extracted. */
+      variable: string;
+      operator: BranchOperator;
+      value?: string;
+    }
+  | { id: string; kind: "business_hours"; businessHoursId: string; match: "open" | "closed" };
+
+export interface BranchPath {
+  /** Unique within its Branch. */
+  id: string;
+  label: string;
+  /** How several rules combine. Absent reads as `all`. */
+  logic?: "all" | "any";
+  rules?: BranchRule[];
+}
+
+export interface BranchSettings {
+  /** Who decides: the rules of the Paths (the default), or the Visitor with a button per Path. */
+  mode?: "rules" | "choice";
+  /** Sent word for word above the buttons, in `choice` mode. */
+  question?: string;
+  paths: BranchPath[];
+}
+
+export type WaitUnit = "minutes" | "hours" | "days";
+
+export interface WaitSettings {
+  amount: number;
+  unit: WaitUnit;
+  /** On when absent: a new message from the Visitor ends the Flow instead. */
+  stopIfVisitorWrites?: boolean;
+}
+
 /** One independently configured occurrence of an action in a Flow. */
 export interface FlowActionStep {
   id: string;
@@ -668,6 +779,8 @@ export interface FlowActionStep {
   customMessage?: string;
   /** Same-Flow source for preserving masked credentials when copying; removed on save. */
   copiedFromId?: string;
+  /** Absent runs whatever Path was taken. */
+  path?: FlowStepPath;
 }
 
 /** Legacy settings by action type, optionally overridden by individual occurrences. */
@@ -772,11 +885,15 @@ export interface FlowActionSettings {
     jsonPaths?: ApiRequestJsonPath[];
   };
   send_email?: { to?: string };
+  /** `title` is a template; absent reads as `DEFAULT_TASK_TITLE`. */
+  create_task?: { projectId?: string; title?: string; priority?: TaskPriority };
   handover?: { assistantId?: string };
   connector?: ConnectorActionSettings;
   human_review?: HumanReviewSettings;
   http_webhook?: HttpWebhookSettings;
   respond?: RespondSettings;
+  branch?: BranchSettings;
+  wait?: WaitSettings;
   follow_up_questions?: {
     /**
      * How follow-up chips are produced. "ai_generated" (default) lets the
@@ -1289,6 +1406,8 @@ export interface Organization {
   improvementRetentionDays?: number | null;
   /** Days an audit log entry is kept; always enforced. */
   auditRetentionDays?: number;
+  /** Every Member must use two-factor sign-in (20261229120000). */
+  requireTwoFactor?: boolean;
   createdAt: string;
 }
 
@@ -1342,6 +1461,20 @@ export interface Profile {
   avatarUrl: string | null;
   /** How this person arranged the console's sidebar; null or absent is the default. */
   sidebarPreferences?: SidebarPreferences | null;
+  /** How this person arranged their Dashboard; null or absent is the default. */
+  dashboardPreferences?: DashboardPreferences | null;
+  /** Colleagues see where this person is, and this person sees them. Absent means true. */
+  presenceVisible?: boolean;
+}
+
+export type DashboardCardSize = "small" | "medium" | "large";
+
+/**
+ * The cards one person's Dashboard shows, in order. An empty list is a choice.
+ * Ids are plain strings: one this build does not know is kept, never an error.
+ */
+export interface DashboardPreferences {
+  cards: { id: string; size: DashboardCardSize }[];
 }
 
 /**
@@ -1364,6 +1497,8 @@ export interface ProfilePatch {
   lastName?: string;
   avatarUrl?: string | null;
   sidebarPreferences?: SidebarPreferences | null;
+  dashboardPreferences?: DashboardPreferences | null;
+  presenceVisible?: boolean;
 }
 
 export interface OrganizationPatch {
@@ -1715,8 +1850,37 @@ export interface HelpDesk {
   ticketingIntegration: TicketingIntegration | null;
   /** Where the ticket channel files; absent while target setup is unavailable. */
   ticketingTarget?: TicketingTarget | null;
+  /**
+   * The response targets of its Live operator channels, in counted minutes;
+   * null is off. All three are absent on a row read before the columns existed.
+   */
+  firstReplyTargetMinutes?: number | null;
+  solveTargetMinutes?: number | null;
+  /** The Business hours that count; null counts all the time. */
+  targetBusinessHoursId?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a clock waits for: the first message from a person, or the close. */
+export type ResponseTargetKind = "first_reply" | "solve";
+
+/**
+ * One clock on a Conversation, started when its Visitor began to wait for a
+ * Live operator. The times are fixed then: a later edit to the desk or the
+ * schedule moves none of them. At most one of each kind runs at a time.
+ */
+export interface ResponseTarget {
+  id: string;
+  organizationId: string;
+  conversationId: string;
+  helpDeskId: string | null;
+  kind: ResponseTargetKind;
+  startedAt: string;
+  /** When 75% of the counted time has passed. */
+  warnAt: string;
+  dueAt: string;
+  doneAt: string | null;
 }
 
 /**
@@ -2113,6 +2277,8 @@ export interface Assistant {
    * the bytes are dropped.
    */
   attachmentsEnabled?: boolean;
+  /** Ask the Visitor for a 1 to 5 rating when the chat ends. Absent means off. */
+  satisfactionSurvey?: boolean;
   /** Microphone dictation and on-demand answer playback. Absent means disabled. */
   voice?: AssistantVoiceSettings;
   style: WidgetStyle;
@@ -2168,6 +2334,7 @@ export interface PublicationConfig {
     | "modelSource"
     | "allowedModels"
     | "attachmentsEnabled"
+    | "satisfactionSurvey"
     | "voice"
     | "style"
     | "allowedDomains"
@@ -2223,6 +2390,11 @@ export interface Teammate {
   roleDescription: string;
   /** Seed for the generated avatar; empty falls back to the id. */
   avatarSeed: string;
+  /**
+   * Starters: short lines under this Teammate's empty chat, at most
+   * `TEAMMATE_STARTER_CAP`. Null or absent (an older schema) means none.
+   */
+  starters?: string[] | null;
   /** The Member who created it. Keeps edit rights even on a private Teammate. */
   ownerId: string;
   /** Members who may edit it besides the owner and the organization's admins. */
@@ -2558,6 +2730,41 @@ export interface ProjectMilestone {
   updatedAt: string;
 }
 
+/**
+ * A **Meeting** inside one Project: when it was, who was there, and what came
+ * out of it. Who may read the Project may read its Meetings.
+ */
+export interface ProjectMeeting {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  title: string;
+  /** `YYYY-MM-DD`. */
+  metOn: string;
+  /** Members who were there. One who left the Organization stays listed. */
+  attendeeIds: string[];
+  /** Everybody else, as free text. */
+  guests: string;
+  summary: string;
+  decisions: string[];
+  /** The model that wrote the summary and decisions, until a Member edits them. */
+  notesModel: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What was said in a Meeting. Kept apart from it, because retention deletes this alone. */
+export interface MeetingTranscript {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  meetingId: string;
+  body: string;
+  /** When this text was added: the start of its retention window. */
+  createdAt: string;
+}
+
 /** The Task workflow (#1049): fixed, spelled like the Improvement's shared four. */
 export const TASK_STATUSES = [
   "backlog",
@@ -2602,6 +2809,10 @@ export interface Task {
   rank: string;
   /** The Improvement this Task resolves (#1044, ADR-0027). */
   improvementId: string | null;
+  /** The Assistant Conversation this Task came from. Set at creation, empty once that is deleted. */
+  conversationId: string | null;
+  /** The Meeting this Task came from. Set at creation, empty once that is deleted. */
+  meetingId: string | null;
   /** Set exactly when `status` is `done`. */
   completedAt: string | null;
   archivedAt: string | null;
@@ -2627,6 +2838,8 @@ export interface TaskInput {
   recurrence?: TaskRecurrence | null;
   rank: string;
   improvementId?: string | null;
+  conversationId?: string | null;
+  meetingId?: string | null;
   completedAt?: string | null;
   createdBy?: string | null;
 }
@@ -2786,6 +2999,197 @@ export interface TaskComment {
   deletedAt: string | null;
 }
 
+/**
+ * An Internal Note: what Members write to each other about a Conversation. A
+ * row of its own and never a message, because every reader of `messages` (the
+ * Widget, a model, an export, an escalation) would otherwise carry it out.
+ */
+export interface ConversationNote {
+  id: string;
+  organizationId: string;
+  conversationId: string;
+  /** Null once the author's account is gone. */
+  authorMemberId: string | null;
+  body: string;
+  /** Member ids, derived from the body's mention tokens at every write. */
+  mentions: string[];
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+}
+
+/** Where an Assistant receives email: `localPart` at the deployment's mail domain. */
+export interface EmailAddress {
+  id: string;
+  organizationId: string;
+  assistantId: string;
+  localPart: string;
+  /** Off refuses new emails; replies to existing Conversations still arrive. */
+  enabled: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The email side of one Conversation, whose id it carries. No Member can read it. */
+export interface EmailThread {
+  id: string;
+  organizationId: string;
+  addressId: string;
+  /** Goes in the Reply-To of every reply, and names this Conversation. */
+  replyToken: string;
+  /** The one address replies go to. */
+  correspondent: string;
+  subject: string;
+  createdAt: string;
+}
+
+export type EmailStatus = "received" | "sending" | "sent" | "failed" | "bounced";
+
+export interface EmailAttachment {
+  id: string;
+  name: string;
+  size: number;
+}
+
+/** What the mail server found out about the sender; never a sign-in. */
+export interface EmailAuthentication {
+  spf?: string;
+  dkim?: string;
+  dmarc?: string;
+}
+
+/** The email behind one message of a Conversation, whose id it carries. */
+export interface ConversationEmail {
+  id: string;
+  organizationId: string;
+  conversationId: string;
+  addressId: string;
+  correspondent: string;
+  /** The From address, when replies go to another one. */
+  sender: string | null;
+  direction: "in" | "out";
+  providerEmailId: string | null;
+  /** The Message-ID header, by which a mail program finds the thread. */
+  rfcMessageId: string | null;
+  /** Earlier emails quoted under the text, cut out of the message. */
+  quotedText: string | null;
+  /** A program sent it: a website form, a forwarding confirmation, a list. */
+  automatic: boolean;
+  attachments: EmailAttachment[];
+  authentication: EmailAuthentication | null;
+  status: EmailStatus;
+  createdAt: string;
+}
+
+/** One line a Member wrote about a Contact. */
+export interface ContactField {
+  label: string;
+  value: string;
+}
+
+/** The most fields a Contact holds; a merge that would pass it is refused. */
+export const CONTACT_FIELD_CAP = 20;
+
+/**
+ * A person who signed in or left an email in a Conversation. Made by the
+ * database, never by a caller, and never shown to the Visitor or a model.
+ */
+export interface Contact {
+  id: string;
+  organizationId: string;
+  name: string | null;
+  email: string | null;
+  fields: ContactField[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What Members write to each other about a Contact. */
+export interface ContactNote {
+  id: string;
+  organizationId: string;
+  contactId: string;
+  /** Null once the author's account is gone. */
+  authorMemberId: string | null;
+  body: string;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+/** Which Contact a Conversation belongs to, and how that is known. */
+export interface ContactConversation {
+  conversationId: string;
+  organizationId: string;
+  contactId: string;
+  assistantId: string;
+  matchedBy: "sso" | "typed_email";
+  firstSeenAt: string;
+  /** The last message the person wrote. */
+  lastSeenAt: string;
+}
+
+/** A row of the Contacts list. Counts and dates cover what the reader may open. */
+export interface ContactListItem {
+  id: string;
+  name: string | null;
+  email: string | null;
+  /** They signed in. False means the email was only typed. */
+  signedIn: boolean;
+  conversationCount: number;
+  firstSeenAt: string | null;
+  lastSeenAt: string | null;
+}
+
+export interface ContactsPage {
+  contacts: ContactListItem[];
+  nextCursor: string | null;
+  /** False on a database one migration behind. */
+  available: boolean;
+}
+
+/** A ticket filed from a Contact's Conversation. */
+export interface ContactTicket {
+  provider: TicketingProvider;
+  number: string;
+  url: string;
+  conversationId: string;
+  createdAt: string;
+}
+
+/** One Contact with the numbers over the Conversations the reader may open. */
+export interface ContactSummary {
+  contact: Contact;
+  /** The sign-in ids, for the memories read. Never leaves the operation. */
+  subjects: string[];
+  seesEveryAssistant: boolean;
+  /** Another Contact with this email, when there is one. */
+  sameEmailContactId: string | null;
+  conversationCount: number;
+  firstSeenAt: string | null;
+  lastSeenAt: string | null;
+  ratingAverage: number | null;
+  ratingCount: number;
+  escalatedCount: number;
+  thumbsUp: number;
+  thumbsDown: number;
+  language: string | null;
+  tickets: ContactTicket[];
+}
+
+/** What erasing a Contact deletes, and what it leaves. */
+export interface ContactErasurePreview {
+  conversations: number;
+  /** Under legal hold. More than none refuses the erase. */
+  held: number;
+  memories: number;
+  notes: number;
+  /** Conversations another system is about to call back. */
+  webhookConversationIds: string[];
+  tickets: ContactTicket[];
+  improvements: { id: string; seq: number }[];
+}
+
 export interface TaskCommentReaction {
   id: string;
   organizationId: string;
@@ -2829,6 +3233,8 @@ export const WORK_ACTIVITY_VERBS = [
   "project.status",
   "project.milestones",
   "project.members",
+  "meeting.added",
+  "meeting.removed",
   "project.archived",
   "project.restored",
 ] as const;
@@ -2854,22 +3260,54 @@ export interface WorkActivity {
 
 export const MEMBER_NOTIFICATION_KINDS = [
   "conversation_assigned",
+  "conversation_given",
+  "conversation_mentioned",
+  "response_target_due_soon",
+  "response_target_missed",
   "assigned",
   "mentioned",
   "commented",
   "status_changed",
+  "improvement_assigned",
+  "improvement_closed",
+  "approval_requested",
+  "alert_raised",
+  "export_ready",
 ] as const;
 export type MemberNotificationKind = (typeof MEMBER_NOTIFICATION_KINDS)[number];
 
-/** A notice addressed to one Member about the work (#1048). */
-export interface WorkMemberNotification {
+/** The kinds that point at a Conversation, and those that point at a Task. */
+export type ConversationNotificationKind = Extract<
+  MemberNotificationKind,
+  `conversation_${string}` | `response_target_${string}`
+>;
+export type WorkMemberNotificationKind = Extract<
+  MemberNotificationKind,
+  "assigned" | "mentioned" | "commented" | "status_changed"
+>;
+
+/** One switch pair in Settings; several kinds can answer to it. */
+export type NotificationEvent =
+  | "visitor_waiting"
+  | "conversation_given"
+  | "target_warning"
+  | "mentioned"
+  | "task_assigned"
+  | "task_commented"
+  | "task_updated"
+  | "improvement_assigned"
+  | "improvement_closed"
+  | "approval_waiting"
+  | "alerts"
+  | "routine_failed"
+  | "export_ready";
+export type NotificationChannel = "inApp" | "email";
+
+/** What every Member Notification carries, whatever it points at. */
+interface MemberNotificationBase {
   id: string;
   organizationId: string;
   recipientId: string;
-  kind: Exclude<MemberNotificationKind, "conversation_assigned">;
-  conversationId?: null;
-  projectId: string;
-  taskId: string;
   commentId: string | null;
   actorMemberId: string | null;
   actorTeammateId: string | null;
@@ -2879,22 +3317,74 @@ export interface WorkMemberNotification {
   archivedAt: string | null;
   /** Hidden until this moment, then back in the list on its own. */
   snoozedUntil: string | null;
+  /** The switch it answers to. Null on an old row; see `notificationEventOf`. */
+  event?: NotificationEvent | null;
+  /** False when its switch keeps it out of the app. Absent one migration behind: shown. */
+  inApp?: boolean;
+  /** When it may be emailed; null when no email is wanted. */
+  emailDueAt?: string | null;
+  /** When the email job was done with it, sent or left out. */
+  emailedAt?: string | null;
 }
 
-/** A durable assignment notice targets a Conversation rather than a Task. */
-export type MemberNotification = WorkMemberNotification | (Omit<WorkMemberNotification, "kind" | "projectId" | "taskId" | "conversationId"> & {
-  kind: "conversation_assigned";
+/** A notice addressed to one Member about the work (#1048). */
+export interface WorkMemberNotification extends MemberNotificationBase {
+  kind: WorkMemberNotificationKind;
+  conversationId?: null;
+  noteId?: null;
+  projectId: string;
+  taskId: string;
+}
+
+/**
+ * A notice that targets a Conversation rather than a Task: a Visitor waiting
+ * for an operator, an assignment, a mention in an Internal Note, or a response
+ * target about to be missed.
+ */
+export interface ConversationMemberNotification extends MemberNotificationBase {
+  kind: ConversationNotificationKind;
   projectId: null;
   taskId: null;
   conversationId: string;
-});
+  /** The Internal Note a mention is in. Absent one migration behind. */
+  noteId?: string | null;
+  /** The clock a response target notice is about. */
+  responseTargetId?: string | null;
+}
+
+/** A notice about something that is neither a Task nor a Conversation. */
+export type SystemMemberNotification = MemberNotificationBase & {
+  projectId: null;
+  taskId: null;
+  conversationId?: null;
+} & (
+    | { kind: "improvement_assigned" | "improvement_closed"; improvementId: string }
+    | { kind: "approval_requested"; approvalId: string }
+    | { kind: "alert_raised"; alertId: string }
+    | { kind: "export_ready"; exportJobId: string }
+  );
+
+export type MemberNotification =
+  | WorkMemberNotification
+  | ConversationMemberNotification
+  | SystemMemberNotification;
+
+/** The switches a Member changed; what is absent follows `NOTIFICATION_EVENTS`. */
+export type NotificationChannels = Partial<
+  Record<NotificationEvent, Partial<Record<"in_app" | "email", boolean>>>
+>;
 
 export interface NotificationPreferences {
   id: string;
   organizationId: string;
   userId: string;
+  /** The two switches before `channels`; read only one migration behind. */
   emailAssigned: boolean;
   emailMentioned: boolean;
+  /** Absent one migration behind. */
+  channels?: NotificationChannels;
+  /** `daily` collects the emails of one day into one. */
+  emailCadence?: "now" | "daily";
   createdAt: string;
   updatedAt: string;
 }
@@ -3063,6 +3553,7 @@ export interface TeammateInput {
   title?: string;
   roleDescription?: string;
   avatarSeed?: string;
+  starters?: string[] | null;
   visibility?: TeammateVisibility;
   collectionIds?: string[];
   sourceIds?: string[];
@@ -3078,6 +3569,7 @@ export type TeammatePatch = Partial<
     | "title"
     | "roleDescription"
     | "avatarSeed"
+    | "starters"
     | "visibility"
     | "collectionIds"
     | "sourceIds"
@@ -3150,6 +3642,12 @@ export type BackgroundJobKind =
    * inline in the action so a failure can halt the turn that made it.
    */
   | "resume_webhook_conversation"
+  /** Goes on with a Flow whose timed Wait is over. */
+  | "resume_flow_wait"
+  /** Runs one Flow for one internal event; the database queues it with the event. */
+  | "run_event_flow"
+  /** Indexes a Source again after it came back from the Trash without its chunks. */
+  | "reindex_source"
   | "answer_slack_mention"
   | "deliver_outbound_webhook"
   | "score_assistant_answer"
@@ -3167,7 +3665,9 @@ export type BackgroundJobKind =
    * whose thread is longer than the window; the handler no-ops when there is
    * nothing new to fold.
    */
-  | "summarize_conversation";
+  | "summarize_conversation"
+  /** Emails one Member the Notifications that are due (`member-mail.ts`). */
+  | "deliver_member_mail";
 export type BackgroundJobStatus = "queued" | "running" | "succeeded" | "failed";
 
 export interface CrawlFinalizeClaim {
@@ -3674,6 +4174,8 @@ export interface ExportJob {
   maxAttempts: number;
   lockedAt: string | null;
   lockedBy: string | null;
+  /** Who asked for it; null for a schedule or an API key. Set by the database. */
+  requestedBy?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -3993,12 +4495,19 @@ export interface ConversationMetadata {
    */
   pendingWebhookId?: string | null;
   /**
+   * The Flow that waits here: for the Visitor to pick a Path, or for a time.
+   * The next turn reads it to continue the choice, and the Inbox to show it.
+   */
+  pendingWait?: { id: string; until: "choice" | "time"; resumeAt?: string } | null;
+  /**
    * Which external channel opened this Conversation (#857). Absent on widget
-   * and Preview traffic; `"slack"` for a mention answered in a Slack thread.
+   * and Preview traffic; `"slack"` for a mention answered in a Slack thread,
+   * `"email"` for a mail sent to an Assistant's Email Address, which only
+   * people answer and Insights leaves out.
    * A fact rather than a filter today, so a later Inbox or Insights filter
    * reads a column-like marker instead of parsing `launchUrl`.
    */
-  origin?: "slack";
+  origin?: "slack" | "email";
   userName?: string;
   userEmail?: string;
   userRole?: string;
@@ -4013,6 +4522,8 @@ export interface ConversationMetadata {
   /** Viewport size captured at launch, e.g. "1470x923". */
   resolution?: string;
   escalated?: boolean;
+  /** When the last escalation happened; a second one reopens a closed Conversation. */
+  escalatedAt?: string;
   /** Free-text feedback sent from the chat's "Send feedback" action. */
   feedbackText?: string;
   feedbackAt?: string;
@@ -4025,15 +4536,14 @@ export interface ConversationMetadata {
    * the reference does for a tenant that does not use it.
    *
    * `courseId` / `courseName` / `studentId` wait on the LMS integration (root
-   * CLAUDE.md §11); `csat*` waits on the satisfaction survey. The escalation and
-   * external-user-data fields are written by features that do exist.
+   * CLAUDE.md §11). The rest are written by features that do exist.
    */
   /** LMS course the Conversation was launched inside. */
   courseId?: string;
   courseName?: string;
   /** Institution-issued learner id, from the LMS launch or the IdP profile. */
   studentId?: string;
-  /** End-of-chat satisfaction survey: 1–5 and its optional comment. */
+  /** End of chat satisfaction rating: 1 to 5, and its optional comment. */
   csatScore?: number;
   csatComment?: string;
   /** Which help desk, and which of its channels, an escalation went to. */
@@ -4049,6 +4559,8 @@ export interface ConversationMetadata {
    */
   escalationSummary?: string;
   escalationSummaryKey?: string;
+  /** The Conversation Summary a Member asked for in the Inbox; one per Conversation. */
+  summary?: ConversationSummary;
   /**
    * What the Visitor filled in on a Live operator channel's form (#1083), so
    * the Member who takes the Conversation over reads it in the Inbox rail.
@@ -4119,6 +4631,11 @@ export interface Conversation {
    * simply answered by the AI.
    */
   operator?: ConversationOperator;
+  /**
+   * How Members sort this Conversation as work. Absent on a row read before the
+   * columns existed, and then nothing about triage is shown.
+   */
+  triage?: ConversationTriage;
   createdAt: string;
   updatedAt: string;
 }
@@ -4136,6 +4653,58 @@ export interface Conversation {
  */
 export type OperatorState = "ai" | "waiting" | "held";
 
+/** A reply the AI proposes to the holder; never a message until they send it. */
+export interface OperatorDraft {
+  text: string;
+  /** What the text relies on, shown to the Member and never to the Visitor. */
+  sources: {
+    conceptId?: string;
+    conceptTitle: string;
+    collectionName: string;
+    sourceName: string | null;
+    url?: string | null;
+  }[];
+}
+
+export type OperatorDraftResult =
+  | { ok: true; draft: OperatorDraft }
+  | { ok: false; reason: "no_question" | "no_model" | "budget" | "busy" | "failed" };
+
+/** What a Member reads before the transcript. An empty field means there is nothing to say. */
+export interface ConversationSummary {
+  wants: string;
+  answered: string;
+  open: string;
+  /** The last message with text, `system` lines aside, that the summary covers. */
+  throughMessageId: string;
+  generatedAt: string;
+  modelId: string;
+  /** The transcript was too long and its middle was left out. */
+  partial?: boolean;
+}
+
+export type ConversationSummaryResult =
+  | { ok: true; summary: ConversationSummary }
+  | { ok: false; reason: "no_model" | "budget" | "failed" }
+  /** Activation or a plan meter; `detail` is the policy's own sentence. */
+  | { ok: false; reason: "blocked"; detail: string };
+
+/** A Task the AI proposes. Never stored: a Member creates it or it is gone. */
+export interface TaskSuggestion {
+  title: string;
+  description: string;
+  /** `YYYY-MM-DD`, only when the source states a date. */
+  dueDate: string | null;
+}
+
+export type TaskSuggestionsResult =
+  | { ok: true; suggestions: TaskSuggestion[] }
+  | Extract<ConversationSummaryResult, { ok: false }>;
+
+export type MeetingNotesResult =
+  | { ok: true; summary: string; decisions: string[]; modelId: string }
+  | Extract<ConversationSummaryResult, { ok: false }>;
+
 export interface ConversationOperator {
   state: OperatorState;
   /** The Member holding the Conversation; null unless `held`. */
@@ -4152,6 +4721,36 @@ export interface ConversationOperator {
   /** The operator a waiting Conversation was assigned to (#1084). */
   assignedMemberId: string | null;
   assignedAt: string | null;
+}
+
+/** Whether a person still has something to do. No status means the Assistant handles it. */
+export type ConversationStatus = "open" | "closed";
+
+/** Members' own sorting of a Conversation. Neither the Visitor nor a model sees it. */
+export interface ConversationTriage {
+  status: ConversationStatus | null;
+  /** Start of the current Open period; null unless open. */
+  openedAt: string | null;
+  closedAt: string | null;
+  priority: TaskPriority;
+  /** The Organization's Labels, shared with Tasks. */
+  labelIds: string[];
+  /**
+   * The Member responsible for the work. Not `operator.assignedMemberId`, which
+   * is the offer of one live wait.
+   */
+  assigneeMemberId: string | null;
+  assignedAt: string | null;
+  assignedBy: string | null;
+}
+
+/** One change to one or many Conversations; an absent key keeps its value. */
+export interface ConversationTriagePatch {
+  status?: ConversationStatus | null;
+  priority?: TaskPriority;
+  assigneeId?: string | null;
+  addLabelIds?: string[];
+  removeLabelIds?: string[];
 }
 
 /**
@@ -4197,11 +4796,19 @@ export interface InboxQuery {
   feedback?: "" | "up" | "down" | "neutral";
   escalation?: "" | "escalated" | "not_escalated";
   staff?: "" | "include" | "only";
+  /** `none` is a Conversation without a status. */
+  status?: ConversationStatus | "none";
+  priority?: TaskPriority;
+  /** A Member id, or `none` for unassigned. */
+  assigneeId?: string;
+  labelId?: string;
 }
 
 /** One bounded Inbox window; the cursor is opaque to callers. */
 export interface InboxPage {
   qualityAvailable?: boolean;
+  /** False while a triage filter waits for its migration. */
+  triageAvailable?: boolean;
   conversations: InboxConversation[];
   nextCursor: string | null;
 }
@@ -4514,6 +5121,19 @@ export interface InsightsStats {
    * conversation, never zero: a zero-second average is not a quiet week.
    */
   avgConversationSeconds: number | null;
+  /** Share of end of chat ratings that are 4 or 5. Null with no ratings. */
+  csatPercent: number | null;
+  csatRatings: number;
+  /**
+   * Response targets of these conversations that ended or are already late,
+   * and the share that was met. Null with none counted.
+   */
+  firstReplyTargets: number;
+  firstReplyTargetsMet: number;
+  firstReplyOnTime: number | null;
+  solveTargets: number;
+  solveTargetsMet: number;
+  solvedOnTime: number | null;
 }
 
 /** One named time-series in the Insights chart. */
@@ -4824,7 +5444,15 @@ export type AiUsageStage =
    */
   | "decide"
   /** The Chat summary an escalation carries to a help desk (#1081). */
-  | "escalation_summary";
+  | "escalation_summary"
+  /** A reply drafted for the Member who holds a Conversation. */
+  | "operator_draft"
+  /** The Conversation Summary a Member asked for in the Inbox. */
+  | "conversation_summary"
+  /** Tasks suggested to a Member from words somebody wrote. */
+  | "task_suggestion"
+  /** The summary and decisions of a Meeting, written from its transcript. */
+  | "meeting_notes";
 
 /**
  * Which credential answered a metered model call, the platform env key
@@ -5676,7 +6304,7 @@ export interface FlowContinuation {
   assistantId: string;
   conversationId: string;
   flowId: string;
-  gateKind: "review" | "webhook";
+  gateKind: "review" | "webhook" | "wait";
   gateId: string;
   originRequestId: string;
   /** Receipt survives expiry of the short-lived Conversation Turn claim. */
@@ -5688,6 +6316,12 @@ export interface FlowContinuation {
     variables: Record<string, string>;
     message: string;
     publicationId: string | null;
+    /** The step a wait paused at. The two gates keep theirs on their own row. */
+    actionIndex?: number;
+    /** The Path each Branch took before the pause. */
+    paths?: Record<string, string>;
+    /** The Flow Run this pause belongs to; absent in Preview and on older rows. */
+    runId?: string;
     /** Detect edits to opaque credential-capable request pairs without retaining their values. */
     opaqueRequestDigest?: string;
     assistantEpoch: number;
@@ -5695,6 +6329,12 @@ export interface FlowContinuation {
   };
   stoppedAt: string | null;
   stopReason: string | null;
+  /** A wait only: when the clock continues it. Null waits for the Visitor's choice. */
+  resumeAt?: string | null;
+  /** A wait only: closed exactly once, by the turn named in `settledBy`. */
+  settledAt?: string | null;
+  settledBy?: string | null;
+  outcome?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -5727,6 +6367,7 @@ export type AssistantPatch = Partial<
     | "modelSource"
     | "allowedModels"
     | "attachmentsEnabled"
+    | "satisfactionSurvey"
     | "voice"
     | "style"
     | "allowedDomains"
@@ -5788,6 +6429,37 @@ export interface ThreadPreference {
   channelId: string | null;
   action: "archive" | "flag";
   createdAt: string;
+}
+/** A Member's link to one of their own Teammate chats, for colleagues to read. The id is the link. */
+export interface ConversationShare {
+  id: string;
+  organizationId: string;
+  conversationId: string;
+  memberId: string;
+  /** The newest shared message: what came later stays private. Set by the database. */
+  sharedThrough: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface SharedChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  createdAt: string;
+  /** Only the parts `sharedReplyParts` names. */
+  content: unknown[];
+  /** An approval or referral card was left out. */
+  omitted: boolean;
+}
+/** What a link gives a colleague: the words, and nothing about how they were made. */
+export interface SharedChatRead {
+  organizationId: string;
+  memberId: string;
+  teammateId: string;
+  title: string;
+  sharedAt: string;
+  sharedThrough: string;
+  messagesDeletedThrough: string | null;
+  messages: SharedChatMessage[];
 }
 export type ThreadTarget = { kind: "inbox" | "conversation" | "channel"; id: string };
 

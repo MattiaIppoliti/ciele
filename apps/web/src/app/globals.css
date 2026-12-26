@@ -579,7 +579,10 @@ html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
    Mist Blue keep their own grounds. Every pair keeps AA: muted ink #8a8f98 is
    5.4:1 on the controls' surface, 5.6:1 on a card and 5.9:1 on the panel;
    the link ink #828fff is 6.1:1 or better on all four. */
-html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
+html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]),
+/* The marketing pages' drawing of the console (home/preview-shell.tsx) wears
+   the same values, so it cannot drift from the product it draws. */
+html.dark .console-mock {
   --background: #010102;
   --shell: var(--background);
   --content: #0f1011;
@@ -607,6 +610,12 @@ html.dark[data-app-surface="admin"]:not([data-color-palette="mist-blue"]) {
   --sidebar-accent: #18191a;
   --sidebar-accent-foreground: #f7f8f8;
   --sidebar-border: #23252a;
+}
+/* Derived from the values above, so they have to be worked out again on the
+   element that re-declares them: inherited, they keep the marketing page's. */
+html.dark .console-mock {
+  --tabs-track: color-mix(in oklab, var(--muted), black 40%);
+  --tabs-pill: color-mix(in oklab, var(--muted), white 9%);
 }
 
 /* Mist Blue's dark committing button is navy like its light one, not the

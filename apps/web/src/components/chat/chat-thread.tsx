@@ -8,7 +8,7 @@ import { ReactionRecord } from "@/components/chat/reaction-record";
 
 import { useState, type ReactNode } from "react";
 import type { ChatReplyPart, TurnView } from "@agent-hub/agent/client";
-import type { FeedbackReactionId } from "@agent-hub/core";
+import { waitLabel, type FeedbackReactionId } from "@agent-hub/core";
 
 /** The one variant the referral card renders (#773). */
 export type TeammateReferralPart = Extract<
@@ -20,7 +20,7 @@ export type HumanReviewPart = Extract<ChatReplyPart, { type: "human_review" }>;
 export type ActionApprovalPart = Extract<ChatReplyPart, { type: "action_approval" }>;
 import { UserRoundPlus } from "lucide-react";
 import { ToolApproval } from "@/components/agents/tool-approval";
-import { HelpCircle, Radio, UserCheck } from "lucide-react";
+import { HelpCircle, Hourglass, Radio, UserCheck } from "lucide-react";
 import { ChatMarkdown, type InlineCitationRenderer } from "@/components/chat/chat-markdown";
 import { FlowButtonIcon } from "@/components/chat/flow-button-icon";
 import { ComponentReplyPart } from "@/components/chat/component-part";
@@ -73,7 +73,7 @@ function PartView({
   onDecideApproval,
 }: {
   part: ChatReplyPart;
-  onSend: (text: string) => void;
+  onSend?: (text: string) => void;
   onOpenSupport: (helpDeskId?: string) => void;
   /**
    * Opens the colleague a referral card names (#773). Absent on the Assistant
@@ -182,6 +182,18 @@ function PartView({
       </div>
     );
   }
+  if (part.type === "wait") {
+    // Only the Preview, which goes on at once, has a wait without a time.
+    if (part.resumeAt) return null;
+    return (
+      <div className={`flex max-w-[90%] items-center gap-2 rounded-2xl px-3.5 py-3 ${CHAT_CARD}`}>
+        <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-full">
+          <Hourglass className="size-4" />
+        </span>
+        <p className="text-sm font-medium">A published flow waits {waitLabel(part)} here.</p>
+      </div>
+    );
+  }
   if (part.type === "action_approval") {
     return <ApprovalCard part={part} onDecide={onDecideApproval} />;
   }
@@ -251,7 +263,7 @@ function PartView({
       return (
         <CieleButton variant="primary" size="sm"
           type="button"
-          onClick={() => onSend(part.text ?? "")}
+          onClick={() => onSend?.(part.text ?? "")}
           className="bg-primary text-primary-foreground inline-flex max-w-[90%] items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
         >
           {part.label}
@@ -307,7 +319,7 @@ function PartView({
           <CieleButton variant="secondary" size="sm" wrap
             key={q}
             type="button"
-            onClick={() => onSend(q)}
+            onClick={() => onSend?.(q)}
             className="border-primary/30 text-primary hover:bg-primary/5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
           >
             {q}
@@ -405,6 +417,8 @@ export interface ChatUserMsg {
   author?: ChatAuthor;
 }
 export interface ChatBotMsg extends TurnView {
+  /** The timed Wait of a Flow that this message goes on after. */
+  resumedWait?: string;
   threadParentId?: string | null;
   role: "bot";
   sentAt?: string;
@@ -451,6 +465,7 @@ export function AuthorLine({ author, animated = false }: { author: ChatAuthor; a
 export function ChatThread({
   messages,
   pending,
+  /** Absent on a transcript nobody can answer, so its tables offer no question to ask. */
   onSend,
   /** Absent leaves reaction controls out: not every surface collects feedback. */
   onVote,
@@ -496,7 +511,7 @@ export function ChatThread({
   recordedReactions?: import("@agent-hub/core").MessageReaction[];
   messages: ChatMsg[];
   pending: boolean;
-  onSend: (text: string) => void;
+  onSend?: (text: string) => void;
   onVote?: (msg: ChatBotMsg, reaction: FeedbackReactionId | null) => void;
   onOpenSupport?: (helpDeskId?: string) => void;
   hasPersistentSupport?: boolean;

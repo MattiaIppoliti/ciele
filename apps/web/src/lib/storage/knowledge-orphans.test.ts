@@ -4,8 +4,8 @@ import { sweepOrphanedKnowledgeOriginals } from "./knowledge-orphans";
 
 type Entry = { name: string; id: string | null; created_at?: string };
 
-/** A bucket and a sources table, the two things the sweep compares. */
-function fakeClient(objects: Record<string, Entry[]>, referenced: string[]) {
+/** A bucket, a sources table and the Trash (null: not migrated yet), what the sweep compares. */
+function fakeClient(objects: Record<string, Entry[]>, referenced: string[], trashed: string[] | null = []) {
   const removed: string[] = [];
   const bucket = {
     async list(path: string, opts: { limit: number; offset?: number }) {
@@ -18,18 +18,17 @@ function fakeClient(objects: Record<string, Entry[]>, referenced: string[]) {
       return { data: [], error: null };
     },
   };
-  const sources = (like: string) => ({
-    range: async () => ({
-      data: referenced
-        .filter((path) => path.startsWith(like.replace(/%$/, "")))
-        .map((original_object_path) => ({ original_object_path })),
-      error: null,
-    }),
+  const rows = (table: string, column: string, like: string) => ({
+    range: async () => {
+      const paths = table === "trash_items" ? trashed : referenced;
+      if (!paths) return { data: null, error: { code: "PGRST205" } };
+      return { data: paths.filter((path) => path.startsWith(like.replace(/%$/, ""))).map((path) => ({ [column]: path })), error: null };
+    },
   });
   const client = {
     storage: { from: () => bucket },
-    from: () => ({
-      select: () => ({ like: (_column: string, pattern: string) => sources(pattern) }),
+    from: (table: string) => ({
+      select: () => ({ like: (column: string, pattern: string) => rows(table, column, pattern) }),
     }),
   } as unknown as SupabaseClient;
   return { client, removed };
@@ -60,6 +59,19 @@ describe("sweepOrphanedKnowledgeOriginals", () => {
       "org/live-org/knowledge/orphan.pdf",
     ]);
     expect(report).toEqual({ knowledgeOrphansScannedOrgs: 2, knowledgeOrphansRemoved: 2 });
+  });
+
+  it("keeps the file of a Source that is in the Trash, and works before there is a Trash", async () => {
+    const objects = {
+      org: [{ name: "o", id: null }],
+      "org/o/knowledge": [{ name: "trashed.pdf", id: "1", created_at: old }],
+    };
+    const kept = fakeClient(objects, [], ["org/o/knowledge/trashed.pdf"]);
+    await sweepOrphanedKnowledgeOriginals(kept.client, { now });
+    expect(kept.removed).toEqual([]);
+    const lagging = fakeClient(objects, [], null);
+    await sweepOrphanedKnowledgeOriginals(lagging.client, { now });
+    expect(lagging.removed).toEqual(["org/o/knowledge/trashed.pdf"]);
   });
 
   it("never touches an upload younger than the grace window", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capabilitiesForLadderRole } from "@agent-hub/core";
+import { NOTIFICATION_EVENTS, capabilitiesForLadderRole } from "@agent-hub/core";
 import { SETTINGS_TABS } from "./settings-nav";
 import { SETTINGS_INDEX, isSettingId, searchSettings } from "./settings-index";
 
@@ -14,6 +14,11 @@ describe("settings search", () => {
       expect(id.startsWith(`${entry.tab}.`), id).toBe(true);
     }
     expect(isSettingId("toString")).toBe(false);
+  });
+
+  it("has one entry per notification event, and one for how email arrives", () => {
+    const ids = Object.keys(SETTINGS_INDEX).filter((id) => id.startsWith("notifications."));
+    expect(ids).toEqual([...NOTIFICATION_EVENTS.map((event) => `notifications.${event.key}`), "notifications.delivery"]);
   });
 
   it("puts a label that starts with the words first", () => {

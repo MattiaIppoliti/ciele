@@ -165,7 +165,7 @@ describe("account creation without an invitation", () => {
   it("creates the account on a self-hosted install and stays on this site", async () => {
     vi.stubEnv("CIELE_SELF_HOSTED", "1");
     auth.signUp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
-    await expect(create({ ...input, next: "https://evil.example/x" })).rejects.toThrow("REDIRECT:/");
+    await expect(create({ ...input, next: "https://evil.example/x" })).rejects.toThrow("REDIRECT:/assistants");
     await expect(create({ ...input, next: "/join/abc" })).rejects.toThrow("REDIRECT:/join/abc");
   });
 
@@ -181,12 +181,12 @@ describe("account creation without an invitation", () => {
 
 describe("sign in", () => {
   it("resolves next on this site only", async () => {
-    auth.signInWithPassword.mockResolvedValue({ error: null });
+    auth.signInWithPassword.mockResolvedValue({ data: { user: {} }, error: null });
     const go = (next: string) =>
       signInWithPasswordAction(EMPTY_AUTH_FORM_STATE, form({ email: "a@b.example", password: "x", next }));
     await expect(go("/join/abc?x=1")).rejects.toThrow("REDIRECT:/join/abc?x=1");
-    await expect(go("https://evil.example")).rejects.toThrow("REDIRECT:/");
-    await expect(go("/\\evil.example")).rejects.toThrow("REDIRECT:/");
+    await expect(go("https://evil.example")).rejects.toThrow("REDIRECT:/assistants");
+    await expect(go("/\\evil.example")).rejects.toThrow("REDIRECT:/assistants");
   });
 });
 
@@ -226,7 +226,7 @@ describe("set a new password", () => {
     jar.marker = "u1";
     auth.getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
     auth.updateUser.mockResolvedValue({ data: {}, error: null });
-    await expect(set("a new password")).rejects.toThrow("REDIRECT:/");
+    await expect(set("a new password")).rejects.toThrow("REDIRECT:/assistants");
     expect(auth.updateUser).toHaveBeenCalledWith({ password: "a new password" });
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
     expect(jar.delete).toHaveBeenCalledWith({ name: "ciele_password_reset", path: "/auth/reset" });
@@ -240,7 +240,7 @@ describe("set a new password", () => {
       new Error("REDIRECT:/join/abc")
     );
     await expect(set("a new password", "a new password", "//evil.example")).rejects.toThrow(
-      new Error("REDIRECT:/")
+      new Error("REDIRECT:/assistants")
     );
   });
 
@@ -250,9 +250,9 @@ describe("set a new password", () => {
     auth.getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
     auth.updateUser.mockResolvedValue({ data: {}, error: null });
     auth.signOut.mockResolvedValueOnce({ error: { message: "service unavailable" } });
-    await expect(set("a new password")).rejects.toThrow("REDIRECT:/");
+    await expect(set("a new password")).rejects.toThrow("REDIRECT:/assistants");
     auth.signOut.mockRejectedValueOnce(new Error("fetch failed"));
-    await expect(set("a new password")).rejects.toThrow("REDIRECT:/");
+    await expect(set("a new password")).rejects.toThrow("REDIRECT:/assistants");
     expect(log).toHaveBeenCalledTimes(2);
     expect(log.mock.calls[0]?.[0]).toMatch(/not signed out/);
     log.mockRestore();

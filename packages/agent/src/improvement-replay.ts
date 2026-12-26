@@ -7,6 +7,7 @@ import { buildKnowledgeSearcher } from "./retrieval";
 import { createTurnSession } from "./session";
 import { gradeGoalReply } from "./goals";
 import { getRuntimeHost } from "./host";
+import { liveBusinessHours } from "./live-business-hours";
 import { resolveChatModel } from "./models";
 import { turnPiiMasking, withPiiMasking } from "./pii-masking";
 import { admitAiSpend, CONVERSATION_SPEND_CAPACITY, spendConnectionKinds } from "./spend-admission";
@@ -28,6 +29,7 @@ const ANSWER_ONLY_ACTIONS = new Set([
   "follow_up_questions",
   "show_button",
   "iframe",
+  "branch",
   // A proactive Flow's only action; a replayed message never fires it.
   "notification",
 ]);
@@ -87,6 +89,7 @@ export const improvementReplayHandler: JobHandler = {
       const connections = await db.listProviderConnections(run.organizationId);
       const resolved = resolveChatModel(assistant.modelProvider, assistant.modelId, connections);
       const platformPrompt = await getRuntimeHost().getPlatformSystemPrompt();
+      const businessHours = await liveBusinessHours(db, run.organizationId, config.flows);
       const signal = AbortSignal.timeout(JOB_TIME_LIMIT_MS);
       for (const test of cases) {
         if (signal.aborted) throw new Error("Replay time limit reached");
@@ -114,7 +117,7 @@ export const improvementReplayHandler: JobHandler = {
               message: test.question,
               history: [],
               session: createTurnSession(`replay-${run.id}`, {}),
-              routing: { now: new Date() },
+              routing: { now: new Date(), businessHours },
               searchKnowledge: buildKnowledgeSearcher({
                 db,
                 connections,

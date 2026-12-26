@@ -66,6 +66,7 @@ export {
   getFlowOp,
   listFlowsOp,
   listHttpFlowRunsOp,
+  testFlowOp,
   proposeFlowOp,
   reorderFlowsOp,
   updateFlowOp,
@@ -216,7 +217,20 @@ export {
   setConversationLegalHoldOp,
   setConversationPinnedOp,
   setMessageFeedbackOp,
+  summariseConversationOp,
 } from "./inbox";
+
+// Status, priority, Labels and assignee on Conversations.
+export { listTriageOptionsOp, triageConversationsOp } from "./conversation-triage";
+export type {
+  ConversationAssignment,
+  TriageConversationsResult,
+  TriagedConversation,
+  TriageOptions,
+} from "./conversation-triage";
+
+// Response targets: the clocks of a wait for a person.
+export { LATE_TARGETS_LIMIT, listResponseTargetsOp, startDeskResponseTargets } from "./response-targets";
 
 // Quick Texts for the Inbox reply box (#1085).
 export {
@@ -238,15 +252,54 @@ export {
   setOperatorStatusOp,
 } from "./operator-staffing";
 
-// Human operators (#1082): take a live Conversation over, answer, hand back.
-export type { ConversationLive, TakeOverResult, WaitingConversation } from "./operators";
+// Contacts, the people behind Visitor Conversations: console only.
+export type { ContactDetail, ContactFact, ContactNoteView } from "./contacts";
 export {
+  CONTACT_CONVERSATION_LIMIT,
+  createContactNoteOp,
+  deleteContactNoteOp,
+  eraseContactOp,
+  getContactOp,
+  getConversationContactOp,
+  listContactConversationsOp,
+  listContactNotesOp,
+  listContactsOp,
+  mergeContactsOp,
+  previewContactErasureOp,
+  updateContactNoteOp,
+  updateContactOp,
+} from "./contacts";
+
+// Internal Notes on a Conversation: console only.
+export { touchPresenceOp } from "./presence";
+export type { ConversationNotePeople } from "./conversation-notes";
+export {
+  createConversationNoteOp,
+  deleteConversationNoteOp,
+  listConversationNotePeopleOp,
+  listConversationNotesOp,
+  restoreConversationNoteOp,
+  updateConversationNoteOp,
+} from "./conversation-notes";
+export { listMembersWhoCan, membersWhoCan } from "./members-who-can";
+
+// Human operators (#1082): take a live Conversation over, answer, hand back.
+export type { ConversationEmails, ConversationLive, OperatorReply, TakeOverResult, WaitingConversation } from "./operators";
+export {
+  draftConversationReplyOp,
+  listConversationEmailsOp,
   listWaitingConversationsOp,
   readConversationLiveOp,
+  readEmailFileOp,
   releaseConversationOp,
   replyToConversationOp,
+  resendEmailOp,
   takeOverConversationOp,
 } from "./operators";
+
+// Email Addresses: where an Assistant receives email.
+export type { EmailAddressState } from "./email-addresses";
+export { getEmailAddressOp, replaceEmailAddressOp, setEmailAddressOp } from "./email-addresses";
 
 // Improvements domain (#625): list / detail / update, plus the Suggested Fix
 // lifecycle (#770), whose accept path is the ADR-0017 amendment's one branch.
@@ -289,6 +342,7 @@ export {
 } from "./memory";
 
 export {
+  grantedCapabilities,
   runTeammateAction,
   teammateActions,
   teammateMemoryActions,
@@ -351,6 +405,9 @@ export {
   setOrgBudgetOp,
   updateMemberRoleOp,
   updateOrganizationOp,
+  getTwoFactorRequirementOp,
+  setTwoFactorRequirementOp,
+  resetMemberTwoFactorOp,
 } from "./organization";
 
 // Roles (#1164, ADR-0028).
@@ -405,7 +462,10 @@ export {
 } from "./data";
 
 // The one workflow operation (#773 follow-up): persona + grants + routines.
+export { knowledgeGapsOp, openConversationsDigestOp, overdueTasksOp } from "./routine-reports";
+export type { KnowledgeGaps, OpenConversationsDigest, OverdueTasks } from "./routine-reports";
 export { provisionTeammateOp } from "./teammate-provision";
+export type { ProvisionedTeammate } from "./teammate-provision";
 
 // Usage, read-only (#853): the plan's meters and who spent the window's
 // credits. Nothing here mutates and nothing here is a purchase.
@@ -444,6 +504,14 @@ export {
 } from "./platform-actions";
 export { configureTeammateRuntimeOp, teammateRuntimeSchema } from "./teammate-runtime";
 
+export {
+  createChatShareOp,
+  deleteChatShareOp,
+  listChatSharesOp,
+  openSharedChatOp,
+  refreshChatShareOp,
+  type SharedChat,
+} from "./chat-shares";
 export { listThreadPreferencesOp, setThreadPreferenceOp, deleteThreadOp } from "./thread-preferences";
 
 // Work management (map #1039, spec #1059): Projects as the container of the
@@ -466,6 +534,20 @@ export {
   undoCompleteTaskOp,
   updateTaskOp,
 } from "./tasks";
+export { suggestTasksOp, type SuggestedTask } from "./task-suggestions";
+export {
+  createMeetingOp,
+  deleteMeetingOp,
+  deleteMeetingTranscriptOp,
+  getMeetingOp,
+  listMeetingsOp,
+  recordMeetingDecisionsOp,
+  setMeetingTranscriptOp,
+  updateMeetingOp,
+  writeMeetingNotesOp,
+  type MeetingDetail,
+  type MeetingListItem,
+} from "./meetings";
 export {
   createProjectOp,
   deleteProjectOp,
@@ -523,10 +605,12 @@ export {
   getNotificationPreferencesOp,
   listMemberNotificationsOp,
   markNotificationsOp,
+  notificationPulseOp,
   notificationTriageOp,
   setNotificationPreferencesOp,
   snoozeNotificationsOp,
   type NotificationItem,
+  type ResolvedNotificationPreferences,
   type WorkNotificationItem,
 } from "./member-notifications";
 export {
@@ -559,7 +643,11 @@ export { auditLogFilterInput, listAuditLogOp, exportAuditLogOp } from "./audit-l
 
 export { recordAuditOutcome } from "./audit";
 
-export { assistantBundleSchema, exportAssistantBundleOp, importAssistantBundleOp } from "./assistant-bundles";
+// The Trash: restore what somebody deleted, for 30 days.
+export type { TrashEntry, TrashRestored } from "./trash";
+export { deleteFromTrashOp, listTrashOp, restoreFromTrashOp } from "./trash";
+
+export { assistantBundleSchema, exportAssistantBundleOp, importAssistantBundleOp, portableFlowValue, type ReferenceKind } from "./assistant-bundles";
 
 export { exportScheduleDefinition, exportSchedulePatch, listExportSchedulesOp, createExportScheduleOp, updateExportScheduleOp, deleteExportScheduleOp } from "./export-schedules";
 

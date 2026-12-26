@@ -98,7 +98,7 @@ request/data flows, the runtime engines, the schema, and the seams you extend.
 
 | Group | Path | Auth | Purpose |
 |-------|------|------|---------|
-| `(admin)` | `/`, `/assistants/*`, `/help-desks/*`, `/inbox`, `/insights/*`, `/settings/*` | required | Admin console shell |
+| `(admin)` | `/` (leads to the start page), `/dashboard`, `/assistants/*`, `/help-desks/*`, `/inbox`, `/insights/*`, `/settings/*` | required | Admin console shell |
 | widget | `/widget/[assistantId]` | public | Embeddable chat page (serves latest Publication; **static**, cached shell busted by Publish, `?c=` Context Hint read client-side) |
 | api | `/api/widget/[assistantId]/*`, `/api/preview/chat` | public / session | Chat, config, history, feedback |
 | auth | `/login`, `/signup`, `/join/[token]`, `/onboarding` | public | Supabase Auth + invite/onboarding |
@@ -229,6 +229,9 @@ render identically.
 - **Auth**: Supabase Auth (SSR cookies via `@supabase/ssr`, `lib/supabase/server.ts`). `getSession()`
   (`lib/auth.ts`) returns `{ userId, email, organization|null, role|null, demo }`. A signed-in user
   with no org → `/onboarding`.
+- **Sign-in gate**: `private.check_session` runs before every PostgREST request with a Member's token
+  (`20261229120000_two_factor_sessions.sql`) and refuses an ended or unfinished sign-in with a 403.
+  `getSessionState()` turns the code into a redirect; `getSession()` is null for a blocked person.
 - **Demo mode**: when Supabase env vars are absent, `getSession()` returns a hardcoded demo org +
   owner and the app runs entirely on the mock `Db`. This is how the repo runs with zero configuration.
 - **Tenancy**: every domain row is org-scoped (directly or via `assistant → organization_id`).
@@ -326,7 +329,8 @@ only the OSS chain. Grouped:
   fractional `rank`, one subtask level), `task_dependencies`, `task_labels` + `task_label_links`,
   `saved_views`, `work_favorites`, `task_comments` + `task_comment_reactions`, `work_activity`
   (append-only, system writes only), `member_notifications` + `notification_preferences` (system
-  writes; 90-day sweep), `project_files` (objects in the private `work-files` bucket). Children
+  writes; 90-day sweep; triggers in `20261228133000` decide recipient, channel and email time, and the
+  `deliver_member_mail` job sends), `project_files` (objects in the private `work-files` bucket). Children
   reference `(task_id, project_id)` with `on update cascade`, so moving a Task carries them. The
   read rule is `private.can_read_project`, the write rule `private.can_write_project`.
 - **Identity & access**: `sso_connections` (per-org IdP config), `assistant_access` (per-assistant
@@ -751,6 +755,16 @@ re-querying per request. Rationale
 (safety/rollback vs. staleness) is captured here rather than a separate ADR because the README already
 states it.
 
+### 9.1 Email as a channel
+
+An Assistant can also take email, where the deployment sets `INBOUND_EMAIL_*`. It has no Publication and
+runs no Conversation Turn. `POST /api/email/inbound` checks the Svix signature, then `receiveEmail`
+(`packages/agent/src/inbound-email.ts`) stores a Conversation with `metadata.origin: "email"`. Ids come from
+the provider's email id, so the provider's retry is the only queue. A Member's reply is saved first and then
+sent through `OperationPorts.inboundEmail`, and later events move its status. Three tables hold the email
+side: `email_addresses`, `email_threads` (reply tokens, readable by no Member) and `email_messages`; the
+service role alone writes them. Operations and limits: [`docs/runbooks/inbound-email.md`](runbooks/inbound-email.md).
+
 ---
 
 ## 10. Extension seams (where to plug in)
@@ -907,6 +921,35 @@ stays correct unwired. (Security sealing lives in `@agent-hub/core` and improvem
   (three declared `exports` entries make deep imports unresolvable, surface locked by
   `interface.test.ts`: ADR-0005/ADR-0018) are the two modules whose interfaces the tooling enforces;
   the rest of `apps/web` composes over them.
+
+- **Internal Notes** on a Conversation run end to end in the console and nowhere else. They live in
+  `conversation_notes`, outside every read of `messages`; operations in
+  `packages/ops/src/conversation-notes.ts`, card in `apps/web/src/components/inbox/conversation-notes.tsx`.
+  A mention goes out through the `workLog` port to the Members the `membersWhoCan` port names.
+
+- **Presence** in the Inbox (who else has the Conversation open) is one beat every 20 s, or 8 s in
+  company, from `apps/web/src/lib/presence/presence.ts` to `POST /api/presence`. The database function
+  `touch_member_presence` checks access, writes the caller's row and answers the others in one statement.
+  Nothing else can read `member_presence`. `presence.touch` in `packages/ops/src/presence.ts` declares
+  `effect: "read"`, so a beat writes no audit row.
+
+- **Contacts** are made by the database: triggers of `20261228160000_contacts.sql` link an SSO
+  Conversation on insert, or when its verified email arrives, and `escalateConversation` links a typed
+  email through `identify_conversation_contact`. A failure is a warning, never a stopped chat. Every
+  count is an aggregate over `contact_conversations` as the caller, so RLS limits it to the Assistants
+  they may open. The mock repeats the rules in `packages/db/src/contacts.ts`, held by the contract
+  suite. Operations in `packages/ops/src/contacts.ts`, console only.
+
+- **Conversation triage** (status, priority, Labels, assignee) is columns on `conversations`, written
+  only by `triage_conversations` and by the triggers of `20261227140000_conversation_triage.sql`:
+  they guard who writes, stamp the times, open on an escalation, a wait or a takeover, and reopen on
+  a Visitor message. The mock runs the same rules (`settleConversationTriage` in core) and the
+  contract suite holds the two together. Operations in `packages/ops/src/conversation-triage.ts`.
+
+- **Response Targets** are rows in `response_targets` with their due time already computed.
+  `escalateConversation` starts them (`startDeskResponseTargets` in `packages/ops`), and two triggers
+  of `20261227150000_response_targets.sql` end them: the first operator message, and the close. No job
+  runs, because late is `due_at < now` at read time (`packages/core/src/response-targets.ts`).
 
 - **Work section** (#1061-#1070): Projects and Tasks run end to end in the console (List, Board,
   Table, Calendar, Timeline, Saved Views, comments, Member Notifications, files) and over

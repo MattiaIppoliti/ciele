@@ -112,11 +112,32 @@ function isNegated(title: string): boolean {
 }
 
 /**
- * The open Improvement this title is a restatement of, or null.
- *
- * Returns the *best* match rather than the first over the line, so a title that
- * looks like two open items lands on the closer one.
+ * The item whose title is a restatement of this one, or null. The *best* match
+ * rather than the first over the line, so a title that looks like two items
+ * lands on the closer one.
  */
+export function closestTitle<T extends { title: string }>(
+  candidateTitle: string,
+  items: readonly T[],
+  threshold: number = IMPROVEMENT_DUPLICATE_THRESHOLD
+): T | null {
+  const candidateNegated = isNegated(candidateTitle);
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const item of items) {
+    // Opposite reports of the same feature are two problems, or one problem and
+    // one working feature. Either way, not the same board item.
+    if (isNegated(item.title) !== candidateNegated) continue;
+    const score = titleSimilarity(candidateTitle, item.title);
+    if (score >= threshold && score > bestScore) {
+      best = item;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** The open Improvement this title is a restatement of, or null. */
 export function findDuplicateImprovement<
   T extends { id: string; title: string; status: ImprovementStatus },
 >(
@@ -124,19 +145,5 @@ export function findDuplicateImprovement<
   improvements: readonly T[],
   threshold: number = IMPROVEMENT_DUPLICATE_THRESHOLD
 ): T | null {
-  const candidateNegated = isNegated(candidateTitle);
-  let best: T | null = null;
-  let bestScore = 0;
-  for (const improvement of improvements) {
-    if (!isOpenImprovement(improvement)) continue;
-    // Opposite reports of the same feature are two problems, or one problem and
-    // one working feature. Either way, not the same board item.
-    if (isNegated(improvement.title) !== candidateNegated) continue;
-    const score = titleSimilarity(candidateTitle, improvement.title);
-    if (score >= threshold && score > bestScore) {
-      best = improvement;
-      bestScore = score;
-    }
-  }
-  return best;
+  return closestTitle(candidateTitle, improvements.filter(isOpenImprovement), threshold);
 }

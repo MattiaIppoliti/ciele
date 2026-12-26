@@ -45,6 +45,7 @@ import {
   type ConfirmDeleteRequest,
 } from "@/components/ui/confirm-delete-modal";
 import {
+  RESTORABLE,
   bulkRemovalChoice,
   mayWriteSource,
   SOURCE_STATUS_OPTIONS,
@@ -52,7 +53,9 @@ import {
   tabSources,
 } from "@/lib/knowledge-hub";
 import { ingestionStarted } from "@/lib/ingestion-bus";
+import { countLabel } from "@/lib/pagination";
 import { toast } from "@/lib/toast";
+import { toastTrashed } from "@/lib/trash";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
   addWebsiteSourceAction,
@@ -678,15 +681,18 @@ function removeSourceRequest(args: {
   sourceId: string;
   name: string;
   sharedWith: string[] | undefined;
+  /** Its kind as a toast starts with it: "Website". */
+  what: string;
   deleteLabel: string;
   deleteEffect: string;
   mayDelete: boolean;
 }): ConfirmDeleteRequest {
   const choice = sourceRemovalChoice(args);
+  const deleteSource = async () => toastTrashed(args.what, [await deleteOrgSourceAction(args.sourceId)]);
   const remove = () =>
     choice.mode === "unlink"
       ? unlinkSourceAction(args.assistantId, args.sourceId)
-      : deleteOrgSourceAction(args.sourceId);
+      : deleteSource();
   return {
     title:
       choice.mode === "unlink" ? (
@@ -699,7 +705,7 @@ function removeSourceRequest(args: {
     onConfirm: remove,
     secondaryLabel: choice.secondaryLabel,
     onSecondary: choice.secondaryLabel
-      ? () => deleteOrgSourceAction(args.sourceId)
+      ? deleteSource
       : undefined,
   };
 }
@@ -762,8 +768,8 @@ function SourceBulkBar({
               description: !deletable
                 ? stay
                 : one
-                  ? `${stay} Deleting it for the organization instead removes it everywhere: ${deleteEffect(true)}`
-                  : `${stay} Deleting them for the organization instead removes them everywhere: ${deleteEffect(false)}`,
+                  ? `${stay} Deleting it for the organization instead removes it everywhere: ${deleteEffect(true)} ${RESTORABLE}`
+                  : `${stay} Deleting them for the organization instead removes them everywhere: ${deleteEffect(false)} ${RESTORABLE}`,
               confirmLabel: "Remove from this assistant",
               onConfirm: async () => {
                 await unlinkSourcesAction(assistantId, ids);
@@ -772,7 +778,7 @@ function SourceBulkBar({
               secondaryLabel: deletable ? "Delete for the organization" : undefined,
               onSecondary: deletable
                 ? async () => {
-                    await deleteOrgSourcesAction(ids);
+                    toastTrashed(what, await deleteOrgSourcesAction(ids));
                     selection.clear();
                   }
                 : undefined,
@@ -1145,6 +1151,7 @@ function WebsitesTab({
                     sourceId: source.id,
                     name: source.name,
                     sharedWith: sharedWith[source.id],
+                    what: "Website",
                     deleteLabel: "Delete website",
                     deleteEffect:
                       "The website and every page crawled from it are deleted.",
@@ -1626,6 +1633,7 @@ function DocumentsTab({
                     sourceId: source.id,
                     name: source.name,
                     sharedWith: sharedWith[source.id],
+                    what: "File",
                     deleteLabel: "Delete document",
                     deleteEffect:
                       "The document and everything indexed from it are deleted.",
@@ -2261,6 +2269,7 @@ function FaqsTab({
           sourceId: faq.sourceId,
           name: faq.frontmatter.title || "this FAQ",
           sharedWith: shared,
+          what: "FAQ",
           deleteLabel: "Delete FAQ",
           deleteEffect: "The question and its answer are deleted.",
           mayDelete: deletable,
@@ -2270,11 +2279,11 @@ function FaqsTab({
     }
     confirmDelete({
       title: "Delete this FAQ?",
-      description: `“${faq.frontmatter.title || "This FAQ"}” and its answer are deleted. This can't be undone.`,
+      description: `“${faq.frontmatter.title || "This FAQ"}” and its answer are deleted. You can restore them from Trash for 30 days.`,
       confirmLabel: "Delete FAQ",
       // Returned, not wrapped in a transition: the modal awaits it to show
       // progress and to toast a failure.
-      onConfirm: () => deleteConceptAction(assistantId, faq.id),
+      onConfirm: async () => toastTrashed("FAQ", [await deleteConceptAction(assistantId, faq.id)]),
     });
   }
 
@@ -2407,8 +2416,13 @@ function FaqsTab({
                   deleteEffect: one
                     ? "The question and its answer are deleted."
                     : "The questions and their answers are deleted.",
-                  mayDelete: deletable,
+                          mayDelete: deletable,
                 });
+                const deleteFaqs = async () => {
+                  const trashIds = await deleteConceptsAction(assistantId, ids);
+                  toastTrashed(countLabel(ids.length, "FAQ"), trashIds);
+                  selection.clear();
+                };
                 const remove = async () => {
                   // Deleting a FAQ Concept retires the `faq` Source it owns, so
                   // the org-wide outcome is the Concept delete and the
@@ -2416,7 +2430,7 @@ function FaqsTab({
                   if (choice.mode === "unlink") {
                     await unlinkSourcesAction(assistantId, sourceIds);
                   } else {
-                    await deleteConceptsAction(assistantId, ids);
+                    await deleteFaqs();
                   }
                   selection.clear();
                 };
@@ -2427,10 +2441,7 @@ function FaqsTab({
                   onConfirm: remove,
                   secondaryLabel: choice.secondaryLabel,
                   onSecondary: choice.secondaryLabel
-                    ? async () => {
-                        await deleteConceptsAction(assistantId, ids);
-                        selection.clear();
-                      }
+                    ? deleteFaqs
                     : undefined,
                 });
               }}
@@ -2669,7 +2680,9 @@ function ConceptCard({ assistantId, concept }: { assistantId: string; concept: C
                 title: "Delete this concept?",
                 description: `“${concept.frontmatter.title ?? concept.path}” leaves this assistant's knowledge. This cannot be undone.`,
                 confirmLabel: "Delete concept",
-                onConfirm: () => deleteConceptAction(assistantId, concept.id),
+                onConfirm: async () => {
+                  await deleteConceptAction(assistantId, concept.id);
+                },
               })
             }
           >

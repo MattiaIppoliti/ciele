@@ -53,7 +53,7 @@ export const RETENTION_ROWS: RetentionRowSpec[] = [
     type: "messages",
     title: "Messages",
     description: "Individual prompts, answers and thinking steps inside a conversation.",
-    enabledHint: "Expired messages are deleted from conversations that stay.",
+    enabledHint: "Expired messages and internal notes are deleted from conversations that stay.",
     alwaysOn: false,
     field: "messageRetentionDays",
     noun: "messages",

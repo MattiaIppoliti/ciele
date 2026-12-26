@@ -32,6 +32,7 @@ import {
   restoreFaqVersionOp,
 } from "./knowledge";
 import { OperationError, type OperationContext } from "./operation";
+import { deleteFromTrashOp } from "./trash";
 
 /**
  * Knowledge-hub operations (PRD #726) over the in-memory Db, external
@@ -93,15 +94,17 @@ describe("knowledge hub operations (PRD #726)", () => {
     ).toEqual([{ kind: "knowledgeHub" }]);
     // Deleting an unlinked Source declares no assistant-editor entity, only
     // the hub; every linked assistant's editor is declared when links exist.
-    expect(deleteSourceOp.entities({ id: "s" }, { assistantIds: [] })).toEqual([
+    expect(deleteSourceOp.entities({ id: "s" }, { assistantIds: [], trashId: null })).toEqual([
       { kind: "knowledgeHub" },
+      { kind: "trash" },
     ]);
     expect(
-      deleteSourceOp.entities({ id: "s" }, { assistantIds: ["a1", "a2"] })
+      deleteSourceOp.entities({ id: "s" }, { assistantIds: ["a1", "a2"], trashId: null })
     ).toEqual([
       { kind: "assistantEditor", assistantId: "a1" },
       { kind: "assistantEditor", assistantId: "a2" },
       { kind: "knowledgeHub" },
+      { kind: "trash" },
     ]);
   });
 
@@ -1199,12 +1202,12 @@ describe("bulk Source removal from a table selection", () => {
     });
     // Two Sources, one Assistant: the entity list is deduped, or the tree is
     // revalidated once per row for no reason.
-    expect(result).toEqual({ assistantIds: [assistant.id] });
+    expect(result).toEqual({ assistantIds: [assistant.id], trashIds: [expect.any(String), expect.any(String)] });
     expect(await db.getSource(sources[0].id)).toBeNull();
     expect(await db.getSource(sources[1].id)).toBeNull();
   });
 
-  it("removes a deleted Source's uploaded original from storage, best effort", async () => {
+  it("removes a Source's uploaded original once the Trash lets it go, best effort", async () => {
     const db = getMockDb();
     const assistant = await newAssistant("Original Remover");
     const collection = await db.createCollection(assistant.id, {
@@ -1224,24 +1227,33 @@ describe("bulk Source removal from a table selection", () => {
     });
     const removed: string[][] = [];
     const base = ctx();
-    await deleteSourcesOp.run(
-      {
-        ...base,
-        ports: {
-          ...base.ports,
-          removeKnowledgeOriginals: async (paths) => {
-            removed.push(paths);
-            throw new Error("bucket unavailable");
-          },
+    const context = {
+      ...base,
+      ports: {
+        ...base.ports,
+        removeKnowledgeOriginals: async (paths: string[]) => {
+          removed.push(paths);
+          throw new Error("bucket unavailable");
         },
       },
-      { ids: [own.id, foreign.id] }
-    );
+    };
+    const { trashIds } = await deleteSourcesOp.run(context, { ids: [own.id, foreign.id] });
+    expect(removed).toEqual([]);
+    for (const id of trashIds) await deleteFromTrashOp.run(context, { id });
     // Only this Organization's own prefix reaches the host, and a storage
     // failure does not undo or fail the row delete.
     expect(removed).toEqual([[`org/${DEMO_ORG.id}/knowledge/one.pdf`]]);
     expect(await db.getSource(own.id)).toBeNull();
     expect(await db.getSource(foreign.id)).toBeNull();
+  });
+
+  it("deletes an application Source for good: the next sync brings it back", async () => {
+    const db = getMockDb();
+    const assistant = await newAssistant("Synced");
+    const collection = await db.createCollection(assistant.id, { name: "Synced Collection" });
+    const source = await db.createSource({ collectionId: collection.id, name: "Remote page", kind: "application" });
+    expect((await deleteSourcesOp.run(ctx(), { ids: [source.id] })).trashIds).toEqual([]);
+    expect(await db.getSource(source.id)).toBeNull();
   });
 
   it("unlinks a selection from one Assistant and leaves the Sources standing", async () => {

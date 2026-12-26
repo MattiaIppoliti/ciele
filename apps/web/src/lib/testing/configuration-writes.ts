@@ -17,6 +17,7 @@ export const CONFIGURATION_WRITE_EXCEPTIONS: Record<string,string> = {
   "app/api/widget/[assistantId]/conversation-feedback/route.ts#POST.updateConversationMetadata": "Visitor-side Conversation feedback.",
   "app/api/widget/[assistantId]/feedback/route.ts#POST.setMessageFeedback": "Visitor-side message feedback.",
   "app/api/widget/[assistantId]/memories/route.ts#DELETE.deleteMemory": "Visitor removes their own conversational memory.",
+  "app/api/widget/[assistantId]/satisfaction/route.ts#POST.updateConversationMetadata": "Visitor-side satisfaction rating.",
 };
 export interface ConfigurationWrite { key: string; line: number; audited: boolean; exception?: string }
 const mutation = /^(create|update|delete|remove|set|clear|save|requeue|enqueue|commit|append|upsert|apply|mark|revoke|grant|unlink|link|record|restore|claim|start|stop|cancel|accept|release|acquire|begin|finish|complete|open|close|consume|touch|reserve|settle|heartbeat|sweep|write|insert)/;

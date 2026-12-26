@@ -102,6 +102,48 @@ describe("filterMessages", () => {
   });
 });
 
+describe("customer satisfaction", () => {
+  const FILTER: InsightsFilter = { ...FILTER_CASES[0], from: "2026-06-15", to: "2026-06-16", aggregate: "daily" };
+  const rated = (day: string, csatScore?: number) =>
+    conv({ createdAt: `2026-06-${day}T12:00:00.000Z`, metadata: csatScore ? { csatScore } : {} });
+
+  it("is the share of 4 and 5 among rated conversations, whole and per day", () => {
+    const rows = [rated("15", 5), rated("15", 4), rated("15", 3), rated("15"), rated("16", 1)];
+    const { stats, chart } = computeInsightsOverview(rows, [], ASSISTANTS, CHANNELS, FILTER);
+    expect(stats.csatRatings).toBe(4);
+    expect(stats.csatPercent).toBe(50);
+    expect(chart.series.find((s) => s.key === "CSAT")?.values).toEqual([67, 0]);
+  });
+
+  it("is null, not zero, when nobody rated", () => {
+    const { stats } = computeInsightsOverview([rated("15")], [], ASSISTANTS, CHANNELS, FILTER);
+    expect(stats.csatPercent).toBeNull();
+    expect(stats.csatRatings).toBe(0);
+  });
+});
+
+describe("response targets", () => {
+  const FILTER: InsightsFilter = { ...FILTER_CASES[0], from: "2026-06-15", to: "2026-06-16", aggregate: "daily" };
+  const now = new Date("2026-06-20T00:00:00.000Z");
+  const target = (conversationId: string, dueAt: string, doneAt: string | null) => ({
+    conversationId, kind: "first_reply" as const, warnAt: dueAt, dueAt, doneAt,
+  });
+
+  it("counts ended and late clocks of the filtered conversations", () => {
+    const [a, b] = [conv({ createdAt: "2026-06-15T12:00:00.000Z" }), conv({ createdAt: "2026-05-01T12:00:00.000Z" })];
+    const due = "2026-06-16T00:00:00.000Z";
+    const rows = [
+      target(a.id, due, due),
+      target(a.id, due, "2026-06-17T00:00:00.000Z"),
+      target(a.id, due, null),
+      target(a.id, "2026-06-21T00:00:00.000Z", null),
+      target(b.id, due, due),
+    ];
+    const { stats } = computeInsightsOverview([a, b], [], ASSISTANTS, CHANNELS, FILTER, rows, now);
+    expect(stats).toMatchObject({ firstReplyTargets: 3, firstReplyTargetsMet: 1, firstReplyOnTime: 33, solveTargets: 0, solvedOnTime: null });
+  });
+});
+
 describe("conversation time and questions per conversation", () => {
   const FILTER: InsightsFilter = { ...FILTER_CASES[0], from: "2026-06-15", to: "2026-06-16", aggregate: "daily" };
   const at = (seconds: number) => new Date(Date.parse("2026-06-15T12:00:00.000Z") + seconds * 1000).toISOString();

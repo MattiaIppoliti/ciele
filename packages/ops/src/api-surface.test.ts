@@ -98,6 +98,8 @@ const keyContext = (db: Db): OperationContext => ({
   userId: DEMO_MEMBER.userId,
   role: "owner",
   db,
+  // The Trash is on the host's system Db: the pinned view refuses its methods.
+  ports: { trash: getMockDb() },
 });
 
 describe("the Teammates domain over an API key", () => {
@@ -523,7 +525,7 @@ describe("the Flows authoring and operator reads over an API key", () => {
       input: { name: "Inbound", trigger: "http_request", actions: ["respond"] },
     });
 
-    expect(await listHttpFlowRunsOp.run(ctx, { flowId: flow.id, limit: 20 })).toEqual(
+    expect(await listHttpFlowRunsOp.run(ctx, { flowId: flow.id, limit: 20, offset: 0 })).toEqual(
       []
     );
     await inner.table("httpFlowRuns").insert({
@@ -539,9 +541,10 @@ describe("the Flows authoring and operator reads over an API key", () => {
       failedMessage: null,
       durationMs: 12,
     });
-    const [run] = await listHttpFlowRunsOp.run(ctx, { flowId: flow.id, limit: 20 });
+    const [run] = await listHttpFlowRunsOp.run(ctx, { flowId: flow.id, limit: 20, offset: 0 });
     expect(run.status).toBe(200);
     expect(run.ran).toEqual(["respond"]);
+    expect(await listHttpFlowRunsOp.run(ctx, { flowId: flow.id, limit: 20, offset: 0, state: "failed" })).toEqual([]);
   });
 
   it("reads the audit log through the pinned view, with the change a key made described", async () => {

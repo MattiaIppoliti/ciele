@@ -2,9 +2,10 @@ import type { StoredMessage } from "@agent-hub/core";
 import { EMPTY_TURN_TRACE, type ChatReplyPart } from "@agent-hub/agent/client";
 import type { ChatUserMsg, ChatBotMsg, ChatNoticeMsg } from "./chat-thread";
 import { visibleTraceSteps } from "./stored-trace";
+import { WAIT_TURN_PREFIX } from "@/lib/widget-live";
 
 type StoredReply = Pick<StoredMessage, "id" | "content" | "trace" | "createdAt"> &
-  Partial<Pick<StoredMessage, "flowName" | "feedback" | "feedbackReaction">>;
+  Partial<Pick<StoredMessage, "requestId" | "flowName" | "feedback" | "feedbackReaction">>;
 
 /** The stored reply contract is written by the runtime; projection owns its view shape. */
 export function storedBotMessage(message: StoredReply, options = { canViewReasoning: false }): ChatBotMsg {
@@ -25,6 +26,7 @@ export function storedBotMessage(message: StoredReply, options = { canViewReason
     streamingText: null,
     feedback: message.feedback ?? 0,
     feedbackReaction: message.feedbackReaction ?? null,
+    ...(message.requestId?.startsWith(WAIT_TURN_PREFIX) ? { resumedWait: message.requestId.slice(WAIT_TURN_PREFIX.length) } : {}),
   };
 }
 

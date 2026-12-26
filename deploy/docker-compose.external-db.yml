@@ -89,6 +89,9 @@ services:
     environment:
       PGRST_DB_URI: postgresql://authenticator:${EXTERNAL_DB_SERVICE_PASSWORD}@${EXTERNAL_DB_HOST}:${EXTERNAL_DB_PORT:-5432}/${EXTERNAL_DB_NAME}?sslmode=${EXTERNAL_DB_SSLMODE:-require}${EXTERNAL_DB_CA_FILE:+&sslrootcert=/certs/db-ca.pem}
       PGRST_DB_POOL: "5"
+      # The sign-in gate (20261229120000). The migration writes this onto the
+      # authenticator role, which a managed Postgres refuses, so it is said here.
+      PGRST_DB_PRE_REQUEST: private.check_session
     volumes:
       - ${EXTERNAL_DB_CA_FILE:-./external-db/no-ca.pem}:/certs/db-ca.pem:ro
 

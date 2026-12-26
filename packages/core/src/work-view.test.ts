@@ -33,6 +33,8 @@ function task(overrides: Partial<Task>): Task {
     recurrence: null,
     rank: "V",
     improvementId: null,
+    conversationId: null,
+    meetingId: null,
     completedAt: null,
     archivedAt: null,
     createdBy: null,

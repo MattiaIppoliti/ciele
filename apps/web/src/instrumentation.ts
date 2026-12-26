@@ -105,6 +105,8 @@ export async function register() {
       process.env.SUPABASE_SERVICE_ROLE_KEY || !isSupabaseConfigured()
         ? getWidgetDb()
         : null,
+    // Tasks live in the operations layer, which the runtime does not know.
+    createFlowTask: async (task) => (await import("@/lib/flow-tasks")).createFlowTask(task),
   });
 
   // The Rust service (#1121, map #1111). Operations named in

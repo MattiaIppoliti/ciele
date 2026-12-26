@@ -107,7 +107,7 @@ describe("the keyboard layer (#1071)", () => {
 
   it("binds exactly the letters #1052 decided", () => {
     expect(Object.fromEntries(GO_BINDINGS.map((binding) => [binding.letter, binding.go]))).toEqual({
-      h: "assistants",
+      h: "home",
       t: "my-tasks",
       p: "projects",
       a: "tasks",
@@ -132,7 +132,7 @@ describe("the keyboard layer (#1071)", () => {
 
   it("targets real pages, one letter each", () => {
     const ids = new Set(GLOBAL_NAV.map((item) => item.id));
-    for (const binding of GO_BINDINGS) expect(ids.has(binding.go)).toBe(true);
+    for (const { go } of GO_BINDINGS) expect(go === "home" || ids.has(go)).toBe(true);
     const letters = GO_BINDINGS.map((binding) => binding.letter);
     expect(new Set(letters).size).toBe(letters.length);
     expect(new Set(GO_BINDINGS.map((binding) => binding.go)).size).toBe(GO_BINDINGS.length);

@@ -17,6 +17,40 @@ export const OUTBOUND_WEBHOOK_EVENTS = {
     channelName: "nullable-string",
     inboxUrl: "string",
   },
+  // The score only. The comment is the Visitor's own text and stays in the Inbox.
+  "conversation.rated": {
+    conversationId: "string",
+    assistantId: "string",
+    assistantName: "string",
+    score: "number",
+    inboxUrl: "string",
+  },
+  "conversation.closed": {
+    conversationId: "string",
+    assistantId: "string",
+    assistantName: "string",
+    inboxUrl: "string",
+  },
+  // The Member who answers for the Conversation, also after a takeover.
+  "conversation.assigned": {
+    conversationId: "string",
+    assistantId: "string",
+    assistantName: "string",
+    assigneeId: "string",
+    assigneeName: "string",
+    inboxUrl: "string",
+  },
+  // The desk is null after somebody deletes it.
+  "response_target.missed": {
+    conversationId: "string",
+    assistantId: "string",
+    assistantName: "string",
+    helpDeskId: "nullable-string",
+    helpDeskName: "nullable-string",
+    target: ["first_reply", "solve"],
+    dueAt: "string",
+    inboxUrl: "string",
+  },
   "improvement.created": {
     id: "string",
     title: "string",
@@ -28,6 +62,8 @@ export const OUTBOUND_WEBHOOK_EVENTS = {
     messageId: "string",
     assistantId: "string",
   },
+  // One of the two ids is set: a Source, or an Application Import.
+  "knowledge.sync_failed": { sourceId: "nullable-string", importId: "nullable-string", name: "string" },
   "alert.raised": { id: "string", type: "string", title: "string" },
   "alert.resolved": { id: "string", type: "string", title: "string" },
   "publication.created": {
@@ -66,8 +102,26 @@ export const OUTBOUND_WEBHOOK_EXAMPLES = {
     helpDeskId: "desk-example", helpDeskName: "IT Help Desk",
     channelId: "channel-example", channelName: "Email", inboxUrl: "https://ciele.app/inbox?conversation=conversation-example",
   },
+  "conversation.rated": {
+    conversationId: "conversation-example", assistantId: "assistant-example", assistantName: "Support Assistant",
+    score: 2, inboxUrl: "https://ciele.app/inbox?conversation=conversation-example",
+  },
+  "conversation.closed": {
+    conversationId: "conversation-example", assistantId: "assistant-example", assistantName: "Support Assistant",
+    inboxUrl: "https://ciele.app/inbox?conversation=conversation-example",
+  },
+  "conversation.assigned": {
+    conversationId: "conversation-example", assistantId: "assistant-example", assistantName: "Support Assistant",
+    assigneeId: "member-example", assigneeName: "Alex Example", inboxUrl: "https://ciele.app/inbox?conversation=conversation-example",
+  },
+  "response_target.missed": {
+    conversationId: "conversation-example", assistantId: "assistant-example", assistantName: "Support Assistant",
+    helpDeskId: "desk-example", helpDeskName: "IT Help Desk", target: "first_reply", dueAt: "2026-01-05T09:30:00.000Z",
+    inboxUrl: "https://ciele.app/inbox?conversation=conversation-example",
+  },
   "improvement.created": { id: "improvement-example", title: "Review support instructions", source: "manual", assistantId: "assistant-example" },
   "feedback.negative": { conversationId: "conversation-example", messageId: "message-example", assistantId: "assistant-example" },
+  "knowledge.sync_failed": { sourceId: "source-example", importId: null, name: "Support website" },
   "alert.raised": { id: "alert-example", type: "integration", title: "Check the integration" },
   "alert.resolved": { id: "alert-example", type: "integration", title: "Check the integration" },
   "publication.created": { assistantId: "assistant-example", version: 2, publishedBy: "member-example" },

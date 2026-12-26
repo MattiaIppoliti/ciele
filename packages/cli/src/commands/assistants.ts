@@ -97,7 +97,7 @@ export async function assistants(
       if (!rest[0]) return usage(deps, "assistants delete <id> --yes");
       if (!confirmed(flags)) {
         deps.stderr(
-          "Deleting an assistant is permanent (knowledge cascades). Re-run with --yes."
+          "Deleting an assistant deletes its conversations now. The assistant stays in Trash for 30 days. Re-run with --yes."
         );
         return EXIT.usage;
       }

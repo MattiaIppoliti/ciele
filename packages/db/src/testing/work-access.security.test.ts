@@ -519,6 +519,35 @@ describe("the Organization line", () => {
     expect(rows).toEqual([{ assignee_member_id: null }]);
   });
 
+  it("names only an Assistant Conversation of the Task's own Organization, and loses it with the Conversation", async () => {
+    await pg.query(
+      `insert into public.assistants (id, organization_id, title) values ('as-ours', $1, 'Ours'), ('as-theirs', $2, 'Theirs')`,
+      [orgId, foreignOrgId]
+    );
+    await pg.query(`insert into public.teammates (id, organization_id, name) values ('tm-ours', $1, 'Iris')`, [orgId]);
+    await pg.query(
+      `insert into public.conversations (id, assistant_id, teammate_id, subject_type, subject_id)
+       values ('cv-ours', 'as-ours', null, 'visitor', 'v'), ('cv-theirs', 'as-theirs', null, 'visitor', 'v'),
+              ('cv-teammate', null, 'tm-ours', 'member', $1)`,
+      [creator]
+    );
+    const link = (id: string) => actingAs(creator, `update public.tasks set conversation_id = $1 where id = 't-open'`, [id]);
+    await expect(link("cv-theirs")).rejects.toThrow(/its own Organization/);
+    await expect(link("cv-teammate")).rejects.toThrow(/its own Organization/);
+    await expect(
+      actingAs(
+        creator,
+        `insert into public.tasks (id, organization_id, project_id, seq, title, rank, conversation_id)
+         values ('t-link', $1, 'pr-open', 9, 'Linked', 'Z', 'cv-theirs')`,
+        [orgId]
+      )
+    ).rejects.toThrow(/its own Organization/);
+    await pg.query(`update public.tasks set conversation_id = 'cv-ours' where id = 't-open'`);
+    await pg.query(`delete from public.conversations where id = 'cv-ours'`);
+    const { rows } = await pg.query(`select title, conversation_id from public.tasks where id = 't-open'`);
+    expect(rows).toEqual([{ title: "Open task", conversation_id: null }]);
+  });
+
   it("refuses a label from another Organization", async () => {
     await expect(
       actingAs(

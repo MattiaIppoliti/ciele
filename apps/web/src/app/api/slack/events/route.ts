@@ -6,38 +6,17 @@ import {
 import { getWidgetDb } from "@/lib/widget-db";
 import { getRuntimeDb } from "@/lib/runtime-db";
 import { isSupabaseServiceConfigured } from "@/lib/supabase/service";
+import { MAX_WEBHOOK_BYTES, boundedBody } from "@/lib/bounded-body";
 import { parseSlackMention, verifySlackSignature } from "@/lib/slack/events";
 
 export const maxDuration = 300;
-
-async function boundedBody(request: Request): Promise<string | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 256_000) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks).toString("utf8");
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 export async function POST(request: Request) {
   const secret = process.env.SLACK_SIGNING_SECRET;
   const appId = process.env.SLACK_APPLICATION_APP_ID;
   if (!secret || !appId || !isSupabaseServiceConfigured())
     return new Response("Slack bot not configured", { status: 503 });
-  if (Number(request.headers.get("content-length")) > 256_000)
+  if (Number(request.headers.get("content-length")) > MAX_WEBHOOK_BYTES)
     return new Response(null, { status: 413 });
   const body = await boundedBody(request);
   if (body === null) return new Response(null, { status: 413 });

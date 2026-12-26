@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { DEMO_PRESETS, type DemoPersona } from "./presets";
+import { DEMO_PRESETS, teammatePersona, type DemoPersona } from "./presets";
 import { DEMO_SCRIPTS, GENERIC_COUNT, SAMPLE_LINE, demoAnswer, genericAnswer, scriptedAnswer, type DemoAnswer } from "./scripts";
 import { channelBeats, playBeats, turnBeats } from "./turn";
 
@@ -101,6 +101,9 @@ describe("the figures an answer quotes", () => {
     expect(week.filter((row) => row.metadata.escalated)).toHaveLength(3);
     expect(DEMO_SCRIPTS.ciele["Summarize this week's conversations"].text).toContain("**12 conversations this week.**");
 
+    const rated = (await Promise.all(week.map((row) => db.listMessages(row.id)))).flat();
+    expect([1, -1].map((feedback) => rated.filter((message) => message.feedback === feedback).length)).toEqual([5, 2]);
+
     const overdue = (await db.table("tasks").list({ organizationId: org })).filter(
       (task) => task.dueDate !== null && task.dueDate < new Date().toISOString().slice(0, 10) && task.status !== "done"
     );
@@ -110,6 +113,13 @@ describe("the figures an answer quotes", () => {
     const concepts = new Set((await Promise.all(["col-help", "col-contracts", "col-handbook"].map((id) => db.listConcepts(id)))).flat().map((concept) => concept.id));
     for (const { question, part } of everyAnswer) {
       for (const source of part.sources ?? []) expect(concepts.has(source.conceptId!), `${question}: ${source.conceptId}`).toBe(true);
+    }
+
+    // A Teammate's own conversation starters answer like a preset.
+    for (const teammate of await db.table("teammates").list({ organizationId: org })) {
+      for (const starter of teammate.starters ?? []) {
+        expect(scriptedAnswer(teammatePersona(teammate.id), starter), `${teammate.name}: ${starter}`).not.toBeNull();
+      }
     }
 
     await expect(db.table("tasks").insert({} as never)).rejects.toThrow(DEMO_NOTICE);

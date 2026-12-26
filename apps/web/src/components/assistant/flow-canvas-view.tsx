@@ -16,8 +16,9 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { useAppearance, useTheme } from "@/components/theme-provider";
-import type { FlowAction } from "@agent-hub/core";
+import type { FlowAction, FlowStepPath } from "@agent-hub/core";
 import {
   Handle,
   Position,
@@ -53,6 +54,7 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
+  Split,
   Trash2,
   Unplug,
   Workflow,
@@ -85,10 +87,10 @@ import {
   CANVAS_NODE_HEIGHT,
   CONDITIONS_NODE_ID,
   TRIGGER_NODE_ID,
-  actionNodeId,
   canvasDirectionKey,
   canvasOffsetsKey,
   dropIndexAt,
+  dropPathAt,
   filterFlowStepEntries,
   flowStepEntries,
   flowStepGroupsOf,
@@ -106,7 +108,7 @@ import {
   type FlowStepGroup,
 } from "@/lib/flow-canvas";
 import { cn } from "@/lib/utils";
-import { draftActionSteps } from "@/lib/flow-action-editor";
+import { draftActionSteps, nextStepId } from "@/lib/flow-action-editor";
 import {
   FlowActionConfig,
   FlowConditionsConfig,
@@ -125,6 +127,8 @@ import { FlowCanvasField } from "@/components/assistant/flow-canvas-field";
 import { canAutoFocus } from "@/lib/auto-focus";
 import { SearchField } from "@/components/ui/search-field";
 
+const RunsInSelect = dynamic(() => import("@/components/assistant/flow-branch-config").then((m) => m.RunsInSelect));
+
 /**
  * The Flow Canvas rendering (spec #836, #837): React Flow in fully controlled
  * mode over `projectFlowCanvas`. Nothing here decides what a node *is*; the
@@ -139,8 +143,8 @@ type CanvasNodeData = FlowCanvasNode & {
   selected: boolean;
   /**
    * Where a step added from this node's `+` lands in the action order: after
-   * this one. The trigger and the Conditions step both precede every action,
-   * so both insert at 0.
+   * this one, among the steps of its Path. The trigger, the Conditions step
+   * and the head of a Path precede every action, so they insert at 0.
    */
   insertIndex: number;
   /** Which way the chain runs, which is which edges the handles sit on. */
@@ -155,6 +159,7 @@ const NODE_ICONS: Record<FlowCanvasNode["kind"], typeof MousePointerClick> = {
   trigger: MousePointerClick,
   conditions: ListFilter,
   action: LayoutGrid,
+  path: Split,
 };
 
 /** React Flow owns node rendering; the canvas supplies each node's real commands. */
@@ -414,8 +419,6 @@ function FlowCanvasInner({
             data: {
               ...node,
               selected: node.id === selectedId,
-              // After this node: an action's own index plus one, and 0 for the
-              // two step nodes, which precede every action.
               insertIndex: node.actionIndex !== undefined ? node.actionIndex + 1 : 0,
               direction,
             },
@@ -476,10 +479,11 @@ function FlowCanvasInner({
       if (!projected) return;
       // Reorder by occurrence ID: equally typed copies can carry different settings.
       if (projected.action && projected.actionIndex !== undefined) {
+        // A drag reorders within a Path; "Runs in" moves a step to another one.
         const target = dropIndexAt(projection.nodes, positions,
           (direction === "vertical" ? node.position.y : node.position.x) +
             (direction === "vertical" ? CANVAS_NODE_HEIGHT : CANVAS_NODE_WIDTH) / 2,
-          null, direction, node.id);
+          null, direction, node.id, projected.path);
         if (target !== projected.actionIndex) {
           handlers.moveAction(node.id, target);
           resetOffset(node.id);
@@ -501,20 +505,24 @@ function FlowCanvasInner({
   const onDrop = useCallback(
     (event: DragEvent) => {
       const action = event.dataTransfer.getData(PALETTE_ACTION_MIME) as FlowAction | "";
-      if (!action || !palette.actions.includes(action)) return;
-      event.preventDefault();
+      if (!action) return;
       const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const path = dropPathAt(projection.nodes, positions, point, direction);
+      if (!paletteForDraft(draft, { isDefaultFlow }, path).actions.includes(action)) return;
+      event.preventDefault();
       const index = dropIndexAt(
         projection.nodes,
         positions,
         direction === "vertical" ? point.y : point.x,
         null,
-        direction
+        direction,
+        undefined,
+        path
       );
-      handlers.addAction(action, index);
-      setSelectedId(actionNodeId(action));
+      handlers.addAction(action, index, path);
+      setSelectedId(nextStepId(draft, action));
     },
-    [palette.actions, screenToFlowPosition, projection.nodes, positions, handlers, direction]
+    [draft, isDefaultFlow, screenToFlowPosition, projection.nodes, positions, handlers, direction]
   );
 
   const hasOffsets = Object.keys(offsets).length > 0;
@@ -566,10 +574,12 @@ function FlowCanvasInner({
 
   const selectAndOpen = useCallback(
     (id: string) => {
-      setSelectedId(id);
+      // The head of a Path has no settings of its own: they are the Branch's.
+      const head = projection.nodes.find((node) => node.id === id && node.kind === "path");
+      setSelectedId(head?.path?.branchId ?? id);
       onOpenPanel();
     },
-    [onOpenPanel]
+    [projection.nodes, onOpenPanel]
   );
   const deselect = useCallback(() => {
     setSelectedId(null);
@@ -633,7 +643,7 @@ function FlowCanvasInner({
    * prompt box into a chain.
    */
   const addStep = useCallback(
-    (choice: FlowStepChoice, index?: number) => {
+    (choice: FlowStepChoice, index?: number, path?: FlowStepPath) => {
       setBuildByHand(true);
       switch (choice.kind) {
         case "trigger":
@@ -648,21 +658,20 @@ function FlowCanvasInner({
           selectAndOpen(CONDITIONS_NODE_ID);
           return;
         case "action":
-          handlers.addAction(choice.action, index);
-          selectAndOpen(actionNodeId(choice.action));
+          handlers.addAction(choice.action, index, path);
+          selectAndOpen(nextStepId(draft, choice.action));
           return;
-        case "connector":
+        case "connector": {
           // A Connector joins the chain like any action, pre-set to the
           // provider the row named; the node panel takes it from there.
-          handlers.addAction("connector", index);
-          handlers.patchSettings("connector", {
-            provider: choice.provider,
-            params: {},
-          });
-          selectAndOpen(actionNodeId("connector"));
+          const id = nextStepId(draft, "connector");
+          handlers.addAction("connector", index, path);
+          handlers.patchSettings("connector", { provider: choice.provider, params: {} }, id);
+          selectAndOpen(id);
+        }
       }
     },
-    [draft.conditions, handlers, selectAndOpen, calendars.defaultTimezone]
+    [draft, handlers, selectAndOpen, calendars.defaultTimezone]
   );
 
   const entries = useMemo(
@@ -677,8 +686,9 @@ function FlowCanvasInner({
       if (!readOnly) {
         controls.push({
           id: "add", label: "Add a step",
-          render: (props) => <AddStepControl {...props} entries={entries}
-            onPick={(choice) => addStep(choice, data.insertIndex)} />,
+          render: (props) => <AddStepControl {...props}
+            entries={data.path ? flowStepEntries(draft, { ...paletteForDraft(draft, { isDefaultFlow }, data.path), conditions: [] }, { isDefaultFlow }) : entries}
+            onPick={(choice) => addStep(choice, data.insertIndex, data.path)} />,
         });
       }
       if (data.action && !readOnly) {
@@ -691,14 +701,14 @@ function FlowCanvasInner({
         };
         if (index > 0) controls.push({ id: "earlier", label: "Move earlier",
           icon: direction === "vertical" ? ArrowUp : ArrowLeft, run: () => move(index - 1) });
-        if (index >= 0 && index < draft.actions.length - 1) controls.push({ id: "later", label: "Move later",
+        if (index >= 0 && index < (data.siblings ?? 0) - 1) controls.push({ id: "later", label: "Move later",
           icon: direction === "vertical" ? ArrowDown : ArrowRight, run: () => move(index + 1) });
       }
       controls.push({ id: "settings", label: readOnly ? "View settings" : "Edit settings",
         icon: SlidersHorizontal, run: () => selectAndOpen(data.id) });
       return <ActionNode controls={controls} selected={data.selected} width={CANVAS_NODE_WIDTH}>{card}</ActionNode>;
     },
-    [readOnly, entries, addStep, draft.actions.length, handlers, resetOffset, direction, selectAndOpen, status.proactive]
+    [readOnly, entries, addStep, draft, isDefaultFlow, handlers, resetOffset, direction, selectAndOpen, status.proactive]
   );
 
   /**
@@ -742,7 +752,7 @@ function FlowCanvasInner({
           run: () => move(index - 1),
         });
       }
-      if (index < draft.actions.length - 1) {
+      if (index < (node.siblings ?? 0) - 1) {
         entries.push({
           key: "move-later",
           label: "Move later",
@@ -1490,6 +1500,8 @@ function NodePanel({
                 httpMethods={draft.httpMethods}
                 flowId={flowId}
                 onHttpMethodsChange={handlers.setHttpMethods}
+                internalEvent={draft.internalEvent}
+                onInternalEventChange={handlers.setInternalEvent}
               />
             )}
             {node.kind === "conditions" && (
@@ -1502,6 +1514,11 @@ function NodePanel({
                 onLogicChange={handlers.setConditionLogic}
                 onConditionsChange={handlers.setConditions}
               />
+            )}
+            {step && action !== "branch" && draft.actions.includes("branch") && (
+              <div className="mb-4">
+                <RunsInSelect step={step} steps={draftActionSteps(draft)} onChange={(path) => handlers.setStepPath(node.id, path)} />
+              </div>
             )}
             {action &&
               (actionHasConfig(action) ? (
@@ -1516,6 +1533,9 @@ function NodePanel({
                   connections={connections}
                   onPatchSettings={(key, patch) => handlers.patchSettings(key, patch, node.id)}
                   onCustomMessageChange={(message) => handlers.setCustomMessage(message, node.id)}
+                  onRemovePath={(pathId) => handlers.removePath(node.id, pathId)}
+                  draft={draft}
+                  stepId={node.id}
                 />
               ) : (
                 <p className="text-muted-foreground text-sm">

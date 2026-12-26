@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { leaveIfBlocked } from "@/lib/authz";
 import { getDb } from "@/lib/data";
 import {
   canAuthorizeApplicationProvider,
@@ -32,6 +33,7 @@ export default async function ApplicationConnectPage({ params, searchParams }: {
   const session = await getSession();
   if (!session) {
     const next = `/application-connect/${provider}?${continuation}`;
+    await leaveIfBlocked(next);
     redirect(`/login?${new URLSearchParams({ next })}`);
   }
   if (!session.organization || !canAuthorizeApplicationProvider(provider, session)) notFound();

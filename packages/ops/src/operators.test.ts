@@ -1,15 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { roleAllowsCapability } from "@agent-hub/core";
 import { DEMO_MEMBER, DEMO_ORG, getMockDb } from "@agent-hub/db";
 import type { Role } from "@agent-hub/core";
 import type { OperationContext } from "./operation";
 import {
+  draftConversationReplyOp,
   listWaitingConversationsOp,
   readConversationLiveOp,
   releaseConversationOp,
   replyToConversationOp,
   takeOverConversationOp,
 } from "./operators";
+import { startDeskResponseTargets } from "./response-targets";
 import { TEAMMATE_ACTION_CATALOG } from "./teammate-actions";
 
 const db = getMockDb();
@@ -53,6 +55,39 @@ describe("taking a Conversation over (#1082)", () => {
     await expect(
       replyToConversationOp.run(context("u-other", "Lee"), { id: conversation.id, text: "Me too" })
     ).rejects.toThrow(/Dana is answering/);
+  });
+
+  it("drafts a reply for the holder only, through the host's port", async () => {
+    const conversation = await visitorConversation();
+    const draftOperatorReply = vi.fn(async () => ({ ok: true as const, draft: { text: "Hello", sources: [] } }));
+    const signal = new AbortController().signal;
+    const dana: OperationContext = { ...context(DEMO_MEMBER.userId, "Dana"), ports: { draftOperatorReply }, signal };
+    const lee: OperationContext = { ...context("u-other", "Lee"), ports: { draftOperatorReply } };
+
+    // Answered by the AI, then waiting: nobody holds it.
+    await expect(draftConversationReplyOp.run(dana, { id: conversation.id })).rejects.toThrow(/Take the conversation over/);
+    const desk = await db.createHelpDesk(DEMO_ORG.id, { name: "Draft desk" });
+    await db.startConversationWait({
+      conversationId: conversation.id, helpDeskId: desk.id, channelId: "live", timeoutMinutes: 5, now: new Date().toISOString(),
+    });
+    await expect(draftConversationReplyOp.run(dana, { id: conversation.id })).rejects.toThrow(/Take the conversation over/);
+
+    await takeOverConversationOp.run(dana, { id: conversation.id });
+    await expect(draftConversationReplyOp.run(lee, { id: conversation.id })).rejects.toThrow(/Dana is answering/);
+    await expect(
+      draftConversationReplyOp.run({ ...dana, organizationId: "another-org" }, { id: conversation.id })
+    ).rejects.toThrow(/not found/);
+    expect(draftOperatorReply).not.toHaveBeenCalled();
+
+    await expect(draftConversationReplyOp.run(dana, { id: conversation.id, started: "  Dear Sam, " })).resolves.toMatchObject({
+      draft: { text: "Hello" },
+    });
+    expect(draftOperatorReply).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: DEMO_MEMBER.userId, started: "Dear Sam,", signal })
+    );
+    await expect(
+      draftConversationReplyOp.run({ ...dana, ports: {} }, { id: conversation.id })
+    ).rejects.toThrow(/not available/);
   });
 
   it("hands it back on release, and lets an admin release a colleague's", async () => {
@@ -117,6 +152,14 @@ describe("taking a Conversation over (#1082)", () => {
     expect(ours.map((row) => row.conversationId)).toEqual([older.id, newer.id]);
     expect(ours[0]).toMatchObject({ helpDeskName: "Front desk", assignedMemberId: null });
     expect(ours[0]!.waitedMs).toBeGreaterThanOrEqual(3 * 60_000 - 1_000);
+
+    expect(ours.map((row) => row.target)).toEqual([null, null]);
+
+    // The Waiting view shows the clock that is due first.
+    const deskWithTargets = await db.updateHelpDesk(desk.id, { firstReplyTargetMinutes: 5, solveTargetMinutes: 60 });
+    await startDeskResponseTargets(db, deskWithTargets, older.id, new Date());
+    const timed = await listWaitingConversationsOp.run(context(DEMO_MEMBER.userId, "Dana", "viewer"), {});
+    expect(timed.find((row) => row.conversationId === older.id)?.target).toMatchObject({ kind: "first_reply", doneAt: null });
 
     // Taking it over ends the wait.
     await takeOverConversationOp.run(context(DEMO_MEMBER.userId, "Dana"), { id: older.id });

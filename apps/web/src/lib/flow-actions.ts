@@ -2,14 +2,16 @@ import type { FlowAction, FlowTrigger } from "@agent-hub/core";
 import {
   CONNECTOR_PROVIDERS,
   CONNECTOR_PROVIDER_LABELS,
+  EVENT_FLOW_ACTIONS,
   HTTP_FLOW_ACTIONS,
+  flowTriggerKind,
   actionAllowedForTrigger,
 } from "@agent-hub/core";
-import { AtSign, ChartLine, CircleHelp, MessageSquare, PanelTop, Route, Search, Smile, Unplug, Webhook, type LucideIcon } from "lucide-react";
-import { BellRing, Headphones, Radio, Reply, SquareArrowOutUpRight, UserCheck } from "lucide-react";
+import { AtSign, CircleCheckBig, ChartLine, CircleHelp, MessageSquare, PanelTop, Route, Search, Smile, Unplug, Webhook, type LucideIcon } from "lucide-react";
+import { BellRing, Headphones, Hourglass, Radio, Reply, Split, SquareArrowOutUpRight, UserCheck } from "lucide-react";
 
 /**
- * The four events that can start a Flow, as an admin reads them. Shared by the
+ * What can start a Flow, as an admin reads them. Shared by the
  * builder's Trigger step and the Flows list, so the two never drift.
  */
 export const FLOW_TRIGGER_LABELS: Record<FlowTrigger, string> = {
@@ -18,6 +20,7 @@ export const FLOW_TRIGGER_LABELS: Record<FlowTrigger, string> = {
   time_on_page: "Time on page",
   chat_open: "Chat opens",
   http_request: "On HTTP request",
+  internal_event: "When an event happens",
 };
 
 export interface FlowActionMeta {
@@ -76,6 +79,11 @@ export const FLOW_ACTIONS: Record<FlowAction, FlowActionMeta> = {
     subtitle: "Flag for review tracking",
     icon: ChartLine,
   },
+  create_task: {
+    label: "Create task",
+    subtitle: "Add a task to a project",
+    icon: CircleCheckBig,
+  },
   handover: {
     label: "Handover",
     subtitle: "Transfer to another assistant",
@@ -98,6 +106,16 @@ export const FLOW_ACTIONS: Record<FlowAction, FlowActionMeta> = {
       CONNECTOR_PROVIDERS.map((provider) => CONNECTOR_PROVIDER_LABELS[provider])
     )}`,
     icon: Unplug,
+  },
+  branch: {
+    label: "Branch",
+    subtitle: "Take a different path when a rule matches.",
+    icon: Split,
+  },
+  wait: {
+    label: "Wait",
+    subtitle: "Pause the flow, then go on.",
+    icon: Hourglass,
   },
   human_review: {
     label: "Human review",
@@ -140,6 +158,8 @@ export const FLOW_ACTION_PICKER: FlowAction[] = [
   "handover",
   "connector",
   "human_review",
+  "branch",
+  "wait",
 ];
 
 /** The Response step's catalog for a proactively-triggered flow. */
@@ -147,6 +167,20 @@ export const PROACTIVE_FLOW_ACTION_PICKER: FlowAction[] = ["notification"];
 
 /** The inbound-HTTP catalog already carries its display order. */
 export const HTTP_FLOW_ACTION_PICKER: FlowAction[] = [...HTTP_FLOW_ACTIONS];
+
+/** The tiles for a trigger. A Flow with none yet is offered what a message can run. */
+export function actionPickerFor(trigger: FlowTrigger | null): FlowAction[] {
+  switch (trigger === null ? "message" : flowTriggerKind(trigger)) {
+    case "message":
+      return FLOW_ACTION_PICKER;
+    case "proactive":
+      return PROACTIVE_FLOW_ACTION_PICKER;
+    case "http":
+      return HTTP_FLOW_ACTION_PICKER;
+    case "event":
+      return [...EVENT_FLOW_ACTIONS];
+  }
+}
 
 /**
  * The actions a flow would keep if its trigger became `trigger`, and the ones it

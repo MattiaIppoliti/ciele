@@ -148,7 +148,7 @@ describe("refusals an action writes for the Member", () => {
   });
 
   it("an approved action whose colleague is gone", async () => {
-    const ports = webOperationPorts(db, { organizationId: DEMO_ORG.id, memberId: "u-1", actorEmail: "member@example.test" });
+    const ports = webOperationPorts(db, { organizationId: DEMO_ORG.id, memberId: "u-1" });
     expect(
       await shown(() =>
         ports.runApprovedTeammateAction!({ teammateId: "gone", operation: "x", input: {}, requestedBy: null }),

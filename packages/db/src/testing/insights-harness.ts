@@ -4,6 +4,7 @@ import type {
   ConversationMetadata,
   InsightsFilter,
   InsightsOverview,
+  ResponseTarget,
 } from "@agent-hub/core";
 import { colorizeOverview } from "@agent-hub/core";
 
@@ -76,6 +77,7 @@ export interface InsightsSeed {
   conversations: SeedConversation[];
   messages: SeedMessage[];
   sources?: SeedWebsiteSource[];
+  responseTargets?: Pick<ResponseTarget, "conversationId" | "kind" | "startedAt" | "warnAt" | "dueAt" | "doneAt">[];
 }
 
 export interface InsightsHarness {
@@ -199,6 +201,14 @@ export async function createInsightsHarness(): Promise<InsightsHarness> {
           ),
           m.flowName ?? null,
         ]
+      );
+    }
+
+    for (const [index, t] of (seed.responseTargets ?? []).entries()) {
+      await db.query(
+        `insert into public.response_targets (id, organization_id, conversation_id, kind, started_at, warn_at, due_at, done_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [`t-${index}`, seed.organizationId, t.conversationId, t.kind, t.startedAt, t.warnAt, t.dueAt, t.doneAt]
       );
     }
 

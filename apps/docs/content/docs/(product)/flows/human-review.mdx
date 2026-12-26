@@ -42,6 +42,8 @@ A pending request also appears in the **Inbox**. Open the conversation to see it
 - **Approved**: the actions after the Human review run. The reviewer's inputs are available as template variables, `{{review.<id>}}`, together with `{{review.decidedBy}}` and `{{review.approved}}`. The reply is added to the conversation as the next Assistant message.
 - **Rejected** or **expired**: the halt message is added instead.
 
+The [Runs page](/flows/testing-and-runs#read-the-runs-of-a-flow) of the Flow shows the run as **Waiting for review** until then. The same row then shows how the Flow ended.
+
 The pending request keeps the Flow actions, Assistant settings, Skills, and extracted variables admitted when it started.
 Ordinary edits apply to new requests. Disabling or deleting the Flow, or unpublishing the Assistant, permanently stops pending work.
 Enabling or publishing again does not restart that work. Current credentials and permissions still apply when the Flow continues.

@@ -4,9 +4,12 @@ import { AUTH_HINT_COOKIE, authHintIsCurrent } from "@/lib/auth-hint";
 import { failedLinkPath, signedInLoginDestination } from "@/lib/auth/links";
 import { isSelfHosted, registrationOpen } from "@/lib/auth/registration";
 import { isAppRoute, isMarketingPath } from "@/lib/console-routes";
-import { DEMO_ID_HEADER, DEMO_SURFACE_HEADER, DEMO_TURN_PATH, demoDecision } from "@/lib/demo/gate";
+import { DEMO_ANSWER_PATH, DEMO_ID_HEADER, DEMO_SURFACE_HEADER, DEMO_TURN_PATH, demoDecision } from "@/lib/demo/gate";
 import { isPublicDemo } from "@/lib/demo/mode";
+import { deviceHeaders } from "@/lib/device-label";
 import { rustRewrite } from "@/lib/rust-routing";
+import { isAuthCookie } from "@/lib/session-block";
+import { parseStartPage, START_PAGE_COOKIE, START_PAGES } from "@/lib/start-page";
 import { framePolicyEnv, widgetFramePolicy } from "@/lib/widget-frame-policy";
 
 function marketingOrigin(): URL {
@@ -39,8 +42,8 @@ function anonymousRootResponse(request: NextRequest, onMarketingHost: boolean): 
   const url = request.nextUrl.clone();
   url.search = "";
   if (onMarketingHost) {
-    // Serve the public home at its canonical URL. Members keep the dashboard
-    // at this same route after their session has been validated.
+    // Serve the public home at its canonical URL. A Member is sent
+    // to their start page after their session has been validated.
     url.pathname = "/home";
     return NextResponse.rewrite(url);
   }
@@ -65,16 +68,22 @@ function loginRedirect(request: NextRequest): NextResponse {
  * the sign-in gate for a visitor who is signed out later.
  */
 const MOVED_PAGES: Record<string, string> = {
-  "/assistants": "/",
   // No page of its own: every Settings link names a tab, so only a hand-edited
   // address lands here, and it used to get the public 404 instead of Settings.
   "/settings": "/settings/preferences",
   // The same for SETUP: only `/setup/<section>` is a page (the "choose an
   // Assistant" picker), and no single section is the obvious one to open.
-  "/setup": "/",
+  "/setup": "/assistants",
 };
 
 function movedPageRedirect(request: NextRequest): NextResponse | null {
+  // The console's address opens on the page the person chose, query included:
+  // a bookmarked Assistants search still names `/`.
+  if (request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = START_PAGES[parseStartPage(request.cookies.get(START_PAGE_COOKIE)?.value)].path;
+    return NextResponse.redirect(url);
+  }
   const target = Object.hasOwn(MOVED_PAGES, request.nextUrl.pathname)
     ? MOVED_PAGES[request.nextUrl.pathname]
     : null;
@@ -114,6 +123,8 @@ const PUBLIC_PATHS = [
   /^\/components(?:\/|$)/,
   // Slack verifies its own raw-body signature; no browser session is present.
   /^\/api\/slack\/events$/,
+  // Resend signs its raw body the same way.
+  /^\/api\/email\/inbound$/,
   // Cron routes carry their own shared-secret bearer authentication. Vercel's
   // scheduler has no browser session, so the admin auth middleware must let
   // the request reach `withCronAuth` instead of redirecting it to /login.
@@ -172,21 +183,12 @@ const PUBLIC_PATHS = [
   /^\/install\.sh$/,
 ];
 
-/**
- * Does the request carry a Supabase session cookie at all?
- *
- * supabase-js names them `sb-<project-ref>-auth-token`, and splits a large
- * session across `…auth-token.0`, `…auth-token.1`. The legacy name from the
- * pre-SSR client is matched too, so an old tab keeps being validated rather
- * than silently treated as signed out.
- */
-const AUTH_COOKIE = /^(sb-.+-auth-token(\.\d+)?|supabase-auth-token)$/;
-
 /** What supabase-js keeps in the browser that asked for an account email. */
 const CODE_VERIFIER_COOKIE = /^sb-.+-auth-token-code-verifier(\.\d+)?$/;
 
+/** Does the request carry a Supabase session cookie at all? */
 function hasSupabaseAuthCookie(request: NextRequest): boolean {
-  return request.cookies.getAll().some(({ name }) => AUTH_COOKIE.test(name));
+  return request.cookies.getAll().some(({ name }) => isAuthCookie(name));
 }
 
 /** Clear a stale signed-in hint on a response we know belongs to nobody. */
@@ -197,7 +199,7 @@ function signedOutHint(request: NextRequest, response: NextResponse) {
   return response;
 }
 
-/** Set on the first answer, so `/` leads to Ciele AI once and is Assistants after. */
+/** Set on the first answer, so `/` leads to Ciele AI once and to the start page after. */
 const DEMO_STARTED_COOKIE = "ciele_demo_started";
 
 /** The public demo's perimeter: `lib/demo/gate.ts` decides, this answers. */
@@ -206,11 +208,12 @@ function publicDemoResponse(request: NextRequest): NextResponse {
   const decision = demoDecision(request.method, request.nextUrl.pathname, started);
   let response: NextResponse;
   switch (decision.kind) {
-    case "turn": {
+    case "turn":
+    case "answer": {
       const headers = new Headers(request.headers);
       headers.set(DEMO_SURFACE_HEADER, decision.surface);
       headers.set(DEMO_ID_HEADER, decision.id);
-      response = NextResponse.rewrite(new URL(DEMO_TURN_PATH, request.url), { request: { headers } });
+      response = NextResponse.rewrite(new URL(decision.kind === "turn" ? DEMO_TURN_PATH : DEMO_ANSWER_PATH, request.url), { request: { headers } });
       break;
     }
     case "redirect":
@@ -382,6 +385,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      global: { headers: deviceHeaders(request.headers) },
       cookies: {
         getAll() {
           return request.cookies.getAll();

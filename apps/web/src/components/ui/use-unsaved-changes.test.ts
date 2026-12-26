@@ -182,7 +182,10 @@ describe("which surfaces ask", () => {
   const read = (file: string) => readFileSync(`${components}${file}`, "utf8");
   const guards = (source: string) => /\buse(DiscardGuard|UnsavedChanges)\(/.test(source);
   /** Dialogs with a text field that close without asking, and why. */
-  const EXEMPT = ["work/project-files.tsx"]; // Renames one file: the name is one line and shown in the list.
+  const EXEMPT = [
+    "work/project-files.tsx", // Renames one file: the name is one line and shown in the list.
+    "teammates/share-chat-dialog.tsx", // Its one field is the link, read only: there is nothing typed to lose.
+  ];
 
   it("is every work and Teammates file with a dialog and a text field", () => {
     const silent = ["work", "teammates"].flatMap((folder) =>

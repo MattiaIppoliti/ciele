@@ -123,7 +123,7 @@ export const CAPABILITY_CATALOG = [
 
   // Inbox
   cap("inbox:view", "Inbox", "member", "View conversations", "Read Conversations, their transcripts and the waiting queue.", { levels: BOTH }),
-  cap("inbox:triage", "Inbox", "member", "Triage conversations", "Pin Conversations and leave feedback on answers.", { levels: BOTH, requires: ["inbox:view"] }),
+  cap("inbox:triage", "Inbox", "member", "Triage conversations", "Pin Conversations, set their status, priority, labels and assignee, write internal notes, edit contacts and leave feedback on answers.", { levels: BOTH, requires: ["inbox:view"] }),
   cap("inbox:delete", "Inbox", "member", "Delete conversations", "Delete a Conversation and its transcript.", { levels: BOTH, requires: ["inbox:view"] }),
   cap("inbox:operate", "Inbox", "operate", "Answer Visitors", "Take over, reply to and release Conversations, and set your availability.", { levels: BOTH, requires: ["inbox:view"] }),
   cap("inbox:legalHold", "Inbox", "manageMembers", "Place legal holds", "Keep a Conversation from retention sweeps and deletion.", { requires: ["inbox:view"] }),
@@ -186,6 +186,9 @@ export const CAPABILITY_CATALOG = [
   cap("mcpServers:manage", "Integrations", "manageMembers", "Manage MCP servers", "Connect MCP servers and set which of their tools may run."),
   cap("webhooks:manage", "Integrations", "manageMembers", "Manage webhooks", "Create, test and remove outbound webhooks and read their deliveries."),
   cap("sso:manage", "Integrations", "manageMembers", "Manage single sign-on", "Configure the Organization's SSO connection and visitor identity."),
+
+  // Later additions go last: the SQL catalogue compares by position.
+  cap("contacts:erase", "Inbox", "manageMembers", "Merge and erase contacts", "Merge two contacts, or delete a person with their conversations, remembered facts and notes.", { requires: ["inbox:view"] }),
 ] as const satisfies readonly CapabilityDefinition[];
 
 export type Capability = (typeof CAPABILITY_CATALOG)[number]["id"];

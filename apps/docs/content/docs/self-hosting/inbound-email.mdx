@@ -1,0 +1,98 @@
+---
+title: Receive email in the Inbox
+description: Give each Assistant an email address, and answer support email from the Inbox.
+---
+
+An installation can receive email. Each Assistant can then have one email address. An email to that address becomes a Conversation in the Inbox. A Member answers it there, and the reply leaves as an email in the same thread.
+
+Ciele sends nothing automatically. A Member writes or approves every reply. The Assistant does not answer an email, and an email alone makes no model call.
+
+This function is off by default. The console shows nothing about it until you set the three variables below.
+
+## Set up the installation
+
+You need a [Resend](https://resend.com) account, a domain for the mail, and a public HTTPS address for Ciele.
+
+1. Create a Resend account or team for this use only. Received emails count against the same quota as sent ones. A flood of incoming email can then not stop your invitations and notifications.
+2. Add a domain with sending and receiving on. Use a subdomain, for example `mail.example.com`. If you add your main domain, its normal email stops.
+3. Copy the DNS records that Resend shows, the MX record included, to that subdomain.
+4. Create an API key with full access. A key that can only send cannot read received emails.
+5. Create a webhook to `https://YOUR_ADDRESS/api/email/inbound`. Select these events: `email.received`, `email.sent`, `email.failed`, `email.bounced`, `email.suppressed`.
+6. Set the variables and restart the application.
+
+| Variable | Value |
+| --- | --- |
+| `INBOUND_EMAIL_DOMAIN` | The subdomain, for example `mail.example.com`. |
+| `INBOUND_EMAIL_API_KEY` | The API key with full access. |
+| `INBOUND_EMAIL_WEBHOOK_SECRET` | The signing secret of the webhook. It starts with `whsec_`. |
+
+`APP_ENCRYPTION_KEY` must also be set. The installer does this for you.
+
+Select the domain carefully. Your teams put the addresses in their forwarding rules, so a later change is difficult.
+
+## Turn on email for an Assistant
+
+1. Open the Assistant and select **Publish**.
+2. In the **Email** section, select **Turn on email**.
+3. Copy the address. Ciele makes the name from your Organization name and six random characters. You cannot choose it.
+4. In your mail program, forward your support address to this one.
+5. If your mail program sends a confirmation email, open it in the Inbox and follow its link.
+
+Only a Member who can publish the Assistant can change this section.
+
+- **Receive new emails** stops and starts new Conversations. Replies to existing Conversations always arrive.
+- **Get a new address** replaces the address. The old one stops receiving new emails. Replies to existing Conversations still arrive.
+
+Replies to customers come from the Ciele address, not from your support address.
+
+## Answer an email
+
+A mail icon marks the Conversation in the Inbox. Its title is the subject of the email.
+
+1. Select the Conversation.
+2. Select **Take over**.
+3. Write the reply, or select **Draft with AI** and check the text.
+4. Select **Send**.
+
+Each reply shows its status:
+
+| Status | Meaning |
+| --- | --- |
+| **Sending…** | The email is on its way to the mail service. |
+| **Sent** | The mail service sent the email. |
+| **Not delivered** | The mail server of the receiver refused the email. |
+| **Not sent** | The email did not leave. Your text is saved. Select **Try again** within 24 hours. |
+
+Internal notes and the lines about who answers never leave as email. **Release** ends your work on the email. The Assistant does not take over.
+
+A Conversation from email does not use the capacity of an operator for live chat.
+
+## What the Inbox shows
+
+- **The sender.** The line under the name shows the address and the result of the sender check. Anybody can write any name in an email. Do not treat a sender as signed in, even when the mail server confirmed the domain.
+- **The reply address.** An email can ask for replies to another address, for example from a website form. The Inbox shows that address.
+- **Text only.** Ciele never shows the HTML of an email. An email shows at most 20,000 characters.
+- **Quoted text.** Ciele hides the earlier emails under a reply. Select **Show quoted text** to read them.
+- **Files.** Select a file to download it. The mail service keeps emails and files for 30 days.
+- **Automatic email.** This label marks an email that a program sent.
+
+## How Ciele finds the Conversation
+
+A reply to your email goes to the same Conversation. Ciele uses the reply address and the thread headers of the email, never the subject. The sender must also be the same person. If a colleague in copy answers, a new Conversation starts.
+
+Ciele sends each reply only to that person, never to the addresses in copy.
+
+## Limits
+
+- One sender can start or continue Conversations with 20 emails in one hour.
+- One address receives 300 emails in one day.
+
+Ciele drops emails above a limit and shows an alert. It also ignores delivery failures and emails from its own addresses. For this reason, do not use a Ciele address as the destination of a Help Desk email channel.
+
+## Insights and retention
+
+Insights does not count Conversations from email.
+
+The [data retention](/organization/data-retention) periods and the legal hold apply to emails, as to all messages. The mail service keeps its own copy for 30 days.
+
+Ciele does not make a [Contact](/operations/contacts) from an email. When you erase a Contact, delete the email Conversations of that person in the Inbox.

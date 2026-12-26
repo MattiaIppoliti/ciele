@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { PublishClient } from "@/components/assistant/publish-client";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { requirePageMember, requireAssistantPageAccess } from "@/lib/authz";
+import { getEmailAddressOp } from "@ciele/ops";
+import { runOperation } from "@/lib/operations";
 import { can } from "@/lib/rbac";
 import { EMBED_SITES_SAMPLE, embedSitesFrom, recentEmbedHosts } from "@/lib/widget-embed-sites";
 import { getAssistantCached } from "../get-assistant";
@@ -16,7 +18,7 @@ export default async function PublishPage({
   const { access } = await requireAssistantPageAccess(id);
   const assistant = await getAssistantCached(id);
   if (!assistant) notFound();
-  const [publications, recentHosts] = await Promise.all([
+  const [publications, recentHosts, email] = await Promise.all([
     db.listPublications(id),
     // Where the Widget was recently loaded from, for the warning before a
     // list of allowed domains leaves one of those websites out. Only a
@@ -30,6 +32,9 @@ export default async function PublishPage({
       })
       .then((page) => recentEmbedHosts(page.conversations))
       .catch(() => [] as string[]),
+    // Hidden where the deployment receives no email. A read that fails hides
+    // it too: the rest of the page does not depend on it.
+    runOperation(getEmailAddressOp, { assistantId: id }).catch(() => ({ available: false as const })),
   ]);
 
   return (
@@ -47,6 +52,7 @@ export default async function PublishPage({
         }))}
         canPublish={can(access, "assistants:publish")}
         recentHosts={recentHosts}
+        email={email}
       />
     </div>
   );

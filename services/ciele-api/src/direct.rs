@@ -261,8 +261,8 @@ const JS_TRUTHY: &str = "case jsonb_typeof(v) \
 /// ticketing integration leaves as `publicHelpDesk` shapes it: its id,
 /// platform, name and connection time, and whether credentials are stored,
 /// never the credentials. A key the integration lacks stays absent, as
-/// `JSON.stringify` drops an `undefined`; so does `ticketingTarget` on a
-/// database that predates its column.
+/// `JSON.stringify` drops an `undefined`; so do `ticketingTarget`
+/// and the response target fields on a database that predates their columns.
 pub async fn help_desks(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -283,6 +283,12 @@ pub async fn help_desks(
                 'createdAt', d.created_at, 'updatedAt', coalesce(d.updated_at, d.created_at)) \
                 || case when to_jsonb(d) ? 'ticketing_target' \
                    then jsonb_build_object('ticketingTarget', to_jsonb(d)->'ticketing_target') \
+                   else '{{}}'::jsonb end \
+                || case when to_jsonb(d) ? 'first_reply_target_minutes' \
+                   then jsonb_build_object( \
+                     'firstReplyTargetMinutes', to_jsonb(d)->'first_reply_target_minutes', \
+                     'solveTargetMinutes', to_jsonb(d)->'solve_target_minutes', \
+                     'targetBusinessHoursId', to_jsonb(d)->'target_business_hours_id') \
                    else '{{}}'::jsonb end as desk \
               from public.help_desks d, lateral (select d.ticketing_integration as ti) t \
               where d.organization_id = (select organization_id from touched)) desks)",

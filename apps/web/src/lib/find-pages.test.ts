@@ -5,7 +5,7 @@ import { describePage, wireframeFor } from "./find-pages";
 
 describe("describePage", () => {
   it("names console pages by where they go", () => {
-    expect(describePage("/")?.topic).toBe("assistants");
+    expect(describePage("/assistants")?.topic).toBe("assistants");
     expect(describePage("/help-desks")?.topic).toBe("help_desks_page");
     expect(describePage("/inbox/conversations")?.topic).toBe("inbox");
     expect(describePage("/settings/general")?.topic).toBe("settings");

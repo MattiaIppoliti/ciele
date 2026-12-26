@@ -23,7 +23,7 @@ export default function AdminNotFound() {
         title="Page not found"
         description="It was deleted, moved, or you do not have access to it."
       >
-        <Button nativeButton={false} render={<Link href="/" />}>Go to Assistants</Button>
+        <Button nativeButton={false} render={<Link href="/assistants" />}>Go to Assistants</Button>
       </EmptyState>
     </div>
   );
