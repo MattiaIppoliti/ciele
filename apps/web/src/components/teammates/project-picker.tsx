@@ -46,7 +46,7 @@ export function ProjectPicker({
             type="button"
             onClick={() => onChange(null)}
             {...radio(value === null)}
-className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
               value === null
                 ? "border-primary ring-primary/30 ring-1"
                 : "hover:bg-muted/50"
@@ -60,7 +60,7 @@ className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
               type="button"
               onClick={() => onChange(project.id)}
               {...radio(value === project.id)}
-className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
                 value === project.id
                   ? "border-primary ring-primary/30 ring-1"
                   : "hover:bg-muted/50"

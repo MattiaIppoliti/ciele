@@ -211,7 +211,7 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
           </Card>
         ) : null}
 
-        <h2 className="text-base font-semibold mt-8">
+        <h2 className="text-sm font-semibold mt-8">
           Last {USAGE_WINDOW_DAYS} days
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">

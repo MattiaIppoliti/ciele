@@ -85,6 +85,9 @@ describe("runtime public interface", () => {
       "discoverRemoteMcpTools",
       // The reply proposed to the Member who holds a Conversation.
       "draftOperatorReply",
+      // The guarded fetch, for Visitor sign-in: a Member typed the address of the
+      // identity provider, and its discovery document names more of them.
+      "egressFetch",
       "emailAttachments",
       "emailFileUrl",
       // The Agent memory layer's writer (#771). Public because the job ledger

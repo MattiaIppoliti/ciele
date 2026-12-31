@@ -134,7 +134,7 @@ export function PreviewPanelLauncher({
   if (touch) {
     if (!mounted || !previewPanel) return null;
     return createPortal(<div ref={modalRef} hidden={!open} role="dialog" aria-modal="true" aria-label="Chatbot preview" tabIndex={-1} className="mobile-chatbot-preview fixed inset-0 z-[80] flex flex-col bg-background outline-none" onKeyDown={event => { if (event.key === "Escape") closeRightRail("preview"); }}>
-      <header className="flex shrink-0 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)]"><h2 className="text-base font-semibold">Chatbot preview</h2><button type="button" aria-label="Close chatbot preview" className="flex size-[44px] items-center justify-center rounded-lg hover:bg-muted" onClick={() => closeRightRail("preview")}><X size={20} /></button></header>
+      <header className="flex shrink-0 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)]"><h2 className="text-sm font-semibold">Chatbot preview</h2><button type="button" aria-label="Close chatbot preview" className="flex size-[44px] items-center justify-center rounded-lg hover:bg-muted" onClick={() => closeRightRail("preview")}><X size={20} /></button></header>
       <div className="flex min-h-0 flex-1 flex-col pb-[env(safe-area-inset-bottom)]">{createElement(previewPanel, { assistant, connectorScope, variant: "page" })}</div>
     </div>, document.body);
   }

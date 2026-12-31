@@ -71,7 +71,6 @@ export function AssistantsPageClient({
         <h1 className="sr-only">Assistants</h1>
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
-            size="md"
             className="min-w-64 flex-1"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

@@ -135,6 +135,7 @@ export const listTrashOp = defineOperation({
   // Each item asks for the Capability of its kind.
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<TrashEntry[]> => {
@@ -201,6 +202,7 @@ export const restoreFromTrashOp = defineOperation({
   name: "trash.restore",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: idSchema,
   entities: (_input, result: TrashRestored) => [...restoredEntities(result), { kind: "trash" as const }],
   run: async (ctx, { id }): Promise<TrashRestored> => {
@@ -231,6 +233,7 @@ export const deleteFromTrashOp = defineOperation({
   name: "trash.delete",
   capability: "member",
   effect: "consequential",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "trash" as const }],
   run: async (ctx, { id }): Promise<void> => {

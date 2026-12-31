@@ -243,7 +243,7 @@ export function RoleEditorClient({
                 chooseStart(String(value));
               }}
             >
-              <SelectTrigger id="role-start" className="h-10 w-full sm:w-72" aria-label="Start from">
+              <SelectTrigger id="role-start" className="w-full sm:w-72" aria-label="Start from">
                 <SelectValue>
                   {(value: string) => roles.find((item) => item.id === value)?.name ?? "Nothing"}
                 </SelectValue>
@@ -266,7 +266,7 @@ export function RoleEditorClient({
             maxLength={80}
             disabled={readOnly}
             placeholder="Content reviewer"
-            className="h-10 sm:w-96"
+            className="sm:w-96"
           />
         </div>
         <div className="space-y-1.5">

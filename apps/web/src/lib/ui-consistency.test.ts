@@ -54,7 +54,7 @@ const TITLE_STYLES = new Set([
   "text-display font-semibold",
   "text-2xl font-semibold",
   "text-lg font-semibold",
-  "text-base font-semibold",
+  "text-sm font-semibold",
   "text-sm font-medium",
   "text-xs font-medium",
 ]);
@@ -83,6 +83,19 @@ it("leaves a Button's look to variant and size", () => {
       const dead = ownClasses(tag).filter((c) => look.test(c));
       return dead.length ? [`${path}:${line} ${dead.join(" ")}`] : [];
     })
+  );
+  expect(off).toEqual([]);
+});
+
+it("gives a field or a select the one control height", () => {
+  // Tasks and Projects are the measure: 32px, or 28px in a dense toolbar.
+  const off = files.flatMap(({ path, source }) =>
+    ["Input", "PasswordInput", "SelectTrigger"].flatMap((name) =>
+      openingTags(source, name).flatMap(({ tag, line }) => {
+        const tall = ownClasses(tag).filter((c) => /^(min-)?h-(9|1\d)$/.test(c));
+        return tall.length ? [`${path}:${line} ${tall.join(" ")}`] : [];
+      })
+    )
   );
   expect(off).toEqual([]);
 });

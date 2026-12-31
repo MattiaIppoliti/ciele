@@ -3,20 +3,14 @@ import type { LanguageModel } from "ai";
 import { z } from "zod";
 import type { Db } from "@agent-hub/db";
 import { raiseOrAttachImprovement } from "@agent-hub/db";
-import type { AiCredentialKind, Provider, TierOneOutcome, VerifiableAnswer } from "@agent-hub/core";
+import type { TierOneOutcome, VerifiableAnswer } from "@agent-hub/core";
 import { buildClaimQuestions, splitForTiers, tierOneOutcome } from "@agent-hub/core";
 
 import type { ChatReplyPart } from "./types";
-import { getClassifierModel } from "./models";
 import { getRuntimeHost } from "./host";
 import { decide, resolveDecisionModel } from "./decision-model";
-import { usageTotals } from "./usage";
+import { gatedCall } from "./gated-call";
 import { withPostTurnMasking } from "./pii-masking";
-import {
-  admitAiSpend,
-  CONVERSATION_SPEND_CAPACITY,
-  spendConnectionKinds,
-} from "./spend-admission";
 
 /**
  * Independent answer verifier (spec: nothing grades its own homework).
@@ -208,23 +202,6 @@ async function verifyOne(
       return saved ? "fail" : null;
     }
 
-    let model = modelOverride ?? null;
-    let modelId = "test-model";
-    let provider: Provider = "anthropic";
-    let credentialKind: AiCredentialKind | null = null;
-    if (!model) {
-      const connections = await db.listProviderConnections(
-        candidate.organizationId
-      );
-      const classifier = getClassifierModel("anthropic", connections);
-      // No credential: leave the answer unverified rather than guess.
-      if (!classifier) return null;
-      model = classifier.model;
-      modelId = classifier.modelId;
-      provider = classifier.provider;
-      credentialKind = classifier.credentialKind;
-    }
-
     const excerpts = (
       await Promise.all(
         sources.slice(0, 5).map(async (s) => {
@@ -269,46 +246,45 @@ async function verifyOne(
       }
     }
 
-    const admission = await admitAiSpend({
-      db,
-      organizationId: candidate.organizationId,
-      connectionKinds: spendConnectionKinds(credentialKind),
-      capacity: CONVERSATION_SPEND_CAPACITY,
-    });
-    if (admission.blocked) return null;
-
-    let object: z.infer<typeof VERDICT_SCHEMA>;
-    try {
-      const generated = await generateObject({
-        model,
-        schema: VERDICT_SCHEMA,
-        system: VERIFIER_SYSTEM,
-        prompt: [
-          `User question: """${candidate.question ?? "(unknown)"}"""`,
-          `Assistant answer: """${answer}"""`,
-          `Cited Concept content:\n${excerpts || "(content unavailable, judge scope and internal consistency only)"}`,
-        ].join("\n\n"),
-      });
-      object = generated.object;
-      await admission.settle([
-        {
-          organizationId: candidate.organizationId,
-          assistantId: candidate.assistantId,
+    const outcome = await gatedCall(
+      {
+        db,
+        organizationId: candidate.organizationId,
+        assistantId: candidate.assistantId,
+        // Tier one reads the same words, so the scope is open around both.
+        masking: "caller",
+        ...(modelOverride && {
+          model: () => ({
+            model: modelOverride,
+            provider: "anthropic" as const,
+            modelId: "test-model",
+            credentialKind: "platform" as const,
+          }),
+        }),
+        usage: {
           conversationId: candidate.conversationId,
           messageId: candidate.messageId,
           stage: "verify",
-          provider,
-          modelId,
-          credentialKind,
-          ...usageTotals(generated.usage),
           // Verification re-reads an answer on a schedule, long after the
           // Visitor who prompted it has gone (#849).
           surface: "scheduled",
         },
-      ]);
-    } finally {
-      await admission.release();
-    }
+      },
+      (model) =>
+        generateObject({
+          model,
+          schema: VERDICT_SCHEMA,
+          system: VERIFIER_SYSTEM,
+          prompt: [
+            `User question: """${candidate.question ?? "(unknown)"}"""`,
+            `Assistant answer: """${answer}"""`,
+            `Cited Concept content:\n${excerpts || "(content unavailable, judge scope and internal consistency only)"}`,
+          ].join("\n\n"),
+        })
+    );
+    // No credential or no budget: leave the answer for a later tick.
+    if ("refused" in outcome) return null;
+    const { result: { object }, modelId } = outcome;
 
     const saved = await db.recordAnswerVerdict({
       messageId: candidate.messageId,

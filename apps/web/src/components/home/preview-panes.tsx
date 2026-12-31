@@ -117,7 +117,7 @@ function AssistantCard({ title, nickname, description, id, wide }: PreviewAssist
           <Ellipsis className="size-4" />
         </span>
       </div>
-      <p className="relative text-base font-semibold">
+      <p className="relative text-sm font-semibold">
         {title}
         <span className="text-muted-foreground ml-2 text-xs font-normal">{nickname}</span>
       </p>
@@ -135,7 +135,7 @@ function AssistantsPane() {
   return (
     <div className={GUTTER}>
       <div className="flex items-center gap-2">
-        <MockSearch className="h-10 min-w-0 flex-1">Search Assistants…</MockSearch>
+        <MockSearch className="h-8 min-w-0 flex-1">Search Assistants…</MockSearch>
         <span className="border-alpha-medium bg-alpha-lighter hidden size-10 items-center justify-center rounded-lg border @2xl:flex">
           <ListFilter className="size-4" />
         </span>
@@ -261,7 +261,7 @@ function InboxPane() {
         <div className="flex items-center gap-3 rounded-xl border p-3.5">
           <Initials className="bg-primary/10 size-10">{open.initials}</Initials>
           <div className="min-w-0">
-            <p className="text-base font-medium">{open.who}</p>
+            <p className="text-sm font-medium">{open.who}</p>
             <p className="text-muted-foreground truncate">j.miller@acme.com • Employee</p>
           </div>
           <span className="ml-auto hidden rounded-md border px-2 py-0.5 font-mono text-xs @2xl:block">ID conv-4821</span>
@@ -732,7 +732,7 @@ function InsightsPane() {
         {STATS.map((stat) => (
           <div key={stat.label} className="bg-content flex min-h-28 flex-col gap-2 p-4">
             <p className="text-muted-foreground truncate text-sm">{stat.label}</p>
-            <p className="text-2xl leading-none font-medium @3xl:text-3xl">{stat.value}</p>
+            <p className="text-2xl leading-none font-medium">{stat.value}</p>
             {stat.note && <p className="text-muted-foreground mt-auto truncate text-xs">{stat.note}</p>}
           </div>
         ))}
@@ -769,7 +769,7 @@ function EvalPane() {
     <div className={GUTTER}>
       <MockTabs tabs={["Runs", "Datasets", "Models"]} />
       <div className="mt-4 rounded-xl border p-5">
-        <p className="text-base font-medium">New experiment</p>
+        <p className="text-sm font-medium">New experiment</p>
         <p className="text-muted-foreground text-sm">Up to 24 evaluations per run.</p>
         <div className="mt-4 grid gap-4 @3xl:grid-cols-3">
           <Field label="Assistant">
@@ -1034,7 +1034,7 @@ function ProjectsPane() {
     <div className={GUTTER}>
       <p className="text-display font-semibold">Projects</p>
       <div className="mt-4 flex items-center gap-2 text-sm">
-        <MockSearch className="h-9 w-52">Search projects</MockSearch>
+        <MockSearch className="h-8 w-52">Search projects</MockSearch>
         <MockSelect className="hidden w-36 @3xl:flex">All statuses</MockSelect>
         <MockSelect className="hidden w-36 @3xl:flex">Name</MockSelect>
         <span className="text-muted-foreground mr-auto hidden px-3 @3xl:block">Archived (0)</span>

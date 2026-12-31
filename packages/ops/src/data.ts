@@ -10,6 +10,7 @@ export const getSsoIdentityOp = defineOperation({
   name: "sso.identity.get",
   capability: "sso:manage",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx) => {
@@ -29,6 +30,7 @@ export const setSsoIdentityOp = defineOperation({
   name: "sso.identity.set",
   capability: "sso:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ identityClaim: z.string().nullable() }),
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { identityClaim }) => {
@@ -52,6 +54,7 @@ export const validateSsoIdentityOp = defineOperation({
   name: "sso.identity.validate",
   capability: "sso:manage",
   effect: "write",
+  agents: "offered",
   input: z.object({}),
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx) => {
@@ -70,11 +73,11 @@ export const validateSsoIdentityOp = defineOperation({
 });
 
 export const getMemorySettingsOp = defineOperation({
-  name: "memories.settings.get", capability: "memories:view", effect: "read", input: z.object({}), entities: () => [],
+  name: "memories.settings.get", capability: "memories:view", effect: "read", agents: "offered", input: z.object({}), entities: () => [],
   run: async (ctx) => ({ enabled: await ctx.db.getMemoryEnabled(ctx.organizationId) }),
 });
 export const setMemorySettingsOp = defineOperation({
-  name: "memories.settings.set", capability: "memories:settings", effect: "write", input: z.object({ enabled: z.boolean() }),
+  name: "memories.settings.set", capability: "memories:settings", effect: "write", agents: "offered", input: z.object({ enabled: z.boolean() }),
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { enabled }) => { await ctx.db.setMemoryEnabled(ctx.organizationId, enabled); return { enabled }; },
 });
@@ -92,7 +95,7 @@ const memorySubjectCursor = z.string().min(1).refine((cursor) => {
   }
 }, "Invalid cursor");
 export const listMemorySubjectsPageOp = defineOperation({
-  name: "memories.subjects.listPage", capability: "memories:view", effect: "read",
+  name: "memories.subjects.listPage", capability: "memories:view", effect: "read", agents: "offered",
   input: z.object({
     limit: z.number().int().min(1).max(100),
     cursor: memorySubjectCursor.nullable().optional(),
@@ -101,7 +104,7 @@ export const listMemorySubjectsPageOp = defineOperation({
   run: (ctx, input) => ctx.db.listMemorySubjectsPage(ctx.organizationId, input),
 });
 export const listSubjectMemoriesOp = defineOperation({
-  name: "memories.subject.list", capability: "memories:view", effect: "read", input: z.object({ subjectId: z.string().min(1) }), entities: () => [],
+  name: "memories.subject.list", capability: "memories:view", effect: "read", agents: "offered", input: z.object({ subjectId: z.string().min(1) }), entities: () => [],
   run: (ctx, { subjectId }) =>
     ctx.db.listMemories({ organizationId: ctx.organizationId, subjectId }),
 });
@@ -111,11 +114,11 @@ async function requireMemory(ctx: OperationContext, id: string): Promise<Memory>
   throw new OperationError("not_found", "Memory not found");
 }
 export const deleteMemoryOp = defineOperation({
-  name: "memories.delete", capability: "memories:edit", effect: "consequential", input: idSchema, entities: () => [{ kind: "aiSettings" as const }],
+  name: "memories.delete", capability: "memories:edit", effect: "consequential", agents: "offered", input: idSchema, entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { id }) => { await requireMemory(ctx, id); await ctx.db.deleteMemory(id); },
 });
 export const wipeSubjectMemoriesOp = defineOperation({
-  name: "memories.subject.wipe", capability: "memories:edit", effect: "consequential", input: z.object({ subjectId: z.string().min(1) }), entities: () => [{ kind: "aiSettings" as const }],
+  name: "memories.subject.wipe", capability: "memories:edit", effect: "consequential", agents: "offered", input: z.object({ subjectId: z.string().min(1) }), entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { subjectId }) =>
     ctx.db.deleteSubjectMemories({ organizationId: ctx.organizationId, subjectId }),
 });

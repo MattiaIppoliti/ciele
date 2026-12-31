@@ -308,7 +308,7 @@ function ProfileQuickMenu({
               className="bg-tone-blue text-tone-blue-ink [&_svg]:text-tone-blue-ink"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-foreground truncate text-base font-medium">
+              <p className="text-foreground truncate text-sm font-medium">
                 {profileDisplayName(profile, email)}
               </p>
               <p className="text-muted-foreground mt-0.5 truncate text-xs font-normal" title={demo ? undefined : email}>

@@ -5,7 +5,11 @@ const getSession = vi.fn();
 const runOperation = vi.fn();
 vi.mock("@/lib/auth", () => ({ getSession: () => getSession() }));
 vi.mock("@/lib/authz", () => ({ CapabilityRefusedError: class CapabilityRefusedError extends Error {} }));
-vi.mock("@/lib/operations", () => ({ runOperation: (op: { name: string }, input: unknown) => runOperation(op.name, input) }));
+vi.mock("@/lib/operations", () => ({ 
+  // The real one refuses input the operation does not know, with a ZodError.
+  runOperation: async (op: { name: string; input: { parse(value: unknown): unknown } }, input: unknown) =>
+    runOperation(op.name, op.input.parse(input)),
+}));
 
 const { POST } = await import("./route");
 

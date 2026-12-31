@@ -11,7 +11,7 @@ import {
 
 /** The shared look of a filter panel's text inputs and select triggers. */
 export const FIELD_CLASS =
-  "h-10 w-full rounded-lg border bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring/50 md:text-sm";
+  "h-8 w-full rounded-lg border bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring/50 md:text-sm";
 
 /**
  * One labelled filter in a Filters panel: a select whose empty value reads as

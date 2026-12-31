@@ -245,7 +245,7 @@ export function EvaluationDashboard({
         <div><div className="text-xs text-muted-foreground">Orchestration</div><div className="mt-1">Ciele Flow runtime · stage {run.stage}</div></div>
       </section>
       <section>
-        <h2 className="text-base font-semibold"><RollInText text="Model comparison" /></h2>
+        <h2 className="text-sm font-semibold"><RollInText text="Model comparison" /></h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {METRICS.map((metric) => (
             <MetricChart key={metric.key} metric={metric} stats={stats} />
@@ -260,7 +260,7 @@ export function EvaluationDashboard({
         <section className="rounded-xl border bg-card p-5">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-base font-semibold">{selectedExample.inputs.question}</h2>
+              <h2 className="text-sm font-semibold">{selectedExample.inputs.question}</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {selectedExample.id}
               </p>

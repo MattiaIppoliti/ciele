@@ -13,6 +13,8 @@ import { readInboxWindow, requireConversation } from "./inbox";
 import { OperationError, contextAllows, defineOperation, type OperationContext } from "./operation";
 import { workPerson } from "./work-access";
 
+const PERSONAL_DATA = { withheld: "Personal data about Visitors: no model reads it, merges people or erases one." };
+
 /**
  * Contacts: the people behind Visitor Conversations. The database makes and
  * links them (20261228160000_contacts.sql); these read, annotate, merge and
@@ -56,6 +58,7 @@ export const listContactsOp = defineOperation({
   name: "contacts.list",
   capability: "inbox:view",
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({
     search: z.string().max(200).optional(),
     cursor: z.string().max(400).nullable().optional(),
@@ -84,6 +87,7 @@ export const getContactOp = defineOperation({
   name: "contacts.get",
   capability: "inbox:view",
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId }),
   entities: () => [],
   run: async (ctx, { id }): Promise<ContactDetail> => {
@@ -94,8 +98,8 @@ export const getContactOp = defineOperation({
         Promise.all(subjects.map((subjectId) => ctx.db.listMemories({ organizationId: ctx.organizationId, subjectId }))),
         summary.seesEveryAssistant ? [] : contactLinks(ctx, id),
       ]);
-      // The memories table is readable by every Member, so what came from a
-      // Conversation this one cannot open is dropped here.
+      // The table's own policy asks which Assistants the Member may open; the
+      // Inbox asks for more (`inbox:view`), so its links decide here.
       const visible = new Set(links.map((link) => link.conversationId));
       facts = memories
         .flat()
@@ -121,6 +125,7 @@ export const listContactConversationsOp = defineOperation({
   name: "contacts.conversations",
   capability: "inbox:view",
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId }),
   entities: () => [],
   run: async (ctx, { id }): Promise<InboxConversation[]> => {
@@ -138,6 +143,7 @@ export const getConversationContactOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => (await ctx.db.getConversation(input.conversationId))?.assistantId ?? null,
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({ conversationId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { conversationId }): Promise<{ contactId: string } | null> => {
@@ -153,6 +159,7 @@ export const updateContactOp = defineOperation({
   name: "contacts.update",
   capability: "inbox:triage",
   effect: "write",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId, name: z.string().trim().max(200).optional(), fields: fieldsSchema.optional() }),
   entities: ({ id }) => contactEntity(id),
   run: async (ctx, { id, name, fields }): Promise<Contact> => {
@@ -174,6 +181,7 @@ export const listContactNotesOp = defineOperation({
   name: "contacts.notes.list",
   capability: "inbox:view",
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({ contactId }),
   entities: () => [],
   run: async (ctx, input): Promise<ContactNoteView[]> => {
@@ -195,6 +203,7 @@ export const createContactNoteOp = defineOperation({
   name: "contacts.notes.create",
   capability: "inbox:triage",
   effect: "write",
+  agents: PERSONAL_DATA,
   input: z.object({ contactId, body: noteBody }),
   entities: (input) => contactEntity(input.contactId),
   run: async (ctx, input): Promise<ContactNote> => {
@@ -222,6 +231,7 @@ export const updateContactNoteOp = defineOperation({
   name: "contacts.notes.update",
   capability: "inbox:triage",
   effect: "write",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId, body: noteBody }),
   entities: (_input, note: ContactNote) => contactEntity(note.contactId),
   run: async (ctx, { id, body }): Promise<ContactNote> => {
@@ -235,6 +245,7 @@ export const deleteContactNoteOp = defineOperation({
   name: "contacts.notes.delete",
   capability: "inbox:triage",
   effect: "consequential",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId }),
   entities: (_input, note: ContactNote) => contactEntity(note.contactId),
   run: async (ctx, { id }): Promise<ContactNote> => {
@@ -248,6 +259,7 @@ export const mergeContactsOp = defineOperation({
   name: "contacts.merge",
   capability: "contacts:erase",
   effect: "consequential",
+  agents: PERSONAL_DATA,
   input: z.object({ keepId: contactId, droppedId: contactId }),
   entities: ({ keepId, droppedId }) => [...contactEntity(keepId), ...contactEntity(droppedId)],
   run: async (ctx, { keepId, droppedId }): Promise<{ id: string }> => {
@@ -275,6 +287,7 @@ export const previewContactErasureOp = defineOperation({
   name: "contacts.erasePreview",
   capability: "contacts:erase",
   effect: "read",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId }),
   entities: () => [],
   run: async (ctx, { id }): Promise<Omit<ContactErasurePreview, "webhookConversationIds">> => {
@@ -287,6 +300,7 @@ export const eraseContactOp = defineOperation({
   name: "contacts.erase",
   capability: "contacts:erase",
   effect: "consequential",
+  agents: PERSONAL_DATA,
   input: z.object({ id: contactId }),
   entities: ({ id }) => [...contactEntity(id), { kind: "inbox" }],
   run: async (ctx, { id }): Promise<void> => {

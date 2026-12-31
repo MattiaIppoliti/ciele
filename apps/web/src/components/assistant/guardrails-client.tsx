@@ -473,7 +473,7 @@ export function GuardrailsClient({
               <Card size="sm" className="gap-4 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                   <div className="min-w-0">
-                    <h2 className="text-base font-semibold">{GUARDRAIL_LABELS[type].summary}</h2>
+                    <h2 className="text-sm font-semibold">{GUARDRAIL_LABELS[type].summary}</h2>
                     <p className="text-muted-foreground mt-1 text-sm">
                       Runs on the {STAGE[type].toLowerCase()}.
                       {ofType.length > 0 &&

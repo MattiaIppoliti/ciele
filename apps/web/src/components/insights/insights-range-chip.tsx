@@ -13,7 +13,7 @@ export function InsightsRangeChip({ from, to, hint }: {
 }) {
   const dates = useDates();
   return (
-    <span className="text-primary border-primary/20 bg-primary/5 dark:border-primary/40 dark:bg-primary/15 inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-sm font-medium whitespace-nowrap">
+    <span className="text-primary border-primary/20 bg-primary/5 dark:border-primary/40 dark:bg-primary/15 inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-medium whitespace-nowrap">
       <span className="shrink-0">Date range:</span>
       <RollInText text={formatRange(from, to, dates)} />
       <Hint label={hint}>

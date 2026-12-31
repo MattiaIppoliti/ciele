@@ -676,7 +676,7 @@ export function FlowBuilder({
         disabled={!canEdit || (isEdit && flow.builtIn)}
         // A floor, so the row wraps before the name does: with the Preview open
         // the other controls used to squeeze this field down to a few letters.
-        className="h-9 min-w-48 flex-1 font-semibold"
+        className="min-w-48 flex-1 font-semibold"
       />
       {isEdit &&
         (trust ? (

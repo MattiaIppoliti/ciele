@@ -5,6 +5,8 @@ import { deleteConversationOp, requireConversation } from "./inbox";
 import { deleteChannelOp, requireChannel } from "./channels";
 import type { ThreadTarget } from "@agent-hub/core";
 
+const PERSONAL_TRIAGE = { withheld: "How a Member sorts their own chats is theirs." };
+
 const targetSchema = z.object({ kind: z.enum(["inbox", "conversation", "channel"]), id: z.string().min(1) });
 async function requireTarget(ctx: OperationContext, target: ThreadTarget) {
   if (target.kind === "channel") {
@@ -20,7 +22,7 @@ async function requireTarget(ctx: OperationContext, target: ThreadTarget) {
   }
 }
 export const listThreadPreferencesOp = defineOperation({
-  name: "threads.preferences.list", capability: "member", effect: "read",
+  name: "threads.preferences.list", capability: "member", effect: "read", agents: PERSONAL_TRIAGE,
   input: z.object({}), entities: () => [],
   run: async ctx => {
     const rows: import("@agent-hub/core").ThreadPreference[] = [];
@@ -32,7 +34,7 @@ export const listThreadPreferencesOp = defineOperation({
   },
 });
 export const setThreadPreferenceOp = defineOperation({
-  name: "threads.preferences.set", capability: "member", effect: "write",
+  name: "threads.preferences.set", capability: "member", effect: "write", agents: PERSONAL_TRIAGE,
   input: z.object({ target: targetSchema, action: z.enum(["archive", "flag"]), enabled: z.boolean() }),
   entities: () => [],
   run: async (ctx, { target, action, enabled }) => {
@@ -57,7 +59,7 @@ export const setThreadPreferenceOp = defineOperation({
   },
 });
 export const deleteThreadOp = defineOperation({
-  name: "threads.delete", capability: "member", effect: "consequential", input: targetSchema,
+  name: "threads.delete", capability: "member", effect: "consequential", agents: PERSONAL_TRIAGE, input: targetSchema,
   entities: target => target.kind === "inbox" ? [{ kind: "inbox" }] : [{ kind: "teammateList" }, { kind: "channelList" }],
   run: async (ctx, target) => {
     await requireTarget(ctx, target);

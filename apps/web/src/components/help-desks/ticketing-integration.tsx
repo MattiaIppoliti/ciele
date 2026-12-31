@@ -186,7 +186,7 @@ export function TicketingIntegrationSection({
           <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
             <PlatformLogo provider={target.provider} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-semibold">
+              <p className="truncate text-sm font-semibold">
                 {TICKETING_PLATFORMS[target.provider].label}
               </p>
               <p className="text-muted-foreground truncate text-sm">
@@ -249,7 +249,7 @@ export function TicketingIntegrationSection({
                     value={connectionId}
                     onValueChange={(value) => setConnectionId(String(value))}
                   >
-                    <SelectTrigger id={`${fieldId}-connection`} className="mt-2 h-11">
+                    <SelectTrigger id={`${fieldId}-connection`} className="mt-2">
                       <SelectValue>
                         {() =>
                           chosen
@@ -286,7 +286,7 @@ export function TicketingIntegrationSection({
                         placeholder="incident"
                         autoComplete="off"
                         spellCheck={false}
-                        className="mt-2 h-11"
+                        className="mt-2"
                       />
                     </div>
                     <div>
@@ -303,7 +303,7 @@ export function TicketingIntegrationSection({
                         placeholder="u_requester_email"
                         autoComplete="off"
                         spellCheck={false}
-                        className="mt-2 h-11"
+                        className="mt-2"
                       />
                     </div>
                   </>

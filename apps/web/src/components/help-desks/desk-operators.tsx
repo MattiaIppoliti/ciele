@@ -86,7 +86,7 @@ export function DeskOperators({
                   value={String(capacity)}
                   disabled={!canEdit || isPending}
                   aria-label={`Capacity for ${member.name}`}
-                  className="h-9 w-20"
+                  className="w-20"
                   onChange={(event) => {
                     const value = Number.parseInt(event.target.value, 10);
                     if (!Number.isNaN(value)) {

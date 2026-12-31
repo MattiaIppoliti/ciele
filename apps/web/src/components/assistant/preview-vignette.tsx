@@ -42,7 +42,7 @@ export function PreviewVignette({ assistant, base }: { assistant: Assistant; bas
       <span
         data-slot="overview-card-content"
         data-widget-look
-        className="overview-card-content font-sans relative flex min-w-0 flex-1 flex-col p-1"
+        className="overview-card-content font-sans relative text-base flex min-w-0 flex-1 flex-col p-1"
       >
         {/* `ChatHeader`'s row, the transcript's welcome message and the
             composer under it. */}

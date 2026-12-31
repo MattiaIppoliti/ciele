@@ -39,7 +39,7 @@ export function VisibilityPicker({
             tabIndex={value === option.value ? 0 : -1}
             onKeyDown={onRadioKeyDown}
             data-foley-toggle="switch"
-className={`flex flex-1 items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+className={`flex flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
               value === option.value
                 ? "border-primary ring-primary/30 ring-1"
                 : "hover:bg-muted/50"

@@ -6,7 +6,7 @@
  * reading aid in the Details column, not part of retrieval: nothing indexes
  * it, nothing cites it, and no answer is grounded in it.
  *
- * Best-effort by construction. No Provider Connection, an oversized body or a
+ * Best-effort by construction. No Provider Connection, a reached AI budget or a
  * model error all return null, and the card falls back to the first paragraph
  * of the Content labelled **Excerpt**, never "Summary". Nothing here raises an
  * Alert: a per-open convenience that failed once is not a pipeline in trouble,
@@ -15,8 +15,7 @@
 
 import { generateText } from "ai";
 import type { Db } from "@agent-hub/db";
-import { getClassifierModel } from "./models";
-import { meterUsage } from "./usage";
+import { gatedCall } from "./gated-call";
 
 /**
  * How much of a body the summariser reads. Enough for a long page's shape,
@@ -41,6 +40,7 @@ export interface DocumentSummary {
 }
 
 export async function summariseDocument(input: {
+  /** The system Db: the budget and the usage row are service role only. */
   db: Db;
   organizationId: string;
   title: string;
@@ -49,50 +49,42 @@ export async function summariseDocument(input: {
   const body = input.body.trim();
   if (body.length === 0) return null;
 
-  const connections = await input.db.listProviderConnections(input.organizationId);
-  const classifier = getClassifierModel("anthropic", connections);
-  // No credential is the ordinary case for a fresh Organization, not an error:
-  // the card shows the Excerpt and says nothing about models.
-  if (!classifier) return null;
-
   const truncated = body.length > SUMMARY_INPUT_CHARS;
   const text = body.slice(0, SUMMARY_INPUT_CHARS);
 
   try {
-    const result = await generateText({
-      model: classifier.model,
-      system: SYSTEM,
-      prompt: [
-        `Title: ${input.title}`,
-        truncated
-          ? "Document (truncated; summarise only what is here):"
-          : "Document:",
-        `"""${text}"""`,
-      ].join("\n"),
-    });
-
-    await meterUsage(input.db, [
+    const outcome = await gatedCall(
       {
+        db: input.db,
         organizationId: input.organizationId,
         // A Document belongs to the Organization, not to one Assistant (#726),
         // and this call is made from the Library as often as from an editor.
         assistantId: null,
-        stage: "enrich",
-        provider: classifier.provider,
-        modelId: classifier.modelId,
-        credentialKind: classifier.credentialKind,
-        inputTokens: result.usage?.inputTokens ?? 0,
-        outputTokens: result.usage?.outputTokens ?? 0,
         // Summarising a stored Document is knowledge work, whoever's click
         // happened to trigger it.
-        surface: "ingestion",
+        usage: { stage: "enrich", surface: "ingestion" },
       },
-    ]);
+      (model) =>
+        generateText({
+          model,
+          system: SYSTEM,
+          prompt: [
+            `Title: ${input.title}`,
+            truncated
+              ? "Document (truncated; summarise only what is here):"
+              : "Document:",
+            `"""${text}"""`,
+          ].join("\n"),
+        })
+    );
+    // No credential is the ordinary case for a fresh Organization, not an
+    // error: the card shows the Excerpt and says nothing about models.
+    if ("refused" in outcome) return null;
 
-    const summary = result.text.trim();
+    const summary = outcome.result.text.trim();
     return summary.length === 0
       ? null
-      : { text: summary, by: `document-summariser/${classifier.modelId}` };
+      : { text: summary, by: `document-summariser/${outcome.modelId}` };
   } catch (error) {
     console.error("[summary] generation failed:", error);
     return null;

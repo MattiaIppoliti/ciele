@@ -121,6 +121,7 @@ export const listCollectionsOp = defineOperation({
   name: "knowledge.collections.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { assistantId }) => {
@@ -133,6 +134,7 @@ export const listSourcesOp = defineOperation({
   name: "knowledge.sources.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ collectionId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { collectionId }) => {
@@ -145,6 +147,7 @@ export const getSourceOp = defineOperation({
   name: "knowledge.sources.get",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }) => (await requireSource(ctx, id)).source,
@@ -170,6 +173,7 @@ export const addSourceOp = defineOperation({
   name: "knowledge.sources.add",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     /** Optional cross-check; the Collection is the authority on ownership. */
     assistantId: z.string().min(1).optional(),
@@ -225,6 +229,7 @@ export const listOrgKnowledgeSourcesOp = defineOperation({
   name: "knowledge.org.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     kinds: z
       .array(z.enum(["website", "url", "file", "text", "application", "faq"]))
@@ -249,6 +254,7 @@ export const listOrgFaqsOp = defineOperation({
   name: "knowledge.org.faqs.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listOrgFaqs(ctx.organizationId),
@@ -263,6 +269,7 @@ export const setSourceLinksOp = defineOperation({
   name: "knowledge.sources.links.set",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     assistantIds: z.array(z.string().min(1)).max(50),
@@ -288,6 +295,7 @@ export const setDirectAccessOp = defineOperation({
   name: "knowledge.sources.direct_access.set",
   capability: "knowledge:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     assistantId: z.string().min(1),
@@ -347,6 +355,7 @@ export const deleteSourceOp = defineOperation({
   name: "knowledge.sources.delete",
   capability: "knowledge:delete",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: (_input, result: RemovedSource) => [
     ...assistantEditors(result.assistantIds),
@@ -370,6 +379,7 @@ export const deleteSourcesOp = defineOperation({
   name: "knowledge.sources.deleteMany",
   capability: "knowledge:delete",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     ids: z.array(z.string().min(1)).min(1).max(100),
   }),
@@ -459,6 +469,7 @@ export const unlinkSourceOp = defineOperation({
   name: "knowledge.sources.unlink",
   capability: "knowledge:delete",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1),
     sourceId: z.string().min(1),
@@ -488,6 +499,7 @@ export const unlinkSourcesOp = defineOperation({
   name: "knowledge.sources.unlinkMany",
   capability: "knowledge:delete",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1),
     sourceIds: z.array(z.string().min(1)).min(1).max(100),
@@ -533,6 +545,7 @@ export const createFaqOp = defineOperation({
   name: "knowledge.faqs.create",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1).optional(),
     collectionId: z.string().min(1),
@@ -589,6 +602,7 @@ export const importFaqsOp = defineOperation({
   name: "knowledge.faqs.import",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1).optional(),
     collectionId: z.string().min(1),
@@ -672,6 +686,7 @@ export const createOrgFaqOp = defineOperation({
   name: "knowledge.org.faqs.create",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     question: z.string().min(1).max(1000),
     answer: z.string().min(1).max(20000),
@@ -710,6 +725,7 @@ export const addOrgSourceOp = defineOperation({
   name: "knowledge.org.sources.add",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     name: z.string().min(1).max(500),
     kind: z.enum(["text", "url", "file"]),
@@ -742,6 +758,7 @@ export const importOrgFaqsOp = defineOperation({
   name: "knowledge.org.faqs.import",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     fileName: z.string().max(300).optional(),
     rows: faqRowsSchema,
@@ -775,6 +792,7 @@ export const listSourceDocumentsOp = defineOperation({
   name: "knowledge.sources.documents.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     /** Scopes the read to one Assistant's Knowledge section. */
@@ -818,6 +836,7 @@ export const getOrgFaqOp = defineOperation({
   name: "knowledge.org.faqs.get",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ sourceId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { sourceId }) => {
@@ -889,6 +908,7 @@ export const updateOrgFaqOp = defineOperation({
   name: "knowledge.org.faqs.update",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: faqUpdateInput,
   // The FAQ renders in the Library and in the Knowledge tab of every
   // Assistant it is linked to, so the edit touches all of them.
@@ -904,6 +924,7 @@ export const recrawlSourceOp = defineOperation({
   name: "knowledge.sources.recrawl",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: (_input, result: { assistantIds: string[] }) => [
     ...assistantEditors(result.assistantIds),
@@ -942,6 +963,7 @@ export const getSourceDocumentOp = defineOperation({
   name: "knowledge.documents.get",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentId: z.string().min(1),
@@ -1005,6 +1027,7 @@ export const listDocumentChunksOp = defineOperation({
   name: "knowledge.documents.chunks.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentId: z.string().min(1),
@@ -1048,6 +1071,7 @@ export const getDocumentSummaryOp = defineOperation({
   name: "knowledge.documents.summary.get",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentId: z.string().min(1),
@@ -1091,6 +1115,7 @@ export const setDocumentExcludedOp = defineOperation({
   name: "knowledge.documents.excluded.set",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentId: z.string().min(1),
@@ -1129,6 +1154,7 @@ export const setDocumentsExcludedOp = defineOperation({
   name: "knowledge.documents.excluded.setMany",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentIds: z.array(z.string().min(1)).min(1).max(200),
@@ -1203,6 +1229,7 @@ export const extractSourceMemoriesOp = defineOperation({
   name: "knowledge.sources.memories.extract",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ sourceId: z.string().min(1) }),
   entities: () => [{ kind: "knowledgeHub" as const }],
   run: async (ctx, input): Promise<{ queued: number }> => {
@@ -1235,6 +1262,7 @@ export const listDocumentMemoriesOp = defineOperation({
   name: "knowledge.documents.memories.list",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     sourceId: z.string().min(1),
     documentPath: z.string().min(1),
@@ -1266,6 +1294,7 @@ export const forgetKnowledgeMemoryOp = defineOperation({
   name: "knowledge.memories.forget",
   capability: "knowledge:delete",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     reason: z.string().max(500).optional(),
@@ -1287,6 +1316,7 @@ export const restoreKnowledgeMemoryOp = defineOperation({
   name: "knowledge.memories.restore",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "knowledgeHub" as const }],
   run: async (ctx, input): Promise<KnowledgeMemory> => {
@@ -1335,6 +1365,7 @@ export const searchKnowledgeOp = defineOperation({
   name: "knowledge.search",
   capability: "knowledge:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     query: z
       .string()
@@ -1377,6 +1408,7 @@ export const renameSourceOp = defineOperation({
   name: "knowledge.sources.rename",
   capability: "knowledge:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ sourceId: z.string().min(1), name: z.string().trim().min(1).max(500), assistantId: z.string().min(1).optional() }),
   entities: (_input, result: { assistantIds: string[] }) => [{ kind: "knowledgeHub" as const },
     ...result.assistantIds.map((assistantId) => ({ kind: "assistantEditor" as const, assistantId }))],
@@ -1400,7 +1432,7 @@ export const renameSourceOp = defineOperation({
 
 /** Human review is an attestation by this Member, never by a Teammate. */
 export const setDocumentReviewOp = defineOperation({
-  name: "knowledge.documents.review", capability: "knowledge:edit", effect: "write",
+  name: "knowledge.documents.review", capability: "knowledge:edit", effect: "write", agents: { withheld: "The review mark says a person read the Document." },
   input: z.object({ sourceId: z.string().min(1), documentId: z.string().min(1), reviewed: z.boolean(), assistantId: z.string().min(1).optional() }),
   entities: () => [{ kind: "knowledgeHub" as const }],
   run: async (ctx, input) => {
@@ -1414,7 +1446,7 @@ export const setDocumentReviewOp = defineOperation({
 });
 
 export const listFaqHistoryOp = defineOperation({
-  name: "knowledge.org.faqs.history", capability: "knowledge:view", effect: "read",
+  name: "knowledge.org.faqs.history", capability: "knowledge:view", effect: "read", agents: "offered",
   input: z.object({ sourceId: z.string().min(1) }), entities: () => [],
   run: async (ctx, input) => {
     const { source } = await requireSource(ctx, input.sourceId);
@@ -1426,7 +1458,7 @@ export const listFaqHistoryOp = defineOperation({
 export const faqRestoreInput = z.object({ sourceId: z.string().min(1), versionId: z.string().min(1) });
 
 export const restoreFaqVersionOp = defineOperation({
-  name: "knowledge.org.faqs.restore", capability: "knowledge:edit", effect: "write",
+  name: "knowledge.org.faqs.restore", capability: "knowledge:edit", effect: "write", agents: "offered",
   input: faqRestoreInput,
   entities: (_input, result: Concept & { linkedAssistantIds: string[] }) => [{ kind: "knowledgeHub" as const }, ...assistantEditors(result.linkedAssistantIds)],
   assistant: (ctx, { sourceId }) => soleSourceAssistant(ctx, [sourceId]),
@@ -1440,7 +1472,7 @@ export const restoreFaqVersionOp = defineOperation({
 
 
 export const checkFaqDuplicatesOp = defineOperation({
-  name: "knowledge.faqs.duplicates", capability: "knowledge:view", effect: "read",
+  name: "knowledge.faqs.duplicates", capability: "knowledge:view", effect: "read", agents: "offered",
   input: z.object({ question: z.string().trim().min(1).max(1000), collectionId: z.string().min(1).optional() }), entities: () => [],
   run: async (ctx, input) => {
     const collection = input.collectionId ? await requireCollection(ctx, input.collectionId) : await ctx.db.getOrgLibraryCollection(ctx.organizationId);
@@ -1451,7 +1483,7 @@ export const checkFaqDuplicatesOp = defineOperation({
 });
 
 export const getSourceUsageOp = defineOperation({
-  name: "knowledge.sources.usage", capability: "knowledge:view", effect: "read",
+  name: "knowledge.sources.usage", capability: "knowledge:view", effect: "read", agents: "offered",
   input: z.object({ sourceId: z.string().min(1) }), entities: () => [],
   run: async (ctx, input) => {
     await requireSource(ctx, input.sourceId);

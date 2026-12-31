@@ -8,6 +8,8 @@ import { defineOperation, type OperationContext } from "./operation";
 import { listTasksOp } from "./tasks";
 import { readableProjects } from "./work-access";
 
+const ROUTINE_REPORT = { withheld: "Made for a Teammate's Routine, over all its grant reaches. Ciele AI has the filtered reads of its Member." };
+
 /**
  * The three reads behind the ready Routines.
  *
@@ -112,6 +114,7 @@ export const openConversationsDigestOp = defineOperation({
   name: "inbox.conversations.digest",
   capability: "inbox:view",
   effect: "read",
+  agents: ROUTINE_REPORT,
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<OpenConversationsDigest> => {
@@ -164,6 +167,7 @@ export const knowledgeGapsOp = defineOperation({
   name: "improvements.gaps",
   capability: "improvements:view",
   effect: "read",
+  agents: ROUTINE_REPORT,
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<KnowledgeGaps> => {
@@ -205,6 +209,7 @@ export const overdueTasksOp = defineOperation({
   name: "tasks.overdue",
   capability: "projects:view",
   effect: "read",
+  agents: ROUTINE_REPORT,
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<OverdueTasks> => {

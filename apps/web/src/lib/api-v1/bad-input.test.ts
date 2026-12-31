@@ -62,6 +62,7 @@ describe("/api/v1 malformed input", () => {
         defineOperation({
           name: "test.members.remove",
           effect: "read",
+          agents: "offered",
           capability: "member",
           input: z.object({}),
           entities: () => [],

@@ -42,7 +42,7 @@ export function ColorField({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-9 flex-1 items-center overflow-hidden rounded-md border">
+      <div className="flex h-8 flex-1 items-center overflow-hidden rounded-md border">
         <span className="text-muted-foreground bg-muted/60 flex h-full items-center border-r px-2.5 text-sm">
           #
         </span>

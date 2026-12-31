@@ -90,10 +90,16 @@ export async function startSsoFlow(
   const origin = url.origin;
   const redirectUri = `${origin}/api/sso/${kind}/callback`;
   const returnTo = sameOriginReturnTo(url.searchParams.get("returnTo"), origin);
-  const { authorizationUrl, transient } = await provider.initiate(
-    loaded.credentials,
-    { redirectUri }
-  );
+  let handoff: Awaited<ReturnType<typeof provider.initiate>>;
+  try {
+    handoff = await provider.initiate(loaded.credentials, { redirectUri });
+  } catch (error) {
+    // The provider's configuration is read over the network, so it can be down
+    // or mistyped. The Visitor's popup closes and the gate stays shut.
+    console.error(`[sso] ${kind} sign-in could not start:`, (error as Error).message);
+    return new NextResponse(resultPage(false, returnTo), { headers: HTML_HEADERS });
+  }
+  const { authorizationUrl, transient } = handoff;
 
   const response = NextResponse.redirect(authorizationUrl);
   response.cookies.set(

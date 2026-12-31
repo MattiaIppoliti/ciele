@@ -357,10 +357,10 @@ export function SelectTrigger({
         borderBottomRightRadius: isTop ? INSTANT_TRANSITION : kfT,
       }}
       className={cn(
-        "relative z-10 flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm whitespace-nowrap text-foreground outline-none transition-colors",
+        "relative z-10 flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background h-8 px-3 py-1 text-left text-sm whitespace-nowrap text-foreground outline-none transition-colors",
         "hover:border-alpha-strong focus-visible:ring-2 focus-visible:ring-foreground/20",
         "disabled:pointer-events-none disabled:opacity-50",
-        size === "sm" && "h-9 py-1.5",
+        size === "sm" && "h-7 text-xs",
         className,
       )}
     >

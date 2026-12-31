@@ -1,7 +1,5 @@
-import { OperationError, listThreadPreferencesOp } from "@ciele/ops";
-import { getSession } from "@/lib/auth";
-import { CapabilityRefusedError } from "@/lib/authz";
-import { runOperation } from "@/lib/operations";
+import { listThreadPreferencesOp } from "@ciele/ops";
+import { NO_STORE, runConsoleOperation } from "@/lib/console-route";
 
 /**
  * The signed-in Member's own archived and flagged threads, for the console
@@ -12,18 +10,7 @@ import { runOperation } from "@/lib/operations";
 
 export const dynamic = "force-dynamic";
 
-const NO_STORE = { "Cache-Control": "private, no-store" } as const;
-
-export async function GET() {
-  const session = await getSession();
-  if (!session?.organization) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
-  try {
-    const preferences = await runOperation(listThreadPreferencesOp, {});
-    return Response.json({ preferences }, { headers: NO_STORE });
-  } catch (error) {
-    if (error instanceof CapabilityRefusedError || error instanceof OperationError) {
-      return Response.json({ error: "forbidden" }, { status: 403, headers: NO_STORE });
-    }
-    throw error;
-  }
+export async function GET(request: Request) {
+  const ran = await runConsoleOperation(request, listThreadPreferencesOp, {});
+  return ran instanceof Response ? ran : Response.json({ preferences: ran.result }, { headers: NO_STORE });
 }

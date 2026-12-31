@@ -148,6 +148,7 @@ export const listRolesOp = defineOperation({
   // Every Member may see which Roles exist and what each allows.
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<RoleView[]> => (await ctx.db.listOrgRoles(ctx.organizationId)).map(roleView),
@@ -157,6 +158,7 @@ export const getRoleOp = defineOperation({
   name: "roles.get",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }): Promise<RoleView> => roleView(await requireRole(ctx, id)),
@@ -166,6 +168,7 @@ export const createRoleOp = defineOperation({
   name: "roles.create",
   capability: "roles:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object(roleFields).refine(levelsChosen, LEVEL_MESSAGE),
   entities: () => [{ kind: "roles" as const }],
   run: async (ctx, input): Promise<RoleView> => {
@@ -185,6 +188,7 @@ export const updateRoleOp = defineOperation({
   name: "roles.update",
   capability: "roles:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object(roleFields).partial().extend({ id: z.string().min(1) }),
   entities: () => [{ kind: "roles" as const }, { kind: "members" as const }],
   run: async (ctx, { id, ...patch }): Promise<RoleView> => {
@@ -235,6 +239,7 @@ export const resetRoleOp = defineOperation({
   name: "roles.reset",
   capability: "roles:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "roles" as const }, { kind: "members" as const }],
   run: async (ctx, { id }): Promise<RoleView> => {
@@ -268,6 +273,7 @@ export const deleteRoleOp = defineOperation({
   name: "roles.delete",
   capability: "roles:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "roles" as const }],
   run: async (ctx, { id }): Promise<void> => {
@@ -301,6 +307,7 @@ export const setRoleDefaultsOp = defineOperation({
   name: "roles.defaults.set",
   capability: "roles:manage",
   effect: "write",
+  agents: "offered",
   input: z
     .object({ memberRoleId: z.string().min(1).optional(), assistantRoleId: z.string().min(1).optional() })
     .refine((value) => Boolean(value.memberRoleId || value.assistantRoleId), "Choose a default to change"),

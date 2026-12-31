@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import dynamic from "next/dynamic";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@agent-hub/ui";

@@ -22,6 +22,7 @@ const thrownBy = (run: () => Promise<unknown>) =>
     defineOperation({
       name: "test.refuse",
       effect: "read",
+      agents: "offered",
       capability: "member",
       input: z.object({}),
       entities: () => [],
@@ -69,6 +70,7 @@ describe("runOperation", () => {
         defineOperation({
           name: "test.input",
           effect: "read",
+          agents: "offered",
           capability: "member",
           input,
           entities: () => [],

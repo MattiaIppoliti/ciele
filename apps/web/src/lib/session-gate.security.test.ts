@@ -15,7 +15,7 @@ const SRC = join(__dirname, "..");
 const SERVICE_CLIENT =
   /@\/lib\/(service-db|widget-db|runtime-db|relay-db|supabase\/service|slack\/|storage\/)|\b(getServiceRoleDb|getWidgetDb|getRuntimeDb|getRelayDb|createSupabaseServiceClient|objectStorageClient)\b/;
 const SESSION_GATE =
-  /\b(getSession|getSessionState|requireSession|requireMember|requirePageMember|requireAccount|requireSettingsTab|serveAdminDownload|runOperation|runPageOperation|orgMutation)\(/;
+  /\b(getSession|getSessionState|requireSession|requireMember|requirePageMember|requireAccount|requireSettingsTab|serveAdminDownload|runOperation|runPageOperation|orgMutation|consoleSession|runConsoleOperation)\(/;
 
 /** Who else may use the service role, and what stands in for the session. */
 const OTHER_CALLERS: [RegExp, string][] = [

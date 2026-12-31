@@ -51,7 +51,12 @@
     closeIconUrl: "",
     winW: 380,
     winH: 640,
+    corners: "", // empty = rounded card, square flush drawer
   };
+  // Mirrors WINDOW_CORNER_RADIUS in apps/web/src/lib/widget-style.ts.
+  var CORNER_RADIUS = { square: 0, rounded: 16, "extra-rounded": 28 };
+  // The gap a rounded drawer leaves around itself, so all four corners show.
+  var DRAWER_GAP = 8;
   function horizSide() {
     return st.corner.indexOf("left") !== -1 ? "left" : "right";
   }
@@ -175,13 +180,26 @@
       offset = vert + ":0;" + anchor + "0;";
       chrome = "border-radius:0;box-shadow:none;";
     } else if (mode === "drawer") {
-      // Flush full-height side panel (like a docs "Ask AI" drawer).
-      size = "width:min(400px,100vw);height:100vh;";
-      offset = "bottom:0;" + anchor + "0;";
-      chrome = "border-radius:0;box-shadow:0 8px 40px rgba(0,0,0,.28);" +
-        (horiz === "left"
-          ? "border-right:1px solid rgba(0,0,0,.12);"
-          : "border-left:1px solid rgba(0,0,0,.12);");
+      // Full-height side panel (like a docs "Ask AI" drawer). Flush and square,
+      // unless the published style rounds it: then it floats off the edges. On
+      // a phone it fills the screen, where there is nothing to round against.
+      var drawerRadius = window.innerWidth < 640 ? 0 : CORNER_RADIUS[st.corners] || 0;
+      if (drawerRadius) {
+        size =
+          "box-sizing:border-box;width:min(400px,calc(100vw - " + 2 * DRAWER_GAP + "px));" +
+          "height:calc(100vh - " + 2 * DRAWER_GAP + "px);";
+        offset = "bottom:" + DRAWER_GAP + "px;" + anchor + DRAWER_GAP + "px;";
+        chrome =
+          "border-radius:" + drawerRadius + "px;box-shadow:0 8px 40px rgba(0,0,0,.28);" +
+          "border:1px solid rgba(128,128,128,.25);";
+      } else {
+        size = "width:min(400px,100vw);height:100vh;";
+        offset = "bottom:0;" + anchor + "0;";
+        chrome = "border-radius:0;box-shadow:0 8px 40px rgba(0,0,0,.28);" +
+          (horiz === "left"
+            ? "border-right:1px solid rgba(0,0,0,.12);"
+            : "border-left:1px solid rgba(0,0,0,.12);");
+      }
     } else {
       // Floating rounded card above (or below, for a top corner) the launcher,
       // sized by the published window size and capped to the viewport.
@@ -190,7 +208,8 @@
         "width:min(" + st.winW + "px,calc(100vw - 48px));" +
         "height:min(" + st.winH + "px,calc(100vh - " + (clearance + 28) + "px));";
       offset = vert + ":" + clearance + "px;" + anchor + st.padRight + "px;";
-      chrome = "border-radius:16px;box-shadow:0 8px 40px rgba(0,0,0,.28);";
+      var cardRadius = st.corners ? CORNER_RADIUS[st.corners] : CORNER_RADIUS.rounded;
+      chrome = "border-radius:" + cardRadius + "px;box-shadow:0 8px 40px rgba(0,0,0,.28);";
     }
     frame.style.cssText =
       "position:fixed;z-index:2147483000;border:none;" +
@@ -455,6 +474,7 @@
       st.padRight = num(cs.paddingRight, st.padRight, 0, 200);
       st.winW = num(cs.windowWidth, st.winW, 280, 800);
       st.winH = num(cs.windowHeight, st.winH, 320, 1200);
+      if (CORNER_RADIUS.hasOwnProperty(cs.windowCorners)) st.corners = cs.windowCorners;
       if (cs.showOnMobile === false) st.showOnMobile = false;
       if (typeof cs.focusRingColor === "string") st.focusRing = cs.focusRingColor;
       // Only data: URLs render, anything else in the config is ignored.

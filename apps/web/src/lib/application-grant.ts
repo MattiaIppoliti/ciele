@@ -45,6 +45,7 @@ export async function saveApplicationGrant(input: {
     name: "applications.connections.authorize",
     capability: "member",
     effect: "consequential",
+    agents: "offered",
     input: z.undefined(),
     entities: (_input, id: string) => [{ kind: "applicationConnection" as const, id }],
     run: async () => {

@@ -714,11 +714,26 @@ export { OperationError } from "./errors";
  */
 export type OperationEffect = "read" | "write" | "consequential";
 
+/**
+ * Whether an agent acting for a Member (Ciele AI) may run the operation at all,
+ * declared by the operation itself. The Member's Role still decides what is
+ * reachable; `withheld` is for what a Role cannot express, and carries why.
+ *
+ * Required, so a new operation cannot reach an agent because nobody thought of
+ * one. Withhold it when it decides a gate an agent was stopped on, takes a
+ * credential (the transcript would keep it), speaks as a person, shows a model
+ * personal data, or means something only on the screen that calls it. A
+ * credential that is only optional input does not need it: the catalogue
+ * refuses the call that fills one.
+ */
+export type OperationAgentAccess = "offered" | { withheld: string };
+
 export interface Operation<In, Out> {
   /** Stable catalogue name, e.g. "assistants.create". */
   name: string;
   capability: OperationCapability;
   effect: OperationEffect;
+  agents: OperationAgentAccess;
   /** Parsed by the calling surface before `run`, run() may assume validity. */
   input: ZodType<In>;
   /** What a successful run mutated; [] for reads. */

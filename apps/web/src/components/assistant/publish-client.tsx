@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { windowCornerRadius } from "@/lib/widget-style";
 import { useRef, useState, useTransition } from "react";
 import { parseAllowedDomains, type Assistant } from "@agent-hub/core";
 import type { EmailAddressState } from "@ciele/ops";
@@ -133,7 +134,7 @@ export function PublishClient({
 
   const scriptSnippet = `<script src="${origin}/widget.js"\n        data-assistant="${assistant.id}"\n        async></script>`;
   const drawerSnippet = `<script src="${origin}/widget.js"\n        data-assistant="${assistant.id}"\n        data-mode="drawer"\n        async></script>`;
-  const iframeSnippet = `<iframe src="${origin}/widget/${assistant.id}"\n        width="380" height="640"\n        allow="clipboard-write; microphone"\n        style="border:none;border-radius:16px"></iframe>`;
+  const iframeSnippet = `<iframe src="${origin}/widget/${assistant.id}"\n        width="380" height="640"\n        allow="clipboard-write; microphone"\n        style="border:none;border-radius:${windowCornerRadius(assistant.style)}px"></iframe>`;
 
   function saveDomains() {
     // The widget compares bare host names, so an address is reduced to its
@@ -310,7 +311,7 @@ export function PublishClient({
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">
+                <h2 className="text-sm font-semibold">
                   {latest ? (
                     <>
                       Live: v<RollingNumber value={latest.version} />

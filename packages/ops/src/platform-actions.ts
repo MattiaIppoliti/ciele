@@ -74,9 +74,9 @@ import { OperationError, authorizeOperation, type Operation, type OperationConte
  *
  * Two things the Role cannot decide, and `platform-actions.test.ts` pins both:
  *
- * - **Excluded** operations are never offered, whatever the Role. Each family
- *   has a reason a Role check cannot express (see `EXCLUDED_PREFIXES`). This is
- *   a rule about agents, so it lives here, by name.
+ * - **Excluded** operations are never offered, whatever the Role: the ones that
+ *   declare `agents: { withheld: "why" }` on themselves. The declaration is
+ *   required, like `effect` below, so it cannot be forgotten.
  * - **Confirmed** operations are the ones that declare `effect:
  *   "consequential"` on themselves. They are offered, and every call stops on
  *   the approval card until the Member says yes. The declaration is required by
@@ -163,122 +163,21 @@ function isOperation(value: unknown): value is PlatformOperation {
     typeof candidate.run === "function" &&
     typeof candidate.entities === "function" &&
     typeof candidate.effect === "string" &&
+    candidate.agents !== undefined &&
     candidate.input instanceof z.ZodType
   );
 }
 
-/**
- * Never offered, with the reason each family needs a rule of its own.
- *
- * - Deciding a gate (`approvals.decide`, `reviews.decide`): an agent must not
- *   approve the actions it was stopped on.
- * - Anything that takes a credential as input (API keys, provider keys, SSO,
- *   API integrations, crawler keys): the secret would have to be
- *   typed into the chat, and the transcript keeps it. Operations that take one
- *   only optionally (a help-desk channel, a Flow's API request) stay offered,
- *   and `runPlatformOperation` refuses the call that fills the field.
- * - Deleting an API key: the revoked row is the key's audit trail, which is
- *   why the delete is a console button and on no machine route.
- * - Operations that only mean something inside a Teammate's own turn, or that
- *   belong to the Flow Canvas's agent: a Teammate's memory (its own tools and
- *   the Agent layer, which its distillation job writes), referral, the Flows
- *   Agent's lifecycle, provisioning. The Member's own User layer
- *   (`memory.me.write`) stays offered: it is theirs, and every write keeps a
- *   revertable history.
- * - Posting into a channel: a message starts a chain of model turns, which is
- *   why that operation has no machine route anywhere (#778).
- * - Leaving the Organization: not something to do by asking.
- * - Deleting a revoked API key: the row is the key's audit trail, which is why
- *   the delete is a console act with no API, CLI or MCP route (#1007).
- * - Recording an Improvement validation or requesting a replay: a record says a
- *   Member checked the customer widget, and a replay spends model credit on the
- *   Member's say-so. An agent may read the evidence, never sign it.
- */
-const EXCLUDED_PREFIXES = [
-  "knowledge.documents.review",
-  "approvals.decide",
-  "reviews.decide",
-  "apiKeys.create",
-  "apiKeys.delete",
-  "providers.create",
-  "sso.connection.set",
-  "apiIntegrations.set",
-  "crawlers.set",
-  "memory.remember",
-  "memory.project.record",
-  "teammates.memory.write",
-  "teammates.referral.",
-  "teammates.provision",
-  "flows.agent.",
-  // A test can send an email or create a case, so a person starts it from the builder.
-  "flows.test",
-  "channels.messages.post",
-  "members.leave",
-  // How people sign in: a person asks for it, an agent never does.
-  "members.twoFactor.",
-  "organization.twoFactor.",
-  // Answering a Visitor as a person (#1082): the reply goes out under a
-  // Member's name, so a Member sends it, never an agent on their behalf.
-  "inbox.conversations.takeover",
-  "inbox.conversations.reply",
-  "inbox.conversations.release",
-  // A draft is for the reply box of the Member who asked for it.
-  "inbox.conversations.draft",
-  // An email is one stranger's words sent to a Member, and sending one again
-  // is that Member's act. The address stays out too: a deployment that did not
-  // set email up shows it nowhere.
-  "inbox.conversations.email",
-  "inbox.conversations.resendEmail",
-  "emailAddresses.",
-  // Internal notes are between Members: no model reads or writes one.
-  "inbox.notes.",
-  // Personal data about Visitors: no model reads it, merges people or erases one.
-  "contacts.",
-  // A Member's own Available/Away status: theirs to set, not an agent's.
-  "operators.status.set",
-  // Personal console triage belongs to the Member, not an agent turn.
-  "threads.",
-  // Who has what open is between colleagues: no model learns where a Member is.
-  "presence.",
-  // Who may read a Member's own chat is that Member's decision, taken on a
-  // screen that says what the link shows. An agent never widens it.
-  "chats.shares.",
-  // What an open console asks once a minute: it says nothing by itself.
-  "notifications.pulse",
-  // A file's bytes reach the bucket through the console's upload route only;
-  // the steps that bracket it mean nothing without the bytes (#1068).
-  "files.prepare",
-  "files.create",
-  "files.discard",
-  "improvements.validations.record",
-  "improvements.replay",
-  // Made for a Teammate's Routine, over all its grant reaches. Ciele AI has the
-  // filtered reads of the Member it acts for.
-  "inbox.conversations.digest",
-  "improvements.gaps",
-  "tasks.overdue",
-  // Another model's list, made to be reviewed on a screen: an agent reads the
-  // same source itself and creates the Tasks it was asked for.
-  "tasks.suggest",
-  // The same for a Meeting's notes, which a Member checks on its page. And its
-  // decisions reach every attached Teammate, so a Member's click copies them.
-  "meetings.notes.write",
-  "meetings.decisions.record",
-];
-
 export type PlatformOperationPolicy = "excluded" | "confirm" | "run";
 
 /**
- * The exclusion rule and the operation's own declaration, as one answer. A
+ * The operation's own two declarations, `agents` and `effect`, as one answer. A
  * name no module defines is `excluded`: there is nothing to offer, and running
  * it is refused before any confirmation would matter.
  */
 export function platformOperationPolicy(name: string): PlatformOperationPolicy {
-  if (EXCLUDED_PREFIXES.some((prefix) => name.startsWith(prefix))) {
-    return "excluded";
-  }
   const op = allOperations().find((candidate) => candidate.name === name);
-  if (!op) return "excluded";
+  if (!op || op.agents !== "offered") return "excluded";
   return op.effect === "consequential" ? "confirm" : "run";
 }
 

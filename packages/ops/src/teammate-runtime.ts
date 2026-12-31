@@ -39,6 +39,7 @@ export const configureTeammateRuntimeOp = defineOperation({
   name: "teammates.runtime.configure",
   capability: "teammates:grants",
   effect: "consequential",
+  agents: "offered",
   input: z
     .object({ id: z.string().min(1), config: teammateRuntimeSchema })
     .strict(),

@@ -3,6 +3,7 @@ import {
   WIDGET_STYLE_DEFAULTS,
   googleFontHref,
   resolveWidgetStyle,
+  windowCornerRadius,
 } from "./widget-style";
 
 describe("resolveWidgetStyle", () => {
@@ -69,6 +70,18 @@ describe("resolveWidgetStyle", () => {
   it("ignores non-finite numbers", () => {
     const r = resolveWidgetStyle({ buttonSize: Number.NaN });
     expect(r.buttonSize).toBe(56);
+  });
+});
+
+describe("windowCornerRadius", () => {
+  it("is rounded until a choice is made, or when the stored one is unknown", () => {
+    expect(windowCornerRadius(undefined)).toBe(16);
+    expect(windowCornerRadius({})).toBe(16);
+    expect(windowCornerRadius({ windowCorners: "wavy" as never })).toBe(16);
+  });
+
+  it("keeps a chosen square corner square", () => {
+    expect(windowCornerRadius({ windowCorners: "square" })).toBe(0);
   });
 });
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { canAuthorizeApplicationProvider } from "@/lib/application-connections";
 import { saveApplicationGrant } from "@/lib/application-grant";
@@ -32,10 +32,8 @@ export async function POST(
   if (!isApplicationKeyProvider(provider)) {
     return NextResponse.json({ error: "Unknown Application provider" }, { status: 404 });
   }
-  const session = await getSession();
-  if (!session?.organization) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   if (!canAuthorizeApplicationProvider(provider, session)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

@@ -71,6 +71,7 @@ export const provisionTeammateOp = defineOperation({
    */
   capability: "teammates:edit",
   effect: "write",
+  agents: { withheld: "A person sets a Teammate up on its create page." },
   input: teammateInputSchema.extend({
     grants: z
       .array(domainSchema)

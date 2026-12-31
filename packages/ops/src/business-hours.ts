@@ -33,7 +33,7 @@ async function mutation<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 export const listBusinessHoursOp = defineOperation({
-  name: "businessHours.list", capability: "businessHours:view", effect: "read", input: z.object({}), entities: () => [],
+  name: "businessHours.list", capability: "businessHours:view", effect: "read", agents: "offered", input: z.object({}), entities: () => [],
   run: async ctx => {
     try {
       const items = await ctx.db.table("businessHours").list({ organizationId: ctx.organizationId });
@@ -46,21 +46,21 @@ export const listBusinessHoursOp = defineOperation({
   },
 });
 export const createBusinessHoursOp = defineOperation({
-  name: "businessHours.create", capability: "businessHours:edit", effect: "write", input: businessHoursInputSchema, entities,
+  name: "businessHours.create", capability: "businessHours:edit", effect: "write", agents: "offered", input: businessHoursInputSchema, entities,
   run: (ctx, input) => mutation(() => ctx.db.saveBusinessHours(ctx.organizationId, null, input)),
 });
 export const updateBusinessHoursOp = defineOperation({
-  name: "businessHours.update", capability: "businessHours:edit", effect: "write", input: z.object({ id, patch: businessHoursInputSchema.partial() }), entities,
+  name: "businessHours.update", capability: "businessHours:edit", effect: "write", agents: "offered", input: z.object({ id, patch: businessHoursInputSchema.partial() }), entities,
   run: (ctx, input) => mutation(async () => {
     const current = await requireBusinessHours(ctx, input.id);
     return ctx.db.saveBusinessHours(ctx.organizationId, input.id, businessHoursInputSchema.parse({ ...current, ...input.patch }));
   }),
 });
 export const deleteBusinessHoursOp = defineOperation({
-  name: "businessHours.delete", capability: "businessHours:edit", effect: "consequential", input: z.object({ id }), entities,
+  name: "businessHours.delete", capability: "businessHours:edit", effect: "consequential", agents: "offered", input: z.object({ id }), entities,
   run: (ctx, input) => mutation(async () => { await requireBusinessHours(ctx, input.id); await ctx.db.deleteBusinessHours(ctx.organizationId, input.id); }),
 });
 export const setDefaultTimezoneOp = defineOperation({
-  name: "businessHours.setTimezone", capability: "businessHours:edit", effect: "write", input: z.object({ timezone: timezoneSchema }), entities,
+  name: "businessHours.setTimezone", capability: "businessHours:edit", effect: "write", agents: "offered", input: z.object({ timezone: timezoneSchema }), entities,
   run: (ctx, input) => mutation(async () => { await ctx.db.setDefaultTimezone(ctx.organizationId, input.timezone); return { timezone: input.timezone }; }),
 });

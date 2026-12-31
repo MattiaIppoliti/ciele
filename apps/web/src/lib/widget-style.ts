@@ -1,4 +1,4 @@
-import type { WidgetCorner, WidgetStyle } from "@agent-hub/core";
+import type { WidgetCorner, WidgetStyle, WidgetWindowCorners } from "@agent-hub/core";
 
 /**
  * One place that turns a stored {@link WidgetStyle} (every field optional,
@@ -40,6 +40,21 @@ export const WIDGET_STYLE_LIMITS = {
   /** Data-URL byte cap: icons ride the style JSON into every Publication. */
   iconBytes: 64 * 1024,
 } as const;
+
+/**
+ * Radius in px of each window corner choice. `public/widget.js` and the docs
+ * site's Ask AI drawer carry the same numbers.
+ */
+export const WINDOW_CORNER_RADIUS: Record<WidgetWindowCorners, number> = {
+  square: 0,
+  rounded: 16,
+  "extra-rounded": 28,
+};
+
+/** Radius of a floating or inline window; it is rounded until told otherwise. */
+export function windowCornerRadius(style: WidgetStyle | undefined | null): number {
+  return WINDOW_CORNER_RADIUS[style?.windowCorners ?? "rounded"] ?? WINDOW_CORNER_RADIUS.rounded;
+}
 
 export interface ResolvedWidgetStyle {
   brandColor: string;

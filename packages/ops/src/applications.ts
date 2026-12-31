@@ -49,6 +49,7 @@ export const listApplicationConnectionsOp = defineOperation({
   name: "applications.connections.list",
   capability: "applications:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     provider: z.enum(CONNECTOR_PROVIDERS).optional(),
   }),
@@ -120,6 +121,7 @@ export const requestApplicationReconsentOp = defineOperation({
   // re-consented only by its owner, which the start route enforces again.
   capability: "applications:connect",
   effect: "read",
+  agents: "offered",
   input: reconsentInput,
   entities: () => [],
   run: async (ctx, { id, actions, scopes }) => {
@@ -153,6 +155,7 @@ export const listConnectorActionsOp = defineOperation({
   name: "applications.connectors.list",
   capability: "applications:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     provider: z.enum(CONNECTOR_PROVIDERS).optional(),
   }),

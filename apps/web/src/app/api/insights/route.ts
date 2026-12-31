@@ -5,6 +5,7 @@ import {
   insightsFilterFromSearchParams,
 } from "@/lib/insights/report";
 import { expireOrganizationInsights } from "@/lib/insights/cache";
+import { isSameOriginRequest } from "@/lib/same-origin";
 
 /**
  * Browser adapter for the authenticated Insights read module. The check above
@@ -35,7 +36,8 @@ export async function GET(request: NextRequest) {
  * cold Insights load, and available to anyone who needs a number sooner than
  * the five-minute window. Documented on the Insights page of docs.ciele.app.
  */
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  if (!isSameOriginRequest(request.headers)) return new Response("Forbidden", { status: 403 });
   const session = await requireInsightsRouteMember();
   if (session instanceof Response) return session;
   expireOrganizationInsights(session.organization.id);

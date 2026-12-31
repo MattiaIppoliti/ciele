@@ -457,7 +457,8 @@ function ToastStack({
   )
 }
 
-export function Toasts() {
+/** `onListening` runs once the stack can receive a toast, see app-interactions.tsx. */
+export function Toasts({ onListening }: { onListening?: () => void }) {
   const reduce = useReducedMotion()
   const [notes, setNotes] = useState<ToastNote[]>([])
   const [reading, setReading] = useState(false)
@@ -479,10 +480,11 @@ export function Toasts() {
     }
 
     window.addEventListener(TOAST_EVENT, onToast)
+    onListening?.()
     return () => {
       window.removeEventListener(TOAST_EVENT, onToast)
     }
-  }, [])
+  }, [onListening])
 
   useEffect(() => {
     tick(clock.current, performance.now())

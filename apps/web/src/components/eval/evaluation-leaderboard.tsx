@@ -69,7 +69,7 @@ export function EvaluationLeaderboard({
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-base font-semibold">Leaderboard</h2>
+        <h2 className="text-sm font-semibold">Leaderboard</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           <RollingNumber value={run.examples.length} /> examples per model. Cost is the EUR estimate per 1,000 examples.
           {run.stage === "classifier" && flows.length > 0 &&

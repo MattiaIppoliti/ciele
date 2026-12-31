@@ -10,6 +10,7 @@ import { observe, reportError } from "@agent-hub/diagnostics";
 import { createHash } from "node:crypto";
 
 import { summarizeConversation } from "./conversation-history";
+import { SpendRefusedError } from "./gated-call";
 import { getRuntimeHost } from "./host";
 import {
   draftGoalProposal,
@@ -99,6 +100,14 @@ export interface RunDueJobsResult {
 
 /** Linear backoff base: attempt N retries N minutes later. */
 const RETRY_BACKOFF_MS = 60_000;
+
+/** After this long with no budget to run on, a job fails like any other. */
+const MAX_POSTPONED_MS = 7 * 24 * 3_600_000;
+
+/** The daily AI budget counts UTC days, so it is whole again at the next one. */
+function nextUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
 
 // ---------------------------------------------------------------------------
 // ingest_source, runs the knowledge-ingestion pipeline (enrich → persist
@@ -481,8 +490,8 @@ export async function enqueueGoalProposalJob(
 // ---------------------------------------------------------------------------
 // promote_memories, extracts durable per-user facts from a Conversation that
 // went quiet (#664). Best-effort: the handler itself resolves every gate
-// (SSO subject, org toggle, budget, superseded-by-a-later-turn) into a no-op
-// success, so only genuine model/db failures retry.
+// (SSO subject, org toggle, superseded-by-a-later-turn) into a no-op success,
+// so only genuine model/db failures retry.
 // ---------------------------------------------------------------------------
 
 const PROMOTE_MEMORIES_KIND = "promote_memories" as const;
@@ -999,13 +1008,25 @@ async function runClaimedJob(
       if (!settled) return "superseded";
       return "succeeded";
     } catch (error) {
-      reportError("job.perform", error);
       const message = thrownMessage(error, "Job failed");
+      const refused = error instanceof SpendRefusedError;
+      if (refused && now.getTime() - Date.parse(record.createdAt) < MAX_POSTPONED_MS) {
+        // Not a failure: the work never started, so the attempt is given back.
+        const settled = await deps.db.settleBackgroundJob({
+          id: record.id,
+          leaseToken: record.leaseToken,
+          now: now.toISOString(),
+          outcome: { status: "postponed", error: message, nextRunAt: nextUtcDay(now).toISOString() },
+        });
+        return settled ? "retried" : "superseded";
+      }
+      reportError("job.perform", error);
       const retryable =
-        typeof error !== "object" ||
-        error === null ||
-        !("retryable" in error) ||
-        error.retryable !== false;
+        !refused &&
+        (typeof error !== "object" ||
+          error === null ||
+          !("retryable" in error) ||
+          error.retryable !== false);
       const scheduledRetry = handler.retryAt?.(record, now);
       if (!retryable || record.attempts >= record.maxAttempts || scheduledRetry === null) {
         // Cleanup must complete before the durable terminal transition. If the

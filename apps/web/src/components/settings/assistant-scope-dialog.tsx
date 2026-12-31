@@ -151,7 +151,6 @@ export function AssistantScopeDialog({
               />
 
               <SearchField
-                size="md"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search assistants"
@@ -198,7 +197,7 @@ export function AssistantScopeDialog({
                             disabled={!row}
                             onValueChange={(value) => setDraft(withRow(draft, assistant.id, String(value)))}
                           >
-                            <SelectTrigger className="h-9 w-40" aria-label={`Role on ${assistant.title}`}>
+                            <SelectTrigger className="w-40" aria-label={`Role on ${assistant.title}`}>
                               <RollInText text={choiceLabel(row && row !== "denied" ? row : fallbackRole, roles)} />
                             </SelectTrigger>
                             <SelectContent>
@@ -214,7 +213,7 @@ export function AssistantScopeDialog({
                               setDraft(withRow(draft, assistant.id, value === "org" ? null : String(value)))
                             }
                           >
-                            <SelectTrigger className="h-9 w-44" aria-label={`Access to ${assistant.title}`}>
+                            <SelectTrigger className="w-44" aria-label={`Access to ${assistant.title}`}>
                               <RollInText text={choiceLabel(row, roles)} />
                             </SelectTrigger>
                             <SelectContent>

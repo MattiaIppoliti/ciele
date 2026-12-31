@@ -62,4 +62,4 @@ Each signed-in turn schedules a `promote_memories` job after a 15-minute quiet w
 
 Keep `cron` in `COMPOSE_PROFILES` when long-term memory is enabled. The default self-host configuration already includes it.
 
-The job skips extraction when memory is disabled or the daily token budget is exhausted. It also skips when no suitable model connection exists.
+The job skips extraction when memory is disabled. When the daily AI budget blocks new work, the job waits for the next UTC day. It also skips when no suitable model connection exists.

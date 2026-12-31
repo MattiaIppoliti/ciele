@@ -155,7 +155,7 @@ The Organization's default AI layer: one system Teammate per Organization (`syst
 _Avoid_: copilot, assistant (an Assistant is the widget), a second chat runtime
 
 **Consequential operation**:
-An operation that declares `effect: "consequential"` on itself: it removes or withdraws something, lifts a protection (a legal hold, a retention window), changes who may see or do what, reaches Visitors, or spends real money. Every operation declares one of `read`, `write` or `consequential`, and the `Operation` type requires it. Ciele AI waits for the Member's confirmation before each consequential call, and the tool itself refuses one nobody confirmed; a Teammate's curated catalogue offers none.
+An operation that declares `effect: "consequential"` on itself: it removes or withdraws something, lifts a protection (a legal hold, a retention window), changes who may see or do what, reaches Visitors, or spends real money. Every operation declares one of `read`, `write` or `consequential`, and the `Operation` type requires it. Ciele AI waits for the Member's confirmation before each consequential call, and the tool itself refuses one nobody confirmed; a Teammate's curated catalogue offers none. Every operation also declares `agents`: `offered` to Ciele AI, or `withheld` with the reason.
 
 **Assistant Knowledge Link**:
 The M:N row tying one Assistant to one Source, what makes the Source answer for that Assistant. Replacing the set takes effect immediately in retrieval (knowledge is live, never snapshotted into Publications). Carries the per-assistant Direct access flag.
@@ -847,7 +847,8 @@ Process CPU is an upper bound; unrelated work can share the same process.
 One row per model call the runtime makes (stage `classify` / `generate` / `embed` / `verify` /
 `goal_eval` / `compost`), attributed to Organization, Assistant, Conversation, message and the
 **resolved** provider/model; written post-commit, never blocking a turn. Feeds the org's daily
-token **Budget** (notify raises an Alert; block pauses AI answers with the escalation offer).
+token **Budget** (notify raises an Alert; block pauses AI answers with the escalation offer, and
+queued work that calls a model waits for the next UTC day).
 _Avoid_: billing, metering (generic).
 
 **Credit**:

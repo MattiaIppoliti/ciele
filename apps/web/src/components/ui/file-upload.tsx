@@ -376,7 +376,7 @@ export function FileUpload({
         </motion.span>
 
         <span className="min-w-0 max-w-xs">
-          <span className="block font-semibold text-foreground text-base">
+          <span className="block font-semibold text-foreground text-sm">
             {title}
           </span>
           <span className="block text-xs text-muted-foreground mt-1 leading-5">

@@ -206,7 +206,6 @@ function CreateChannelDialog({
                     placeholder="Filter people…"
                     aria-label="Filter people"
                     autoComplete="off"
-                    className="h-9"
                   />
                 )}
                 <div className="flex flex-wrap gap-2">

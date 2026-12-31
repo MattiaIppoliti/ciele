@@ -56,7 +56,6 @@ function TimeSelect({
         aria-label={label}
         aria-invalid={errorId ? true : undefined}
         aria-describedby={errorId}
-        size="sm"
         className="w-[6.25rem] px-2.5"
       >
         <SelectValue>{() => current?.label ?? "--:--"}</SelectValue>

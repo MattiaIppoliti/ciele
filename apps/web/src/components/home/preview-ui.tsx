@@ -56,7 +56,7 @@ export function MockSelect({ children, className }: { children: ReactNode; class
   return (
     <span
       className={cn(
-        "bg-background border-alpha-medium flex h-9 items-center justify-between gap-3 rounded-lg border px-3 text-sm",
+        "bg-background border-alpha-medium flex h-8 items-center justify-between gap-3 rounded-lg border px-3 text-sm",
         className
       )}
     >

@@ -98,6 +98,7 @@ export const listTeammatesOp = defineOperation({
   name: "teammates.list",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<Teammate[]> =>
@@ -141,6 +142,7 @@ export const hideTeammateOp = defineOperation({
   name: "teammates.hide",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "teammateList" as const }],
   run: async (ctx, { id }): Promise<void> => {
@@ -170,6 +172,7 @@ export const unhideTeammateOp = defineOperation({
   name: "teammates.unhide",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "teammateList" as const }],
   run: async (ctx, { id }): Promise<void> => {
@@ -187,6 +190,7 @@ export const getTeammateOp = defineOperation({
   name: "teammates.get",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: idSchema,
   entities: () => [],
   run: (ctx, { id }) => requireReadableTeammate(ctx, id),
@@ -208,6 +212,7 @@ export const createTeammateOp = defineOperation({
   name: "teammates.create",
   capability: "teammates:edit",
   effect: "write",
+  agents: "offered",
   input: teammateInputSchema,
   entities: () => [{ kind: "teammateList" as const }],
   run: async (ctx, input) => {
@@ -238,6 +243,7 @@ export const updateTeammateOp = defineOperation({
   name: "teammates.update",
   capability: "teammates:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: teammatePatchSchema }),
   entities: ({ id }) => [
     { kind: "teammate" as const, id },
@@ -296,6 +302,7 @@ export const deleteTeammateOp = defineOperation({
   name: "teammates.delete",
   capability: "teammates:edit",
   effect: "consequential",
+  agents: "offered",
   input: idSchema,
   entities: ({ id }) => [
     { kind: "teammate" as const, id },
@@ -336,6 +343,7 @@ export const listTeammateThreadOp = defineOperation({
   name: "teammates.thread",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: idSchema,
   entities: () => [],
   run: async (ctx, { id }): Promise<Conversation[]> => {
@@ -351,6 +359,7 @@ export const readTeammateConversationOp = defineOperation({
   name: "teammates.conversation",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     conversationId: z.string().min(1),
@@ -385,6 +394,7 @@ export const setTeammateMessageFeedbackOp = defineOperation({
   name: "teammates.messages.feedback",
   capability: "teammates:use",
   effect: "write",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     messageId: z.string().min(1),
@@ -429,6 +439,7 @@ export const startReferralOp = defineOperation({
   name: "teammates.referral.start",
   capability: "teammates:use",
   effect: "write",
+  agents: { withheld: "A Member accepts a referral from its card, inside a Teammate's turn." },
   input: z.object({
     originConversationId: z.string().min(1),
     teammateId: z.string().min(1),

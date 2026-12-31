@@ -570,7 +570,7 @@ export function ApiIntegrationEditor({
                   disabled={!canEdit}
                 >
                   <SelectTrigger
-                    className="h-9 w-32 shrink-0"
+                    className="w-32 shrink-0"
                     aria-label="Idempotency key location"
                   >
                     <SelectValue />

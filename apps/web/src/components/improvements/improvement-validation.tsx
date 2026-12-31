@@ -131,7 +131,7 @@ export function ImprovementValidationPanel({
   return (
     <section className="space-y-3 border-t pt-5" aria-label="Validation evidence">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Validation evidence</h2>
+        <h2 className="text-sm font-semibold">Validation evidence</h2>
         <Button variant="ghost" size="sm" onClick={refresh} disabled={pending}>
           Refresh
         </Button>

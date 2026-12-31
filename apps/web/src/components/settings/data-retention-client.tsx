@@ -212,7 +212,7 @@ function RetentionRow({
               aria-describedby={error ? errorId : undefined}
               onChange={(event) => onChange({ amount: event.target.value })}
               className={cn(
-                "bg-background h-10 w-20 rounded-lg border px-3 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+                "bg-background h-8 w-20 rounded-lg border px-3 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
                 error && "border-destructive text-destructive"
               )}
             />
@@ -222,7 +222,7 @@ function RetentionRow({
               onValueChange={(value) => onChange({ unit: (value as RetentionUnit) ?? row.unit })}
             >
               <SelectTrigger
-                className="h-10 min-w-0 flex-1"
+                className="min-w-0 flex-1"
                 aria-label={`${spec.title}: unit`}
               >
                 <SelectValue>
@@ -276,7 +276,7 @@ function RetentionRow({
 function HowItWorks() {
   return (
     <section className="space-y-2 text-sm">
-      <h2 className="text-base font-semibold">How it works</h2>
+      <h2 className="text-sm font-semibold">How it works</h2>
       <ul className="text-muted-foreground list-disc space-y-1.5 pl-5">
         <li>
           A conversation&apos;s period counts from its last message, not from when it

@@ -90,7 +90,7 @@ function defaultFilters(): Filters {
 }
 
 const FIELD_CLASS =
-  "h-10 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:text-sm";
+  "h-8 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50 md:text-sm";
 
 const SERIES_COLORS: Record<string, string> = {
   Conversations: CHART_SERIES[0],
@@ -252,7 +252,7 @@ export function InsightsClient({
               className="max-h-[min(70vh,var(--available-height))] w-[calc(100vw-2rem)] overscroll-contain p-5 sm:w-96"
             >
               <div className="mb-4 flex items-center justify-between">
-                <h2 id={filtersTitleId} className="text-base font-semibold">
+                <h2 id={filtersTitleId} className="text-sm font-semibold">
                   Filters
                 </h2>
                 <PopoverClose

@@ -63,8 +63,11 @@ Single test file: `pnpm --filter @agent-hub/agent exec vitest run src/engine.tes
   feedback triage) opens its own scope through `withPostTurnMasking` (#1080).
 - `operator-draft.ts`: the reply proposed to the Member who holds a Conversation: one search and one
   structured call beside the turn, never through it, so nothing is saved and no Flow runs.
-- `gated-call.ts`: one admitted, masked and metered classifier call outside a turn, on Organization or
-  platform keys only. The two summaries, `task-suggestions.ts` (Tasks proposed to a Member, which
+- `gated-call.ts`: the one door for a model call outside a turn: admitted, masked and metered, on
+  Organization or platform keys only. Its test fails on a file that calls the AI SDK another way
+  (`OWN_GATE` lists the exceptions with a reason). Queued work passes a refusal to `postponeRefused`:
+  the ledger runs the job again the next UTC day, attempt given back, and fails it after a week.
+  The two summaries, `task-suggestions.ts` (Tasks proposed to a Member, which
   stores nothing and restores masked values as neutral wording) and `meeting-notes.ts` go through it.
   A meeting transcript is sent whole, never through `clipMiddle`, with its own larger capacity.
 - `conversation-summary.ts`: the escalation's Chat summary and the Inbox's Conversation Summary, on

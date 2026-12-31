@@ -3,10 +3,14 @@ import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type {
-  EntraSsoConfig,
-  SsoProviderKind,
-  SsoValidationStatus,
+import {
+  SSO_PROVIDER_LABELS,
+  isAvailableSsoProvider,
+  isOidcSsoConfig,
+  type AvailableSsoProvider,
+  type SsoConnectionConfig,
+  type SsoProviderKind,
+  type SsoValidationStatus,
 } from "@agent-hub/core";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
@@ -38,7 +42,7 @@ import {
 
 interface ConnectionView {
   provider: SsoProviderKind;
-  config: EntraSsoConfig;
+  config: SsoConnectionConfig;
   validationStatus: SsoValidationStatus;
 }
 
@@ -51,6 +55,95 @@ const IDENTITY_CLAIMS: Array<{ value: string; label: string }> = [
   { value: "email", label: "Email address (email claim)" },
   { value: "preferred_username", label: "Username (preferred_username claim)" },
 ];
+
+interface ProviderSetup {
+  /** Where to create the application, and what to do with the URLs below. */
+  intro: string;
+  clientIdLabel: string;
+  clientIdPlaceholder: string;
+  secretPlaceholder: string;
+  /** The one setting beside the ID and the secret, and the input it fills. */
+  extra: { name: "tenantId" | "issuer" | "hostedDomain"; label: string; placeholder: string; hint?: string };
+}
+
+const PROVIDER_SETUP: Record<AvailableSsoProvider, ProviderSetup> = {
+  entra: {
+    intro:
+      "Register an app in the Entra admin center, then paste its credentials here. Add these URLs to the app's Web platform first.",
+    clientIdLabel: "Application (client) ID",
+    clientIdPlaceholder: "00000000-0000-0000-0000-000000000000",
+    secretPlaceholder: "Value from Certificates & secrets",
+    extra: {
+      name: "tenantId",
+      label: "Directory (tenant) ID",
+      placeholder: "00000000-0000-0000-0000-000000000000",
+    },
+  },
+  okta: {
+    intro:
+      "In the Okta Admin Console, create an OIDC web application with this sign-in redirect URI, then paste its credentials here.",
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "0oa…",
+    secretPlaceholder: "Value from Client Credentials",
+    extra: {
+      name: "issuer",
+      label: "Okta domain",
+      placeholder: "acme.okta.com",
+      hint: "For a custom authorization server, enter its full issuer URL.",
+    },
+  },
+  auth0: {
+    intro:
+      "In the Auth0 Dashboard, create a Regular Web Application, add this URL to Allowed Callback URLs, then paste its credentials here.",
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "From the application's settings",
+    secretPlaceholder: "From the application's settings",
+    extra: { name: "issuer", label: "Auth0 domain", placeholder: "acme.eu.auth0.com" },
+  },
+  google: {
+    intro:
+      "In the Google Cloud console, create an OAuth client of type Web application with this redirect URI, then paste its credentials here.",
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "….apps.googleusercontent.com",
+    secretPlaceholder: "Value from the OAuth client",
+    extra: {
+      name: "hostedDomain",
+      label: "Workspace domain",
+      placeholder: "acme.com",
+      hint: "Only accounts of this Google Workspace can sign in.",
+    },
+  },
+  clerk: {
+    intro:
+      "In the Clerk Dashboard, create an OAuth application with this redirect URI and the openid, profile and email scopes, then paste its credentials here.",
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "From the OAuth application",
+    secretPlaceholder: "From the OAuth application",
+    extra: { name: "issuer", label: "Frontend API URL", placeholder: "clerk.acme.com" },
+  },
+  oidc: {
+    intro:
+      "Register a confidential web application with this redirect URI at your provider, for example Keycloak, then paste its credentials here.",
+    clientIdLabel: "Client ID",
+    clientIdPlaceholder: "From your provider",
+    secretPlaceholder: "From your provider",
+    extra: {
+      name: "issuer",
+      label: "Issuer URL",
+      placeholder: "https://login.acme.com/realms/main",
+      hint: "Ciele reads the provider's settings from this address.",
+    },
+  },
+};
+
+const PROVIDERS = Object.keys(PROVIDER_SETUP) as AvailableSsoProvider[];
+
+/** Entra's usernames are set by the directory. Elsewhere a person can pick their own. */
+const claimsFor = (provider: AvailableSsoProvider) =>
+  IDENTITY_CLAIMS.filter((claim) => provider === "entra" || claim.value !== "preferred_username");
+
+const extraValue = (config: SsoConnectionConfig) =>
+  isOidcSsoConfig(config) ? (config.hostedDomain ?? config.issuer) : config.tenantId;
 
 const claimLabel = (value: string) =>
   IDENTITY_CLAIMS.find((c) => c.value === value)?.label ?? value;
@@ -110,14 +203,28 @@ export function AuthenticationClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [clientId, setClientId] = useState("");
-  const [tenantId, setTenantId] = useState("");
+  const [chosenProvider, setChosenProvider] = useState<AvailableSsoProvider>("entra");
+  const [extra, setExtra] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [identityClaim, setIdentityClaim] = useState("none");
   const { confirmDelete, confirmDeleteModal } = useConfirmDelete();
 
   const origin = useBrowserOrigin();
-  const redirectUri = `${origin}/api/sso/entra/callback`;
-  const logoutUri = `${origin}/api/sso/entra/logout`;
+  const provider =
+    connection && isAvailableSsoProvider(connection.provider) ? connection.provider : chosenProvider;
+  const setup = PROVIDER_SETUP[provider];
+  const redirectUri = `${origin}/api/sso/${provider}/callback`;
+  const logoutUri = `${origin}/api/sso/${provider}/logout`;
+
+  const chooseProvider = (next: string | null) => {
+    if (!next || !isAvailableSsoProvider(next)) return;
+    // One provider's credentials are never another's.
+    setClientId("");
+    setExtra("");
+    setClientSecret("");
+    setIdentityClaim("none");
+    setChosenProvider(next);
+  };
 
   const run = (fn: () => Promise<void>, failed: string) =>
     startTransition(async () => {
@@ -132,9 +239,9 @@ export function AuthenticationClient({
   const connect = () =>
     run(async () => {
       const result = await setSsoConnectionAction({
-        provider: "entra",
+        provider,
         clientId,
-        tenantId,
+        [setup.extra.name]: extra,
         clientSecret,
         identityClaim: identityClaim === "none" ? undefined : identityClaim,
       });
@@ -143,7 +250,7 @@ export function AuthenticationClient({
         return;
       }
       setClientId("");
-      setTenantId("");
+      setExtra("");
       setClientSecret("");
       setIdentityClaim("none");
       toast.success("Connection saved, validate it to confirm the credentials.");
@@ -160,7 +267,7 @@ export function AuthenticationClient({
 
   const disconnect = () =>
     confirmDelete({
-      title: "Disconnect Microsoft Entra ID?",
+      title: `Disconnect ${SSO_PROVIDER_LABELS[provider]}?`,
       description:
         "The stored credentials are removed. If sign-in is required, visitors can't get in until a provider is connected and validated again.",
       confirmLabel: "Disconnect",
@@ -183,30 +290,45 @@ export function AuthenticationClient({
   return (
     <div className="pt-8">
       <SectionTimeline>
-      {/* Microsoft Entra ID setup / connection */}
-      <TimelineSection title="Microsoft Entra ID">
+      {/* Identity provider setup / connection */}
+      <TimelineSection title={connection ? SSO_PROVIDER_LABELS[provider] : "Identity provider"}>
       <Card size="sm" className="gap-0 p-4">
         {connection && (
           <div className="flex justify-end">
             <StatusBadge status={connection.validationStatus} />
           </div>
         )}
-        <p className="text-muted-foreground mt-1 text-sm">
-          Register an app in the Entra admin center, then paste its credentials
-          here. Add these URLs to the app&apos;s <strong>Web</strong> platform
-          first.
-        </p>
+        {!connection && canManageConnection && (
+          <div className="mb-4 space-y-1.5">
+            <Label id="sso-provider">Provider</Label>
+            <Select value={provider} onValueChange={chooseProvider}>
+              <SelectTrigger aria-labelledby="sso-provider">
+                <SelectValue>
+                  {(v: string) => (isAvailableSsoProvider(v) ? SSO_PROVIDER_LABELS[v] : v)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {PROVIDERS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {SSO_PROVIDER_LABELS[kind]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <p className="text-muted-foreground mt-1 text-sm">{setup.intro}</p>
 
         <div className="mt-4 grid gap-3">
           <CopyField label="Redirect URI" value={redirectUri} />
-          <CopyField label="Front-channel logout URL" value={logoutUri} />
+          {provider === "entra" && <CopyField label="Front-channel logout URL" value={logoutUri} />}
         </div>
 
         {connection ? (
           <div className="mt-6 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Application (client) ID</Label>
+                <Label>{setup.clientIdLabel}</Label>
                 <code
                   title={connection.config.clientId}
                   className="bg-muted block truncate rounded-md px-2.5 py-1.5 text-xs"
@@ -215,12 +337,12 @@ export function AuthenticationClient({
                 </code>
               </div>
               <div className="space-y-1.5">
-                <Label>Directory (tenant) ID</Label>
+                <Label>{setup.extra.label}</Label>
                 <code
-                  title={connection.config.tenantId}
+                  title={extraValue(connection.config)}
                   className="bg-muted block truncate rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  {connection.config.tenantId}
+                  {extraValue(connection.config)}
                 </code>
               </div>
             </div>
@@ -263,7 +385,7 @@ export function AuthenticationClient({
         ) : canManageConnection ? (
           <div className="mt-6 space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="sso-client-id">Application (client) ID</Label>
+              <Label htmlFor="sso-client-id">{setup.clientIdLabel}</Label>
               <Input
                 id="sso-client-id"
                 name="clientId"
@@ -271,24 +393,30 @@ export function AuthenticationClient({
                 spellCheck={false}
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                placeholder="00000000-0000-0000-0000-000000000000"
+                placeholder={setup.clientIdPlaceholder}
                 // The hint is not a value: Tab moves on instead of filling it in.
                 data-text-completion="off"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sso-tenant-id">Directory (tenant) ID</Label>
+              <Label htmlFor="sso-extra">{setup.extra.label}</Label>
               <Input
-                id="sso-tenant-id"
-                name="tenantId"
+                id="sso-extra"
+                aria-describedby={setup.extra.hint ? "sso-extra-hint" : undefined}
+                name={setup.extra.name}
                 autoComplete="off"
                 spellCheck={false}
-                value={tenantId}
-                onChange={(e) => setTenantId(e.target.value)}
-                placeholder="00000000-0000-0000-0000-000000000000"
+                value={extra}
+                onChange={(e) => setExtra(e.target.value)}
+                placeholder={setup.extra.placeholder}
                 // The hint is not a value: Tab moves on instead of filling it in.
                 data-text-completion="off"
               />
+              {setup.extra.hint && (
+                <p id="sso-extra-hint" className="text-muted-foreground text-xs">
+                  {setup.extra.hint}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sso-client-secret">Client secret</Label>
@@ -299,7 +427,7 @@ export function AuthenticationClient({
                 autoComplete="new-password"
                 value={clientSecret}
                 onChange={(e) => setClientSecret(e.target.value)}
-                placeholder="Value from Certificates & secrets"
+                placeholder={setup.secretPlaceholder}
               />
             </div>
             <div className="space-y-1.5">
@@ -312,7 +440,7 @@ export function AuthenticationClient({
                   <SelectValue>{(v: string) => claimLabel(v)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {IDENTITY_CLAIMS.map((c) => (
+                  {claimsFor(provider).map((c) => (
                     <SelectItem key={c.value} value={c.value}>
                       {c.label}
                     </SelectItem>
@@ -326,7 +454,7 @@ export function AuthenticationClient({
             <Button loading={isPending}
               onClick={connect}
               disabled={
-                isPending || !clientId.trim() || !tenantId.trim() || !clientSecret.trim()
+                isPending || !clientId.trim() || !extra.trim() || !clientSecret.trim()
               }
             >
               Connect

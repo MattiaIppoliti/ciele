@@ -68,6 +68,7 @@ export const readUsageMetersOp = defineOperation({
   name: "usage.meters.read",
   capability: "usage:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}).default({}),
   entities: () => [],
   run: async (ctx) => {
@@ -103,6 +104,7 @@ export const readUsageSpendersOp = defineOperation({
   name: "usage.spenders.read",
   capability: "usage:view",
   effect: "read",
+  agents: "offered",
   input: windowSchema,
   entities: () => [],
   run: async (ctx, input): Promise<UsageSpendersResult> => {

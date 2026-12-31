@@ -27,7 +27,7 @@ export function SharedChat({ chat }: { chat: SharedChatData }) {
         <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
           <TeammateAvatar teammate={teammate} className="size-10 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold">{chat.title || "Untitled conversation"}</h2>
+            <h2 className="truncate text-sm font-semibold">{chat.title || "Untitled conversation"}</h2>
             <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
               {teammate.name} · Shared by {ownerName}, {dates.day(chat.sharedAt)}
             </p>

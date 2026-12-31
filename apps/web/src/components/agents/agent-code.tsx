@@ -6,7 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { createHighlighter, type Highlighter } from "shiki";
+import type { Highlighter } from "shiki";
 import { cn } from "@/lib/utils";
 
 export type AgentCodeLanguage =
@@ -46,9 +46,17 @@ const tokenCache = new Map<string, AgentCodeTokenLines>();
 
 function getAgentCodeHighlighter() {
   if (!agentCodeHighlighter) {
-    agentCodeHighlighter = createHighlighter({
-      themes: [LIGHT_THEME, DARK_THEME],
-      langs: ["bash", "css", "diff", "json", "tsx", "typescript"],
+    // On demand: a static import put Shiki in the first load of every page
+    // that shows a snippet, for colours that arrive after the text anyway.
+    agentCodeHighlighter = import("shiki").then(({ createHighlighter }) =>
+      createHighlighter({
+        themes: [LIGHT_THEME, DARK_THEME],
+        langs: ["bash", "css", "diff", "json", "tsx", "typescript"],
+      }),
+    );
+    // A failed download must not leave every later snippet without colours.
+    agentCodeHighlighter.catch(() => {
+      agentCodeHighlighter = null;
     });
   }
   return agentCodeHighlighter;
@@ -114,6 +122,8 @@ export function useAgentCodeTokens(
       );
       tokenCache.set(key, lines);
       setResult({ key, code, language, lines });
+    }).catch(() => {
+      // The snippet stays plain text.
     });
     return () => {
       cancelled = true;

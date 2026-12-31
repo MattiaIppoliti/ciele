@@ -1,5 +1,5 @@
 import { marketingMetadata } from "@/lib/marketing/seo";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { LegalDoc, type LegalSection } from "@/components/marketing/legal-doc";
 
 export const metadata = marketingMetadata({

@@ -30,7 +30,7 @@ async function validateUrl(ctx: OperationContext, url: string) {
 const changed = () => [{ kind: "webhookSettings" as const }];
 
 export const listOutboundWebhooksOp = defineOperation({
-  name: "webhooks.list", capability: "webhooks:manage", effect: "read", input: z.object({}), entities: () => [],
+  name: "webhooks.list", capability: "webhooks:manage", effect: "read", agents: "offered", input: z.object({}), entities: () => [],
   run: async (ctx) => {
     try {
       return { available: true, items: await ctx.db.table("outboundWebhookSubscriptions").list({ organizationId: ctx.organizationId }) };
@@ -43,7 +43,7 @@ export const listOutboundWebhooksOp = defineOperation({
 });
 
 export const createOutboundWebhookOp = defineOperation({
-  name: "webhooks.create", capability: "webhooks:manage", effect: "consequential", input: outboundWebhookInputSchema, entities: changed,
+  name: "webhooks.create", capability: "webhooks:manage", effect: "consequential", agents: "offered", input: outboundWebhookInputSchema, entities: changed,
   run: async (ctx, input) => {
     await validateUrl(ctx, input.url);
     const secret = randomBytes(32).toString("hex");
@@ -55,7 +55,7 @@ export const createOutboundWebhookOp = defineOperation({
 });
 
 export const updateOutboundWebhookOp = defineOperation({
-  name: "webhooks.update", capability: "webhooks:manage", effect: "consequential",
+  name: "webhooks.update", capability: "webhooks:manage", effect: "consequential", agents: "offered",
   input: z.object({ id, patch: outboundWebhookPatchSchema }), entities: changed,
   run: async (ctx, input) => {
     await requireSubscription(ctx, input.id);
@@ -67,7 +67,7 @@ export const updateOutboundWebhookOp = defineOperation({
 });
 
 export const deleteOutboundWebhookOp = defineOperation({
-  name: "webhooks.delete", capability: "webhooks:manage", effect: "consequential", input: z.object({ id }), entities: changed,
+  name: "webhooks.delete", capability: "webhooks:manage", effect: "consequential", agents: "offered", input: z.object({ id }), entities: changed,
   run: async (ctx, input) => {
     await requireSubscription(ctx, input.id);
     await ctx.db.table("outboundWebhookSubscriptions").delete(input.id);
@@ -75,7 +75,7 @@ export const deleteOutboundWebhookOp = defineOperation({
 });
 
 export const listWebhookDeliveriesOp = defineOperation({
-  name: "webhooks.deliveries", capability: "webhooks:manage", effect: "read", input: z.object({ id }), entities: () => [],
+  name: "webhooks.deliveries", capability: "webhooks:manage", effect: "read", agents: "offered", input: z.object({ id }), entities: () => [],
   run: async (ctx, input) => {
     await requireSubscription(ctx, input.id);
     return ctx.db.table("webhookDeliveries").list({ organizationId: ctx.organizationId, subscriptionId: input.id }, { limit: 100 });
@@ -83,7 +83,7 @@ export const listWebhookDeliveriesOp = defineOperation({
 });
 
 export const sendWebhookTestOp = defineOperation({
-  name: "webhooks.test", capability: "webhooks:manage", effect: "consequential", input: z.object({ id }), entities: changed,
+  name: "webhooks.test", capability: "webhooks:manage", effect: "consequential", agents: "offered", input: z.object({ id }), entities: changed,
   run: async (ctx, input) => {
     const subscription = await requireSubscription(ctx, input.id);
     if (subscription.paused) throw new OperationError("invalid_input", "Resume this subscription before sending a test event");

@@ -134,17 +134,17 @@ export async function POST(
       config.assistant.organizationId
     );
     vision =
-      createVisionReader(
+      createVisionReader({
+        db,
+        organizationId: config.assistant.organizationId,
+        assistantId: config.assistant.id,
         connections,
-        {
+        preferred: {
           provider: config.assistant.modelProvider,
           modelId: config.assistant.modelId,
         },
-        // Published traffic, so no personal subscription may answer this
-        // (ADR-0001, ADR-0007): reading a Visitor's image is the Organization's
-        // cost, never a Member's.
-        { surface: "published" }
-      ) ?? undefined;
+        usage: { surface: "widget" },
+      }) ?? undefined;
   }
 
   try {

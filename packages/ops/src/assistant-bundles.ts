@@ -63,7 +63,7 @@ async function targetReferences(ctx: OperationContext) {
   };
 }
 export const exportAssistantBundleOp = defineOperation({
-  name: "assistants.export", capability: "assistants:view", effect: "read", input: z.object({ assistantId: z.string().min(1) }), entities: () => [],
+  name: "assistants.export", capability: "assistants:view", effect: "read", agents: "offered", input: z.object({ assistantId: z.string().min(1) }), entities: () => [],
   run: async (ctx, { assistantId }): Promise<AssistantBundle> => {
     const assistant = await requireAssistant(ctx, assistantId);
     const [flows, collections, skills, integration, refs] = await Promise.all([
@@ -86,7 +86,7 @@ export const exportAssistantBundleOp = defineOperation({
   },
 });
 export const importAssistantBundleOp = defineOperation({
-  name: "assistants.import", capability: "assistants:edit", effect: "write", input: z.object({ bundle: assistantBundleSchema }),
+  name: "assistants.import", capability: "assistants:edit", effect: "write", agents: "offered", input: z.object({ bundle: assistantBundleSchema }),
   entities: (_input, result: { assistantId: string; report: string[] }) => [{ kind: "assistant" as const, id: result.assistantId }, { kind: "assistantList" as const }, { kind: "knowledgeHub" as const }],
   run: async (ctx, { bundle }) => {
     const report: string[] = [];

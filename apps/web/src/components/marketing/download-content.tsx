@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { AppWindowMac, Container, GitFork, HardDriveDownload } from "lucide-react";
 import { ArrowUpRight } from "lucide-react";
 import { Badge, Button, cn } from "@agent-hub/ui";

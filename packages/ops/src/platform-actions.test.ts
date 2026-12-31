@@ -41,72 +41,23 @@ describe("the platform catalogue", () => {
     expect(names().length).toBeGreaterThan(150);
   });
 
-  it("never offers deciding a gate, taking a credential, or a Teammate's own internals", () => {
+  it("never offers what an operation withholds from agents", () => {
+    // One per kind of reason. The rest is the declaration on each operation,
+    // which the `Operation` type requires.
     for (const name of [
       "approvals.decide",
       "reviews.decide",
       "apiKeys.create",
-      "apiKeys.delete",
       "providers.createApiKey",
-      "providers.createOpenAiCompatible",
-      "providers.createFederated",
-      "sso.connection.set",
-      "apiIntegrations.set",
-      "crawlers.set",
-      "memory.remember",
-      "memory.project.record",
-      "teammates.memory.write",
-      "teammates.referral.start",
-      "flows.agent.ensure",
-      "channels.messages.post",
-      "members.leave",
       "members.twoFactor.reset",
-      "organization.twoFactor.get",
-      "organization.twoFactor.set",
-      "inbox.conversations.draft",
-      "inbox.conversations.emails",
-      "inbox.conversations.emailFile",
-      "inbox.conversations.resendEmail",
-      "emailAddresses.get",
-      "emailAddresses.set",
-      "emailAddresses.replace",
-      "presence.touch",
+      "inbox.conversations.reply",
       "inbox.notes.list",
-      "inbox.notes.people",
-      "inbox.notes.create",
-      "inbox.notes.update",
-      "inbox.notes.delete",
-      "inbox.notes.restore",
-      "chats.shares.list",
-      "chats.shares.create",
-      "chats.shares.refresh",
-      "chats.shares.delete",
-      "chats.shares.open",
       "contacts.list",
-      "contacts.get",
-      "contacts.conversations",
-      "contacts.forConversation",
-      "contacts.update",
-      "contacts.notes.list",
-      "contacts.notes.create",
-      "contacts.notes.update",
-      "contacts.notes.delete",
-      "contacts.merge",
-      "contacts.erasePreview",
-      "contacts.erase",
-      "tasks.suggest",
-      "meetings.notes.write",
-      "meetings.decisions.record",
-      "inbox.conversations.digest",
-      "improvements.gaps",
-      "tasks.overdue",
-      // A revoked key's row is its audit trail, and deleting it is a console
-      // act only (#1007): no API, CLI or MCP route, and no agent either.
-      "apiKeys.delete",
+      "chats.shares.create",
+      "teammates.memory.write",
     ]) {
-      // A name that matches no real operation would pass on the prefix alone.
       expect(everyOperationName(), name).toContain(name);
-      expect(platformOperationPolicy(name)).toBe("excluded");
+      expect(platformOperationPolicy(name), name).toBe("excluded");
       expect(names()).not.toContain(name);
     }
   });

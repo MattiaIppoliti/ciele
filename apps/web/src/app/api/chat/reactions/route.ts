@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { assistantAccessRank, capabilitiesAllow, effectiveAssistantCapabilities } from "@agent-hub/core";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getWidgetDb, resolveWidgetContext, subjectOwnsConversation, widgetSubject } from "@/lib/widget-db";
 import { isReactionEmoji } from "@/lib/emoji-catalog";
 
@@ -20,8 +20,8 @@ async function resolve(request: NextRequest) {
     if (!subjectOwnsConversation(conversation, assistantId, subject) || message?.role !== "assistant") return null;
     return { db, organizationId, messageId, channelMessageId: null, actorId: `${subject.type}:${subject.id}`, actorName: subject.gate?.claim && ["name", "displayName", "display_name", "preferred_username", "email"].includes(subject.gate.claim.name) ? subject.gate.claim.value : "Visitor", cors: ctx.cors };
   }
-  const session = await getSession();
-  if (!session?.organization) return null;
+  const session = await consoleSession(request);
+  if (session instanceof Response) return null;
   const organizationId = session.organization.id;
   const channelId = query.get("channelId");
   if (channelId) {

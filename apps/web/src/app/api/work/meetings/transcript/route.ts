@@ -1,6 +1,6 @@
 import { MEETING_TRANSCRIPT_MAX_CHARS, cleanTranscript } from "@agent-hub/core";
 import { extractSourceText } from "@agent-hub/agent";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { can } from "@/lib/rbac";
 import { withRequestDiagnostics } from "@/lib/request-diagnostics";
 import { TRANSCRIPT_FILE_MAX_BYTES, TRANSCRIPT_FILE_TOO_BIG, TRANSCRIPT_FILE_TYPES } from "@/lib/work/meetings";
@@ -14,8 +14,8 @@ const refuse = (error: string, status = 400) => Response.json({ error }, { statu
  * Nothing is stored: not the file, not the text.
  */
 export const POST = withRequestDiagnostics("/api/work/meetings/transcript", "console", async function POST(request: Request) {
-  const session = await getSession();
-  if (!session?.organization) return refuse("Unauthorized", 401);
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   if (!can(session, "projects:edit")) return refuse("Your Role cannot change meetings.", 403);
 
   // The form around the file is small; past this the file is over the limit.

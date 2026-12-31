@@ -143,6 +143,7 @@ export const listChannelsOp = defineOperation({
   name: "channels.list",
   capability: "channels:use",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<ChannelSummary[]> => {
@@ -174,6 +175,7 @@ export const listChannelMentionsOp = defineOperation({
   name: "channels.mentions",
   capability: "channels:use",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<ChannelMention[]> => {
@@ -208,6 +210,7 @@ export const getChannelOp = defineOperation({
   name: "channels.get",
   capability: "channels:use",
   effect: "read",
+  agents: "offered",
   input: idSchema,
   entities: () => [],
   run: async (ctx, { id }): Promise<ChannelView> => {
@@ -233,6 +236,7 @@ export const createChannelOp = defineOperation({
   name: "channels.create",
   capability: "channels:use",
   effect: "write",
+  agents: "offered",
   input: channelInputSchema,
   entities: () => [{ kind: "channelList" as const }],
   run: async (ctx, input): Promise<TeammateChannel> => {
@@ -277,6 +281,7 @@ export const updateChannelOp = defineOperation({
   name: "channels.update",
   capability: "channels:use",
   effect: "write",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     patch: channelPatchSchema,
@@ -302,6 +307,7 @@ export const deleteChannelOp = defineOperation({
   name: "channels.delete",
   capability: "channels:use",
   effect: "consequential",
+  agents: "offered",
   input: idSchema,
   entities: ({ id }) => channelEntities(id),
   run: async (ctx, { id }): Promise<void> => {
@@ -410,6 +416,7 @@ export const addChannelMembersOp = defineOperation({
   name: "channels.members.add",
   capability: "channels:use",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), userIds: ID_LIST }),
   entities: ({ id }) => channelEntities(id),
   run: async (ctx, { id, userIds }): Promise<void> => {
@@ -426,6 +433,7 @@ export const addChannelTeammatesOp = defineOperation({
   name: "channels.teammates.add",
   capability: "channels:use",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), teammateIds: ID_LIST }),
   entities: ({ id }) => channelEntities(id),
   run: async (ctx, { id, teammateIds }): Promise<void> => {
@@ -448,6 +456,7 @@ export const removeChannelMemberOp = defineOperation({
   name: "channels.members.remove",
   capability: "channels:use",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), userId: z.string().min(1) }),
   entities: ({ id }) => channelEntities(id),
   run: async (ctx, { id, userId }): Promise<void> => {
@@ -466,6 +475,7 @@ export const removeChannelTeammateOp = defineOperation({
   name: "channels.teammates.remove",
   capability: "channels:use",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), teammateId: z.string().min(1) }),
   entities: ({ id }) => channelEntities(id),
   run: async (ctx, { id, teammateId }): Promise<void> => {
@@ -496,6 +506,7 @@ export const postChannelMessageOp = defineOperation({
   name: "channels.messages.post",
   capability: "channels:use",
   effect: "write",
+  agents: { withheld: "A message starts a chain of model turns (#778)." },
   input: z.object({
     id: z.string().min(1),
     message: z.string().min(1).max(8000),
@@ -567,6 +578,7 @@ export const markChannelReadOp = defineOperation({
   name: "channels.read",
   capability: "channels:use",
   effect: "write",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "channelList" as const }],
   run: async (ctx, { id }): Promise<void> => {
@@ -588,6 +600,7 @@ export const listOrgChannelsOp = defineOperation({
   name: "channels.oversight.list",
   capability: "channels:oversee",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<ChannelSummary[]> => {
@@ -608,6 +621,7 @@ export const readOrgChannelOp = defineOperation({
   name: "channels.oversight.read",
   capability: "channels:oversee",
   effect: "read",
+  agents: "offered",
   input: idSchema,
   entities: () => [],
   run: async (ctx, { id }): Promise<ChannelView> => {

@@ -2,6 +2,7 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import { messageText } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
+import { gatedCall, postponeRefused } from "./gated-call";
 import { getClassifierModel, type ResolvedClassifierModel } from "./models";
 import type { HistoryMessage } from "./types";
 import {
@@ -10,7 +11,6 @@ import {
   untrustedContentPolicy,
   wrapUntrustedContent,
 } from "./untrusted-content";
-import { meterUsage } from "./usage";
 
 /**
  * What a turn remembers of its own Conversation.
@@ -164,18 +164,13 @@ export async function summarizeConversation(
   }
   if (!previous?.throughMessageOffset && pending.length < SUMMARY_MIN_FRESH) return { updated: false };
 
-  let resolved = deps.model ?? null;
-  if (!resolved) {
-    const owner = conversation.teammateId
-      ? await db.table("teammates").get(conversation.teammateId)
-      : conversation.assistantId
-        ? await db.getAssistant(conversation.assistantId)
-        : null;
-    if (!owner) return { updated: false };
-    const connections = await db.listProviderConnections(organizationId);
-    resolved = getClassifierModel(owner.modelProvider, connections);
-  }
-  if (!resolved) return { updated: false };
+  const owner = conversation.teammateId
+    ? await db.table("teammates").get(conversation.teammateId)
+    : conversation.assistantId
+      ? await db.getAssistant(conversation.assistantId)
+      : null;
+  const override = deps.model;
+  if (!owner && !override) return { updated: false };
 
   const offset = previous?.throughMessageOffset ?? 0;
   const transcript = fresh
@@ -183,39 +178,44 @@ export async function summarizeConversation(
     .filter((line) => line.length > line.indexOf(":") + 2)
     .join("\n");
   const nonce = mintUntrustedNonce();
-  const result = await generateObject({
-    model: resolved.model,
-    schema: SUMMARY_SCHEMA,
-    // The transcript is somebody's text going into a section every later turn
-    // reads (#801, CYB-13), so it is fenced, and the output is scanned below.
-    system: `${SUMMARIZER_SYSTEM}\n\n${untrustedContentPolicy(nonce)}`,
-    prompt: [
-      `Previous summary:\n${previous?.text ?? "(none yet)"}`,
-      "",
-      "Messages that just left the visible window:",
-      wrapUntrustedContent({ provenance: "conversation transcript", body: transcript }, nonce),
-    ].join("\n"),
-  }).catch(async (error) => {
+  const outcome = await gatedCall(
+    {
+      db,
+      organizationId,
+      assistantId: conversation.assistantId ?? null,
+      messages,
+      model: (connections) => override ?? getClassifierModel(owner!.modelProvider, connections),
+      usage: {
+        conversationId,
+        stage: "memory_extract",
+        ...(conversation.teammateId ? { spenders: { teammateId: conversation.teammateId } } : {}),
+        // Housekeeping after the turn, on the org's connections (#849).
+        surface: "scheduled",
+      },
+    },
+    (model) =>
+      generateObject({
+        model,
+        schema: SUMMARY_SCHEMA,
+        // The transcript is somebody's text going into a section every later turn
+        // reads (#801, CYB-13), so it is fenced, and the output is scanned below.
+        system: `${SUMMARIZER_SYSTEM}\n\n${untrustedContentPolicy(nonce)}`,
+        prompt: [
+          `Previous summary:\n${previous?.text ?? "(none yet)"}`,
+          "",
+          "Messages that just left the visible window:",
+          wrapUntrustedContent({ provenance: "conversation transcript", body: transcript }, nonce),
+        ].join("\n"),
+      })
+  ).catch(async (error) => {
     await db.mergeConversationSessionState({ id: conversationId, expectedVersion: conversation.sessionVersion, patch: { historySummaryFailures: failures + 1 } });
     throw error;
   });
-
-  await meterUsage(db, [
-    {
-      organizationId,
-      assistantId: conversation.assistantId ?? null,
-      conversationId,
-      stage: "memory_extract",
-      provider: resolved.provider,
-      modelId: resolved.modelId,
-      credentialKind: resolved.credentialKind,
-      inputTokens: result.usage?.inputTokens ?? 0,
-      outputTokens: result.usage?.outputTokens ?? 0,
-      ...(conversation.teammateId ? { spenders: { teammateId: conversation.teammateId } } : {}),
-      // Housekeeping after the turn, on the org's connections (#849).
-      surface: "scheduled",
-    },
-  ]);
+  if ("refused" in outcome) {
+    postponeRefused(outcome);
+    return { updated: false };
+  }
+  const { result } = outcome;
 
   const text = result.object.summary.trim().slice(0, SUMMARY_MAX_CHARS);
   if (!text || !isSafeToPersist(text)) {

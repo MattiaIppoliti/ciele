@@ -964,7 +964,7 @@ function WebsitesTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold flex items-center gap-2">
+          <h2 className="text-sm font-semibold flex items-center gap-2">
             Websites
             <Badge variant="secondary">
               <RollingNumber value={websiteSources.length} />
@@ -1314,7 +1314,6 @@ function WebsitesTab({
                           }
                         >
                           <SelectTrigger
-                            size="sm"
                             className="w-[7.5rem]"
                             aria-label="Re-crawl schedule"
                           >
@@ -2341,7 +2340,7 @@ function FaqsTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold flex items-center gap-2">
+          <h2 className="text-sm font-semibold flex items-center gap-2">
             Questions and Answers
             <Badge variant="secondary">
               <RollingNumber value={faqs.length} />

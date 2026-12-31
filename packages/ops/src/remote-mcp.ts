@@ -9,7 +9,7 @@ async function requireServer(ctx: OperationContext, serverId: string) {
   return server;
 }
 export const listMcpServersOp = defineOperation({
-  name: "mcpServers.list", capability: "mcpServers:manage", effect: "read", input: z.object({}), entities: () => [],
+  name: "mcpServers.list", capability: "mcpServers:manage", effect: "read", agents: "offered", input: z.object({}), entities: () => [],
   run: async ctx => {
     try { return { available: true, items: await ctx.db.table("mcpServerConnections").list({ organizationId: ctx.organizationId }) }; }
     catch (error) {
@@ -19,7 +19,7 @@ export const listMcpServersOp = defineOperation({
   },
 });
 export const createMcpServerOp = defineOperation({
-  name: "mcpServers.create", capability: "mcpServers:manage", effect: "consequential", entities,
+  name: "mcpServers.create", capability: "mcpServers:manage", effect: "consequential", agents: "offered", entities,
   input: z.object({ name: z.string().trim().min(1).max(120), url: z.string().url().max(2000).refine(value => { const url = new URL(value); return !url.username && !url.password; }, "Use a URL without embedded credentials"), token: z.string().trim().min(1).max(16000).optional() }).strict(),
   run: async (ctx, input) => {
     const port = ctx.ports?.remoteMcp;
@@ -37,7 +37,7 @@ export const createMcpServerOp = defineOperation({
   },
 });
 export const refreshMcpServerOp = defineOperation({
-  name: "mcpServers.refresh", capability: "mcpServers:manage", effect: "consequential", input: z.object({ id }), entities,
+  name: "mcpServers.refresh", capability: "mcpServers:manage", effect: "consequential", agents: "offered", input: z.object({ id }), entities,
   run: async (ctx, input) => {
     const server = await requireServer(ctx, input.id);
     if (!ctx.ports?.remoteMcp) throw new OperationError("invalid_input", "MCP connections are unavailable on this surface");
@@ -54,7 +54,7 @@ export const refreshMcpServerOp = defineOperation({
   },
 });
 export const setMcpToolPolicyOp = defineOperation({
-  name: "mcpServers.policy", capability: "mcpServers:manage", effect: "consequential", entities,
+  name: "mcpServers.policy", capability: "mcpServers:manage", effect: "consequential", agents: "offered", entities,
   input: z.object({ id, tool: z.string().min(1), definitionHash: z.string().regex(/^[a-f0-9]{64}$/), policy: z.enum(["run_freely", "ask_first", "off"]) }).strict(),
   run: async (ctx, input) => {
     const server = await requireServer(ctx, input.id);
@@ -67,6 +67,6 @@ export const setMcpToolPolicyOp = defineOperation({
   },
 });
 export const deleteMcpServerOp = defineOperation({
-  name: "mcpServers.delete", capability: "mcpServers:manage", effect: "consequential", input: z.object({ id }), entities,
+  name: "mcpServers.delete", capability: "mcpServers:manage", effect: "consequential", agents: "offered", input: z.object({ id }), entities,
   run: async (ctx, input) => { await requireServer(ctx, input.id); await ctx.db.table("mcpServerConnections").delete(input.id); },
 });

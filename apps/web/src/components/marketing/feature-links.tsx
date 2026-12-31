@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { ArrowRight } from "lucide-react";
 import { Magnetic } from "@/components/core/magnetic";
 import { FEATURES } from "@/components/marketing/feature-catalog";

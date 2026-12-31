@@ -73,6 +73,7 @@ export const listMemberNotificationsOp = defineOperation({
   name: "notifications.list",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({
     kinds: z.array(z.enum(MEMBER_NOTIFICATION_KINDS)).optional(),
     unreadOnly: z.boolean().optional(),
@@ -92,6 +93,7 @@ export const countUnreadNotificationsOp = defineOperation({
   name: "notifications.unreadCount",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   // Exactly the unread lines the Notifications page can show, or the badge holds
@@ -111,6 +113,7 @@ export const notificationPulseOp = defineOperation({
   name: "notifications.pulse",
   capability: "member",
   effect: "read",
+  agents: { withheld: "It is what an open console asks once a minute and says nothing by itself." },
   input: z.object({}),
   entities: () => [],
   // Asked once a minute by every open console, so it reads a handful of rows and
@@ -129,6 +132,7 @@ export const markNotificationsOp = defineOperation({
   name: "notifications.mark",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({ ids: z.array(id).max(500).optional(), all: z.boolean().optional(), read: z.boolean() }),
   entities: () => [{ kind: "myNotifications" as const }],
   run: async (ctx, input): Promise<number> => {
@@ -149,6 +153,7 @@ export const archiveNotificationsOp = defineOperation({
   name: "notifications.archive",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({ ids: z.array(id).min(1).max(500), archived: z.boolean() }),
   entities: () => [{ kind: "myNotifications" as const }],
   run: async (ctx, input): Promise<number> => {
@@ -164,6 +169,7 @@ export const snoozeNotificationsOp = defineOperation({
   name: "notifications.snooze",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({ ids: z.array(id).min(1).max(500), until: z.string().datetime().nullable() }),
   entities: () => [{ kind: "myNotifications" as const }],
   run: async (ctx, input): Promise<number> => {
@@ -178,6 +184,7 @@ export const deleteNotificationsOp = defineOperation({
   name: "notifications.delete",
   capability: "member",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ ids: z.array(id).min(1).max(500) }),
   entities: () => [{ kind: "myNotifications" as const }],
   run: async (ctx, input): Promise<number> => {
@@ -216,6 +223,7 @@ export const getNotificationPreferencesOp = defineOperation({
   name: "notifications.preferences.get",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<ResolvedNotificationPreferences> => resolved(await preferencesRow(ctx)),
@@ -228,6 +236,7 @@ export const setNotificationPreferencesOp = defineOperation({
   name: "notifications.preferences.set",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.union([
     z.object({ event: z.enum(eventKeys), channel: z.enum(["inApp", "email"]), on: z.boolean() }).strict(),
     z.object({ emailCadence: z.enum(["now", "daily"]) }).strict(),
@@ -304,6 +313,7 @@ export const notificationTriageOp = defineOperation({
   name: "notifications.triage",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({
     unreadOnly: z.boolean().optional(),
     limit: z.number().int().min(1).max(500).optional(),

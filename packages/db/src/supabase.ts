@@ -4104,16 +4104,19 @@ export function createSupabaseDb(client: SupabaseClient): Db {
     },
 
     async settleBackgroundJob(input) {
-      const data = must(await client.rpc("settle_background_job", {
-        p_id: input.id,
-        p_lease_token: input.leaseToken,
-        p_now: input.now,
-        p_status: input.outcome.status,
-        p_error: "error" in input.outcome ? input.outcome.error : "",
-        p_next_run_at:
-          input.outcome.status === "queued" ? input.outcome.nextRunAt : null,
-      }));
-      return data === true;
+      const settle = async (status: string) =>
+        must(await client.rpc("settle_background_job", {
+          p_id: input.id,
+          p_lease_token: input.leaseToken,
+          p_now: input.now,
+          p_status: status,
+          p_error: "error" in input.outcome ? input.outcome.error : "",
+          p_next_run_at: "nextRunAt" in input.outcome ? input.outcome.nextRunAt : null,
+        })) === true;
+      if (await settle(input.outcome.status)) return true;
+      // A database one migration behind ignores "postponed": queue it plainly.
+      // A lease lost to another worker is refused both times.
+      return input.outcome.status === "postponed" && settle("queued");
     },
 
     async settleApplicationSyncJobSuccess(input) {

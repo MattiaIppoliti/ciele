@@ -2,7 +2,7 @@ import type { SsoConnectionConfig, SsoProviderKind } from "@agent-hub/core";
 
 /**
  * The widget SSO adapter contract (spec #370, ticket #372). One implementation
- * per provider (Entra built; Clerk/WorkOS contract-ready). The whole flow runs
+ * per protocol (Entra, and one for every OpenID Connect provider). The whole flow runs
  * server-side on the Node runtime, the IdP is NEVER framed (see
  * docs/research/sso-provider-shapes.md): the widget opens it in a popup /
  * top-level context and our callback route mints a first-party gate cookie.

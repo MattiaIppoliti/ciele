@@ -16,7 +16,7 @@ describe("observed operations", () => {
     const schema = z.object({ privateInput: z.string() });
     const entities = () => [];
     const op = defineOperation({
-      name: "assistants.probe", capability: "flows:edit", effect: "read", input: schema,
+      name: "assistants.probe", capability: "flows:edit", effect: "read", agents: "offered", input: schema,
       entities, run: async () => result,
     });
     // A granted Teammate can run an edit for a Viewer. Observation must never
@@ -39,7 +39,7 @@ describe("observed operations", () => {
     vi.spyOn(console, "warn").mockImplementation(() => { throw new Error("sink down"); });
     const result = { id: "returned" };
     const op = defineOperation({
-      name: "assistants.probe", capability: "member", effect: "read", input: z.object({}),
+      name: "assistants.probe", capability: "member", effect: "read", agents: "offered", input: z.object({}),
       entities: () => [], run: async () => result,
     });
     await expect(op.run(ctx, {})).resolves.toBe(result);
@@ -53,7 +53,7 @@ describe("observed operations", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = new OperationError("not_found", "private entity name");
     const op = defineOperation({
-      name: "assistants.probe", capability: "member", effect: "read", input: z.object({}),
+      name: "assistants.probe", capability: "member", effect: "read", agents: "offered", input: z.object({}),
       entities: () => [], run: async () => { throw error; },
     });
     await expect(op.run(ctx, {})).rejects.toBe(error);

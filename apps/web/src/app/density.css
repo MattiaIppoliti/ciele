@@ -31,7 +31,7 @@
   --row-cell: 2.25rem;
   --row-task: 2.5rem;
   --row-subtask: 2rem;
-  --row-record: 56px;
+  --row-record: 2.75rem;
   --row-nav: 2rem;
   --row-nav-nested: 34px;
   --row-inbox: 88px;
@@ -48,7 +48,7 @@
     --row-cell: 1.75rem;
     --row-task: 2rem;
     --row-subtask: 1.75rem;
-    --row-record: 2.5rem;
+    --row-record: 2.25rem;
     --row-nav: 1.75rem;
     --row-nav-nested: 28px;
     --row-inbox: 76px;

@@ -170,6 +170,7 @@ export const listHelpDesksOp = defineOperation({
   name: "helpDesks.list",
   capability: "helpDesks:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx) =>
@@ -180,6 +181,7 @@ export const getHelpDeskOp = defineOperation({
   name: "helpDesks.get",
   capability: "helpDesks:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [],
   run: async (ctx, { id }) => {
@@ -196,6 +198,7 @@ export const createHelpDeskOp = defineOperation({
   name: "helpDesks.create",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: helpDeskInputSchema,
   entities: () => [{ kind: "helpDeskList" as const }],
   run: async (ctx, input) =>
@@ -206,6 +209,7 @@ export const updateHelpDeskOp = defineOperation({
   name: "helpDesks.update",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: idSchema, patch: helpDeskPatchSchema }),
   entities: ({ id }) => [
     { kind: "helpDeskList" as const },
@@ -222,6 +226,7 @@ export const deleteHelpDeskOp = defineOperation({
   name: "helpDesks.delete",
   capability: "helpDesks:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "helpDeskList" as const }, { kind: "trash" as const }],
   run: async (ctx, { id }): Promise<{ trashId: string }> => {
@@ -234,6 +239,7 @@ export const createSupportChannelOp = defineOperation({
   name: "helpDesks.channels.create",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ helpDeskId: idSchema, input: supportChannelInputSchema }),
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, { helpDeskId, input }) => {
@@ -250,6 +256,7 @@ export const updateSupportChannelOp = defineOperation({
   name: "helpDesks.channels.update",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     helpDeskId: idSchema,
     channelId: idSchema,
@@ -268,6 +275,7 @@ export const deleteSupportChannelOp = defineOperation({
   name: "helpDesks.channels.delete",
   capability: "helpDesks:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ helpDeskId: idSchema, channelId: idSchema }),
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, { helpDeskId, channelId }) => {
@@ -280,6 +288,7 @@ export const reorderSupportChannelsOp = defineOperation({
   name: "helpDesks.channels.reorder",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     helpDeskId: idSchema,
     orderedIds: z.array(idSchema).min(1).refine(
@@ -329,6 +338,7 @@ export const setTicketingTargetOp = defineOperation({
   name: "helpDesks.ticketing.setTarget",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: ticketingTargetSchema,
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, input) => {
@@ -373,6 +383,7 @@ export const disconnectTicketingIntegrationOp = defineOperation({
   name: "helpDesks.ticketing.disconnect",
   capability: "helpDesks:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ helpDeskId: idSchema }),
   entities: ({ helpDeskId }) => [{ kind: "helpDesk" as const, id: helpDeskId }],
   run: async (ctx, { helpDeskId }) => {

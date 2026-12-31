@@ -307,7 +307,7 @@ export function RailPanel({
                     />
                   </span>
                 )}
-                {title ? <h2 className="truncate text-lg font-semibold">{title}</h2> : <span />}
+                {title ? <h2 className="truncate text-sm font-semibold">{title}</h2> : <span />}
               </div>
               <div className="flex items-center gap-2">{actions}</div>
             </div>
@@ -463,7 +463,7 @@ export function ChatSurface({
         data-chat-fullscreen={fullscreen ? "true" : undefined}
         data-widget-look={widgetLook ? "" : undefined}
         className={cn(
-          widgetLook && "font-sans",
+          widgetLook && "font-sans text-base",
           "flex min-h-0 flex-col overflow-hidden",
           fullscreen ? "bg-card fixed inset-0 z-50" : "flex-1",
           !fullscreen && framed && "bg-card rounded-xl border"

@@ -109,7 +109,9 @@ export function SectionTimeline({ children }: { children: ReactNode }) {
 
   return (
     <SectionRailContext.Provider value={{ activeId, register }}>
-      <div ref={railRef} className="relative">
+      {/* The last section has no padding of its own, so whatever closes the page
+          (a save bar, a note) would sit right on its last field without this. */}
+      <div ref={railRef} className="relative not-last:mb-6">
         {/* Two things made this line invisible in light mode.
             Colour: `border` is #e8e8e8 on the light theme's #f5f5f5 ground,
             under one step of separation, while the inactive dots beside it
@@ -164,7 +166,7 @@ export function TimelineSection({
             : "border-muted-foreground/35 bg-background"
         }`}
       />
-      <h2 className="text-base font-semibold text-foreground">
+      <h2 className="text-sm font-semibold text-foreground">
         {title}
       </h2>
       {/* The rail marks the active group; headings and fields stay readable. */}

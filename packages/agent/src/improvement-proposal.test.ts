@@ -94,6 +94,7 @@ function fakeDb(over: Partial<Db> = {}): Db {
     listProviderConnections: vi.fn().mockResolvedValue([]),
     searchChunks: vi.fn().mockResolvedValue([]),
     createImprovementProposal: vi.fn().mockResolvedValue({ id: "prop1" }),
+    getOrgBudget: vi.fn().mockResolvedValue(null),
     recordAiUsage: vi.fn().mockResolvedValue(undefined),
     ...over,
   } as unknown as Db;
@@ -341,6 +342,6 @@ describe("draftImprovementProposal when the PII masking guardrail cannot be read
     await draftImprovementProposal({ db, improvementId: "imp1", messageId: "m1" });
     expect(mocks.generateObject).not.toHaveBeenCalled();
     expect(db.createImprovementProposal).not.toHaveBeenCalled();
-    expect(errors.join("\n")).toContain("masking could not be read");
+    expect(errors.join("\n")).toContain("drafting failed");
   });
 });

@@ -12,6 +12,8 @@ import { requireConversation } from "./inbox";
 import { membersWhoCan } from "./members-who-can";
 import { workPerson, type WorkPerson } from "./work-access";
 
+const BETWEEN_MEMBERS = { withheld: "Internal Notes are between Members: no model reads or writes one." };
+
 /**
  * Internal Notes on a Conversation: what Members write to each other in the
  * Inbox, with Task comment mentions. Console only. No machine route, no
@@ -103,6 +105,7 @@ export const listConversationNotesOp = defineOperation({
   capability: "inbox:view",
   assistant: (ctx, input) => conversationAssistant(ctx, input.conversationId),
   effect: "read",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ conversationId }),
   entities: () => [],
   run: async (ctx, input): Promise<ConversationNote[]> => {
@@ -130,6 +133,7 @@ export const listConversationNotePeopleOp = defineOperation({
   capability: "inbox:view",
   assistant: (ctx, input) => conversationAssistant(ctx, input.conversationId),
   effect: "read",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ conversationId }),
   entities: () => [],
   run: async (ctx, input): Promise<ConversationNotePeople> => {
@@ -149,6 +153,7 @@ export const createConversationNoteOp = defineOperation({
   capability: "inbox:triage",
   assistant: (ctx, input) => conversationAssistant(ctx, input.conversationId),
   effect: "write",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ conversationId, body }),
   entities,
   run: async (ctx, input): Promise<ConversationNote> => {
@@ -172,6 +177,7 @@ export const updateConversationNoteOp = defineOperation({
   capability: "inbox:triage",
   assistant: (ctx, input) => noteAssistant(ctx, input.id),
   effect: "write",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ id: noteId, body }),
   entities,
   run: async (ctx, input): Promise<ConversationNote> => {
@@ -196,6 +202,7 @@ export const deleteConversationNoteOp = defineOperation({
   capability: "inbox:triage",
   assistant: (ctx, input) => noteAssistant(ctx, input.id),
   effect: "consequential",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ id: noteId }),
   entities,
   run: async (ctx, input): Promise<ConversationNote> => {
@@ -212,6 +219,7 @@ export const restoreConversationNoteOp = defineOperation({
   capability: "inbox:triage",
   assistant: (ctx, input) => noteAssistant(ctx, input.id),
   effect: "write",
+  agents: BETWEEN_MEMBERS,
   input: z.object({ id: noteId }),
   entities,
   run: async (ctx, input): Promise<ConversationNote> => {

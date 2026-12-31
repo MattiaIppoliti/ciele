@@ -89,6 +89,7 @@ export const triageConversationsOp = defineOperation({
     return first ? ((await ctx.db.getConversation(first))?.assistantId ?? null) : null;
   },
   effect: "write",
+  agents: "offered",
   input: z.object({ ids, patch: patchSchema }),
   entities: () => [{ kind: "inboxTriage" as const }],
   run: async (ctx, input): Promise<TriageConversationsResult> => {
@@ -219,6 +220,7 @@ export const listTriageOptionsOp = defineOperation({
   name: "inbox.triage.options",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantIds: z.array(z.string().min(1)).max(20) }),
   entities: () => [],
   run: async (ctx, input): Promise<TriageOptions> => {

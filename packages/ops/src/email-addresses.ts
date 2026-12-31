@@ -6,6 +6,8 @@ import { describeAuditChange } from "./audit";
 import { schemaLag } from "./export-schedules";
 import { OperationError, defineOperation, type OperationContext } from "./operation";
 
+const EMAIL_ADDRESS = { withheld: "A deployment that did not set email up shows the address nowhere, chats included." };
+
 /**
  * The Email Address of an Assistant: mail to it becomes Conversations. Written
  * through the host's port, because the name must be ours: somebody who could
@@ -52,6 +54,7 @@ export const getEmailAddressOp = defineOperation({
   name: "emailAddresses.get",
   capability: "assistants:view",
   effect: "read",
+  agents: EMAIL_ADDRESS,
   input,
   entities: () => [],
   run: async (ctx, { assistantId }): Promise<EmailAddressState> => {
@@ -70,6 +73,7 @@ export const setEmailAddressOp = defineOperation({
   name: "emailAddresses.set",
   capability: "assistants:publish",
   effect: "consequential",
+  agents: EMAIL_ADDRESS,
   input: input.extend({ enabled: z.boolean() }),
   entities: ({ assistantId }) => [{ kind: "assistantEditor" as const, assistantId }],
   run: async (ctx, { assistantId, enabled }): Promise<EmailAddressState> => {
@@ -101,6 +105,7 @@ export const replaceEmailAddressOp = defineOperation({
   name: "emailAddresses.replace",
   capability: "assistants:publish",
   effect: "consequential",
+  agents: EMAIL_ADDRESS,
   input,
   entities: ({ assistantId }) => [{ kind: "assistantEditor" as const, assistantId }],
   run: async (ctx, { assistantId }): Promise<EmailAddressState> => {

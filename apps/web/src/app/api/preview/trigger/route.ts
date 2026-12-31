@@ -11,7 +11,8 @@ import {
   sessionMetadata,
   streamConversationTurn,
 } from "@agent-hub/agent";
-import { getSession, profileName } from "@/lib/auth";
+import { profileName } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { getRuntimeDb } from "@/lib/runtime-db";
 
@@ -33,10 +34,8 @@ export const maxDuration = 60;
  * work.
  */
 export async function GET(request: NextRequest) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   const assistantId = request.nextUrl.searchParams.get("assistantId") ?? "";
   const db = await getDb();
   const assistant = await db.getAssistant(assistantId);
@@ -54,10 +53,8 @@ export async function GET(request: NextRequest) {
 }
 
 export const POST = withRequestDiagnostics("/api/preview/trigger", "preview", async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
 
   const body = (await request.json()) as {
     assistantId: string;

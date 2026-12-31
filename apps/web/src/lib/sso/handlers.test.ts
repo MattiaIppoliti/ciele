@@ -123,6 +123,22 @@ describe("startSsoFlow", () => {
     expect(openTxn(evil.cookies.get("sso_txn")?.value)?.returnTo).toBeUndefined();
   });
 
+  it("closes the popup when the provider cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.getSsoProvider.mockReturnValue({
+      kind: "entra",
+      initiate: vi.fn().mockRejectedValue(new Error("down")),
+      handleCallback: vi.fn(),
+    });
+    const res = await startSsoFlow(
+      new NextRequest(`https://ciele.app/api/sso/entra/start?assistantId=${ASSISTANT}`),
+      "entra"
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("ok: false");
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
   it("404s when the assistant has no matching connection", async () => {
     mocks.getSsoConnection.mockResolvedValue(null);
     mocks.getSsoProvider.mockReturnValue({ kind: "entra", initiate: vi.fn(), handleCallback: vi.fn() });

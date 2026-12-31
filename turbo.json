@@ -53,6 +53,7 @@
         "$TURBO_DEFAULT$",
         "!**/*.md",
         "$TURBO_ROOT$/supabase/migrations/**",
+        "$TURBO_ROOT$/supabase/current/**",
         "$TURBO_ROOT$/ee/migrations/**"
       ],
       "env": [

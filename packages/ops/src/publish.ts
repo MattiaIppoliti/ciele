@@ -111,6 +111,7 @@ export const publishAssistantOp = defineOperation({
   name: "publish.publish",
   capability: "assistants:publish",
   effect: "consequential",
+  agents: "offered",
   input: assistantIdSchema,
   entities: ({ assistantId }) => [
     { kind: "assistantEditor" as const, assistantId },
@@ -142,6 +143,7 @@ export const unpublishAssistantOp = defineOperation({
   name: "publish.unpublish",
   capability: "assistants:publish",
   effect: "consequential",
+  agents: "offered",
   input: assistantIdSchema,
   entities: ({ assistantId }) => [
     { kind: "assistantEditor" as const, assistantId },
@@ -157,6 +159,7 @@ export const republishOp = defineOperation({
   name: "publish.republish",
   capability: "assistants:publish",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1),
     publicationId: z.string().min(1),
@@ -184,6 +187,7 @@ export const publicationStatusOp = defineOperation({
   name: "publish.status",
   capability: "assistants:view",
   effect: "read",
+  agents: "offered",
   input: assistantIdSchema,
   entities: () => [],
   run: async (ctx, { assistantId }) => {

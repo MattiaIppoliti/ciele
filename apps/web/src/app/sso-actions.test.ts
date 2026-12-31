@@ -85,9 +85,28 @@ describe("SSO connection actions", () => {
     expect(await db.getSsoConnection(DEMO_ORG.id)).toBeNull();
   });
 
+  it("connects an OpenID Connect provider and refuses one with its setting missing", async () => {
+    expect(
+      await setSsoConnectionAction({ provider: "google", clientId: "g", clientSecret: "s" })
+    ).toEqual({ error: expect.stringContaining("Workspace domain") });
+    expect(await db.getSsoConnection(DEMO_ORG.id)).toBeNull();
+
+    expect(
+      await setSsoConnectionAction({
+        provider: "okta",
+        clientId: "client-1",
+        issuer: "acme.okta.com",
+        clientSecret: "s",
+      })
+    ).toEqual({});
+    const stored = await db.getSsoConnection(DEMO_ORG.id);
+    expect(stored?.provider).toBe("okta");
+    expect(stored?.config).toEqual({ clientId: "client-1", issuer: "https://acme.okta.com" });
+  });
+
   it("connects: rejects a not-yet-available provider", async () => {
     const result = await setSsoConnectionAction({
-      provider: "clerk",
+      provider: "workos",
       clientId: "a",
       tenantId: "b",
       clientSecret: "c",

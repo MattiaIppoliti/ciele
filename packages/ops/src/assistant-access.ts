@@ -44,7 +44,7 @@ export const assistantAccessInput = z.object({
   roleId: z.string().min(1).nullish(),
 });
 export const listAssistantAccessOp = defineOperation({
-  name: "assistants.access.list", capability: "assistants:access", effect: "read",
+  name: "assistants.access.list", capability: "assistants:access", effect: "read", agents: "offered",
   input: z.object({ assistantId: z.string().min(1) }), entities: () => [],
   run: async (ctx, { assistantId }) => {
     await requireAssistant(ctx, assistantId);
@@ -53,7 +53,7 @@ export const listAssistantAccessOp = defineOperation({
   },
 });
 export const setAssistantAccessOp = defineOperation({
-  name: "assistants.access.set", capability: "assistants:access", effect: "consequential", input: assistantAccessInput,
+  name: "assistants.access.set", capability: "assistants:access", effect: "consequential", agents: "offered", input: assistantAccessInput,
   entities: ({ assistantId }) => [{ kind: "assistant" as const, id: assistantId }],
   run: async (ctx, input) => {
     if (ctx.teammate) throw new OperationError("invalid_input", "Teammates cannot change Assistant access");
@@ -88,7 +88,7 @@ const scopedAccessRow = z.object({
 
 /** One Member's scope and override rows, with each Assistant's title. */
 export const getMemberAssistantAccessOp = defineOperation({
-  name: "members.assistantAccess.get", capability: "members:manage", effect: "read",
+  name: "members.assistantAccess.get", capability: "members:manage", effect: "read", agents: "offered",
   input: z.object({ userId: z.string().min(1) }), entities: () => [],
   run: async (ctx, { userId }) => {
     const member = await requireMember(ctx, userId);
@@ -104,7 +104,7 @@ export const getMemberAssistantAccessOp = defineOperation({
  * overrides of the org Role, as on an Assistant's Manage access.
  */
 export const setMemberAssistantScopeOp = defineOperation({
-  name: "members.assistantScope.set", capability: "members:manage", effect: "consequential",
+  name: "members.assistantScope.set", capability: "members:manage", effect: "consequential", agents: "offered",
   input: z.object({ userId: z.string().min(1), scope: z.enum(["all", "selected"]), access: z.array(scopedAccessRow).max(500) }),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, input) => {

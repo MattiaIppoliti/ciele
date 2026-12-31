@@ -201,6 +201,35 @@ describe("promote_memories job (registry seam, #664)", () => {
     expect(classifierMock).not.toHaveBeenCalled();
   });
 
+  it("waits for the next day, attempt given back, when a blocking budget is spent", async () => {
+    await db.setMemoryEnabled(DEMO_ORG.id, true);
+    fakeClassifier(["Always ships to the Berlin office"]);
+    const { conversation, job } = await seedConversation({});
+    const budget = { dailyTokenLimit: 0, dailyEuroLimit: null };
+    await db.setOrgBudget(DEMO_ORG.id, { ...budget, enforcement: "block" });
+    const kinds = ["promote_memories" as const];
+    expect(await runDueJobs({ db }, { kinds })).toMatchObject({ claimed: 1, retried: 1, failed: 0 });
+    expect(await runDueJobs({ db }, { kinds })).toMatchObject({ claimed: 0 });
+
+    const day = 24 * 3_600_000;
+    const tomorrow = new Date(Date.parse(job.createdAt) + day);
+    expect(await runDueJobs({ db }, { kinds, now: tomorrow })).toMatchObject({ claimed: 1, retried: 1 });
+
+    await db.setOrgBudget(DEMO_ORG.id, { ...budget, dailyTokenLimit: null, enforcement: "notify" });
+    const later = new Date(tomorrow.getTime() + day);
+    expect(await runDueJobs({ db }, { kinds, now: later })).toMatchObject({ claimed: 1, succeeded: 1 });
+    expect(await db.listMemories(memorySubject(conversation.subjectId))).toHaveLength(1);
+  });
+
+  it("fails a job that found no budget for a week", async () => {
+    await db.setMemoryEnabled(DEMO_ORG.id, true);
+    fakeClassifier(["Should never be stored"]);
+    const { job } = await seedConversation({});
+    await db.setOrgBudget(DEMO_ORG.id, { dailyTokenLimit: 0, dailyEuroLimit: null, enforcement: "block" });
+    const now = new Date(Date.parse(job.createdAt) + 8 * 24 * 3_600_000);
+    expect(await runDueJobs({ db }, { kinds: ["promote_memories"], now })).toMatchObject({ claimed: 1, failed: 1 });
+  });
+
   it("defers to a fresher job when the conversation kept going", async () => {
     await db.setMemoryEnabled(DEMO_ORG.id, true);
     fakeClassifier(["Should not be extracted by the stale job"]);

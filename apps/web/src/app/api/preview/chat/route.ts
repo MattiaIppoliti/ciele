@@ -1,7 +1,8 @@
 import { withRequestDiagnostics } from "@/lib/request-diagnostics";
 import { NextRequest } from "next/server";
 import { parseModelSelector, resolveRequestedModel } from "@agent-hub/core";
-import { getSession, profileName } from "@/lib/auth";
+import { profileName } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { openAttachments } from "@/lib/attachments";
 import { getDb } from "@/lib/data";
 import { getRuntimeDb } from "@/lib/runtime-db";
@@ -25,10 +26,8 @@ export const maxDuration = 300;
  * Conversation Turn module.
  */
 export const POST = withRequestDiagnostics("/api/preview/chat", "preview", async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
 
   const body = (await request.json()) as {
     assistantId: string;

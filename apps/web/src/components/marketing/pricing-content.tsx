@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { ArrowRight } from "lucide-react";
 import { ArrowDown, Check, Minus } from "lucide-react";
 import {

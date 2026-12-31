@@ -53,6 +53,7 @@ export const listResponseTargetsOp = defineOperation({
   name: "inbox.responseTargets.list",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.union([
     z.object({ conversationIds: z.array(z.string().min(1)).max(500) }),
     z.object({ late: z.literal(true) }),

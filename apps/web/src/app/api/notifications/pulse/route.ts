@@ -1,6 +1,6 @@
 import { notificationPulseOp } from "@ciele/ops";
 import { reportError } from "@agent-hub/diagnostics";
-import { getSession } from "@/lib/auth";
+import { NO_STORE, consoleSession } from "@/lib/console-route";
 import { wakeEventFlows } from "@/lib/event-flows";
 import { wakeMemberMail } from "@/lib/member-mail";
 import { runOperation } from "@/lib/operations";
@@ -18,11 +18,9 @@ import { getWidgetDb } from "@/lib/widget-db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session?.organization) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
+export async function GET(request: Request) {
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   const organizationId = session.organization.id;
   const raised = await getWidgetDb()
     .raiseResponseTargetNotices(organizationId, new Date().toISOString())
@@ -35,7 +33,5 @@ export async function GET() {
     // A missed target is also an event a Flow can start from.
     wakeEventFlows();
   }
-  return Response.json(await runOperation(notificationPulseOp, {}), {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json(await runOperation(notificationPulseOp, {}), { headers: NO_STORE });
 }

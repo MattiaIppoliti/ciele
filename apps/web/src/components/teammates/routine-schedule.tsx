@@ -31,7 +31,7 @@ export function RoutineSchedule({
             tabIndex={cadence === option ? 0 : -1}
             onKeyDown={onRadioKeyDown}
             data-foley-toggle="switch"
-            className={`press rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+            className={`press rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
               cadence === option
                 ? "border-primary ring-primary/30 ring-1"
                 : "hover:bg-muted/50"

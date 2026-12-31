@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button, CopyFeedbackIcon, useCopyFeedback } from "@agent-hub/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentCodeLine, agentCodeLanguage, useAgentCodeTokens } from "@/components/agents/agent-code";
+import { useOnceInViewport } from "@/components/home/use-in-viewport";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,13 +42,18 @@ function CodeSurface({
   code: string;
   language?: string;
 }) {
-  const tokens = useAgentCodeTokens(code, agentCodeLanguage(language));
+  const ref = React.useRef<HTMLPreElement>(null);
+  // Colours are fetched as the snippet comes near: on the public pages it sits
+  // far below the fold, and the highlighter is larger than the page's own code.
+  const near = useOnceInViewport(ref, { rootMargin: "600px 0px" });
+  const tokens = useAgentCodeTokens(code, near ? agentCodeLanguage(language) : "text");
   const lines = code.split("\n");
   return (
     // Wraps rather than scrolls sideways: these are commands to copy, and a
     // horizontal scrollbar under a four-line snippet is more chrome than the
     // snippet. `no-scrollbar` keeps the vertical overflow silent too.
     <pre
+      ref={ref}
       data-language={language}
       className="no-scrollbar max-h-[22rem] overflow-y-auto px-4 py-3.5 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap"
     >

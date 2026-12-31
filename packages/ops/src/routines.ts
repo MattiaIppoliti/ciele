@@ -52,6 +52,7 @@ export const listRoutinesOp = defineOperation({
   name: "teammates.routines.list",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ teammateId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { teammateId }): Promise<TeammateRoutine[]> => {
@@ -66,6 +67,7 @@ export const createRoutineOp = defineOperation({
   name: "teammates.routines.create",
   capability: "teammates:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     teammateId: z.string().min(1),
     instruction: instructionSchema,
@@ -106,6 +108,7 @@ export const updateRoutineOp = defineOperation({
   name: "teammates.routines.update",
   capability: "teammates:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: routinePatchSchema }),
   entities: (_input, result: TeammateRoutine) => [
     { kind: "teammate" as const, id: result.teammateId },
@@ -120,6 +123,7 @@ export const deleteRoutineOp = defineOperation({
   name: "teammates.routines.delete",
   capability: "teammates:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: (_input, result: TeammateRoutine) => [
     { kind: "teammate" as const, id: result.teammateId },

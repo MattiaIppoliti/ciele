@@ -10,6 +10,8 @@ import {
   requireTeammate,
 } from "./teammate-access";
 
+const OWN_TURN_ONLY = { withheld: "It means something only inside a Teammate's own turn, which has its own tool for it." };
+
 /**
  * Memory documents (#771). The Project itself, its fields and its lifecycle,
  * lives in `projects-work.ts`; its decisions document lives here.
@@ -86,6 +88,7 @@ export const writeProjectDocumentOp = defineOperation({
   name: "projects.document.write",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     body: bodySchema,
@@ -113,6 +116,7 @@ export const writeMyMemoryOp = defineOperation({
   name: "memory.me.write",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({
     body: bodySchema,
     note: noteSchema,
@@ -134,6 +138,7 @@ export const revertMyMemoryOp = defineOperation({
   name: "memory.me.revert",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({ entryId: z.string().min(1) }),
   entities: () => [{ kind: "myMemory" as const }],
   run: async (ctx, { entryId }): Promise<MemoryDocument> => {
@@ -161,6 +166,7 @@ export const getTeammateMemoryOp = defineOperation({
   name: "teammates.memory.get",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }): Promise<MemoryDocumentView> => {
@@ -177,6 +183,7 @@ export const writeTeammateMemoryOp = defineOperation({
   name: "teammates.memory.write",
   capability: "teammates:edit",
   effect: "write",
+  agents: { withheld: "A Teammate's Agent layer is written by its distillation job." },
   input: z.object({
     id: z.string().min(1),
     body: bodySchema,
@@ -222,6 +229,7 @@ export const rememberAboutMemberOp = defineOperation({
   name: "memory.remember",
   capability: "member",
   effect: "write",
+  agents: OWN_TURN_ONLY,
   input: z.object({
     /** The whole document as it should now read, not a fragment to append. */
     body: bodySchema,
@@ -248,6 +256,7 @@ export const recordProjectDecisionOp = defineOperation({
   name: "memory.project.record",
   capability: "member",
   effect: "write",
+  agents: OWN_TURN_ONLY,
   input: z.object({ body: bodySchema, note: z.string().max(300) }),
   entities: () => [{ kind: "projectList" as const }],
   run: async (ctx, input): Promise<MemoryDocument> => {

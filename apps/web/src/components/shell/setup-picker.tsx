@@ -103,7 +103,7 @@ function AssistantItem({
         <div className="min-w-0 flex-1">
           {/* A row title, not a section heading: the rows sit under the
               list's own h2/h3. */}
-          <p className="text-foreground mb-1.5 truncate text-base leading-none font-semibold">
+          <p className="text-foreground mb-1.5 truncate text-sm leading-none font-semibold">
             <RollInText text={assistant.title} />
           </p>
           <p className="text-muted-foreground truncate text-sm leading-none">
@@ -193,7 +193,7 @@ export function SetupPicker({
     <div className="bg-background relative flex h-[560px] max-h-[75vh] w-full flex-col overflow-hidden rounded-[32px] border pb-6">
       <div className="px-6 pt-6 pb-3">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             Active Assistants
             <span className="bg-muted text-muted-foreground mt-0.5 rounded-full px-2 py-1 text-xs leading-none font-normal">
               <RollingNumber value={active.length} />
@@ -289,7 +289,7 @@ export function SetupPicker({
               <MessageCircle className="size-5" />
             </span>
             <motion.div layout={reduce ? false : "position"}>
-              <h3 className="text-base font-semibold text-foreground">
+              <h3 className="text-sm font-semibold text-foreground">
                 Assistants Directory
               </h3>
             </motion.div>

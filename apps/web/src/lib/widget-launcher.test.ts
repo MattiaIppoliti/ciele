@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { WINDOW_CORNER_RADIUS } from "./widget-style";
 import { READY_MESSAGE } from "./widget-triggers";
 
 const LAUNCHER = readFileSync(join(__dirname, "..", "..", "public", "widget.js"), "utf8");
@@ -29,7 +30,10 @@ function node(extra: Record<string, unknown> = {}) {
 }
 
 /** Runs `public/widget.js` on a page, with the frame's inbox in the open. */
-async function launch(config: Record<string, unknown> = {}) {
+async function launch(
+  config: Record<string, unknown> = {},
+  { mode = null, innerWidth = 1280 }: { mode?: string | null; innerWidth?: number } = {}
+) {
   const inbox: unknown[] = [];
   const contentWindow = { postMessage: (message: unknown) => void inbox.push(message) };
   const frame = Object.assign(node({ contentWindow }), { src: "" });
@@ -39,13 +43,13 @@ async function launch(config: Record<string, unknown> = {}) {
   const location = { href: "http://shop.example.com/fees", hostname: "shop.example.com" };
   const page = node({
     location,
-    innerWidth: 1280,
+    innerWidth,
     matchMedia: () => ({ matches: false, addEventListener: () => {} }),
   });
   const document = {
     currentScript: {
       src: "https://ciele.test/widget.js",
-      getAttribute: (name: string) => (name === "data-assistant" ? "a1" : null),
+      getAttribute: (name: string) => (name === "data-assistant" ? "a1" : name === "data-mode" ? mode : null),
     },
     readyState: "complete",
     documentElement: { classList: { contains: (name: string) => classes.has(name) }, getAttribute: () => null },
@@ -145,5 +149,29 @@ describe("the launcher script", () => {
       page.goDark();
       page.button.fire("click");
     }).not.toThrow();
+  });
+});
+
+describe("the corners of the launcher's window", () => {
+  const css = async (windowCorners?: string, options?: Parameters<typeof launch>[1]) =>
+    ((await launch({ style: { windowCorners } }, options)).frame.style as { cssText: string }).cssText;
+
+  it("uses the same radius as the app for every choice, in both layouts", async () => {
+    for (const [corners, radius] of Object.entries(WINDOW_CORNER_RADIUS)) {
+      expect(await css(corners)).toContain(`border-radius:${radius}px`);
+      if (radius) expect(await css(corners, { mode: "drawer" })).toContain(`border-radius:${radius}px`);
+    }
+  });
+
+  it("changes nothing until a choice is published, or for an unknown one", async () => {
+    for (const corners of [undefined, "wavy", "toString"]) {
+      expect(await css(corners)).toContain("border-radius:16px");
+      expect(await css(corners, { mode: "drawer" })).toContain("height:100vh;bottom:0;right:0;border-radius:0;");
+    }
+  });
+
+  it("lifts a rounded side panel off the edges, but not on a phone", async () => {
+    expect(await css("rounded", { mode: "drawer" })).toContain("height:calc(100vh - 16px);bottom:8px;right:8px;");
+    expect(await css("rounded", { mode: "drawer", innerWidth: 390 })).toContain("bottom:0;right:0;border-radius:0;");
   });
 });

@@ -23,8 +23,7 @@ import {
   type ExtractedMemory,
 } from "@agent-hub/core";
 import type { Db } from "@agent-hub/db";
-import { getClassifierModel } from "./models";
-import { meterUsage } from "./usage";
+import { gatedCall, postponeRefused } from "./gated-call";
 import { alertKeys, signalHealth } from "./health";
 
 /** How much of a page the extractor reads, matching the summariser's bound. */
@@ -112,9 +111,31 @@ export async function extractDocumentMemories(
   // this a weekly re-crawl of an unchanged site pays for every page, weekly.
   if (record?.status === "done" && record.bodyHash === bodyHash) return "unchanged";
 
-  const connections = await db.listProviderConnections(input.organizationId);
-  const classifier = getClassifierModel("anthropic", connections);
-  if (!classifier) {
+  const body = document.body.slice(0, EXTRACTION_INPUT_CHARS);
+  const outcome = await gatedCall(
+    {
+      db,
+      organizationId: input.organizationId,
+      assistantId: null,
+      usage: { stage: "memory_extract", surface: "ingestion" },
+    },
+    (model) =>
+      generateObject({
+        model,
+        schema: EXTRACTION_SCHEMA,
+        system: SYSTEM,
+        prompt: [
+          `Title: ${document.frontmatter.title ?? document.path}`,
+          body.length < document.body.length
+            ? "Document (truncated; extract only from what is here):"
+            : "Document:",
+          `"""${body}"""`,
+        ].join("\n"),
+      })
+  );
+  if ("refused" in outcome) {
+    // Out of budget: this Document is read tomorrow.
+    postponeRefused(outcome);
     await db.recordMemoryExtraction({
       ...recordBase(input),
       bodyHash: null,
@@ -128,34 +149,7 @@ export async function extractDocumentMemories(
     // Deliberately no Alert: nagging about a feature nobody turned on.
     return "no_provider";
   }
-
-  const body = document.body.slice(0, EXTRACTION_INPUT_CHARS);
-  const { object, usage } = await generateObject({
-    model: classifier.model,
-    schema: EXTRACTION_SCHEMA,
-    system: SYSTEM,
-    prompt: [
-      `Title: ${document.frontmatter.title ?? document.path}`,
-      body.length < document.body.length
-        ? "Document (truncated; extract only from what is here):"
-        : "Document:",
-      `"""${body}"""`,
-    ].join("\n"),
-  });
-
-  await meterUsage(db, [
-    {
-      organizationId: input.organizationId,
-      assistantId: null,
-      stage: "memory_extract",
-      provider: classifier.provider,
-      modelId: classifier.modelId,
-      credentialKind: classifier.credentialKind,
-      inputTokens: usage?.inputTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
-      surface: "ingestion",
-    },
-  ]);
+  const { result: { object }, modelId } = outcome;
 
   // The quote gate runs against the WHOLE body, not the truncated prompt: a
   // model quoting text it was given is quoting the page either way.
@@ -181,7 +175,7 @@ export async function extractDocumentMemories(
 
   const chunks = await listAllChunks(db, document.id);
   const generated = {
-    by: `knowledge-memory-extractor/${classifier.modelId}`,
+    by: `knowledge-memory-extractor/${modelId}`,
     at: new Date().toISOString(),
   };
 

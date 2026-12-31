@@ -3628,6 +3628,20 @@ async function noticeMockAlert(alert: Alert): Promise<void> {
   }
 }
 
+/**
+ * The one way an Alert is stored, with what the database's two triggers do when
+ * its status moves: Members are told, and the webhook event goes out. A refresh
+ * of an open Alert tells nobody again.
+ */
+async function storeMockAlert(before: Alert | null, after: Alert): Promise<Alert> {
+  getStore().alerts.set(after.id, after);
+  if (before?.status === after.status) return after;
+  await noticeMockAlert(after);
+  if (after.status === "active") await emitMockAlertRaised(after);
+  else await emitMockWebhook(after.organizationId, "alert.resolved", { id: after.id, type: after.type, title: after.title });
+  return after;
+}
+
 /** Mirrors `notify_action_approval`. */
 async function noticeMockApproval(approval: ActionApproval): Promise<void> {
   if (approval.status !== "pending") return readMockNotices("approvalId", approval.id);
@@ -5724,12 +5738,10 @@ export const mockDb: Db = {
     }
     store.backgroundJobs.set(input.id, {
       ...job,
-      status: input.outcome.status,
+      status: input.outcome.status === "postponed" ? "queued" : input.outcome.status,
+      attempts: input.outcome.status === "postponed" ? Math.max(job.attempts - 1, 0) : job.attempts,
       error: "error" in input.outcome ? input.outcome.error : "",
-      nextRunAt:
-        input.outcome.status === "queued"
-          ? input.outcome.nextRunAt
-          : job.nextRunAt,
+      nextRunAt: "nextRunAt" in input.outcome ? input.outcome.nextRunAt : job.nextRunAt,
       lockedAt: null,
       lockedBy: null,
       leaseToken: null,
@@ -8772,18 +8784,16 @@ export const mockDb: Db = {
           a.status === "active"
       );
       if (existing) {
-        const refreshed: Alert = {
+        return storeMockAlert(existing, {
           ...existing,
           type: input.type,
           title: input.title,
           detail: input.detail,
           detectedAt: now,
-        };
-        store.alerts.set(refreshed.id, refreshed);
-        return refreshed;
+        });
       }
     }
-    const alert: Alert = {
+    return storeMockAlert(null, {
       id: shortId(),
       organizationId,
       type: input.type,
@@ -8794,62 +8804,40 @@ export const mockDb: Db = {
       detectedAt: now,
       resolvedAt: null,
       resolvedBy: null,
-    };
-    store.alerts.set(alert.id, alert);
-    await noticeMockAlert(alert);
-    await emitMockAlertRaised(alert);
-    return alert;
+    });
   },
 
   async updateAlert(id, patch, updatedBy) {
     const store = getStore();
     const current = store.alerts.get(id);
     if (!current) throw new Error(`Alert ${id} not found`);
-    const next: Alert = { ...current, ...patch,
+    return storeMockAlert(current, { ...current, ...patch,
       ...(patch.status ? { resolvedAt: patch.status === "resolved" ? new Date().toISOString() : null,
-        resolvedBy: patch.status === "resolved" ? updatedBy ?? null : null } : {}) };
-    store.alerts.set(id, next);
-    if (next.status !== current.status) await noticeMockAlert(next);
-    if (next.status !== current.status) {
-      if (next.status === "active") await emitMockAlertRaised(next);
-      else await emitMockWebhook(next.organizationId, "alert.resolved", { id, type: next.type, title: next.title });
-    }
-    return next;
+        resolvedBy: patch.status === "resolved" ? updatedBy ?? null : null } : {}) });
   },
 
   async resolveAlert(id, resolvedBy) {
     const store = getStore();
     const current = store.alerts.get(id);
     if (!current) throw new Error(`Alert ${id} not found`);
-    const resolved: Alert = {
+    return storeMockAlert(current, {
       ...current,
       status: "resolved",
       resolvedAt: new Date().toISOString(),
       resolvedBy: resolvedBy ?? null,
-    };
-    store.alerts.set(id, resolved);
-    readMockNotices("alertId", id);
-    if (current.status !== "resolved") await emitMockWebhook(resolved.organizationId, "alert.resolved", { id, type: resolved.type, title: resolved.title });
-    return resolved;
+    });
   },
 
   async resolveAlertsByKey(organizationId, sourceKey) {
     const store = getStore();
     const now = new Date().toISOString();
-    for (const [id, alert] of store.alerts) {
+    for (const alert of [...store.alerts.values()]) {
       if (
         alert.organizationId === organizationId &&
         alert.sourceKey === sourceKey &&
         alert.status === "active"
       ) {
-        store.alerts.set(id, {
-          ...alert,
-          status: "resolved",
-          resolvedAt: now,
-          resolvedBy: null,
-        });
-        readMockNotices("alertId", id);
-        await emitMockWebhook(organizationId, "alert.resolved", { id, type: alert.type, title: alert.title });
+        await storeMockAlert(alert, { ...alert, status: "resolved", resolvedAt: now, resolvedBy: null });
       }
     }
   },

@@ -151,7 +151,7 @@ export function TeammateGrantsPicker({
                   tabIndex={value.ceiling === copy.ceiling ? 0 : -1}
                   onKeyDown={onRadioKeyDown}
                   data-foley-toggle="switch"
-className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
                     value.ceiling === copy.ceiling
                       ? "border-primary ring-primary/30 ring-1"
                       : "hover:bg-muted/50"

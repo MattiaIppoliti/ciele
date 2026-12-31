@@ -5,24 +5,17 @@ import { ThreadListControls, useThreadListView, useThreadPreferences } from "@/c
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
-  AnswerVerdict,
   Conversation,
-  ConversationOperator,
-  ConversationSummary,
-  ImprovementMessageLink,
   InboxConversation,
   InboxFacets,
   InboxPage,
   InboxQuery,
-  ReviewRequest,
   StoredMessage,
-  MessageReaction,
 } from "@agent-hub/core";
 import {
   feedbackReactionById,
-  feedbackReactionScore,
   messageText,
   piiMaskingOrigins,
   piiMaskingSummary,
@@ -62,6 +55,7 @@ import {
   type InboxFilters,
 } from "@/lib/inbox/conversation-filter";
 import { listLateConversationIdsAction } from "@/app/(admin)/inbox/operator-actions";
+import { createOpenConversation } from "@/lib/inbox/open-conversation";
 import type { ReadEmails } from "@/lib/inbox/email";
 import type { ReadTargets } from "@/components/inbox/response-target-chip";
 import { hasTriageLine } from "@/lib/inbox/triage";
@@ -70,7 +64,6 @@ import { StudyProvider } from "@/components/chat/study-context";
 import { ProgressLine } from "@/components/chat/progress-line";
 import { PreflightRecordPanel } from "@/components/inbox/preflight-record";
 import { WaitingQueue } from "@/components/inbox/waiting-queue";
-import { mergeById } from "@/lib/widget-live";
 import {
   storedTraceLabel,
   terminalBadge,
@@ -279,7 +272,7 @@ function replaceConversationParam(id: string | null) {
 function DateField({ value, onChange, className, label, compact = false }: {
   value: string; onChange: (iso: string) => void; className?: string; label: string; compact?: boolean;
 }) {
-  return <DatePicker value={value} onChange={onChange} label={label} compact={compact} size={compact ? "sm" : "md"} className={className} allowClear />;
+  return <DatePicker value={value} onChange={onChange} label={label} compact={compact} className={className} allowClear />;
 }
 
 function subjectInitials(c: InboxConversation): string {
@@ -571,7 +564,6 @@ export function InboxClient({
   const [targets, setTargets] = useState<ReadTargets>({ rows: [], now: 0 });
   // Raised when something here may have ended a clock, to read them at once.
   const [targetsVersion, setTargetsVersion] = useState(0);
-  const [operator, setOperator] = useState<ConversationOperator | null>(null);
   const [emails, setEmails] = useState<ReadEmails | null>(null);
   // Null outside selection mode.
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -607,16 +599,19 @@ export function InboxClient({
   useEffect(() => {
     replaceFilterParams({ ...filters, q: deferredSearch }, defaultInboxUrlState());
   }, [filters, deferredSearch]);
-  const [selectedId, setSelectedId] = useState<string | null>(initialId);
+  const [open] = useState(() =>
+    createOpenConversation(initialId, {
+      read: getInboxConversationReviewAction,
+      readLinks: listConversationImprovementLinksAction,
+      readReviews: listConversationReviewsAction,
+      saveFeedback: setMessageFeedbackAction,
+    }),
+  );
+  const {
+    id: selectedId, messages, failed: transcriptError, reactions, links, verdicts, reviews, summary, operator,
+  } = useSyncExternalStore(open.subscribe, open.getState, open.getState);
   // The address names a Conversation this Member cannot open.
   const [missing, setMissing] = useState(requestedId !== null && initialId === null);
-  const [reactions, setReactions] = useState<MessageReaction[]>([]);
-  const [messages, setMessages] = useState<StoredMessage[] | null>(null);
-  const [transcriptError, setTranscriptError] = useState(false);
-  const [links, setLinks] = useState<ImprovementMessageLink[]>([]);
-  const [reviews, setReviews] = useState<ReviewRequest[]>([]);
-  const [summary, setSummary] = useState<ConversationSummary | null>(null);
-  const [verdicts, setVerdicts] = useState<AnswerVerdict[]>([]);
   const [improveMessageId, setImproveMessageId] = useState<string | null>(null);
   const improveTrigger = useRef<HTMLElement | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -642,11 +637,6 @@ export function InboxClient({
   const [noteCount, setNoteCount] = useState(0);
   const firstQuery = useRef(true);
   const listGeneration = useRef(0);
-  const reviewGeneration = useRef(0);
-  const selectedIdRef = useRef(selectedId);
-  useEffect(() => {
-    selectedIdRef.current = selectedId;
-  }, [selectedId]);
 
   const options = useMemo(() => {
     const unique = (values: Array<string | undefined>) =>
@@ -680,7 +670,7 @@ export function InboxClient({
         if (cancelled || generation !== listGeneration.current) return;
         setConversations((current) => {
           const selected = current.find(
-            (row) => row.id === selectedIdRef.current,
+            (row) => row.id === open.getState().id,
           );
           return selected && !page.conversations.some((row) => row.id === selected.id)
             ? [selected, ...page.conversations]
@@ -703,7 +693,7 @@ export function InboxClient({
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [filters, deferredSearch, currentUserId]);
+  }, [filters, deferredSearch, currentUserId, open]);
 
   async function loadMore() {
     if (!nextCursor || loadingList) return;
@@ -867,116 +857,48 @@ export function InboxClient({
     }
   }, [selectedId]);
 
-  async function loadConversation(id: string) {
-    const generation = ++reviewGeneration.current;
-    selectedIdRef.current = id;
-    setSelectedId(id);
+  /** Reads a Conversation into the pane; the triage it answers belongs to the list. */
+  const readConversation = (id: string) =>
+    open.open(id).then((review) => {
+      if (review?.triage) applyTriage([{ id, triage: review.triage }]);
+    });
+
+  function loadConversation(id: string) {
     setMissing(false);
     // The open conversation lives in the address bar, so a reload or a copied
     // link lands on it. replaceState, not the router: page.tsx reads the same
     // param, and a navigation would refetch the page to learn nothing new.
     replaceConversationParam(id);
     setDetailsOpen(false);
-    setMessages(null);
-    setReactions([]);
-    setTranscriptError(false);
-    setLinks([]);
-    setVerdicts([]);
-    setReviews([]);
-    setSummary(null);
-    setOperator(null);
-    try {
-      const review = await getInboxConversationReviewAction(id);
-      if (generation !== reviewGeneration.current) return;
-      applyReview(review);
-    } catch {
-      if (generation !== reviewGeneration.current) return;
-      setTranscriptError(true);
-    }
+    void readConversation(id);
   }
 
-  /** Shows a fetched review: the transcript and what hangs off it. */
-  function applyReview(
-    review: Awaited<ReturnType<typeof getInboxConversationReviewAction>>,
-  ) {
-    setMessages(review.messages);
-    setReactions(review.reactions);
-    setLinks(review.improvementLinks);
-    setVerdicts(review.answerVerdicts);
-    setReviews(review.reviews);
-    setSummary(review.summary);
-    if (review.triage) applyTriage([{ id: selectedIdRef.current!, triage: review.triage }]);
+  function closeConversation() {
+    open.close();
+    replaceConversationParam(null);
   }
 
   function select(conversation: InboxConversation) {
     // Only where selecting hides the list; at `lg` the row keeps focus.
     focusThreadOnSelect.current = !window.matchMedia(LG_QUERY).matches;
-    void loadConversation(conversation.id);
+    loadConversation(conversation.id);
   }
 
-  // Load the transcript once when arriving via a deep link. selectedId is
-  // already seeded from the URL, so this only fetches (state is set in the
-  // async callbacks, which is the sanctioned effect pattern).
+  // Load the transcript once when arriving via a deep link: the id is already
+  // seeded from the URL.
   useEffect(() => {
-    if (!initialId) return;
-    const generation = ++reviewGeneration.current;
-    let cancelled = false;
-    getInboxConversationReviewAction(initialId).then((review) => {
-      if (cancelled || generation !== reviewGeneration.current) return;
-      applyReview(review);
-    }).catch(() => {
-      if (cancelled || generation !== reviewGeneration.current) return;
-      setTranscriptError(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // Runs once on mount for the deep-linked conversation.
+    if (initialId) void readConversation(initialId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function refreshLinks() {
-    if (!selectedId) return;
-    try {
-      // Together, and applied together: two independent reads, and failing one
-      // of them must not leave the pane showing a refreshed half beside a stale
-      // one — which is what the comment below has always claimed.
-      const [links, reviews] = await Promise.all([
-        listConversationImprovementLinksAction(selectedId),
-        listConversationReviewsAction(selectedId),
-      ]);
-      setLinks(links);
-      setReviews(reviews);
-    } catch {
-      // The stale chips stay; the toast says they may be behind.
-      toast.error("Could not refresh the improvement links. Reload to see them.");
-    }
+    if (await open.refreshLinks()) return;
+    // The stale chips stay; the toast says they may be behind.
+    toast.error("Could not refresh the improvement links. Reload to see them.");
   }
 
   async function setFeedback(messageId: string, reaction: FeedbackReactionId | null) {
-    const before = messages?.find((m) => m.id === messageId);
-    const feedback = feedbackReactionScore(reaction);
-    setMessages(
-      (prev) =>
-        prev?.map((m) =>
-          m.id === messageId ? { ...m, feedback, feedbackReaction: reaction } : m
-        ) ?? prev
-    );
-    try {
-      await setMessageFeedbackAction(messageId, feedback, reaction);
-    } catch {
-      if (before) {
-        setMessages(
-          (prev) =>
-            prev?.map((m) =>
-              m.id === messageId
-                ? { ...m, feedback: before.feedback, feedbackReaction: before.feedbackReaction }
-                : m
-            ) ?? prev
-        );
-      }
-      toast.error("Could not save the feedback. Try again.");
-    }
+    if (!(await open.setFeedback(messageId, reaction))) toast.error("Could not save the feedback. Try again.");
   }
 
   /**
@@ -1185,7 +1107,7 @@ export function InboxClient({
                 id={`${filtersPanelId}-title`}
                 ref={filtersHeadingRef}
                 tabIndex={-1}
-                className="text-base font-semibold outline-none"
+                className="text-sm font-semibold outline-none"
               >
                 Filters
               </h2>
@@ -1418,7 +1340,7 @@ export function InboxClient({
             currentUserId={currentUserId}
             onSelect={(id) => {
               focusThreadOnSelect.current = !window.matchMedia(LG_QUERY).matches;
-              void loadConversation(id);
+              loadConversation(id);
             }}
           />
           <p className="text-muted-foreground px-4 pb-2 text-xs">
@@ -1492,7 +1414,7 @@ export function InboxClient({
             <RollRow key={c.id} index={index}>
             <ThreadRow target={{ kind: "inbox", id: c.id }} label={c.title || subjectName(c)} href={conversationHref(c.id)} height={`calc(var(--row-inbox) + ${(c.notificationOnly ? 20 : 0) + (c.collectionName ? 20 : 0) + (hasTriageLine(c.triage) ? 20 : 0) + (clocks.length > 0 ? 24 : 0)}px)`} disabled={picked !== null} dimmed={false} canDelete={!c.legalHold} onDeleted={() => {
               setConversations(current => current.filter(row => row.id !== c.id));
-              if (selectedId === c.id) { setSelectedId(null); replaceConversationParam(null); }
+              if (selectedId === c.id) closeConversation();
             }}>
             {picked ? (
               // Not a checkbox inside the link: while selecting, the row is its box.
@@ -1573,8 +1495,7 @@ export function InboxClient({
                   className="lg:hidden"
                   onClick={() => {
                     restoreRowId.current = selectedId;
-                    setSelectedId(null);
-                    replaceConversationParam(null);
+                    closeConversation();
                   }}
                 >
                   <ChevronLeft className="size-4" /> All conversations
@@ -1609,7 +1530,7 @@ export function InboxClient({
                   <h2
                     ref={threadHeadingRef}
                     tabIndex={-1}
-                    className="text-base font-semibold truncate outline-none"
+                    className="text-sm font-semibold truncate outline-none"
                   >
                     {subjectName(selected)}
                   </h2>
@@ -1681,7 +1602,7 @@ export function InboxClient({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void loadConversation(selected.id)}
+                    onClick={() => loadConversation(selected.id)}
                   >
                     Retry
                   </Button>
@@ -1929,10 +1850,10 @@ export function InboxClient({
                 canOperate={canOperate}
                 currentUserId={currentUserId}
                 onMessages={(incoming) => {
-                  setMessages((current) => (current ? mergeById(current, incoming) : current));
+                  open.receive(selected.id, incoming);
                   if (incoming.some((message) => message.role === "operator")) setTargetsVersion((version) => version + 1);
                 }}
-                onOperator={setOperator}
+                onOperator={open.setOperator}
                 byEmail={byEmail}
                 emails={emails}
                 onConversation={(conversation) => applyTriage([conversation])}

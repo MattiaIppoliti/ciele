@@ -4,7 +4,8 @@ import { SkeletonReveal } from "@/components/spectrumui/skeleton-reveal";
 
 const PROVIDER_LABELS: Record<string, string> = {
   entra: "Microsoft Entra ID",
-  clerk: "Clerk",
+  okta: "Okta",
+  google: "Google",
   workos: "Single sign-on",
 };
 

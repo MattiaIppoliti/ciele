@@ -406,7 +406,7 @@ export function AiSettingsClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AnimatedIcon icon={Key} size={16} iconClassName="text-primary" />
-            <h2 className="text-base font-semibold">API keys</h2>
+            <h2 className="text-sm font-semibold">API keys</h2>
           </div>
           {canManage && (
             <Button variant="outline" size="sm" onClick={() => setDialog("key")}>
@@ -465,7 +465,7 @@ export function AiSettingsClient({
               size={16}
               iconClassName="text-primary"
             />
-            <h2 className="text-base font-semibold">
+            <h2 className="text-sm font-semibold">
               OpenAI-compatible endpoints
             </h2>
           </div>
@@ -540,7 +540,7 @@ export function AiSettingsClient({
               size={16}
               iconClassName="text-primary"
             />
-            <h2 className="text-base font-semibold">Keyless enterprise auth</h2>
+            <h2 className="text-sm font-semibold">Keyless enterprise auth</h2>
           </div>
           {canManage && (
             <div className="provider-connect-actions flex flex-wrap gap-2">
@@ -648,7 +648,7 @@ export function AiSettingsClient({
                 size={16}
                 iconClassName="text-primary"
               />
-              <h2 className="text-base font-semibold">
+              <h2 className="text-sm font-semibold">
                 Personal AI subscriptions
               </h2>
             </div>
@@ -691,7 +691,7 @@ export function AiSettingsClient({
         <Card size="sm" className="gap-0 bg-muted/30 p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">Retired subscriptions</h2>
+              <h2 className="text-sm font-semibold">Retired subscriptions</h2>
               <p className="text-muted-foreground mt-1 text-sm">
                 Ciele no longer uses hosted Claude or ChatGPT subscription
                 tokens. Use an API key instead.

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import {
   canAuthorizeApplicationProvider,
@@ -36,8 +36,8 @@ async function beginOAuth(input: {
   if (!isApplicationOAuthProvider(provider)) {
     return new Response("Unknown Application provider", { status: 404 });
   }
-  const session = await getSession();
-  if (!session?.organization) return new Response("Unauthorized", { status: 401 });
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   if (!canAuthorizeApplicationProvider(provider, session)) {
     return new Response("Forbidden", { status: 403 });
   }

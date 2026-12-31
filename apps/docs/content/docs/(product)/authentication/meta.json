@@ -1,4 +1,4 @@
 {
   "title": "Authentication",
-  "pages": ["index", "microsoft-entra-id"]
+  "pages": ["index", "microsoft-entra-id", "openid-connect"]
 }

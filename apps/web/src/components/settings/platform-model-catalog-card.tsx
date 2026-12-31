@@ -117,7 +117,7 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
       {confirmDeleteModal}
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
             <AnimatedIcon icon={Layers3} size={16} />
             Ciele model catalog
           </h2>

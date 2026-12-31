@@ -5,6 +5,8 @@ import type { OperationContext } from "./operation";
 import { OperationError, defineOperation } from "./operation";
 import { requireAssistant } from "./assistants";
 
+const FLOW_CANVAS_ONLY = { withheld: "It belongs to the agent of the Flow Canvas." };
+
 /**
  * The Flows Agent (spec #836, #838): a system Teammate, one per Assistant,
  * that builds and edits Flows with the Editor from the Flow Canvas.
@@ -60,6 +62,7 @@ export const ensureFlowsAgentOp = defineOperation({
   name: "flows.agent.ensure",
   capability: "flows:edit",
   effect: "write",
+  agents: FLOW_CANVAS_ONLY,
   input: z.object({ assistantId: z.string().min(1) }),
   // The row it may create is a Teammate; a repeat call revalidates a roster
   // that did not change, which is cheap and never wrong.
@@ -122,6 +125,7 @@ export const adoptFlowsAgentThreadOp = defineOperation({
   name: "flows.agent.adopt",
   capability: "flows:edit",
   effect: "read",
+  agents: FLOW_CANVAS_ONLY,
   input: z.object({
     assistantId: z.string().min(1),
     flowId: z.string().min(1),
@@ -159,6 +163,7 @@ export const listFlowsAgentThreadOp = defineOperation({
   name: "flows.agent.thread",
   capability: "flows:view",
   effect: "read",
+  agents: FLOW_CANVAS_ONLY,
   input: z.object({
     assistantId: z.string().min(1),
     flowId: z.string().min(1).nullable(),
@@ -180,6 +185,7 @@ export const readFlowsAgentConversationOp = defineOperation({
   name: "flows.agent.conversation",
   capability: "flows:view",
   effect: "read",
+  agents: FLOW_CANVAS_ONLY,
   input: z.object({
     assistantId: z.string().min(1),
     conversationId: z.string().min(1),

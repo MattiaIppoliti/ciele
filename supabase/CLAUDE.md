@@ -48,6 +48,11 @@ Rules that follow from that:
   bring-your-own Postgres mode (#810); the edit is behaviourally invisible everywhere the file has
   already run. Anything else is append-only, full stop.
 
+- Rewriting a function or a CHECK that other migrations already restated starts from its text in
+  `current/`, which is what the whole chain leaves, never from the last migration you happen to find.
+  `packages/db/src/testing/current-schema.test.ts` fails until you regenerate that folder; the command
+  is in the test.
+
 ## What gates a migration on a PR
 
 `.github/workflows/migrations.yml`, **not** the Supabase Preview check. That one skips on every PR:

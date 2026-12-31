@@ -11,7 +11,8 @@
  *
  * Best-effort: no model credential, no flagged message, or an LLM error simply
  * leaves the Improvement without a proposal (the UI shows a "no proposal"
- * state). It never throws into the caller that raised the Improvement.
+ * state). It throws only when the AI budget refused the call, which the job
+ * ledger answers by drafting tomorrow.
  */
 
 import { generateObject } from "ai";
@@ -21,10 +22,8 @@ import { messageText } from "@agent-hub/core";
 
 import type { Db } from "@agent-hub/db";
 import { buildKnowledgeSearcher } from "./retrieval";
-import { getClassifierModel } from "./models";
+import { SpendRefusedError, gatedCall, postponeRefused } from "./gated-call";
 import type { KnowledgeSearcher } from "./types";
-import { meterUsage } from "./usage";
-import { withPostTurnMasking } from "./pii-masking";
 
 const PROPOSAL_SCHEMA = z.object({
   draftQuestion: z
@@ -200,13 +199,10 @@ export async function draftImprovementProposal(deps: {
   // and the Member reads neutral wording in their place (#1080). A value from
   // knowledge comes back as it is, since knowledge already holds it. With no
   // reading of the guardrail there is no draft, never an unmasked one.
-  await withPostTurnMasking(
-    deps.db,
-    ctx.assistantId,
-    () => deps.db.listMessages(ctx.conversationId!),
-    () => draftFrom(deps.db, deps.improvementId, ctx),
-    { restore: "descriptions" }
-  ).catch((error) => console.error("[proposal] masking could not be read, no draft:", error));
+  await draftFrom(deps.db, deps.improvementId, ctx, {
+    messages: () => deps.db.listMessages(ctx.conversationId!),
+    masking: { restore: "descriptions" },
+  });
 }
 
 /** The Goal producer's entry point (#903). Same drafting, same draft status. */
@@ -221,47 +217,65 @@ export async function draftGoalProposal(deps: {
     console.error("[proposal] goal context gathering failed:", error);
     return null;
   });
-  if (ctx) await draftFrom(deps.db, deps.improvementId, ctx);
+  // The golden question is an admin's own words, so nothing is masked.
+  if (ctx) await draftFrom(deps.db, deps.improvementId, ctx, { masking: "caller" });
 }
 
 async function draftFrom(
   db: Db,
   improvementId: string,
-  ctx: ProposalContext
+  ctx: ProposalContext,
+  scope: Pick<Parameters<typeof gatedCall>[0], "messages" | "masking">
 ): Promise<void> {
-  const connections = await db.listProviderConnections(ctx.organizationId);
-  const classifier = getClassifierModel("anthropic", connections);
-  if (!classifier) return; // No credential → leave a "no proposal" state.
-
-  // Retrieve knowledge context the way the widget does.
-  const query = [ctx.question, ctx.description].filter(Boolean).join(" ") || ctx.flaggedAnswer;
-  const results = await ctx.searcher(query, { scope: "assistant" }).catch((error) => {
-    // Retrieval failed (index outage): draft from the flagged answer +
-    // note alone rather than starving the proposal, but leave a breadcrumb.
-    console.error("[proposal] context retrieval failed:", error);
-    return [];
-  });
-  const contextText = results
-    .map((r) => `## ${r.conceptTitle}\n${r.content.slice(0, 1500)}`)
-    .join("\n\n");
-  const sources: ImprovementProposalSource[] = results.map((r) => ({
-    conceptId: r.conceptId,
-    conceptTitle: r.conceptTitle,
-    sourceName: r.sourceName,
-  }));
-
+  let sources: ImprovementProposalSource[] = [];
   try {
-    const { object, usage } = await generateObject({
-      model: classifier.model,
-      schema: PROPOSAL_SCHEMA,
-      system: DRAFTER_SYSTEM,
-      prompt: [
-        `Recent conversation:\n"""${ctx.transcript}"""`,
-        `Flagged answer:\n"""${ctx.flaggedAnswer}"""`,
-        `Reviewer note:\n"""${ctx.description}"""`,
-        `Existing knowledge excerpts:\n"""${contextText || "(none found)"}"""`,
-      ].join("\n\n"),
-    });
+    const outcome = await gatedCall(
+      {
+        db,
+        organizationId: ctx.organizationId,
+        assistantId: ctx.assistantId,
+        ...scope,
+        usage: {
+          conversationId: ctx.conversationId,
+          messageId: ctx.messageId,
+          stage: "improvement_proposal",
+          // A Suggested Fix is drafted by a job, not by whoever opens the
+          // Improvement afterwards (#849).
+          surface: "scheduled",
+        },
+      },
+      async (model) => {
+        // Retrieve knowledge context the way the widget does.
+        const query = [ctx.question, ctx.description].filter(Boolean).join(" ") || ctx.flaggedAnswer;
+        const results = await ctx.searcher(query, { scope: "assistant" }).catch((error) => {
+          // Retrieval failed (index outage): draft from the flagged answer +
+          // note alone rather than starving the proposal, but leave a breadcrumb.
+          console.error("[proposal] context retrieval failed:", error);
+          return [];
+        });
+        const contextText = results
+          .map((r) => `## ${r.conceptTitle}\n${r.content.slice(0, 1500)}`)
+          .join("\n\n");
+        sources = results.map((r) => ({
+          conceptId: r.conceptId,
+          conceptTitle: r.conceptTitle,
+          sourceName: r.sourceName,
+        }));
+        return generateObject({
+          model,
+          schema: PROPOSAL_SCHEMA,
+          system: DRAFTER_SYSTEM,
+          prompt: [
+            `Recent conversation:\n"""${ctx.transcript}"""`,
+            `Flagged answer:\n"""${ctx.flaggedAnswer}"""`,
+            `Reviewer note:\n"""${ctx.description}"""`,
+            `Existing knowledge excerpts:\n"""${contextText || "(none found)"}"""`,
+          ].join("\n\n"),
+        });
+      }
+    );
+    if ("refused" in outcome) return postponeRefused(outcome); // No model → "no proposal".
+    const { object } = outcome.result;
 
     await db.createImprovementProposal({
       improvementId,
@@ -271,30 +285,13 @@ async function draftFrom(
         draftAnswer: object.draftAnswer,
         rationale: object.rationale,
         sources,
-        model: classifier.modelId,
+        model: outcome.modelId,
         targetAssistantId: ctx.assistantId,
         targetCollectionId: ctx.collectionId,
       },
     });
-
-    await meterUsage(db, [
-      {
-        organizationId: ctx.organizationId,
-        assistantId: ctx.assistantId,
-        conversationId: ctx.conversationId,
-        messageId: ctx.messageId,
-        stage: "improvement_proposal",
-        provider: classifier.provider,
-        modelId: classifier.modelId,
-        credentialKind: classifier.credentialKind,
-        inputTokens: usage?.inputTokens ?? 0,
-        outputTokens: usage?.outputTokens ?? 0,
-        // A Suggested Fix is drafted by a job, not by whoever opens the
-        // Improvement afterwards (#849).
-        surface: "scheduled",
-      },
-    ]);
   } catch (error) {
+    if (error instanceof SpendRefusedError) throw error;
     // Leave the Improvement without a proposal; the UI shows a "no proposal"
     // state and the reviewer can still work the item.
     console.error("[proposal] drafting failed:", error);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { ArrowRight } from "lucide-react";
 import type { CloudExpression } from "@/components/marketing/bloub";
 import { CloudAvatar } from "@/components/marketing/cloud-avatar";

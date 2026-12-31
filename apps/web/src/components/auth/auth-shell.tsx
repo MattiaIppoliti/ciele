@@ -1,7 +1,7 @@
 import { AuthChatbotPanel } from "@/components/auth/auth-chatbot-panel";
 import { AuthGrid } from "@/components/auth/auth-grid";
 import { GhostMark } from "@/components/auth/ghost-mark";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 
 export function AuthShell({
   title,

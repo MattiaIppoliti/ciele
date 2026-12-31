@@ -60,7 +60,7 @@ function DurationField({
           disabled={disabled}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-hint ${id}-error` : `${id}-hint`}
-          className="h-10 w-28"
+          className="w-28"
           onChange={(event) => onChange({ ...value, amount: event.target.value })}
         />
         <Select value={value.unit} disabled={disabled} onValueChange={(unit) => onChange({ ...value, unit: unit as Unit })}>

@@ -118,7 +118,7 @@ export function TaskCalendar({
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        <h2 className="text-base font-semibold mx-1" aria-live="polite">
+        <h2 className="text-sm font-semibold mx-1" aria-live="polite">
           {mode === "month" ? monthLabel(monthOf(cursor)) : weekLabel(cursor, dates)}
         </h2>
         {undated > 0 && <span className="text-muted-foreground text-xs">{undated} without a due date</span>}

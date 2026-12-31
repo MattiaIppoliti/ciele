@@ -139,6 +139,7 @@ export const listMeetingsOp = defineOperation({
   name: "meetings.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ projectId: id }),
   entities: () => [],
   run: async (ctx, input): Promise<MeetingListItem[]> => {
@@ -171,6 +172,7 @@ export const getMeetingOp = defineOperation({
   name: "meetings.get",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<MeetingDetail> => {
@@ -201,6 +203,7 @@ export const createMeetingOp = defineOperation({
   name: "meetings.create",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     projectId: id,
     title,
@@ -241,6 +244,7 @@ export const updateMeetingOp = defineOperation({
   name: "meetings.update",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     id,
     title: title.optional(),
@@ -270,6 +274,7 @@ export const deleteMeetingOp = defineOperation({
   name: "meetings.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   // Its Tasks stay and lose the link.
   entities: (_input, result: { projectId: string }) => [...meetingEntities(result.projectId), { kind: "taskList" as const }],
@@ -286,6 +291,7 @@ export const setMeetingTranscriptOp = defineOperation({
   name: "meetings.transcript.set",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, text: transcript }),
   entities: (_input, result: MeetingTranscript) => meetingEntities(result.projectId),
   run: async (ctx, input): Promise<MeetingTranscript> => {
@@ -301,6 +307,7 @@ export const deleteMeetingTranscriptOp = defineOperation({
   name: "meetings.transcript.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: (_input, result: { projectId: string }) => meetingEntities(result.projectId),
   run: async (ctx, input): Promise<{ projectId: string }> => {
@@ -317,6 +324,7 @@ export const writeMeetingNotesOp = defineOperation({
   name: "meetings.notes.write",
   capability: "projects:edit",
   effect: "write",
+  agents: { withheld: "A Member checks the notes a model wrote on the Meeting's page." },
   input: z.object({ id }),
   entities: (_input, result: ProjectMeeting) => meetingEntities(result.projectId),
   run: async (ctx, input): Promise<ProjectMeeting> => {
@@ -360,6 +368,7 @@ export const recordMeetingDecisionsOp = defineOperation({
   name: "meetings.decisions.record",
   capability: "projects:edit",
   effect: "write",
+  agents: { withheld: "The decisions reach every attached Teammate, so a Member's click copies them." },
   input: z.object({ id, decisions: decisions.min(1) }),
   entities: (_input, result: { projectId: string; added: number }) => meetingEntities(result.projectId),
   run: async (ctx, input): Promise<{ projectId: string; added: number }> => {

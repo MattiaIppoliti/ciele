@@ -252,13 +252,26 @@ page while the pointer, finger or focus rests on it, so the click shows the page
 - **An entrance animation counts as navigation time.** The page is there but cannot be read:
   `page-reveal-timing.ts` and `TITLE_ROLL_MS` are short for that reason.
 
+## What a first visit downloads
+
+A public page is measured by what it fetches before anyone touches it. Four rules keep it small.
+
+- **A link on a public page is `components/marketing/site-link.tsx`.** `next/link` fetches every
+  linked page as it scrolls into view; this one waits for a hover, focus or press.
+- **Nothing heavy in the root layout or the shared header and footer.** motion, zod and the like
+  reach every page from there. `app-interactions.tsx` shows the pattern: mount a light listener and
+  load the rest on first use. End such an import in `.catch(nothing)` (`lib/optional-part.ts`): without
+  it a dropped connection replaces the whole page with an error.
+- **What sits below the fold loads near the viewport**, through `useOnceInViewport`: the chat demos,
+  the highlighted code.
+- **The largest text on a page has no entrance animation.** Text that starts at opacity 0 is the
+  last thing a visitor sees, and the browser reports it that way.
+
 ## Every route has its own loading.tsx
 
-**All 64 `page.tsx` segments have their own `loading.tsx`, and
+**Every `page.tsx` rendered on request has its own `loading.tsx`, and
 `src/lib/loading-coverage.test.ts` fails if that stops being true.** Adding a
-route means adding its boundary in the same change. (The test walks the tree,
-so the count here is descriptive; `find src/app -name page.tsx | wc -l` is
-where to check it.)
+route means adding its boundary in the same change.
 
 Without one the router holds the *previous* page on screen until the server
 answers, so the click that started the navigation looks like it did nothing.
@@ -288,6 +301,11 @@ Nineteen of forty-five console segments were bare before this.
   the Assistant, before any section's own boundary can mount, so it has to be
   shaped like an Assistant, not like the list it sits beside.
 
+- **Never on a prerendered public page.** React puts the skeleton first in that
+  HTML and hides the finished page behind it until the scripts have run, so the
+  CDN's instant answer shows grey bars. The `(marketing)` group has none, except
+  `newsletter/confirm`, which is rendered on request; the same test holds both.
+
 Routes whose shape is genuinely distinctive (Inbox's three panes, the assistant
 editor) keep their own hand-written skeleton too.
 
@@ -314,8 +332,10 @@ RLS; with no Supabase env the app falls back to the in-memory mock db, which is 
 - The shell fires no Server Action on its own. What the layout, the top bar or a provider needs is
   read on the server and passed down, or fetched from a route handler (`/api/operator-presence`,
   `/api/thread-preferences`): an action's response is applied by the router, and one in flight while a
-  page streams `notFound()` crashes the console. A cookie-authenticated handler that changes state
-  checks `isSameOriginRequest`.
+  page streams `notFound()` crashes the console. Every console handler starts
+  with `consoleSession(request)`, which refuses another site's page on a write, and runs an operation
+  with `runConsoleOperation` (`lib/console-route.ts`); `console-route.security.test.ts` fails on a new
+  write that does neither.
 - `serveAdminDownload` takes its Capability from the route, and every path that requests, lists or
   delivers an Insights export asks `insightsExportRefusal`.
 - A local-storage key scoped by an id ends its prefix in `.` (`withdrawableKeys` in `lib/cookie-consent.ts`).

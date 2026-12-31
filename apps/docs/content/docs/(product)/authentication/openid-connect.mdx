@@ -1,0 +1,59 @@
+---
+title: Okta, Auth0, Google Workspace and Clerk
+description: Connect an OpenID Connect provider for Visitor sign-in.
+---
+
+Ciele connects to Okta, Auth0, Google Workspace, Clerk and other OpenID Connect providers in the same way. The provider signs the Visitor in, and Ciele verifies the signed ID token.
+
+## Create the application at the provider
+
+1. In Ciele, open an Assistant and select **Authentication**.
+2. In **Provider**, select your provider.
+3. Copy the **Redirect URI**. Each provider has its own.
+4. At the provider, create the application from the table below.
+5. Add the redirect URI to the application.
+6. Record the client ID and the client secret.
+
+| Provider | Application to create | Other value that Ciele needs |
+| --- | --- | --- |
+| Okta | OIDC web application | Okta domain, for example `acme.okta.com` |
+| Auth0 | Regular Web Application | Auth0 domain, for example `acme.eu.auth0.com` |
+| Google Workspace | OAuth client of type Web application | Workspace domain, for example `acme.com` |
+| Clerk | OAuth application with the `openid`, `profile` and `email` scopes | Frontend API URL, for example `clerk.acme.com` |
+| Other OpenID Connect provider | Confidential web application | Issuer URL |
+
+If Okta uses a custom authorization server, enter its full issuer URL. An example is `https://acme.okta.com/oauth2/default`.
+
+## Connect the provider
+
+1. Enter the client ID, the client secret and the other value.
+2. Choose an **Identity claim** when per-Visitor features need one.
+3. Select **Connect**.
+4. Select **Validate connection**.
+
+Validation confirms the provider address, the client ID and the client secret. It does not confirm the redirect URI. To test that, sign in once from Preview.
+
+## Who can sign in
+
+Google Workspace admits only accounts of the domain that you entered. Personal Gmail accounts cannot sign in.
+
+For the other providers, the application decides who can sign in. If it permits public sign-up, any person who signs up can use the Assistant.
+
+## Email as the identity claim
+
+Ciele uses an email address only when the provider reports it as verified. Without a verified address, the Visitor can sign in but stays anonymous to the features that need the claim.
+
+## Requirements for other providers
+
+The provider must meet these conditions:
+
+- It publishes its configuration below the issuer URL, at `/.well-known/openid-configuration`.
+- It uses HTTPS on a public address.
+- It signs ID tokens with a public key algorithm, for example RS256.
+- It accepts the authorization code flow with a client secret.
+
+## Change the provider
+
+An Organization has one connection. To change the provider, disconnect the current one and connect the new one.
+
+A person who signs in through a new provider is a new Visitor. Their earlier Conversations stay in the Inbox but do not appear in their chat history.

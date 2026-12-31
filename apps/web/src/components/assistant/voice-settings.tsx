@@ -151,7 +151,7 @@ export function VoiceSettings({ assistantId, value, onChange, variant = "standal
         ? "flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-4"
         : "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"}>
         <div className="min-w-0">
-          {variant === "standalone" && <h2 className="text-base font-semibold">Voice mode</h2>}
+          {variant === "standalone" && <h2 className="text-sm font-semibold">Voice mode</h2>}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <StatusPill

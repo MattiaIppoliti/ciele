@@ -205,6 +205,8 @@ export { testOpenAiCompatibleConnection } from "./test-openai-compatible";
 // The save-time half of the same egress policy, wired into the ops layer
 // through a port (the ops package is framework-free and cannot import this one).
 export { checkOpenAiCompatibleBaseUrl } from "./openai-compatible-guard";
+// Visitor sign-in calls an identity provider whose address a Member typed.
+export { egressFetch } from "./egress";
 export type {
   OpenAiCompatibleTestInput,
   OpenAiCompatibleTestResult,

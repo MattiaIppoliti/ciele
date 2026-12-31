@@ -126,6 +126,7 @@ export const listHelpDeskOperatorsOp = defineOperation({
   name: "helpDesks.operators.list",
   capability: "helpDesks:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ helpDeskId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { helpDeskId }): Promise<HelpDeskOperator[]> => {
@@ -138,6 +139,7 @@ export const setHelpDeskOperatorsOp = defineOperation({
   name: "helpDesks.operators.set",
   capability: "helpDesks:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     helpDeskId: z.string().min(1),
     operators: z
@@ -186,6 +188,7 @@ export const getOperatorStatusOp = defineOperation({
   name: "operators.status.get",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<{ status: OperatorStatus }> => {
@@ -201,6 +204,7 @@ export const setOperatorStatusOp = defineOperation({
   name: "operators.status.set",
   capability: "inbox:operate",
   effect: "write",
+  agents: { withheld: "A Member's Available or Away status is theirs to set." },
   input: z.object({ status: z.enum(["available", "away"]), renewOnly: z.boolean().optional() }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { status, renewOnly }): Promise<{ status: OperatorStatus; assigned: number }> => {

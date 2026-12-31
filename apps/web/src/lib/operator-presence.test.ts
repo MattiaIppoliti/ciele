@@ -128,10 +128,9 @@ describe("the console shell fires no Server Action on its own", () => {
 
   it("keeps both route handlers behind the session, and the write behind its origin", () => {
     const presence = read("../app/api/operator-presence/route.ts");
-    expect(presence).toContain("isSameOriginRequest(");
-    expect(presence).toContain("getSession()");
+    expect(presence).toContain("consoleSession(request)");
     expect(presence).not.toMatch(/export async function GET/);
     const preferences = read("../app/api/thread-preferences/route.ts");
-    expect(preferences).toContain("getSession()");
+    expect(preferences).toContain("runConsoleOperation(request");
   });
 });

@@ -182,7 +182,7 @@ function ExampleRow({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border bg-background px-2 focus-within:border-ring focus-within:ring-ring/50 transition-[border-color,box-shadow] focus-within:ring-3">
+        <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border bg-background px-2 focus-within:border-ring focus-within:ring-ring/50 transition-[border-color,box-shadow] focus-within:ring-3">
           <span
             className={`flex size-6 shrink-0 items-center justify-center ${polarityIconClass}`}
           >
@@ -368,7 +368,7 @@ function ConditionCard({
 
       {condition.kind === "conversation_context" && (
         <>
-          <div className="flex h-9 items-center gap-2 rounded-md border bg-background px-2 focus-within:border-ring focus-within:ring-ring/50 transition-[border-color,box-shadow] focus-within:ring-3">
+          <div className="flex h-8 items-center gap-2 rounded-md border bg-background px-2 focus-within:border-ring focus-within:ring-ring/50 transition-[border-color,box-shadow] focus-within:ring-3">
             <span className="text-muted-foreground border-r pr-2 text-xs font-medium">
               User
             </span>
@@ -414,7 +414,7 @@ function ConditionCard({
                 onChange({ ...condition, operator: value as FlowUrlOperator })
               }
             >
-              <SelectTrigger className="h-9 w-32" aria-label="URL operator">
+              <SelectTrigger className="w-32" aria-label="URL operator">
                 {/* The label, not the stored value: "Matches" is the operator's
                     name in the UI, and Base UI's Value renders the raw value. */}
                 {FLOW_URL_OPERATORS.find(
@@ -443,7 +443,7 @@ function ConditionCard({
               autoComplete="off"
               aria-label="URL"
               aria-invalid={issue !== null}
-              className="h-9 min-w-0 flex-1"
+              className="min-w-0 flex-1"
             />
           </div>
           <p className="text-muted-foreground text-xs">
@@ -525,13 +525,13 @@ function ScheduleBound({
           value={time}
           onChange={(e) => onDateChange(compose(day, e.target.value))}
           aria-label={`${label} time`}
-          className="h-9 w-28"
+          className="w-28"
         />
         <Select
           value={timezone}
           onValueChange={(value) => value && onTimezoneChange(value)}
         >
-          <SelectTrigger className="h-9 w-56" aria-label={`${label} timezone`}>
+          <SelectTrigger className="w-56" aria-label={`${label} timezone`}>
             {zones.find((zone) => zone.value === timezone)?.label ?? timezone}
           </SelectTrigger>
           <SelectContent>

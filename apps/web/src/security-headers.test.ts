@@ -28,4 +28,15 @@ describe("security headers", () => {
     expect(headers.get("permissions-policy")).toBeNull();
     expect(headers.get("x-content-type-options")).toBe("nosniff");
   });
+
+  // The page with `?error=` can name the signed-in person, and every other
+  // page belongs to somebody.
+  it("lets the CDN keep the log-in page and nothing personal", async () => {
+    const cached = async (path: string) => (await headersFor(path)).get("vercel-cdn-cache-control");
+    expect(await cached("/login")).toContain("max-age=3600");
+    expect(await cached("/login?next=/inbox")).toContain("max-age=3600");
+    for (const path of ["/login?error=link", "/login/forgot", "/", "/settings/members", "/two-factor"]) {
+      expect(await cached(path)).toBeNull();
+    }
+  });
 });

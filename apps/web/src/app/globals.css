@@ -554,6 +554,12 @@ html[data-app-surface="admin"] {
   font-size: 92%;
 }
 
+/* Text with no size of its own reads at `text-sm`, the step Tasks and Projects
+   use. The Preview's widget asks for its own `text-base`. */
+html[data-app-surface="admin"] body {
+  font-size: 0.875rem;
+}
+
 /* The console's accent: Linear's lavender on the committing button, the focus
    ring and link emphasis. White on #5e6ad2 is 4.7:1; hover darkens rather than
    lightening, because Linear's lighter #828fff under white text is 2.9:1. Link
@@ -1007,8 +1013,10 @@ html[data-motion="reduce"] :is(.pxi, .pxi *) {
 }
 
 /* Arc-style dark gray chrome behind the translucent rail: subtle light
-   pockets so the backdrop-blur reads as translucency, not flat paint. */
-.app-backdrop {
+   pockets so the backdrop-blur reads as translucency, not flat paint. Console
+   only: elsewhere the body can paint before the page does, and a visitor to a
+   light page would see a dark screen first. */
+html[data-app-surface="admin"] .app-backdrop {
   background:
     radial-gradient(
       80rem 50rem at 90% -10%,
@@ -1112,7 +1120,7 @@ html[data-motion="reduce"] :is(.pxi, .pxi *) {
     --card-sheen-line: transparent;
     --card-sheen-glow: transparent;
   }
-  .app-backdrop {
+  html[data-app-surface="admin"] .app-backdrop {
     background: oklch(0.27 0.006 270);
   }
   [class*="backdrop-blur"] {
@@ -1914,15 +1922,7 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
   position: relative;
   display: flex; align-items: center;
   gap: 6px;
-/* ── THE BAR AND THE BUTTON TRADE ONE WIDTH ───────────────
-     Both states add up to the same 320 the component sits in —
-     274 + 8 + 38 at rest, 266 + 8 + 46 once the button opens
-     out. Holding the total fixed is not tidiness: this is a
-     card on the wall, and a box that changes size re-packs
-     every column around it. So the bar gives up exactly what
-     the button takes, and the outer box never moves. */
   width: 100%;
-  transition: width 340ms cubic-bezier(0.24, 1.34, 0.38, 1);
   /* smaller: 54 was a bar you could have put two lines in */
   height: 56px;
   /* the right side is padded for the mic rather than for text */
@@ -1933,8 +1933,6 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
      where the button is leaving it */
   background: none;
   isolation: isolate;}
-
-.command-bar .cmd[data-has="true"] { width: 100%; }
 
 /* ── NOT THE STROKE'S ANY MORE, THE GLASS'S ─────────────────
    Stroke is gone from this component, so on a flat surface
@@ -2047,11 +2045,10 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
 }
 /* The original 320px footprint also scales down beside the canvas tools. */
 .command-bar .cmd-goo { width: 100%; }
-.command-bar .cmd-field-slot {
-  width: calc(100% - 46px); min-width: 0; flex: none;
-  transition: width 340ms cubic-bezier(0.24, 1.34, 0.38, 1);
-}
-.command-bar .cmd-goo[data-has="true"] .cmd-field-slot { width: calc(100% - 54px); }
+/* One width in both states: what the button and the gap leave. Liquid measures where a slot
+   sits only when a slot or the group resizes, so a bar that narrowed on focus
+   moved the send button away from the liquid drawn behind it. */
+.command-bar .cmd-field-slot { flex: 1 1 0; min-width: 0; }
 .command-bar .cmd-send-slot { flex: none; }
 .command-bar .cmd { box-sizing: border-box; }
 .command-bar .cmd input { width: 100%; }
@@ -2163,48 +2160,22 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
 
 .canvas-toolbar .bar-tool:hover { background: var(--inlay); }
 
-/* ── THE SELECTED PAD ARRIVES ───────────────────────────────
-   It was `background: var(--pane-thumb)` on the button, which
-   can only cross-fade — the slot was lit or it was not, and
-   picking a tool read as a value being set rather than as
-   anything happening.
-
-   A pseudo-element can be scaled where the button cannot: the
-   button holds the glyph, and scaling it would take the icon
-   with it. So the pad is its own layer, opening from 0.72 on a
-   curve that goes just past 1. The glyph lifts a hair with it,
-   which is what ties the two together — 1.05, small enough to
-   be felt rather than watched. */
-.canvas-toolbar .bar-tool::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  /* the canvas's selection blue — the colour every design tool
-     uses for "this is the tool in your hand" */
-  background: var(--pick);
-  opacity: 0;
-  scale: 0.72;
-  transition: opacity 140ms ease, scale 300ms cubic-bezier(0.3, 1.42, 0.4, 1);
-  pointer-events: none;}
-
-/* the mark rides over its own pad */
-.canvas-toolbar .bar-tool > svg {
-  position: relative;
-  z-index: 1;
+/* The mark. The shared button wraps its glyph in .ui-button__icon. */
+.canvas-toolbar .bar-tool .ui-button__icon > svg {
   transition: scale 300ms cubic-bezier(0.3, 1.42, 0.4, 1);}
 
-.canvas-toolbar .bar-tool[data-on="true"] { color: #ffffff; }
+/* The selected pad is the button's own background: the shared button draws no
+   ::before, so a pad painted there left a dark glyph on a dark rail. The hover
+   selector is as specific as the shared button's, which would repaint it. */
+.canvas-toolbar .bar-tool[data-on="true"],
+.canvas-toolbar .bar-tool[data-on="true"]:hover:not(:disabled) {
+  background: var(--pick);
+  color: var(--primary-foreground);}
 
-.canvas-toolbar .bar-tool[data-on="true"]:hover { background: transparent; }
-
-.canvas-toolbar .bar-tool[data-on="true"]::before { opacity: 1; scale: 1; }
-
-.canvas-toolbar .bar-tool[data-on="true"] > svg { scale: 1.05; }
+.canvas-toolbar .bar-tool[data-on="true"] .ui-button__icon > svg { scale: 1.05; }
 
 /* pressed, it yields before it lights */
-.canvas-toolbar .bar-tool:active > svg { scale: 0.92; transition-duration: 90ms; }
+.canvas-toolbar .bar-tool:active .ui-button__icon > svg { scale: 0.92; transition-duration: 90ms; }
 
 .canvas-toolbar .bar-split {
   width: 20px; height: 1px;
@@ -2265,7 +2236,6 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
   overflow-y: auto;
 }
 .canvas-toolbar .bar-tool { flex: none; }
-.canvas-toolbar .bar-tool[data-on="true"] { color: var(--primary-foreground); }
 .canvas-toolbar button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @keyframes canvas-toolbar-rise {
   from { opacity: 0; transform: translateY(9px) scale(0.965); }
@@ -2278,9 +2248,7 @@ html[data-layout-style="classic"] [data-shell-edge-handle] > [data-corner] {
 }
 @media (prefers-reduced-motion: reduce) {
   .canvas-toolbar .bar-tool,
-  .canvas-toolbar .bar-tool::before,
-  .canvas-toolbar .bar-tool > svg,
-  .canvas-toolbar .bar-tool:active > svg,
+  .canvas-toolbar .bar-tool .ui-button__icon > svg,
   .canvas-toolbar .bar-flyout { transition: none; animation: none; }
 }
 
@@ -2827,14 +2795,12 @@ html[data-app-surface="admin"] [data-foley-scroll] {
 /* BoardUI date picker: an inset month sheet, connected range bands and editable chips. */
 .date-picker-trigger {
   display: inline-flex; align-items: center; justify-content: flex-start; gap: 0.5rem;
-  height: 2.5rem; min-width: 0; max-width: 100%; padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border); border-radius: 0.875rem;
+  height: 2rem; min-width: 0; max-width: 100%; padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border); border-radius: 0.75rem;
   background: var(--card); color: var(--foreground); font-size: 0.875rem;
   font-weight: 500; white-space: nowrap; cursor: pointer; outline: none;
   transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
-/* Beside `sm` buttons in a toolbar. */
-.date-picker-trigger[data-size="sm"] { height: 2rem; padding-block: 0.25rem; border-radius: 0.75rem; }
 .date-picker-trigger:hover:not(:disabled) { background: var(--muted); }
 .date-picker-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .date-picker-trigger:disabled { opacity: 0.5; cursor: not-allowed; }

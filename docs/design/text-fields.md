@@ -1,7 +1,7 @@
 # Smooth text fields
 
 The native input or textarea remains the editor. `TextFieldMotion` mounts once
-in the app root and paints only its focused field with the composer's
+in the app root, when a field is first focused, and paints only its focused field with the composer's
 `SPRING_CARET`. Shared Input/Textarea primitives, raw fields, the composer,
 search fields and fields mounted later in portals receive the same behavior.
 The supplied SmoothInput example informs the behavior; its DialKit demo controls

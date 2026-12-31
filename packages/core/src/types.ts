@@ -1694,9 +1694,17 @@ export interface ProviderConnection {
  * Widget SSO: the identity provider an organization connects so its
  * assistants can require visitors to sign in before chatting. One connection
  * per organization; assistants opt in via {@link Assistant.requireSignIn}.
- * Entra ID ships first; `clerk`/`workos` are contract-ready but not built.
+ * Entra has its own adapter; `okta`, `auth0`, `google`, `clerk` and `oidc` share
+ * the OpenID Connect one. `workos` is contract-ready but not built.
  */
-export type SsoProviderKind = "entra" | "clerk" | "workos";
+export type SsoProviderKind =
+  | "entra"
+  | "okta"
+  | "auth0"
+  | "google"
+  | "clerk"
+  | "oidc"
+  | "workos";
 
 /** Non-secret Entra config; the client secret is sealed separately. */
 export interface EntraSsoConfig {
@@ -1706,8 +1714,19 @@ export interface EntraSsoConfig {
   identityClaim?: string;
 }
 
-/** Non-secret, provider-specific connection settings (grows with clerk/workos). */
-export type SsoConnectionConfig = EntraSsoConfig;
+/** Non-secret config of every provider on the shared OpenID Connect adapter. */
+export interface OidcSsoConfig {
+  clientId: string;
+  /** Issuer URL with no trailing slash; the discovery document hangs off it. */
+  issuer: string;
+  /** Google only: the Workspace domain an account must belong to. */
+  hostedDomain?: string;
+  /** Optional verified token claim used by identity-scoped tools. */
+  identityClaim?: string;
+}
+
+/** Non-secret, provider-specific connection settings. */
+export type SsoConnectionConfig = EntraSsoConfig | OidcSsoConfig;
 
 export type SsoValidationStatus = "unvalidated" | "valid" | "invalid";
 
@@ -1722,7 +1741,7 @@ export interface SsoConnection {
   id: string;
   organizationId: string;
   provider: SsoProviderKind;
-  /** Non-secret settings (Entra: client id + tenant id). */
+  /** Non-secret settings (Entra: client id + tenant id; the others: client id + issuer). */
   config: SsoConnectionConfig;
   /** True once a client secret is stored. The secret itself is never here. */
   hasClientSecret: boolean;
@@ -1743,6 +1762,9 @@ export type WidgetCorner =
   | "bottom-left"
   | "top-right"
   | "top-left";
+
+/** How round the corners of the opened chat window are. */
+export type WidgetWindowCorners = "square" | "rounded" | "extra-rounded";
 
 /**
  * Widget appearance, the SETUP Style section (§4.7 of the reference map).
@@ -1787,6 +1809,11 @@ export interface WidgetStyle {
   /** Opened window size in px (defaults 380×640, viewport-capped). */
   windowWidth?: number;
   windowHeight?: number;
+  /**
+   * Corners of the opened window. Absent = each layout's own shape: the
+   * floating window is rounded, the side panel is square and flush.
+   */
+  windowCorners?: WidgetWindowCorners;
 }
 
 /** Escalation destination configured at the organization level. */

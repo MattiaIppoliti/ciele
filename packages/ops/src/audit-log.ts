@@ -19,10 +19,10 @@ export const auditLogFilterInput = z.object({
   limit: z.number().int().min(1).max(1000).optional(),
 });
 export const listAuditLogOp = defineOperation({
-  name: "audit.list", capability: "audit:view", effect: "read", input: auditLogFilterInput,
+  name: "audit.list", capability: "audit:view", effect: "read", agents: "offered", input: auditLogFilterInput,
   entities: () => [], run: (ctx, input) => ctx.db.listAuditEntries(ctx.organizationId, input),
 });
 export const exportAuditLogOp = defineOperation({
-  name: "audit.export", capability: "audit:view", effect: "write", input: auditLogFilterInput.omit({ before: true, beforeId: true, after: true, afterId: true, limit: true }),
+  name: "audit.export", capability: "audit:view", effect: "write", agents: "offered", input: auditLogFilterInput.omit({ before: true, beforeId: true, after: true, afterId: true, limit: true }),
   entities: () => [], run: (ctx, input) => ctx.db.createExportJob(ctx.organizationId, { kind: "audit_log", format: "csv", params: { ...input, to: input.to ?? new Date().toISOString() } }),
 });

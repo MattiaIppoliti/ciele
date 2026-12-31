@@ -28,6 +28,7 @@ export const listReviewsOp = defineOperation({
   name: "reviews.list",
   capability: "reviews:decide",
   effect: "read",
+  agents: "offered",
   input: z.object({
     status: z.enum(REVIEW_STATUSES).optional(),
     conversationId: z.string().min(1).optional(),
@@ -61,6 +62,7 @@ export const getReviewOp = defineOperation({
   name: "reviews.get",
   capability: "reviews:decide",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }) => requireReview(ctx, id),
@@ -76,6 +78,7 @@ export const decideReviewOp = defineOperation({
   name: "reviews.decide",
   capability: "reviews:decide",
   effect: "consequential",
+  agents: { withheld: "An agent must not decide the review a Flow is waiting for." },
   input: z.object({
     id: z.string().min(1),
     decision: z.enum(["approved", "rejected"]),

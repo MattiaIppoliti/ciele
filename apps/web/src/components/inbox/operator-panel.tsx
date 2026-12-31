@@ -44,7 +44,7 @@ export function OperatorPanel({
   currentUserId: string;
   onMessages: (messages: StoredMessage[]) => void;
   /** A stable setter: who answers, as this panel last read it. */
-  onOperator: (operator: ConversationOperator | null) => void;
+  onOperator: (conversationId: string, operator: ConversationOperator | null) => void;
   /** What a takeover or a release left, which also changes the triage. */
   onConversation: (conversation: Conversation) => void;
   /** The Conversation came by email, so a reply leaves as one. */
@@ -59,7 +59,7 @@ export function OperatorPanel({
     onMessagesRef.current = onMessages;
   }, [onMessages]);
 
-  useEffect(() => onOperator(operator), [operator, onOperator]);
+  useEffect(() => onOperator(conversationId, operator), [conversationId, operator, onOperator]);
 
   const company = conversationPresenceSentence(usePresence("conversation", conversationId));
   const state = effectiveOperatorState(operator, new Date());

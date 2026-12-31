@@ -226,7 +226,7 @@ export function AssistantCard({
       </CardHeader>
 
       <CardContent className="relative space-y-2">
-        <h3 className="text-base font-semibold break-words text-pretty">
+        <h3 className="text-sm font-semibold break-words text-pretty">
           <RollInText text={assistant.title} />
           {assistant.nickname && (
             <span className="text-muted-foreground ml-2 text-xs font-normal">

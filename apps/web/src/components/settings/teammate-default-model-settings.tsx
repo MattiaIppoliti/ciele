@@ -35,7 +35,7 @@ export function TeammateDefaultModelSettings({ teammates, models }: {
     } finally { setSaving(false); }
   }
   return <section className="mt-4 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-base font-semibold">Teammate default model</h2>
+    <h2 className="text-sm font-semibold">Teammate default model</h2>
 
     <div className="grid gap-4 md:grid-cols-2">
       <div className="space-y-1.5"><Label>Teammate</Label><Select value={teammateId} onValueChange={setTeammateId} disabled={saving || !teammates.length}>

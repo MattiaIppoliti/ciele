@@ -34848,6 +34848,22 @@
                                 },
                                 "windowHeight": {
                                   "type": "number"
+                                },
+                                "windowCorners": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "const": "square"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "rounded"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "extra-rounded"
+                                    }
+                                  ]
                                 }
                               }
                             },
@@ -60331,11 +60347,27 @@
                           "oneOf": [
                             {
                               "type": "string",
+                              "const": "google"
+                            },
+                            {
+                              "type": "string",
                               "const": "entra"
                             },
                             {
                               "type": "string",
+                              "const": "okta"
+                            },
+                            {
+                              "type": "string",
+                              "const": "auth0"
+                            },
+                            {
+                              "type": "string",
                               "const": "clerk"
+                            },
+                            {
+                              "type": "string",
+                              "const": "oidc"
                             },
                             {
                               "type": "string",
@@ -95682,11 +95714,27 @@
                           "oneOf": [
                             {
                               "type": "string",
+                              "const": "google"
+                            },
+                            {
+                              "type": "string",
                               "const": "entra"
                             },
                             {
                               "type": "string",
+                              "const": "okta"
+                            },
+                            {
+                              "type": "string",
+                              "const": "auth0"
+                            },
+                            {
+                              "type": "string",
                               "const": "clerk"
+                            },
+                            {
+                              "type": "string",
+                              "const": "oidc"
                             },
                             {
                               "type": "string",
@@ -95695,21 +95743,46 @@
                           ]
                         },
                         "config": {
-                          "type": "object",
-                          "properties": {
-                            "clientId": {
-                              "type": "string"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "clientId": {
+                                  "type": "string"
+                                },
+                                "tenantId": {
+                                  "type": "string"
+                                },
+                                "identityClaim": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "clientId",
+                                "tenantId"
+                              ]
                             },
-                            "tenantId": {
-                              "type": "string"
-                            },
-                            "identityClaim": {
-                              "type": "string"
+                            {
+                              "type": "object",
+                              "properties": {
+                                "clientId": {
+                                  "type": "string"
+                                },
+                                "issuer": {
+                                  "type": "string"
+                                },
+                                "hostedDomain": {
+                                  "type": "string"
+                                },
+                                "identityClaim": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "clientId",
+                                "issuer"
+                              ]
                             }
-                          },
-                          "required": [
-                            "clientId",
-                            "tenantId"
                           ]
                         },
                         "hasClientSecret": {
@@ -95986,11 +96059,27 @@
                           "oneOf": [
                             {
                               "type": "string",
+                              "const": "google"
+                            },
+                            {
+                              "type": "string",
                               "const": "entra"
                             },
                             {
                               "type": "string",
+                              "const": "okta"
+                            },
+                            {
+                              "type": "string",
+                              "const": "auth0"
+                            },
+                            {
+                              "type": "string",
                               "const": "clerk"
+                            },
+                            {
+                              "type": "string",
+                              "const": "oidc"
                             },
                             {
                               "type": "string",
@@ -95999,21 +96088,46 @@
                           ]
                         },
                         "config": {
-                          "type": "object",
-                          "properties": {
-                            "clientId": {
-                              "type": "string"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "clientId": {
+                                  "type": "string"
+                                },
+                                "tenantId": {
+                                  "type": "string"
+                                },
+                                "identityClaim": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "clientId",
+                                "tenantId"
+                              ]
                             },
-                            "tenantId": {
-                              "type": "string"
-                            },
-                            "identityClaim": {
-                              "type": "string"
+                            {
+                              "type": "object",
+                              "properties": {
+                                "clientId": {
+                                  "type": "string"
+                                },
+                                "issuer": {
+                                  "type": "string"
+                                },
+                                "hostedDomain": {
+                                  "type": "string"
+                                },
+                                "identityClaim": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "clientId",
+                                "issuer"
+                              ]
                             }
-                          },
-                          "required": [
-                            "clientId",
-                            "tenantId"
                           ]
                         },
                         "hasClientSecret": {
@@ -96270,7 +96384,11 @@
                     "type": "string",
                     "enum": [
                       "entra",
+                      "okta",
+                      "auth0",
+                      "google",
                       "clerk",
+                      "oidc",
                       "workos"
                     ]
                   },
@@ -96281,6 +96399,16 @@
                   "tenantId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "hostedDomain": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
                   },
                   "clientSecret": {
                     "type": "string",
@@ -96294,7 +96422,6 @@
                 "required": [
                   "provider",
                   "clientId",
-                  "tenantId",
                   "clientSecret"
                 ]
               }

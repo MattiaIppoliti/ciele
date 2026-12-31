@@ -199,7 +199,6 @@ export function ImproveAnswerDialog({
                     maxLength={TITLE_MAX}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="What needs to improve in this answer?"
-                    className="h-11 rounded-lg"
                   />
                   <p className="mt-1 text-right text-xs text-muted-foreground">
                     <RollingNumber value={title.length} />/{TITLE_MAX}
@@ -223,7 +222,6 @@ export function ImproveAnswerDialog({
               ) : (
                 <div className="space-y-2">
                   <SearchField
-                    size="md"
                     aria-label="Search existing improvements"
                     aria-describedby="improve-answer-search-hint"
                     name="improvement-search"

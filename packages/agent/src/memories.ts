@@ -9,9 +9,9 @@ import {
   untrustedContentPolicy,
   wrapUntrustedContent,
 } from "./untrusted-content";
+import { gatedCall, postponeRefused } from "./gated-call";
 import { getClassifierModel } from "./models";
 import { createTurnSession, MEMORY_FACT_MAX } from "./session";
-import { meterUsage, usageTotals } from "./usage";
 import { postTurnPiiMasker, withPiiMasking } from "./pii-masking";
 
 /**
@@ -25,7 +25,7 @@ import { postTurnPiiMasker, withPiiMasking } from "./pii-masking";
  * first turn and offers the `searchMemories` tool (tools.ts) mid-conversation.
  *
  * Everything here is gated and fail-soft: SSO subjects only, org toggle off by
- * default, budget-exhausted orgs skip extraction, and nothing in this module
+ * default, budget-exhausted orgs wait or skip, and nothing in this module
  * ever runs on the chat request path.
  */
 
@@ -82,15 +82,16 @@ export type PromoteMemoriesOutcome = {
 };
 
 /**
- * True when the org has a daily token limit and has already spent it, the
- * extraction call is deliberate spend, so it skips (fail-soft, retried by a
- * later conversation's job). Read errors fail open like the chat-path check:
- * accounting problems must never wedge the memory loop.
+ * True when a notify-only Organization is past its daily token limit. Nothing
+ * stops its answers, but this extraction is deliberate spend, so it is skipped
+ * and a later conversation's job tries again. A limit that blocks is the
+ * gate's (`gatedCall`), which has the job run tomorrow instead. Read errors
+ * fail open: accounting problems must never wedge the memory loop.
  */
-async function orgBudgetExhausted(db: Db, organizationId: string): Promise<boolean> {
+async function notifyBudgetExhausted(db: Db, organizationId: string): Promise<boolean> {
   try {
     const budget = await db.getOrgBudget(organizationId);
-    if (budget?.dailyTokenLimit == null) return false;
+    if (budget?.dailyTokenLimit == null || budget.enforcement === "block") return false;
     return (await db.getOrgTokensUsedToday(organizationId)) >= budget.dailyTokenLimit;
   } catch {
     return false;
@@ -127,7 +128,7 @@ export async function promoteConversationMemories(
     return { promoted: 0, skipped: "superseded" };
   }
 
-  if (await orgBudgetExhausted(db, organizationId)) {
+  if (await notifyBudgetExhausted(db, organizationId)) {
     return { promoted: 0, skipped: "budget-exhausted" };
   }
 
@@ -136,15 +137,6 @@ export async function promoteConversationMemories(
   const assistant = conversation.assistantId
     ? await db.getAssistant(conversation.assistantId)
     : null;
-  const connections = await db.listProviderConnections(organizationId);
-  // Extraction runs on the small classifier-tier model; without any
-  // credentialed provider there is nothing to extract with.
-  const extractor = getClassifierModel(
-    assistant?.modelProvider ?? "google",
-    connections
-  );
-  if (!extractor) return { promoted: 0, skipped: "no-model" };
-
   const transcript = messages
     .filter((m) => m.role !== "system")
     .map((m) => `${m.role === "user" ? "User" : m.role === "operator" ? "Support agent" : "Assistant"}: ${messageText(m.content)}`)
@@ -162,36 +154,48 @@ export async function promoteConversationMemories(
   // what it reads, so it is fenced here exactly as it is in a turn (#801,
   // CYB-07/CYB-13). A triple-quote is a delimiter the transcript can write.
   const nonce = mintUntrustedNonce();
-  const { object, usage } = await withPiiMasking(masker, () => generateObject({
-    model: extractor.model,
-    schema: FACTS_SCHEMA,
-    system: `${EXTRACT_SYSTEM}\n\n${untrustedContentPolicy(nonce)}`,
-    prompt: [
-      sessionFacts.length > 0
-        ? `Session-memory facts already noted during the conversation:\n${sessionFacts.map((f) => `- ${f}`).join("\n")}\n`
-        : "",
-      "Conversation transcript:",
-      wrapUntrustedContent(
-        { provenance: "conversation transcript", body: transcript },
-        nonce
-      ),
-    ].join("\n"),
-  }));
-  await meterUsage(db, [
-    {
-      organizationId,
-      assistantId: conversation.assistantId,
-      conversationId,
-      stage: "memory_extract",
-      provider: extractor.provider,
-      modelId: extractor.modelId,
-      credentialKind: extractor.credentialKind,
-      ...usageTotals(usage),
-      // Promotion runs on a job after the conversation goes quiet, so it is
-      // the platform's housekeeping rather than anybody's turn (#849).
-      surface: "scheduled",
-    },
-  ]);
+  const outcome = await withPiiMasking(masker, () =>
+    gatedCall(
+      {
+        db,
+        organizationId,
+        assistantId: conversation.assistantId,
+        // The embeddings below need the same masker, so the scope is ours.
+        masking: "caller",
+        // The small classifier tier, on the Assistant's own provider first.
+        model: (connections) =>
+          getClassifierModel(assistant?.modelProvider ?? "google", connections),
+        usage: {
+          conversationId,
+          stage: "memory_extract",
+          // Promotion runs on a job after the conversation goes quiet, so it is
+          // the platform's housekeeping rather than anybody's turn (#849).
+          surface: "scheduled",
+        },
+      },
+      (model) =>
+        generateObject({
+          model,
+          schema: FACTS_SCHEMA,
+          system: `${EXTRACT_SYSTEM}\n\n${untrustedContentPolicy(nonce)}`,
+          prompt: [
+            sessionFacts.length > 0
+              ? `Session-memory facts already noted during the conversation:\n${sessionFacts.map((f) => `- ${f}`).join("\n")}\n`
+              : "",
+            "Conversation transcript:",
+            wrapUntrustedContent(
+              { provenance: "conversation transcript", body: transcript },
+              nonce
+            ),
+          ].join("\n"),
+        })
+    )
+  );
+  if ("refused" in outcome) {
+    postponeRefused(outcome);
+    return { promoted: 0, skipped: "no-model" };
+  }
+  const { object } = outcome.result;
 
   const facts = object.facts
     .map((f) => f.trim())
@@ -206,6 +210,7 @@ export async function promoteConversationMemories(
     .slice(0, MAX_FACTS_PER_EXTRACTION);
   if (facts.length === 0) return { promoted: 0, skipped: "nothing-durable" };
 
+  const connections = await db.listProviderConnections(organizationId);
   const embeddings = await withPiiMasking(masker, () =>
     embedTexts(facts, connections, {
       db,

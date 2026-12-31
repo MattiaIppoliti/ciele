@@ -31,6 +31,7 @@ export const setCrawlerConnectionOp = defineOperation({
   name: "crawlers.set",
   capability: "crawlers:manage",
   effect: "write",
+  agents: { withheld: "It takes a credential, which would have to be typed into a chat that keeps it." },
   input: z.object({
     provider: z.enum(["apify"]),
     token: z.string().trim().min(1, "Paste the API token"),
@@ -72,6 +73,7 @@ export const deleteCrawlerConnectionOp = defineOperation({
   name: "crawlers.delete",
   capability: "crawlers:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ provider: z.enum(["apify"]) }),
   entities: () => [{ kind: "crawlerSettings" as const }],
   run: async (ctx, { provider }): Promise<void> => {

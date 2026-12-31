@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { ArrowRight, DatabaseZap, Lock, ShieldCheck, type LucideIcon } from "lucide-react";
 import { FileSearch, KeyRound, Plug } from "lucide-react";
 import { BouncyAccordion, type BouncyAccordionItem } from "@/components/motion/bouncy-accordion";

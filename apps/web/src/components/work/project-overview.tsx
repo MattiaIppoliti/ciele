@@ -82,7 +82,7 @@ export function ProjectOverview({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <span className="text-3xl font-semibold">{progress.percent}%</span>
+              <span className="text-2xl font-semibold">{progress.percent}%</span>
               <span className="text-muted-foreground text-sm">
                 {progress.done} of {progress.total} tasks done
               </span>

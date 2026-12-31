@@ -33,7 +33,7 @@ export function InsightsStatCard({
           <AnimatedCounter value={numericValue} suffix={suffix} decimals={decimals} animateOnView />
         </ArcFrame>
       ) : (
-        <p className="min-w-0 text-3xl leading-none font-medium tabular-nums">
+        <p className="min-w-0 text-2xl leading-none font-medium tabular-nums">
           <RollInText text={value} />
         </p>
       )}

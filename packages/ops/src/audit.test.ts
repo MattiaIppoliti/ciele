@@ -7,7 +7,7 @@ import { updateOrganizationOp } from "./organization";
 it("records only the outer write, keeps actor and entities, and never retains inputs", async () => {
   const db = getMockDb();
   const ctx: OperationContext = { db: createOrgPinnedDb(db, DEMO_ORG.id), organizationId: DEMO_ORG.id, userId: DEMO_MEMBER.userId, role: "admin", apiKeyId: "key-test", surface: "api" };
-  const inner = defineOperation({ name: "audit-fixture.inner", capability: "flows:edit", effect: "write", input: z.object({ secret: z.string() }), entities: () => [], run: async () => ({ id: "entity" }) });
+  const inner = defineOperation({ name: "audit-fixture.inner", capability: "flows:edit", effect: "write", agents: "offered", input: z.object({ secret: z.string() }), entities: () => [], run: async () => ({ id: "entity" }) });
   const outer = defineOperation({ ...inner, name: "audit-fixture.outer", entities: (_input, result: { id: string }) => [{ kind: "assistant", id: result.id }], run: (context, input) => inner.run(context, input) });
   await outer.run(ctx, { secret: "never-persist-this-secret" });
   const rows = await db.listAuditEntries(DEMO_ORG.id, {});
@@ -19,7 +19,7 @@ it("records only the outer write, keeps actor and entities, and never retains in
 it("records operation failures and preserves success when audit persistence fails", async () => {
   const db = getMockDb();
   const ctx: OperationContext = { db, organizationId: DEMO_ORG.id, userId: DEMO_MEMBER.userId, role: "editor" };
-  const op = defineOperation({ name: "audit-fixture.failed", capability: "flows:edit", effect: "write", input: z.object({}), entities: () => [], run: async () => { throw new OperationError("conflict", "private error detail"); } });
+  const op = defineOperation({ name: "audit-fixture.failed", capability: "flows:edit", effect: "write", agents: "offered", input: z.object({}), entities: () => [], run: async () => { throw new OperationError("conflict", "private error detail"); } });
   await expect(op.run(ctx, {})).rejects.toMatchObject({ code: "conflict" });
   expect((await db.listAuditEntries(DEMO_ORG.id, {})).find(row => row.operation === op.name)?.outcome).toBe("conflict");
   vi.spyOn(db, "recordAuditEntry").mockRejectedValueOnce(new Error("storage down"));
@@ -31,7 +31,7 @@ it("keeps the description an operation gives of its change, and only when it suc
   const db = getMockDb();
   const ctx: OperationContext = { db, organizationId: DEMO_ORG.id, userId: DEMO_MEMBER.userId, role: "owner" };
   const described = defineOperation({
-    name: "audit-fixture.described", capability: "flows:edit", effect: "write", input: z.object({ fail: z.boolean() }), entities: () => [],
+    name: "audit-fixture.described", capability: "flows:edit", effect: "write", agents: "offered", input: z.object({ fail: z.boolean() }), entities: () => [],
     run: async (_ctx, { fail }) => {
       describeAuditChange({ target: { label: "viewer@example.test", detail: "Viewer role" }, changes: { Role: { before: "Viewer", after: "Editor" } } });
       if (fail) throw new OperationError("conflict", "refused");

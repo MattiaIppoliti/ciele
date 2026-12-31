@@ -178,7 +178,7 @@ function SecretField({
         <Input
           id={id}
           type={visible ? "text" : "password"}
-          className="h-11 rounded-xl pr-11"
+          className="pr-11"
           autoComplete="new-password"
           aria-describedby={hint ? `${id}-hint` : undefined}
           required
@@ -412,7 +412,6 @@ function OAuthSetupDialog({
                     </Label>
                     <Input
                       id="application-connection-name"
-                      className="h-11 rounded-xl"
                       autoComplete="off"
                       required
                       disabled={isPending}
@@ -440,8 +439,7 @@ function OAuthSetupDialog({
                         <Label htmlFor={`application-${field.name}`}>{field.label}</Label>
                         <Input
                           id={`application-${field.name}`}
-                          className="h-11 rounded-xl"
-                          {...(field.name === "baseUrl"
+                              {...(field.name === "baseUrl"
                             ? { type: "url", inputMode: "url" as const, pattern: "https://.+" }
                             : {})}
                           autoComplete="off"
@@ -1224,7 +1222,7 @@ export function ApplicationKnowledgePanel({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-base font-semibold">Applications</h2>
+        <h2 className="text-sm font-semibold">Applications</h2>
 
       </div>
 

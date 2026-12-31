@@ -45,6 +45,7 @@ export const listTeammateGrantsOp = defineOperation({
   name: "teammates.grants.list",
   capability: "teammates:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }): Promise<TeammateGovernance> => {
@@ -66,6 +67,7 @@ export const setTeammateGrantsOp = defineOperation({
   // takes. Renaming a colleague's agent and arming it are different acts.
   capability: "teammates:grants",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     id: z.string().min(1),
     domains: z.array(domainSchema).max(TEAMMATE_GRANT_DOMAINS.length),

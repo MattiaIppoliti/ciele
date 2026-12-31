@@ -46,6 +46,7 @@ export const listTaskCommentsOp = defineOperation({
   name: "tasks.comments.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ taskId: id }),
   entities: () => [],
   run: async (ctx, input): Promise<CommentView[]> => {
@@ -66,6 +67,7 @@ export const createTaskCommentOp = defineOperation({
   name: "tasks.comments.create",
   capability: "tasks:comment",
   effect: "write",
+  agents: "offered",
   input: z.object({ taskId: id, body }),
   entities: ({ taskId }) => commentEntities(taskId),
   run: async (ctx, input): Promise<TaskComment> => {
@@ -101,6 +103,7 @@ export const updateTaskCommentOp = defineOperation({
   name: "tasks.comments.update",
   capability: "tasks:comment",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, body }),
   entities: (_input, result: TaskComment) => commentEntities(result.taskId),
   run: async (ctx, input): Promise<TaskComment> => {
@@ -130,6 +133,7 @@ export const deleteTaskCommentOp = defineOperation({
   // Restorable for ten minutes, but a removal all the same: an agent acting
   // for a Member stops on the approval card before deleting their words.
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: (_input, result: TaskComment) => commentEntities(result.taskId),
   run: async (ctx, input): Promise<TaskComment> => {
@@ -144,6 +148,7 @@ export const restoreTaskCommentOp = defineOperation({
   name: "tasks.comments.restore",
   capability: "tasks:comment",
   effect: "write",
+  agents: "offered",
   input: z.object({ id }),
   entities: (_input, result: TaskComment) => commentEntities(result.taskId),
   run: async (ctx, input): Promise<TaskComment> => {
@@ -164,6 +169,7 @@ export const reactToTaskCommentOp = defineOperation({
   name: "tasks.comments.react",
   capability: "tasks:comment",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, emoji: z.string().min(1).max(32), on: z.boolean() }),
   entities: (_input, result: { taskId: string; reactions: TaskCommentReaction[] }) => [
     { kind: "task" as const, id: result.taskId },

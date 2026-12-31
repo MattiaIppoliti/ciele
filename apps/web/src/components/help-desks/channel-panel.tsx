@@ -146,7 +146,6 @@ function KeyValueListEditor({
               aria-label={`${title}: ${namePlaceholder} ${index + 1}`}
               autoComplete="off"
               spellCheck={false}
-              className="h-11"
             />
             <Input
               value={row.value}
@@ -155,7 +154,6 @@ function KeyValueListEditor({
               aria-label={`${title}: ${valuePlaceholder} ${index + 1}`}
               autoComplete="off"
               spellCheck={false}
-              className="h-11"
             />
             <Hint label="Remove row">
               <Button
@@ -239,7 +237,7 @@ function ConfigFields({
           inputMode="email"
           autoComplete="off"
           spellCheck={false}
-          className="mt-2 h-11"
+          className="mt-2"
         />
         {errorText}
       </div>
@@ -268,7 +266,7 @@ function ConfigFields({
               });
             }}
           >
-            <SelectTrigger className="h-11" aria-label="Country">
+            <SelectTrigger aria-label="Country">
               <SelectValue>
                 {() => country.name}
               </SelectValue>
@@ -290,7 +288,6 @@ function ConfigFields({
             type="tel"
             inputMode="tel"
             autoComplete="off"
-            className="h-11"
           />
         </div>
         {errorText}
@@ -312,7 +309,7 @@ function ConfigFields({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          className="mt-2 h-11"
+          className="mt-2"
         />
         {errorText}
       </div>
@@ -332,7 +329,7 @@ function ConfigFields({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          className="mt-2 h-11"
+          className="mt-2"
         />
         {errorText}
       </div>
@@ -354,7 +351,7 @@ function ConfigFields({
           inputMode="numeric"
           min={1}
           max={60}
-          className="mt-2 h-11 w-32"
+          className="mt-2 w-32"
         />
         <p className="text-muted-foreground text-sm">
           The Visitor waits in the chat for someone to take the conversation over in the Inbox.
@@ -384,7 +381,7 @@ function ConfigFields({
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            className="mt-2 h-11"
+            className="mt-2"
           />
           {errorText}
         </div>
@@ -421,7 +418,6 @@ function ConfigFields({
               aria-label="API key header name"
               autoComplete="off"
               spellCheck={false}
-              className="h-11"
             />
             <Input
               value={config.apiKeyValue ?? ""}
@@ -430,7 +426,6 @@ function ConfigFields({
               aria-label="API key value"
               autoComplete="off"
               spellCheck={false}
-              className="h-11"
             />
           </div>
         )}
@@ -442,7 +437,6 @@ function ConfigFields({
             aria-label="Bearer token"
             autoComplete="off"
             spellCheck={false}
-            className="h-11"
           />
         )}
         {auth === "basic" && (
@@ -454,7 +448,6 @@ function ConfigFields({
               aria-label="Basic auth username"
               autoComplete="off"
               spellCheck={false}
-              className="h-11"
             />
             <Input
               type="password"
@@ -466,7 +459,6 @@ function ConfigFields({
               // stops them filling the Member's own saved Ciele password into
               // a credential that belongs to somebody else's API.
               autoComplete="new-password"
-              className="h-11"
             />
           </div>
         )}
@@ -512,14 +504,14 @@ function FieldPreview({ field }: { field: ChannelFormField }) {
       case "dropdown":
       case "string_list":
         return (
-          <div className="text-muted-foreground flex h-11 w-full items-center justify-between gap-2 rounded-lg border bg-background px-3 text-sm">
+          <div className="text-muted-foreground flex h-8 w-full items-center justify-between gap-2 rounded-lg border bg-background px-3 text-sm">
             <span className="min-w-0 truncate">{field.placeholder || field.label}</span>
             <ChevronLeft aria-hidden className="size-4 shrink-0 -rotate-90" />
           </div>
         );
       case "date":
         return (
-          <div className="text-muted-foreground flex h-11 w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm">
+          <div className="text-muted-foreground flex h-8 w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm">
             <Calendar aria-hidden className="size-4 shrink-0" />
             <span className="min-w-0 truncate">{field.placeholder || field.label}</span>
           </div>
@@ -535,7 +527,7 @@ function FieldPreview({ field }: { field: ChannelFormField }) {
         );
       default:
         return (
-          <div className="text-muted-foreground flex h-11 w-full items-center rounded-lg border bg-background px-3 text-sm">
+          <div className="text-muted-foreground flex h-8 w-full items-center rounded-lg border bg-background px-3 text-sm">
             <span className="min-w-0 truncate">{field.placeholder || field.label}</span>
           </div>
         );
@@ -663,7 +655,7 @@ function FieldEditor({
           autoComplete="off"
           value={draft.label}
           onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-          className="mt-2 h-11"
+          className="mt-2"
         />
       </div>
 
@@ -674,7 +666,7 @@ function FieldEditor({
           autoComplete="off"
           value={draft.placeholder ?? ""}
           onChange={(e) => setDraft({ ...draft, placeholder: e.target.value })}
-          className="mt-2 h-11"
+          className="mt-2"
         />
       </div>
 
@@ -1150,7 +1142,7 @@ export function ChannelPanel({
                         <Icon className="size-5" />
                       </span>
                       <span>
-                        <span className="block text-base font-semibold">
+                        <span className="block text-sm font-semibold">
                           {meta.label}
                         </span>
                         <span className="text-muted-foreground block text-sm">
@@ -1224,7 +1216,7 @@ export function ChannelPanel({
                         setName(e.target.value);
                         clearError();
                       }}
-                      className="mt-2 h-11"
+                      className="mt-2"
                     />
                     {nameError}
                   </div>
@@ -1352,7 +1344,7 @@ export function ChannelPanel({
                               patchChannel({ name: e.target.value });
                               clearError();
                             }}
-                            className="mt-2 h-11"
+                            className="mt-2"
                           />
                           {nameError}
                         </div>
@@ -1434,7 +1426,7 @@ export function ChannelPanel({
                           </div>
                         )}
 
-                        <div className="bg-foreground/90 text-background mt-6 rounded-xl py-3 text-center text-base font-semibold">
+                        <div className="bg-foreground/90 text-background mt-6 rounded-xl py-3 text-center text-sm font-semibold">
                           Submit
                         </div>
 

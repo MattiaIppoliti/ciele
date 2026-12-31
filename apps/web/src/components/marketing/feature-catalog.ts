@@ -338,14 +338,14 @@ export const FEATURES: FeatureEntry[] = [
     eyebrow: "Identity",
     headline: "Answers for a known visitor",
     standfirst:
-      "Put the chat behind Microsoft Entra ID sign-in, and let the assistant work from a verified identity instead of a typed one.",
+      "Put the chat behind your own sign-in, from Microsoft Entra ID to Okta or Google Workspace, and let the assistant work from a verified identity instead of a typed one.",
     shot: { kind: "mock", mock: "authentication" },
     metaTitle: "SSO for your AI chat widget | Ciele",
-    meta: "Require Microsoft Entra ID sign-in before the chat starts, and send a verified identity claim to your own API so each visitor gets their own data.",
+    meta: "Require sign-in with Entra ID, Okta, Auth0, Google Workspace or Clerk before the chat starts, and send a verified identity claim to your own API so each visitor gets their own data.",
     points: [
       {
         title: "Sign in first",
-        body: "Connect Microsoft Entra ID once for the organization. An assistant that requires it asks the visitor to sign in before the chat starts.",
+        body: "Connect Microsoft Entra ID, Okta, Auth0, Google Workspace, Clerk or another OpenID Connect provider once for the organization. An assistant that requires it asks the visitor to sign in before the chat starts.",
       },
       {
         title: "A claim the token proves",

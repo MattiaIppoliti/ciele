@@ -1,6 +1,8 @@
 import { generateText } from "ai";
-import type { Provider, ProviderConnection } from "@agent-hub/core";
-import { resolveChatModel, type KeyResolution } from "./models";
+import type { AiUsageInput, Provider, ProviderConnection } from "@agent-hub/core";
+import type { Db } from "@agent-hub/db";
+import { gatedCall } from "./gated-call";
+import { resolveChatModel } from "./models";
 
 /**
  * Reads an image: the closest thing to OCR this product has, and deliberately
@@ -44,41 +46,65 @@ const PROMPT = [
 /** Output cap: an image's reading is context for a turn, not a document. */
 const MAX_OUTPUT_TOKENS = 1_500;
 
+/** Shown to whoever attached the image. */
+export const IMAGE_BUDGET_MESSAGE =
+  "Images cannot be read right now: the AI budget is used up. Files with text, such as a PDF, still work.";
+
 /**
  * Builds a reader over the Organization's connections, or null when it holds
  * no credential any model can answer on.
  *
  * Null rather than a throwing reader, so the caller can say "images are not
  * available here" once, at upload, instead of accepting a file and failing on
- * it afterwards.
+ * it afterwards. A reached AI budget is only known per image, so the reader
+ * throws {@link IMAGE_BUDGET_MESSAGE}.
  */
-export function createVisionReader(
-  connections: ProviderConnection[],
-  preferred: { provider: Provider; modelId: string },
-  resolution: KeyResolution = {}
-): VisionReader | null {
+export function createVisionReader(input: {
+  /** The system Db: the budget and the usage row are service role only. */
+  db: Db;
+  organizationId: string;
+  assistantId: string | null;
+  connections: ProviderConnection[];
+  preferred: { provider: Provider; modelId: string };
+  usage: Pick<AiUsageInput, "surface" | "spenders">;
+}): VisionReader | null {
+  // No KeyResolution: reading an image is the Organization's cost, never a
+  // Member's personal subscription (ADR-0001, ADR-0007).
   const resolved = resolveChatModel(
-    preferred.provider,
-    preferred.modelId,
-    connections,
-    resolution
+    input.preferred.provider,
+    input.preferred.modelId,
+    input.connections
   );
   if (!resolved) return null;
 
   return async ({ bytes, mediaType }) => {
-    const { text } = await generateText({
-      model: resolved.model,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: PROMPT },
-            { type: "image", image: new Uint8Array(bytes), mediaType },
+    const outcome = await gatedCall(
+      {
+        db: input.db,
+        organizationId: input.organizationId,
+        assistantId: input.assistantId,
+        // The masker reads text, and what goes out here is a picture. The words
+        // that come back are masked by the turn that uses them.
+        masking: "caller",
+        model: () => resolved,
+        usage: { stage: "enrich", ...input.usage },
+      },
+      (model) =>
+        generateText({
+          model,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: PROMPT },
+                { type: "image", image: new Uint8Array(bytes), mediaType },
+              ],
+            },
           ],
-        },
-      ],
-    });
-    return text.trim();
+        })
+    );
+    if ("refused" in outcome) throw new Error(IMAGE_BUDGET_MESSAGE);
+    return outcome.result.text.trim();
   };
 }

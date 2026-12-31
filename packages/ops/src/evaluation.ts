@@ -97,6 +97,7 @@ export const createEvaluationDatasetOp = defineOperation({
   name: "eval.datasets.create",
   capability: "evaluations:run",
   effect: "write",
+  agents: "offered",
   input: evaluationDatasetSchema,
   entities: () => [{ kind: "evaluations" }],
   async run(ctx, input) {
@@ -112,6 +113,7 @@ export const startEvaluationRunOp = defineOperation({
   name: "eval.runs.start",
   capability: "evaluations:run",
   effect: "consequential",
+  agents: "offered",
   input: evaluationRunSchema,
   entities: () => [{ kind: "evaluations" }],
   async run(ctx, { assistantId, datasetId, stage, candidates }) {

@@ -36,6 +36,16 @@ export {
 // Organization branding (emails, invitations, link previews): parsing and contrast.
 export * from "./branding";
 export { escapeMarkup } from "./markup";
+// Visitor sign-in providers: labels and what a typed-in connection becomes.
+export {
+  SSO_PROVIDER_LABELS,
+  isAvailableSsoProvider,
+  isOidcSsoConfig,
+  oidcSsoConfig,
+  trimIssuer,
+  type AvailableSsoProvider,
+  type OidcSsoProvider,
+} from "./sso";
 // Presence: who else has the same thing open, and what the console says about it.
 export * from "./presence";
 // The billing / plan / usage-cap vocabulary (pure types + the one shared

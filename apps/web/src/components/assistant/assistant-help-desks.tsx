@@ -269,7 +269,7 @@ export function AssistantHelpDesks({
             onChange={(e) => onButtonLabelChange(e.target.value)}
             onBlur={onButtonLabelBlur}
             disabled={!canEdit}
-            className="mt-2 h-11"
+            className="mt-2"
           />
         </div>
       </Card>
@@ -303,7 +303,6 @@ export function AssistantHelpDesks({
         </div>
 
         <SearchField
-          size="md"
           className="mt-4"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -319,7 +318,7 @@ export function AssistantHelpDesks({
             <div key={desk.id} className="rounded-lg border bg-muted/20 p-3.5">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-base font-semibold break-words"><RollInText text={desk.name} /></p>
+                  <p className="text-sm font-semibold break-words"><RollInText text={desk.name} /></p>
                   {desk.description && (<p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
                     {desk.description}
                   </p>)}

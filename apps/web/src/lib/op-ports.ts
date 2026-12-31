@@ -496,8 +496,10 @@ export function webOperationPorts(
         { db },
         { organizationId: opts.organizationId, ...args }
       ),
-    summariseDocument: (args) =>
-      summariseDocument({ db, organizationId: opts.organizationId, ...args }),
+    summariseDocument: async (args) => {
+      const { getRuntimeDb } = await import("@/lib/runtime-db");
+      return summariseDocument({ db: getRuntimeDb(db), organizationId: opts.organizationId, ...args });
+    },
     restartCrawl: async (sourceId) => {
       await restartWebsiteCrawl({ db, sourceId });
     },

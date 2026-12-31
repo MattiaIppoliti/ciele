@@ -6,6 +6,8 @@ import { OperationError, defineOperation, type OperationContext } from "./operat
 import { findTeammate, requireReadableTeammate } from "./teammate-access";
 import { workPerson } from "./work-access";
 
+const MEMBERS_DECISION = { withheld: "Who may read a Member's own chat is that Member's decision, on a screen that says what the link shows." };
+
 /**
  * Sharing a chat: a Member gives colleagues a link to one of their own chats
  * with a Teammate or Ciele AI.
@@ -76,6 +78,7 @@ export const listChatSharesOp = defineOperation({
   name: "chats.shares.list",
   capability: "teammates:use",
   effect: "read",
+  agents: MEMBERS_DECISION,
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<ConversationShare[]> => {
@@ -90,6 +93,7 @@ export const createChatShareOp = defineOperation({
   name: "chats.shares.create",
   capability: "teammates:use",
   effect: "write",
+  agents: MEMBERS_DECISION,
   input: chatSchema,
   entities: chatEntities,
   run: async (ctx, input): Promise<ConversationShare> => {
@@ -115,6 +119,7 @@ export const refreshChatShareOp = defineOperation({
   name: "chats.shares.refresh",
   capability: "teammates:use",
   effect: "write",
+  agents: MEMBERS_DECISION,
   input: chatSchema,
   entities: chatEntities,
   run: async (ctx, input): Promise<ConversationShare> => {
@@ -130,6 +135,7 @@ export const deleteChatShareOp = defineOperation({
   name: "chats.shares.delete",
   capability: "teammates:use",
   effect: "consequential",
+  agents: MEMBERS_DECISION,
   input: chatSchema,
   entities: chatEntities,
   run: async (ctx, { id, conversationId }): Promise<void> => {
@@ -154,6 +160,7 @@ export const openSharedChatOp = defineOperation({
   name: "chats.shares.open",
   capability: "teammates:view",
   effect: "read",
+  agents: MEMBERS_DECISION,
   // Any string: one that is no link is as unavailable as a stopped one.
   input: z.object({ shareId: z.string() }),
   entities: () => [],

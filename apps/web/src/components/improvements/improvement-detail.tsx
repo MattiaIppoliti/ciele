@@ -639,7 +639,7 @@ export function ImprovementDetail({
 
           <section>
             <div className="bg-muted/40 mb-3 flex items-center justify-between rounded-lg px-3 py-2">
-              <h2 className="text-base font-semibold">Answer evidence</h2>
+              <h2 className="text-sm font-semibold">Answer evidence</h2>
               {associationTotal > 1 && (
                 <div className="flex items-center gap-2 text-sm">
                   <Button
@@ -919,7 +919,7 @@ export function ImprovementDetail({
                       placeholder="Select user"
                       aria-label="Search members"
                       autoComplete="off"
-                      className="h-9 pl-8"
+                      className="pl-8"
                     />
                   </div>
                   <div className="max-h-56 overflow-y-auto">
@@ -1035,7 +1035,7 @@ export function ImprovementDetail({
 
           {current && (
             <section className="space-y-4">
-              <h2 className="text-base font-semibold">Details</h2>
+              <h2 className="text-sm font-semibold">Details</h2>
               <DetailGroup title="User">
                 <DetailRow
                   label="Name"
@@ -1222,7 +1222,7 @@ function SuggestedFix({
   if (!proposal) {
     return (
       <section>
-        <h2 className="text-base font-semibold mb-2">Suggested fix</h2>
+        <h2 className="text-sm font-semibold mb-2">Suggested fix</h2>
         <p className="text-muted-foreground text-sm">
           No suggested fix yet. A draft is generated automatically when an
           answer is flagged.
@@ -1263,7 +1263,7 @@ function SuggestedFix({
   return (
     <section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="text-base font-semibold">Suggested fix</h2>
+        <h2 className="text-sm font-semibold">Suggested fix</h2>
         {status === "accepted" && (
           <StatusPill status="online" primaryText={<RollInText text="Accepted" />} />
         )}

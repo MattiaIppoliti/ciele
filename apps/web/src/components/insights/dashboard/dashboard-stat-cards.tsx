@@ -39,7 +39,7 @@ export function DashboardStatCards({ specs, loading = false, columns = 2, bare =
       label="Daily trend" value={bare ? FORMATS[spec.kind](spec.value) : undefined} formatValue={FORMATS[spec.kind]} tone={tone} width={600} height={44} />;
     if (bare) return <LoadingReveal key={spec.key} loading={loading} placeholder={<AnalyticsCard title={spec.label} description={spec.caption} bare><Skeleton className="h-28 w-full" /></AnalyticsCard>}>
       <div data-change-tone={tone} className="min-w-0">
-        {missing ? <AnalyticsCard title={spec.label} description={spec.caption} bare><p className="text-3xl">—</p></AnalyticsCard>
+        {missing ? <AnalyticsCard title={spec.label} description={spec.caption} bare><p className="text-2xl">—</p></AnalyticsCard>
           : <MetricCard label={spec.label} value={displayValue} decimals={decimals} prefix={prefix} suffix={suffix}
             context={changeText ? deltaLabel : spec.caption} change={changeText} bare>
             {trend && <div className="mt-5">{trend}</div>}
@@ -51,7 +51,7 @@ export function DashboardStatCards({ specs, loading = false, columns = 2, bare =
     return <StatCell key={spec.key} label={spec.label} hint={!missing && changeText ? deltaLabel : spec.caption} className={wide}
       action={!missing && changeText ? <Badge tone={CHANGE_TONE[tone]} className="tabular-nums">{changeText}</Badge> : undefined}>
       <LoadingReveal loading={loading} placeholder={<Skeleton className="h-28 w-full" />}>
-        {missing ? <p className="text-3xl leading-none font-medium">—</p> : <div className="space-y-4">
+        {missing ? <p className="text-2xl leading-none font-medium">—</p> : <div className="space-y-4">
           <AnimatedCounter value={displayValue} decimals={decimals} prefix={prefix} suffix={suffix} animateOnView />
           {trend}
         </div>}

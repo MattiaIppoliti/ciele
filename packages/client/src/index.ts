@@ -923,16 +923,27 @@ export class CieleClient {
       | {
           connected: true;
           provider: string;
-          config: { clientId: string; tenantId: string; identityClaim?: string };
+          config: {
+            clientId: string;
+            tenantId?: string;
+            issuer?: string;
+            hostedDomain?: string;
+            identityClaim?: string;
+          };
           hasClientSecret: boolean;
           validationStatus: string;
           validatedAt: string | null;
         }
     > => this.request("GET", "/sso/connection"),
     connect: (input: {
-      provider: "entra" | "clerk" | "workos";
+      provider: "entra" | "okta" | "auth0" | "google" | "clerk" | "oidc" | "workos";
       clientId: string;
-      tenantId: string;
+      /** Entra only. */
+      tenantId?: string;
+      /** Okta, Auth0, Clerk, other OpenID Connect: domain or issuer URL. */
+      issuer?: string;
+      /** Google only: the Workspace domain. */
+      hostedDomain?: string;
       clientSecret: string;
       identityClaim?: string;
     }): Promise<unknown> =>

@@ -6,6 +6,9 @@ import { OperationError, defineOperation } from "./operation";
 import { requireConversation } from "./inbox";
 import { assignWaitingConversations } from "./operator-staffing";
 
+const ANSWERS_AS_A_PERSON = { withheld: "The Visitor is answered under a Member's name, so the Member does it (#1082)." };
+const EMAIL_TO_A_MEMBER = { withheld: "An email is a stranger's words sent to a Member, and sending one again is that Member's act." };
+
 /**
  * A Member answering a Visitor from the Inbox (#1082).
  *
@@ -57,6 +60,7 @@ export const takeOverConversationOp = defineOperation({
   capability: "inbox:operate",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: ANSWERS_AS_A_PERSON,
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id }): Promise<TakeOverResult> => {
@@ -113,6 +117,7 @@ export const replyToConversationOp = defineOperation({
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   // It reaches a Visitor, which is what consequential means.
   effect: "consequential",
+  agents: ANSWERS_AS_A_PERSON,
   input: z.object({
     id: z.string().min(1),
     text: z.string().trim().min(1).max(OPERATOR_REPLY_MAX_CHARS),
@@ -159,6 +164,7 @@ export const resendEmailOp = defineOperation({
   capability: "inbox:operate",
   assistant: messageAssistant,
   effect: "consequential",
+  agents: EMAIL_TO_A_MEMBER,
   input: z.object({ messageId: z.string().min(1) }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { messageId }): Promise<{ emailStatus: EmailStatus }> => {
@@ -197,6 +203,7 @@ export const listConversationEmailsOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => (await ctx.db.getConversation((input as { id: string }).id))?.assistantId ?? null,
   effect: "read",
+  agents: EMAIL_TO_A_MEMBER,
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }): Promise<ConversationEmails> => {
@@ -217,6 +224,7 @@ export const readEmailFileOp = defineOperation({
   capability: "inbox:view",
   assistant: messageAssistant,
   effect: "read",
+  agents: EMAIL_TO_A_MEMBER,
   input: z.object({ messageId: z.string().min(1), fileId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { messageId, fileId }): Promise<{ url: string | null }> => {
@@ -238,6 +246,7 @@ export const draftConversationReplyOp = defineOperation({
   capability: "inbox:operate",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "read",
+  agents: { withheld: "A draft is for the reply box of the Member who asked for it." },
   input: z.object({
     id: z.string().min(1),
     /** What the Member already typed, for the draft to complete. */
@@ -275,6 +284,7 @@ export const readConversationLiveOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), after: z.string().datetime({ offset: true }) }),
   entities: () => [],
   run: async (ctx, { id, after }): Promise<ConversationLive> => {
@@ -314,6 +324,7 @@ export const listWaitingConversationsOp = defineOperation({
   name: "inbox.conversations.waiting",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<WaitingConversation[]> => {
@@ -348,6 +359,7 @@ export const releaseConversationOp = defineOperation({
   capability: "inbox:operate",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: ANSWERS_AS_A_PERSON,
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id }): Promise<TakeOverResult> => {

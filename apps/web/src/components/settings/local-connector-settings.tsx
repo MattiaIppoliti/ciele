@@ -131,7 +131,7 @@ function ModelPicker({
   const selected = options.find((option) => option.value === value);
   return (
     <Select value={value} onValueChange={onChange} className="w-full sm:w-72">
-      <SelectTrigger size="sm" aria-label="Default model">
+      <SelectTrigger aria-label="Default model">
         <SelectValue>
           <span className="flex min-w-0 items-center gap-2">
             {selected ? <ProviderBrandIcon provider={selected.provider} className="size-4 shrink-0" /> : null}
@@ -649,7 +649,7 @@ export function LocalConnectorSettings({
           <div>
             <div className="flex items-center gap-2">
               <PlugZap className="text-primary size-4" />
-              <h2 className="text-base font-semibold">Local AI accounts</h2>
+              <h2 className="text-sm font-semibold">Local AI accounts</h2>
               {localTest && (
                 <StatusPill status="warning" primaryText="Local test" />
               )}
@@ -779,7 +779,7 @@ export function LocalConnectorSettings({
       {status && anyConnected && (
         <>
           <section>
-            <h2 className="mb-2 text-base font-semibold">Chat settings</h2>
+            <h2 className="mb-2 text-sm font-semibold">Chat settings</h2>
             <Card size="sm" className="gap-0 divide-y py-0">
               <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
                 <div className="flex-1">
@@ -814,7 +814,7 @@ export function LocalConnectorSettings({
                   })}
                   className="w-full sm:w-72"
                 >
-                  <SelectTrigger size="sm" aria-label="Follow-up behavior">
+                  <SelectTrigger aria-label="Follow-up behavior">
                     <SelectValue>{status.preferences.followUpBehavior === "queue" ? "Queue" : "Steer"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>

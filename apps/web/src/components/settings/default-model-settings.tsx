@@ -65,7 +65,7 @@ export function DefaultModelSettings({ assistants, canEdit }: {
     finally { setSaving(false); }
   }
   return <section className="mt-8 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-base font-semibold">Default model</h2>
+    <h2 className="text-sm font-semibold">Default model</h2>
 
     <div className="grid gap-4 @xl/settings:grid-cols-3">
       <div className="space-y-1.5"><Label>Assistant</Label><Select value={assistantId} onValueChange={value => { resetContext(); setAssistantId(value); }} disabled={saving || !assistants.length}><SelectTrigger aria-label="Default model Assistant"><SelectValue placeholder="Choose an Assistant" /></SelectTrigger><SelectContent>{assistants.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></div>

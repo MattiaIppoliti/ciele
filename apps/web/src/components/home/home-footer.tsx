@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { GhostMark } from "@/components/auth/ghost-mark";
 import { CookiePreferencesButton } from "@/components/cookie-consent/cookie-preferences-button";
 import { FooterBottom } from "@/components/home/footer-widgets";

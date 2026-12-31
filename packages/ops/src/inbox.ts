@@ -70,6 +70,7 @@ export const listInboxConversationsOp = defineOperation({
   name: "inbox.conversations.list",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx) =>
@@ -81,6 +82,7 @@ export const listInboxPageOp = defineOperation({
   name: "inbox.conversations.page",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: inboxQuerySchema,
   entities: () => [],
   run: (ctx, query) => ctx.db.getInboxPage(ctx.organizationId, query),
@@ -90,6 +92,7 @@ export const getInboxFacetsOp = defineOperation({
   name: "inbox.facets.get",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.getInboxFacets(ctx.organizationId),
@@ -119,6 +122,7 @@ export const getInboxConversationReviewOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "read",
+  agents: "offered",
   input: z.object({ conversationId: z.string().min(1) }),
   entities: () => [],
   run: async (
@@ -171,6 +175,7 @@ export const readInboxSummaryWindowOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "read",
+  agents: "offered",
   input: z.object({
     query: inboxQuerySchema.omit({ cursor: true, limit: true }),
     limit: z.number().int().min(1).max(INBOX_SUMMARY_WINDOW_LIMIT),
@@ -184,6 +189,7 @@ export const getConversationOp = defineOperation({
   capability: "inbox:view",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }) => {
@@ -202,6 +208,7 @@ export const readConversationsForExportOp = defineOperation({
   name: "inbox.conversations.export-read",
   capability: "inbox:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     query: inboxQuerySchema.omit({ cursor: true, limit: true }),
     limit: z.number().int().min(1).max(500),
@@ -240,6 +247,7 @@ export const setConversationPinnedOp = defineOperation({
   capability: "inbox:triage",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), pinned: z.boolean() }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id, pinned }) => {
@@ -273,6 +281,7 @@ export const summariseConversationOp = defineOperation({
   capability: "inbox:triage",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }): Promise<ConversationSummary> => {
@@ -313,6 +322,7 @@ export const setConversationLegalHoldOp = defineOperation({
   name: "inbox.conversations.legalHold",
   capability: "inbox:legalHold",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), legalHold: z.boolean() }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id, legalHold }) => {
@@ -327,6 +337,7 @@ export const sendConversationFeedbackOp = defineOperation({
   capability: "inbox:triage",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), text: z.string().trim().min(1).max(2_000) }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id, text }) => {
@@ -344,6 +355,7 @@ export const deleteConversationOp = defineOperation({
   capability: "inbox:delete",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, { id }) => {
@@ -360,6 +372,7 @@ export const setMessageFeedbackOp = defineOperation({
   capability: "inbox:triage",
   assistant: async (ctx, input) => { const ref = input as { id?: string; conversationId?: string }; const id = ref.conversationId ?? ref.id; return id ? (await ctx.db.getConversation(id))?.assistantId ?? null : null; },
   effect: "write",
+  agents: "offered",
   input: z.object({
     messageId: z.string().min(1),
     feedback: z.union([z.literal(-1), z.literal(0), z.literal(1)]),

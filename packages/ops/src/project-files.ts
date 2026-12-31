@@ -5,6 +5,8 @@ import { moveToTrash } from "./trash";
 import { recordActivity, requireReadableProject, requireWritableProject, requireWritableTask, taskSnapshot } from "./work-access";
 import { workId as id } from "./work-schemas";
 
+const CONSOLE_UPLOAD = { withheld: "A file's bytes arrive through the console's upload route, and this step means nothing without them (#1068)." };
+
 /**
  * Project files and Task attachments (#1049 decision 12, #1068).
  *
@@ -101,6 +103,7 @@ export const listProjectFilesOp = defineOperation({
   name: "files.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ projectId: id, taskId: id.optional() }),
   entities: () => [],
   run: async (ctx, input): Promise<ProjectFile[]> => {
@@ -119,6 +122,7 @@ export const getProjectFileOp = defineOperation({
   name: "files.get",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<ProjectFile> => {
@@ -137,6 +141,7 @@ export const prepareProjectFileOp = defineOperation({
   name: "files.prepare",
   capability: "projects:edit",
   effect: "read",
+  agents: CONSOLE_UPLOAD,
   input: z.object({ projectId: id, taskId: id.optional(), name, sizeBytes: z.number().int().min(0) }),
   entities: () => [],
   run: async (ctx, input): Promise<{ id: string; storagePath: string; contentType: string }> => {
@@ -164,6 +169,7 @@ export const createProjectFileOp = defineOperation({
   name: "files.create",
   capability: "projects:edit",
   effect: "write",
+  agents: CONSOLE_UPLOAD,
   input: z.object({
     id: z.string().uuid(),
     projectId: id,
@@ -214,6 +220,7 @@ export const discardProjectFileUploadOp = defineOperation({
   name: "files.discard",
   capability: "projects:edit",
   effect: "write",
+  agents: CONSOLE_UPLOAD,
   input: z.object({ id: z.string().uuid(), projectId: id, name }),
   entities: () => [],
   run: async (ctx, input): Promise<{ removed: boolean }> => {
@@ -230,6 +237,7 @@ export const renameProjectFileOp = defineOperation({
   name: "files.rename",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, name }),
   entities: (_input, result: ProjectFile) => fileEntities(result.projectId, result.taskId),
   run: async (ctx, input): Promise<ProjectFile> => {
@@ -243,6 +251,7 @@ export const deleteProjectFileOp = defineOperation({
   name: "files.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: (_input, result: { trashId: string; projectId: string; taskId: string | null }) => [
     ...fileEntities(result.projectId, result.taskId),

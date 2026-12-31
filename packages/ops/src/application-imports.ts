@@ -151,6 +151,7 @@ export const createApplicationImportOp = defineOperation({
   name: "applications.imports.create",
   capability: "applications:edit",
   effect: "write",
+  agents: "offered",
   input: configuration.extend({ connectionId: z.string().min(1) }),
   entities: (_input, result: Touched & { id: string }) => touched(result),
   run: async (ctx, input): Promise<Touched & { id: string }> => {
@@ -179,6 +180,7 @@ export const updateApplicationImportConfigurationOp = defineOperation({
   name: "applications.imports.configure",
   capability: "applications:edit",
   effect: "write",
+  agents: "offered",
   input: configuration.extend({ importId: z.string().min(1) }),
   entities: (_input, result: Touched) => touched(result),
   run: async (ctx, input): Promise<Touched> => {
@@ -225,6 +227,7 @@ export const setApplicationImportAssistantsOp = defineOperation({
   name: "applications.imports.assistants.set",
   capability: "applications:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ importId: z.string().min(1), assistantIds: z.array(z.string().min(1)) }),
   entities: (_input, result: Touched) => touched(result),
   run: async (ctx, input): Promise<Touched> => {
@@ -240,6 +243,7 @@ export const setApplicationImportEnabledOp = defineOperation({
   name: "applications.imports.enabled.set",
   capability: "applications:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ importId: z.string().min(1), enabled: z.boolean() }),
   entities: (_input, result: Touched) => touched(result),
   run: async (ctx, input): Promise<Touched> => {
@@ -264,6 +268,7 @@ export const syncApplicationImportNowOp = defineOperation({
   name: "applications.imports.sync",
   capability: "applications:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ importId: z.string().min(1) }),
   entities: (_input, result: Touched) => touched(result),
   run: async (ctx, input): Promise<Touched> => {
@@ -321,6 +326,7 @@ export const listApplicationImportDocumentsOp = defineOperation({
   name: "applications.imports.documents.list",
   capability: "applications:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     importId: z.string().min(1),
     assistantId: z.string().min(1).optional(),
@@ -406,6 +412,7 @@ export const deleteApplicationImportOp = defineOperation({
   name: "applications.imports.delete",
   capability: "applications:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ importId: z.string().min(1) }),
   entities: (_input, result: Touched) => touched(result),
   run: async (ctx, input): Promise<Touched> => {

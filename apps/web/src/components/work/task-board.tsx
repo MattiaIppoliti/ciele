@@ -287,7 +287,7 @@ function BoardColumn({
             autoFocus
             placeholder="Task name, then Enter"
             aria-label={`New task in ${TASK_STATUS_LABELS[status]}`}
-            className="bg-content h-9"
+            className="bg-content"
             onKeyDown={(event) => event.key === "Escape" && setComposing(false)}
             onBlur={(event) => !event.currentTarget.value.trim() && setComposing(false)}
           />

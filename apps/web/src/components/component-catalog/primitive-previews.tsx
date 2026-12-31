@@ -838,7 +838,7 @@ function AppearancePreview() {
 function SearchFieldPreview() {
   const [query, setQuery] = useState("");
   const field = { value: query, onChange: (event: { target: { value: string } }) => setQuery(event.target.value), placeholder: "Search assistants…" };
-  return <Stack><Example title="Toolbar"><SearchField {...field} aria-label="Search, toolbar size" className="w-64 max-w-full" /></Example><Example title="Page"><SearchField {...field} size="md" aria-label="Search, page size" className="w-64 max-w-full" /></Example></Stack>;
+  return <Stack><Example title="Search"><SearchField {...field} aria-label="Search" className="w-64 max-w-full" /></Example></Stack>;
 }
 
 function ViewTogglePreview() {

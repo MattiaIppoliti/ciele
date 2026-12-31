@@ -8,7 +8,8 @@ import {
   streamConversationTurn,
 } from "@agent-hub/agent";
 import { OperationError, ensureFlowsAgentOp, flowTriggerSchema } from "@ciele/ops";
-import { getSession, profileName } from "@/lib/auth";
+import { profileName } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { loadFlowBuilderCatalogue } from "@/lib/flow-builder-catalogue";
 import { webOperationPorts } from "@/lib/op-ports";
@@ -71,10 +72,8 @@ export const POST = withRequestDiagnostics("/api/assistants/[id]/flows-agent/cha
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   const { id: assistantId } = await params;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response("Bad request", { status: 400 });

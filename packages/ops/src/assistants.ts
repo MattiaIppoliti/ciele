@@ -191,6 +191,7 @@ export const listAssistantsOp = defineOperation({
   name: "assistants.list",
   capability: "assistants:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listAssistants(ctx.organizationId),
@@ -200,6 +201,7 @@ export const listAssistantsPageOp = defineOperation({
   name: "assistants.listPage",
   capability: "assistants:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     limit: z.number().int().min(1).max(100),
     cursor: z.string().min(1).nullable().optional(),
@@ -212,6 +214,7 @@ export const getAssistantOp = defineOperation({
   name: "assistants.get",
   capability: "assistants:view",
   effect: "read",
+  agents: "offered",
   input: idSchema,
   entities: () => [],
   run: (ctx, { id }) => requireAssistant(ctx, id),
@@ -221,6 +224,7 @@ export const createAssistantOp = defineOperation({
   name: "assistants.create",
   capability: "assistants:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     title: z.string().min(1).max(200),
     nickname: z.string().max(200).optional(),
@@ -240,6 +244,7 @@ export const updateAssistantOp = defineOperation({
   name: "assistants.update",
   capability: "assistants:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: assistantPatchSchema }),
   entities: ({ id }) => [{ kind: "assistant" as const, id }],
   run: async (ctx, { id, patch }) => {
@@ -260,6 +265,7 @@ export const deleteAssistantOp = defineOperation({
   name: "assistants.delete",
   capability: "assistants:delete",
   effect: "consequential",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "assistantList" as const }, { kind: "trash" as const }],
   run: async (ctx, { id }): Promise<{ trashId: string }> => {
@@ -289,6 +295,7 @@ export const duplicateAssistantOp = defineOperation({
   // never a Role held on the one being copied.
   assistant: () => null,
   effect: "write",
+  agents: "offered",
   input: idSchema,
   entities: () => [{ kind: "assistantList" as const }],
   run: async (ctx, { id }): Promise<Assistant> => {
@@ -409,6 +416,7 @@ export const askAssistantOp = defineOperation({
   name: "assistants.ask",
   capability: "assistants:chat",
   effect: "write",
+  agents: "offered",
   input: askAssistantInput,
   entities: () => [{ kind: "inbox" as const }],
   run: async (ctx, input) => {

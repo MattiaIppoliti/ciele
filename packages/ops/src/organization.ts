@@ -18,6 +18,8 @@ import { z } from "zod";
 import { OperationError, defineOperation, type OperationContext } from "./operation";
 import { assertMayHandOn, resolveAssignableRole } from "./roles";
 
+const SIGN_IN_RULES = { withheld: "How people sign in is for a person to change, never an agent." };
+
 const idSchema = z.string().min(1);
 const roleSchema = z.enum(ROLES);
 
@@ -136,6 +138,7 @@ export const getOrganizationOp = defineOperation({
   name: "organization.get",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<Organization> => {
@@ -172,6 +175,7 @@ export const updateOrganizationOp = defineOperation({
   name: "organization.update",
   capability: "organization:edit",
   effect: "consequential",
+  agents: "offered",
   input: organizationPatchSchema,
   entities: () => [{ kind: "organization" as const }],
   run: async (ctx, { branding, ...patch }) => {
@@ -213,6 +217,7 @@ export const setOrgBudgetOp = defineOperation({
   name: "organization.budget.set",
   capability: "organization:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({
     dailyTokenLimit: positiveLimit("The daily token limit must be a positive number."),
     dailyEuroLimit: positiveLimit("The daily euro limit must be a positive number."),
@@ -240,6 +245,7 @@ export const getTwoFactorRequirementOp = defineOperation({
   name: "organization.twoFactor.get",
   capability: "organization:edit",
   effect: "read",
+  agents: SIGN_IN_RULES,
   input: z.object({}),
   entities: () => [],
   run: async (ctx) => {
@@ -259,6 +265,7 @@ export const setTwoFactorRequirementOp = defineOperation({
   name: "organization.twoFactor.set",
   capability: "organization:edit",
   effect: "consequential",
+  agents: SIGN_IN_RULES,
   input: z.object({ required: z.boolean() }),
   entities: () => [{ kind: "organization" as const }],
   run: async (ctx, { required }) => {
@@ -279,6 +286,7 @@ export const resetMemberTwoFactorOp = defineOperation({
   name: "members.twoFactor.reset",
   capability: "members:manage",
   effect: "consequential",
+  agents: SIGN_IN_RULES,
   input: z.object({ userId: idSchema }),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, { userId }) => {
@@ -301,6 +309,7 @@ export const listMembersOp = defineOperation({
   name: "members.list",
   capability: "members:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listMembers(ctx.organizationId),
@@ -310,6 +319,7 @@ export const updateMemberRoleOp = defineOperation({
   name: "members.updateRole",
   capability: "members:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ userId: idSchema, ...roleChoice }).refine(requireRoleChoice, ROLE_CHOICE_MESSAGE),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, { userId, ...choice }) => {
@@ -332,6 +342,7 @@ export const removeMemberOp = defineOperation({
   name: "members.remove",
   capability: "members:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ userId: idSchema }),
   entities: () => [{ kind: "members" as const }, { kind: "apiKeys" as const }],
   run: async (ctx, { userId }) => {
@@ -355,6 +366,7 @@ export const leaveOrganizationOp = defineOperation({
   name: "members.leave",
   capability: "member",
   effect: "consequential",
+  agents: { withheld: "Leaving the Organization is not something to do by asking." },
   input: z.object({}),
   entities: () => [{ kind: "members" as const }, { kind: "apiKeys" as const }],
   run: async (ctx) => {
@@ -373,6 +385,7 @@ export const listInvitesOp = defineOperation({
   name: "invites.list",
   capability: "members:manage",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listInvites(ctx.organizationId),
@@ -382,6 +395,7 @@ export const createInviteOp = defineOperation({
   name: "invites.create",
   capability: "members:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ ...roleChoice, email: z.string().email().optional() }).refine(requireRoleChoice, ROLE_CHOICE_MESSAGE),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, { email, ...choice }) => {
@@ -402,6 +416,7 @@ export const revokeInviteOp = defineOperation({
   name: "invites.revoke",
   capability: "members:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, { id }) => {
@@ -427,6 +442,7 @@ export const resendInviteOp = defineOperation({
   name: "invites.resend",
   capability: "members:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "members" as const }],
   run: async (ctx, { id }) => {
@@ -457,6 +473,7 @@ export const listOrgApiKeysOp = defineOperation({
   name: "apiKeys.list",
   capability: "apiKeys:manage",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listApiKeys(ctx.organizationId),
@@ -466,6 +483,7 @@ export const createOrgApiKeyOp = defineOperation({
   name: "apiKeys.create",
   capability: "apiKeys:manage",
   effect: "consequential",
+  agents: { withheld: "The new key is a secret, and a transcript would keep it." },
   input: z.object({
     name: z.string().trim().min(1).max(200),
     ...roleChoice,
@@ -499,6 +517,7 @@ export const deleteOrgApiKeyOp = defineOperation({
   name: "apiKeys.delete",
   capability: "apiKeys:manage",
   effect: "consequential",
+  agents: { withheld: "A revoked key's row is its audit trail, so deleting it is a console act (#1007)." },
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "apiKeys" as const }],
   run: async (ctx, { id }) => {
@@ -521,6 +540,7 @@ export const revokeOrgApiKeyOp = defineOperation({
   name: "apiKeys.revoke",
   capability: "apiKeys:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "apiKeys" as const }],
   run: async (ctx, { id }) => {

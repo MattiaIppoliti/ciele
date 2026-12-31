@@ -41,7 +41,7 @@ typography:
     letterSpacing: -0.045em
   card-title:
     fontFamily: Host Grotesk
-    fontSize: 1rem
+    fontSize: 0.875rem
     fontWeight: 600
     letterSpacing: 0
   body:
@@ -299,6 +299,11 @@ never carry them. A component that hard-codes a color, a px gap or a font opts o
 - **Density.** The admin surface sets `html { font-size: 92% }`, so every rem-based size and
   control is 8% smaller in the console than on the public site. A `px` value does not follow;
   another reason to avoid them.
+- **Tasks and Projects set the size of the console.** Every other page uses their steps: `text-sm`
+  for content and section titles, `text-xs` for meta and toolbars, `text-2xs` for counts; controls
+  are 32px (`h-8`), or 28px (`h-7`) with `text-xs` in a dense toolbar; a table row is 36px, 44px
+  where it holds two lines (`--row-record`); a figure is `text-2xl`. `text-base` is for reading
+  (a chat, a document), not for interface. The px here are at a 16px root.
 - **Weights.** `font-medium` for labels, buttons and table headers; `font-semibold` for page and
   card titles. Nothing in the console is `font-bold`: Linear holds display at 600 and body at 400,
   and so do we. Bold is left to marketing headings and to `<strong>` inside content.
@@ -314,7 +319,7 @@ never carry them. A component that hard-codes a color, a px gap or a font opts o
   | A page | `SectionHeading` (`text-display`) |
   | One entity, a document, a settings page | `text-2xl font-semibold` |
   | A dialog or a confirm | `DialogTitle`, `ModalHeader` (`text-lg font-semibold`), no override |
-  | A section, a card, a panel | `text-base font-semibold` (`CardTitle` already is) |
+  | A section, a card, a panel | `text-sm font-semibold` (`CardTitle` already is) |
   | A sub section or a tile | `text-sm font-medium` |
   | A caption over a group | the eyebrow below |
 
@@ -426,8 +431,9 @@ Use the supplied reference everywhere: primary has a dark gradient with a lit bo
 destructive has red ink on pale red (deeper in dark mode). Buttons use Inter, weight 500.
 `sm` is 32px / radius 10px / font 13px, `md` is 40px / radius 12px / font 14px, and `lg` is
 48px / radius 14px / font 15px at a 16px root. These dimensions use `rem` so the
-console's 92% root scale also scales button height, padding, text, gaps and icons;
-the standard button is 36.8px tall there. `default` and `outline` remain aliases for
+console's 92% root scale also scales button height, padding, text, gaps and icons.
+**The console has one button size**: there `md` is drawn as `sm`, 29.4px tall, by one rule in
+`button.css`; the Preview of the widget (`data-widget-look`) keeps the 40px one. `default` and `outline` remain aliases for
 primary and secondary.
 Import `@agent-hub/ui/button.css` once per app, including the root-error boundary.
 
@@ -479,7 +485,8 @@ Popup modals share the Integration Settings tray and inset sheet through
 rounded sheet, `DialogSection` separates field groups, and `DialogFooter` returns actions
 to the tray. Keep a native form around the body and footer for submission and validation.
 The tray and sheet both have a 24px contour; their fill and border use the same native
-geometry instead of filtered paint. Fields use 12px corners and a 44px minimum height.
+geometry instead of filtered paint. Fields use 8px corners and the same 32px height as on a page
+(44px on touch, from `globals.css`).
 Dark mode uses the Overview frame (`#202023`) and inset (`#080809`).
 Search, Settings, project workspaces, lightboxes and resizable channel panels keep their
 specialized dimensions and scrolling while sharing these surfaces. Destructive confirms,
@@ -495,7 +502,8 @@ action looks the same on every page:
 
 - `sm` (32px): the top bar, a toolbar, a table, an action in a section header or a list.
   Icon buttons beside them are `icon-sm`.
-- `md` (40px, the default): the commit at the foot of a form or a dialog.
+- `md` (the default): the commit at the foot of a form or a dialog. The console draws it at the
+  `sm` size; 40px is the public site's.
 - `lg` belongs to the public site. The console has none.
 - Cancel is `ghost`. A Delete with a word on it is `destructive`; a trash glyph in a row is
   `ghost` until its confirm.
@@ -510,7 +518,7 @@ Import shared primitives from `@agent-hub/ui`, app primitives from `@/components
 |---|---|---|
 | A button or button-shaped link (12 / 16 / 20px padding for 32 / 40 / 48px height) | `Button` (`variant`: primary / secondary / ghost / destructive; `size`: sm / md / lg, with compatibility aliases and icon sizes). Links through `render={<Link/>}` | a bare `<button>` with classes |
 | A status label | `Badge tone="…"` | `bg-emerald-50 text-emerald-700 dark:…` |
-| A search box | `ui/search-field` (`sm` in a toolbar, `md` above a list); `className` sets the width | an `Input` with a positioned glyph |
+| A search box | `ui/search-field`, one height everywhere; `className` sets the width | an `Input` with a positioned glyph |
 | Grid, list or board of one list | `ui/view-toggle` | a hand made pair of icon buttons |
 | A tooltip or hint | `Hint` | a `title` attribute on a control |
 | A card | `Card` + `CardHeader`/`CardContent`/`CardFooter` (`size="sm"` for dense) | `div.rounded-xl.border.bg-card` by hand |
@@ -659,7 +667,8 @@ inside the work views; elsewhere the table above still holds.
   never wraps.
 - **Sticky footers** (a form's save bar) take `z-10` and an opaque ground, or a focused select
   scrolling under them paints over the bar. Inside a padded scroller they stick at minus that
-  padding, or text shows through the gap.
+  padding, or text shows through the gap. A page's footer starts 24px below its last field, so its
+  line never touches a control: `SectionTimeline` and the Settings pages' `space-y-6` hold that gap.
 - **Copy.** Use titles, labels and actions to explain the interface. Add a description only
   when it explains a constraint, a consequence or a distinction needed to choose. Omit
   introductions that repeat the title, obvious instructions and missing-description filler.

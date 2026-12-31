@@ -123,6 +123,7 @@ export const listProjectsOp = defineOperation({
   name: "projects.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ includeArchived: z.boolean().optional() }),
   entities: () => [],
   // Only the Projects the caller can see (#1047): a private one does not exist
@@ -141,6 +142,7 @@ export const getProjectOp = defineOperation({
   name: "projects.get",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id: projectId }): Promise<ProjectView> => {
@@ -162,6 +164,7 @@ export const createProjectOp = defineOperation({
   name: "projects.create",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: projectFieldsSchema.partial().extend({
     name: z.string().trim().min(1).max(120),
     description: z.string().max(2000).default(""),
@@ -198,6 +201,7 @@ export const updateProjectOp = defineOperation({
   name: "projects.update",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: projectPatchSchema }),
   entities: ({ id: projectId }) => [
     { kind: "project" as const, id: projectId },
@@ -248,6 +252,7 @@ export const projectDeletionSummaryOp = defineOperation({
   name: "projects.deletionSummary",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<{ tasks: number; files: number; meetings: number }> => {
@@ -269,6 +274,7 @@ export const deleteProjectOp = defineOperation({
   name: "projects.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: ({ id: projectId }) => [
     { kind: "project" as const, id: projectId },
@@ -299,6 +305,7 @@ export const listProjectMembersOp = defineOperation({
   name: "projects.members.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<string[]> => (await requireReadableProject(ctx, input.id)).memberIds,
@@ -313,6 +320,7 @@ export const setProjectMembersOp = defineOperation({
   name: "projects.members.set",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id, userIds: z.array(z.string().min(1).max(64)).min(1).max(500) }),
   entities: ({ id: projectId }) => [
     { kind: "project" as const, id: projectId },
@@ -350,6 +358,7 @@ export const listMilestonesOp = defineOperation({
   name: "projects.milestones.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<ProjectMilestone[]> => {
@@ -370,6 +379,7 @@ export const setMilestonesOp = defineOperation({
   name: "projects.milestones.set",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, milestones: milestonesSchema }),
   entities: ({ id: projectId }) => [{ kind: "project" as const, id: projectId }, { kind: "taskList" as const }],
   run: async (ctx, input): Promise<ProjectMilestone[]> => {
@@ -408,6 +418,7 @@ export const duplicateProjectOp = defineOperation({
   name: "projects.duplicate",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [{ kind: "projectList" as const }, { kind: "taskList" as const }],
   run: async (ctx, input): Promise<Project> => {

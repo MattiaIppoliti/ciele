@@ -8,7 +8,8 @@ import { openAttachments } from "@/lib/attachments";
 import { NextRequest } from "next/server";
 import { CHANNEL_NDJSON_HEADERS, streamChannelChain } from "@agent-hub/agent";
 import { OperationError, postChannelMessageOp } from "@ciele/ops";
-import { getSession, profileName } from "@/lib/auth";
+import { profileName } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { resolveTeammateActions } from "@/lib/teammates/actions";
 import { runOperation } from "@/lib/operations";
@@ -32,10 +33,8 @@ export const POST = withRequestDiagnostics("/api/teammates/channels/[channelId]/
   request: NextRequest,
   { params }: { params: Promise<{ channelId: string }> }
 ) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
 
   const { channelId } = await params;
   const body = (await request.json()) as { message?: string; model?: unknown; attachments?: unknown; replyToId?: unknown };
@@ -87,7 +86,7 @@ export const POST = withRequestDiagnostics("/api/teammates/channels/[channelId]/
     teammateActions: (teammate) =>
       resolveTeammateActions({
         teammate,
-        organizationId: session.organization!.id,
+        organizationId: session.organization.id,
         userId: session.userId,
         role: session.role,
         capabilities: session.capabilities,

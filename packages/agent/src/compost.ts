@@ -7,20 +7,12 @@ import {
   raiseImprovement,
 } from "@agent-hub/db";
 import type {
-  AiCredentialKind,
   CompostDigest,
   DueCompostAssistant,
-  Provider,
 } from "@agent-hub/core";
 
 import { resolveChatModel } from "./models";
-import { usageTotals } from "./usage";
-import { withPostTurnMasking } from "./pii-masking";
-import {
-  admitAiSpend,
-  CONVERSATION_SPEND_CAPACITY,
-  spendConnectionKinds,
-} from "./spend-admission";
+import { SpendRefusedError, gatedCall, postponeRefused } from "./gated-call";
 
 /**
  * The compost loop (spec: weekly exhaust into proposed Improvements).
@@ -172,68 +164,43 @@ async function compostOne(
   }
 
   let proposals: z.infer<typeof PROPOSALS_SCHEMA>["proposals"] = [];
-  let model = modelOverride ?? null;
-  let provider: Provider = "anthropic";
-  let modelId = "test-model";
-  let credentialKind: AiCredentialKind | null = null;
-  if (!model) {
-    const assistant = await db.getAssistant(entry.assistantId);
-    const connections = await db.listProviderConnections(entry.organizationId);
-    const resolved = assistant
-      ? resolveChatModel(assistant.modelProvider, assistant.modelId, connections, {
-          source: assistant.modelSource ?? undefined,
-        })
-      : null;
-    if (resolved) {
-      model = resolved.model;
-      provider = resolved.provider;
-      modelId = resolved.modelId;
-      credentialKind = resolved.credentialKind;
-    }
-  }
-  if (model) {
-    const admission = await admitAiSpend({
-      db,
-      organizationId: entry.organizationId,
-      connectionKinds: spendConnectionKinds(credentialKind),
-      capacity: CONVERSATION_SPEND_CAPACITY,
-    });
-    try {
-      if (admission.blocked) throw new Error(admission.blocked.detail);
-      // The exhaust quotes Visitors from many Conversations, so it goes out
-      // under the Assistant's masking (#1080). There is no one transcript to
-      // seed from: the placeholders are numbered as the exhaust is read, and
-      // the proposals a Member reads come back with the values restored.
-      const proposer = model;
-      const { object, usage } = await withPostTurnMasking(db, entry.assistantId, async () => [], () =>
+  const assistant = modelOverride ? null : await db.getAssistant(entry.assistantId);
+  try {
+    // The exhaust quotes Visitors from many Conversations, so it goes out
+    // under the Assistant's masking (#1080). There is no one transcript to
+    // seed from: the placeholders are numbered as the exhaust is read, and
+    // the proposals a Member reads come back with the values restored.
+    const outcome = await gatedCall(
+      {
+        db,
+        organizationId: entry.organizationId,
+        assistantId: entry.assistantId,
+        model: (connections) =>
+          modelOverride
+            ? { model: modelOverride, provider: "anthropic", modelId: "test-model", credentialKind: "platform" }
+            : assistant &&
+              resolveChatModel(assistant.modelProvider, assistant.modelId, connections, {
+                source: assistant.modelSource ?? undefined,
+              }),
+        usage: { stage: "compost", surface: "scheduled" },
+      },
+      (model) =>
         generateObject({
-          model: proposer,
+          model,
           schema: PROPOSALS_SCHEMA,
           system: COMPOST_SYSTEM,
           prompt: `Exhaust for the past week:\n\n${renderDigest(digest)}`,
         })
-      );
-      proposals = object.proposals.slice(0, 3);
-      await admission.settle([
-        {
-          organizationId: entry.organizationId,
-          assistantId: entry.assistantId,
-          stage: "compost",
-          provider,
-          modelId,
-          credentialKind,
-          ...usageTotals(usage),
-          surface: "scheduled",
-        },
-      ]);
-    } catch (error) {
-      // Malformed or failed generation degrades to zero proposals, the run
-      // record still lands so the window doesn't re-run tomorrow.
-      console.error("[compost] proposal generation failed:", error);
-      proposals = [];
-    } finally {
-      await admission.release();
-    }
+    );
+    if ("refused" in outcome) postponeRefused(outcome);
+    else proposals = outcome.result.object.proposals.slice(0, 3);
+  } catch (error) {
+    // Out of budget: no run is recorded, so the next window starts where this
+    // one did and reads this week too.
+    if (error instanceof SpendRefusedError) throw error;
+    // Malformed or failed generation degrades to zero proposals, the run
+    // record still lands so the window doesn't re-run tomorrow.
+    console.error("[compost] proposal generation failed:", error);
   }
 
   const evidence = [

@@ -69,7 +69,7 @@ export async function spendCard() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-3xl leading-none font-medium tabular-nums">{formatEur(spend.value)}</p>
+        <p className="text-2xl leading-none font-medium tabular-nums">{formatEur(spend.value)}</p>
         {change === null ? (
           <span className="text-muted-foreground text-xs">{spend.caption}</span>
         ) : (

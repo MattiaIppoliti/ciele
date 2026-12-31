@@ -64,6 +64,7 @@ export const listSkillsOp = defineOperation({
   name: "skills.list",
   capability: "skills:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.table("skills").list({ organizationId: ctx.organizationId }),
@@ -73,6 +74,7 @@ export const createSkillOp = defineOperation({
   name: "skills.create",
   capability: "skills:edit",
   effect: "write",
+  agents: "offered",
   input: skillInputSchema.extend({ attachToAssistantId: idSchema.optional() }),
   entities: ({ attachToAssistantId }) =>
     attachToAssistantId
@@ -98,6 +100,7 @@ export const updateSkillOp = defineOperation({
   name: "skills.update",
   capability: "skills:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: idSchema, patch: skillPatchSchema }),
   entities: () => [{ kind: "assistantList" as const }],
   run: async (ctx, { id, patch }) => {
@@ -110,6 +113,7 @@ export const deleteSkillOp = defineOperation({
   name: "skills.delete",
   capability: "skills:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "assistantList" as const }],
   run: async (ctx, { id }) => {
@@ -122,6 +126,7 @@ export const getAssistantSkillsOp = defineOperation({
   name: "assistants.skills.get",
   capability: "assistants:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantId: idSchema }),
   entities: () => [],
   run: async (ctx, { assistantId }) => {
@@ -134,6 +139,7 @@ export const setAssistantSkillsOp = defineOperation({
   name: "assistants.skills.set",
   capability: "assistants:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: idSchema,
     skillIds: z.array(idSchema).max(100).refine(
@@ -163,6 +169,7 @@ export const listAssistantGoalsOp = defineOperation({
   name: "goals.list",
   capability: "goals:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantId: idSchema }),
   entities: () => [],
   run: async (ctx, { assistantId }) => {
@@ -175,6 +182,7 @@ export const createAssistantGoalOp = defineOperation({
   name: "goals.create",
   capability: "goals:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: idSchema,
     question: z.string().trim().min(1).max(10_000),
@@ -194,6 +202,7 @@ export const updateAssistantGoalOp = defineOperation({
   name: "goals.update",
   capability: "goals:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: idSchema,
     goalId: idSchema,
@@ -219,6 +228,7 @@ export const deleteAssistantGoalOp = defineOperation({
   name: "goals.delete",
   capability: "goals:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ assistantId: idSchema, goalId: idSchema }),
   entities: ({ assistantId }) => [{ kind: "assistantEditor" as const, assistantId }],
   run: async (ctx, { assistantId, goalId }) => {
@@ -231,6 +241,7 @@ export const listAlertsOp = defineOperation({
   name: "alerts.list",
   capability: "alerts:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listAlerts(ctx.organizationId),
@@ -240,6 +251,7 @@ export const resolveAlertOp = defineOperation({
   name: "alerts.resolve",
   capability: "alerts:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "alerts" as const }],
   run: async (ctx, { id }): Promise<Alert> => {
@@ -254,6 +266,7 @@ export const updateAlertOp = defineOperation({
   name: "alerts.update",
   capability: "alerts:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: idSchema, patch: z.object({
     type: z.enum(["integration", "crawl", "provider", "ingestion", "knowledge", "system"]).optional(),
     title: z.string().trim().min(1).max(500).optional(),

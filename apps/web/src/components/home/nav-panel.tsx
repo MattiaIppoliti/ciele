@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useReducedMotion } from "@agent-hub/ui/reduced-motion";

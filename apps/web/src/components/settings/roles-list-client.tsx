@@ -238,7 +238,7 @@ function DefaultsDialog({ roles, onClose }: { roles: RoleView[]; onClose: () => 
           <div className="space-y-1.5">
             <Label htmlFor="default-member-role">New invitations</Label>
             <Select value={memberRoleId} onValueChange={(value) => setMemberRoleId(String(value))}>
-              <SelectTrigger id="default-member-role" className="h-10 w-full" aria-label="Default role for new invitations">
+              <SelectTrigger id="default-member-role" className="w-full" aria-label="Default role for new invitations">
                 <SelectValue>{(value: string) => name(value)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -249,7 +249,7 @@ function DefaultsDialog({ roles, onClose }: { roles: RoleView[]; onClose: () => 
           <div className="space-y-1.5">
             <Label htmlFor="default-assistant-role">New Assistant assignments</Label>
             <Select value={assistantRoleId} onValueChange={(value) => setAssistantRoleId(String(value))}>
-              <SelectTrigger id="default-assistant-role" className="h-10 w-full" aria-label="Default role on an Assistant">
+              <SelectTrigger id="default-assistant-role" className="w-full" aria-label="Default role on an Assistant">
                 <SelectValue>{(value: string) => name(value)}</SelectValue>
               </SelectTrigger>
               <SelectContent>

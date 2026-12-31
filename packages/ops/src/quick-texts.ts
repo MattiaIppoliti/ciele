@@ -30,6 +30,7 @@ export const listQuickTextsOp = defineOperation({
   name: "quickTexts.list",
   capability: "quickTexts:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<QuickText[]> =>
@@ -42,6 +43,7 @@ export const createQuickTextOp = defineOperation({
   name: "quickTexts.create",
   capability: "quickTexts:edit",
   effect: "write",
+  agents: "offered",
   input: quickTextInputSchema,
   entities: () => [{ kind: "quickTexts" as const }],
   run: (ctx, input): Promise<QuickText> =>
@@ -58,6 +60,7 @@ export const updateQuickTextOp = defineOperation({
   name: "quickTexts.update",
   capability: "quickTexts:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: idSchema, patch: quickTextPatchSchema }),
   entities: () => [{ kind: "quickTexts" as const }],
   run: async (ctx, { id, patch }): Promise<QuickText> => {
@@ -70,6 +73,7 @@ export const deleteQuickTextOp = defineOperation({
   name: "quickTexts.delete",
   capability: "quickTexts:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "quickTexts" as const }],
   run: async (ctx, { id }) => {

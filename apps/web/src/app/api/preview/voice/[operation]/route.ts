@@ -1,14 +1,12 @@
 import { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { checkVoiceRate, readVoiceBody, runVoiceRequest, voiceErrorResponse, VoiceRequestError } from "@/lib/voice-http";
 export const maxDuration = 60;
 export async function POST(request: NextRequest, { params }: { params: Promise<{ operation: string }> }) {
   try {
-    const session = await getSession();
-    if (!session?.organization) throw new VoiceRequestError("Unauthorized", 401);
-    const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin) throw new VoiceRequestError("Forbidden", 403);
+    const session = await consoleSession(request);
+    if (session instanceof Response) return session;
     checkVoiceRate(request, session.organization.id, session.userId);
     const { operation } = await params;
     const body = await readVoiceBody(request, operation);

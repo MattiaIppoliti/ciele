@@ -25,26 +25,26 @@ describe("GET /api/notifications/pulse", () => {
   });
 
   it("answers the newest id, after raising this Organization's target notices only", async () => {
-    const response = await GET();
+    const response = await GET(new Request("http://localhost/api/notifications/pulse"));
     expect(await response.json()).toEqual({ newestId: "n1" });
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.raise).toHaveBeenCalledWith("org-1", expect.any(String));
     expect(mocks.wakeMemberMail).not.toHaveBeenCalled();
     expect(mocks.wakeEventFlows).not.toHaveBeenCalled();
     mocks.raise.mockResolvedValue(2);
-    await GET();
+    await GET(new Request("http://localhost/api/notifications/pulse"));
     expect(mocks.wakeMemberMail).toHaveBeenCalledOnce();
     expect(mocks.wakeEventFlows).toHaveBeenCalledOnce();
   });
 
   it("still answers when the notices could not be raised", async () => {
     mocks.raise.mockRejectedValue(new Error("down"));
-    expect((await GET()).status).toBe(200);
+    expect((await GET(new Request("http://localhost/api/notifications/pulse"))).status).toBe(200);
   });
 
   it("refuses a request without a session", async () => {
     mocks.getSession.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new Request("http://localhost/api/notifications/pulse"))).status).toBe(401);
     expect(mocks.raise).not.toHaveBeenCalled();
   });
 });

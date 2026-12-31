@@ -28,7 +28,7 @@ export function SettingsSection({
 }) {
   return (
     <section className="min-w-0">
-      <h2 className="text-foreground text-base font-semibold">{title}</h2>
+      <h2 className="text-foreground text-sm font-semibold">{title}</h2>
       {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
       <div className="mt-3 min-w-0">
         {rows ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import React from "react";
 import dynamic from "next/dynamic";
 // Straight from the package, not through `NavIcon`: its map would put every

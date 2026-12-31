@@ -119,6 +119,7 @@ export const suggestTasksOp = defineOperation({
   name: "tasks.suggest",
   capability: "projects:edit",
   effect: "read",
+  agents: { withheld: "Another model's list, made to be reviewed on a screen. An agent reads the source and creates the Tasks itself." },
   input: suggestSchema,
   entities: () => [],
   run: async (ctx, input): Promise<SuggestedTask[]> => {

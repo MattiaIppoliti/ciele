@@ -40,6 +40,7 @@ export const decideActionApprovalOp = defineOperation({
   // allowed to do, it only un-pauses it.
   capability: "member",
   effect: "consequential",
+  agents: { withheld: "An agent must not approve the actions it was stopped on." },
   input: z.object({
     id: z.string().min(1),
     decision: z.enum(["approved", "rejected"]),

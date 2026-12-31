@@ -20,7 +20,7 @@ export function SharedKnowledgePanel({
   if (items.length === 0) return null;
   return (
     <section className="mt-8">
-      <h2 className="text-base font-semibold">Shared knowledge</h2>
+      <h2 className="text-sm font-semibold">Shared knowledge</h2>
       <p className="text-muted-foreground mt-1 text-sm">
         Organization sources linked to this assistant. Manage the links in the
         Library.

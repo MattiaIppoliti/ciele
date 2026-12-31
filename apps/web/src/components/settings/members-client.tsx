@@ -480,7 +480,7 @@ export function MembersClient({
               inputMode="email"
               autoComplete="off"
               spellCheck={false}
-              className="h-10 w-full sm:w-80"
+              className="w-full sm:w-80"
             />
             <DropdownMenu>
               <DropdownMenuTrigger

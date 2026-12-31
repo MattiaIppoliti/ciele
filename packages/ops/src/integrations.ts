@@ -1,4 +1,8 @@
-import { validateEndpointIdempotency } from "@agent-hub/core";
+import {
+  isAvailableSsoProvider,
+  oidcSsoConfig,
+  validateEndpointIdempotency,
+} from "@agent-hub/core";
 import type {
   AnthropicWifFederatedConfig,
   ApiEndpointSpec,
@@ -9,12 +13,15 @@ import type {
   GoogleVertexFederatedConfig,
   OpenAiCompatibleConfig,
   ProviderConnection,
-  SsoProviderKind,
+  AvailableSsoProvider,
+  SsoConnectionConfig,
 } from "@agent-hub/core";
 import { sealSecret } from "@agent-hub/core";
 import { z } from "zod";
 import { OperationError, defineOperation } from "./operation";
 import { requireAssistant } from "./assistants";
+
+const TAKES_CREDENTIAL = { withheld: "It takes a credential, which would have to be typed into a chat that keeps it." };
 
 const idSchema = z.string().min(1);
 const identityClaimSchema = z
@@ -86,6 +93,7 @@ export const getApiIntegrationOp = defineOperation({
   name: "apiIntegrations.get",
   capability: "apiIntegrations:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantId: idSchema }),
   entities: () => [],
   run: async (ctx, { assistantId }): Promise<ApiIntegrationView | null> => {
@@ -111,6 +119,7 @@ export const setApiIntegrationOp = defineOperation({
   name: "apiIntegrations.set",
   capability: "apiIntegrations:edit",
   effect: "write",
+  agents: TAKES_CREDENTIAL,
   input: z.object({ assistantId: idSchema, input: apiIntegrationInputSchema }),
   entities: ({ assistantId }) => [{ kind: "assistantEditor" as const, assistantId }],
   run: async (ctx, { assistantId, input }): Promise<ApiIntegrationView> => {
@@ -164,6 +173,7 @@ export const deleteApiIntegrationOp = defineOperation({
   name: "apiIntegrations.delete",
   capability: "apiIntegrations:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ assistantId: idSchema }),
   entities: ({ assistantId }) => [{ kind: "assistantEditor" as const, assistantId }],
   run: async (ctx, { assistantId }) => {
@@ -176,6 +186,7 @@ export const getSsoConnectionOp = defineOperation({
   name: "sso.connection.get",
   capability: "sso:manage",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx) => {
@@ -194,30 +205,51 @@ export const getSsoConnectionOp = defineOperation({
 });
 
 export const ssoConnectionInputSchema = z.object({
-  provider: z.enum(["entra", "clerk", "workos"]),
+  provider: z.enum(["entra", "okta", "auth0", "google", "clerk", "oidc", "workos"]),
   clientId: z.string().trim().min(1),
-  tenantId: z.string().trim().min(1),
+  /** Entra only. */
+  tenantId: z.string().trim().min(1).optional(),
+  /** Okta, Auth0, Clerk and other OpenID Connect providers: domain or issuer URL. */
+  issuer: z.string().trim().min(1).max(500).optional(),
+  /** Google only: the Workspace domain accounts must belong to. */
+  hostedDomain: z.string().trim().min(1).max(253).optional(),
   clientSecret: z.string().trim().min(1),
   identityClaim: identityClaimSchema,
 });
+
+function ssoConfig(
+  provider: AvailableSsoProvider,
+  input: z.infer<typeof ssoConnectionInputSchema>
+): SsoConnectionConfig {
+  if (provider === "entra") {
+    if (!input.tenantId) {
+      throw new OperationError("invalid_input", "Enter the Directory (tenant) ID");
+    }
+    return {
+      clientId: input.clientId,
+      tenantId: input.tenantId,
+      ...(input.identityClaim ? { identityClaim: input.identityClaim } : {}),
+    };
+  }
+  const result = oidcSsoConfig(provider, input);
+  if (!result.ok) throw new OperationError("invalid_input", result.error);
+  return result.config;
+}
 
 export const setSsoConnectionOp = defineOperation({
   name: "sso.connection.set",
   capability: "sso:manage",
   effect: "consequential",
+  agents: TAKES_CREDENTIAL,
   input: ssoConnectionInputSchema,
   entities: () => [{ kind: "assistantList" as const }],
   run: async (ctx, input) => {
-    if (input.provider !== "entra") {
+    if (!isAvailableSsoProvider(input.provider)) {
       throw new OperationError("invalid_input", "This provider isn't available yet");
     }
     await ctx.db.setSsoConnection(ctx.organizationId, {
-      provider: input.provider as SsoProviderKind,
-      config: {
-        clientId: input.clientId,
-        tenantId: input.tenantId,
-        ...(input.identityClaim ? { identityClaim: input.identityClaim } : {}),
-      },
+      provider: input.provider,
+      config: ssoConfig(input.provider, input),
       encryptedSecret: sealSecret(input.clientSecret),
     });
     return getSsoConnectionOp.run(ctx, {});
@@ -228,6 +260,7 @@ export const disconnectSsoConnectionOp = defineOperation({
   name: "sso.connection.disconnect",
   capability: "sso:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({}),
   entities: () => [{ kind: "assistantList" as const }],
   run: (ctx) => ctx.db.clearSsoConnection(ctx.organizationId),
@@ -247,6 +280,7 @@ export const listProviderConnectionsOp = defineOperation({
   name: "providers.list",
   capability: "providers:manage",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx) =>
@@ -261,6 +295,7 @@ export const createProviderApiKeyOp = defineOperation({
   name: "providers.createApiKey",
   capability: "providers:manage",
   effect: "consequential",
+  agents: TAKES_CREDENTIAL,
   input: z.object({
     // `ai_gateway` is one key for every catalog provider's models through AI
     // Gateway, the Organization's own account.
@@ -316,6 +351,7 @@ export const createOpenAiCompatibleConnectionOp = defineOperation({
   name: "providers.createOpenAiCompatible",
   capability: "providers:manage",
   effect: "consequential",
+  agents: TAKES_CREDENTIAL,
   input: openAiCompatibleInputSchema,
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, input): Promise<{ connection?: ProviderConnectionView; error?: string }> => {
@@ -386,6 +422,7 @@ export const createFederatedProviderConnectionOp = defineOperation({
   name: "providers.createFederated",
   capability: "providers:manage",
   effect: "consequential",
+  agents: TAKES_CREDENTIAL,
   input: federatedProviderInputSchema,
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, input): Promise<ProviderConnectionView> => {
@@ -444,6 +481,7 @@ export const deleteProviderConnectionOp = defineOperation({
   name: "providers.delete",
   capability: "providers:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: idSchema }),
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { id }) => {
@@ -459,6 +497,7 @@ export const setEmbeddingConnectionOp = defineOperation({
   name: "providers.setEmbedding",
   capability: "providers:manage",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ connectionId: idSchema.nullable() }),
   entities: () => [{ kind: "aiSettings" as const }],
   run: async (ctx, { connectionId }) => {

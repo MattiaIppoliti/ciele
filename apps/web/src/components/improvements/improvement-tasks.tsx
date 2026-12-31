@@ -76,7 +76,7 @@ export function ImprovementTasks({
     <section aria-labelledby={headingId}>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h2 id={headingId} className="text-base font-semibold">
+          <h2 id={headingId} className="text-sm font-semibold">
             Tasks
           </h2>
           {progress.total > 0 && (

@@ -62,6 +62,7 @@ export const listImprovementsOp = defineOperation({
   name: "improvements.list",
   capability: "improvements:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx) => ctx.db.listImprovements(ctx.organizationId),
@@ -90,6 +91,7 @@ export const listImprovementsPageOp = defineOperation({
   name: "improvements.listPage",
   capability: "improvements:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     limit: z.number().int().min(1).max(100),
     cursor: z.string().min(1).nullable().optional(),
@@ -113,6 +115,7 @@ export const getImprovementOp = defineOperation({
   name: "improvements.get",
   capability: "improvements:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }) => {
@@ -129,6 +132,7 @@ export const updateImprovementOp = defineOperation({
   name: "improvements.update",
   capability: "improvements:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: improvementPatchSchema }),
   entities: ({ id }) => [
     { kind: "improvementList" as const },
@@ -190,6 +194,7 @@ export const proposeSuggestedFixOp = defineOperation({
   name: "improvements.fix.propose",
   capability: "improvements:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     improvementId: z.string().min(1),
     question: z.string().min(1).max(500),
@@ -263,6 +268,7 @@ export const acceptSuggestedFixOp = defineOperation<
   name: "improvements.fix.accept",
   capability: "improvements:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ improvementId: z.string().min(1) }),
   entities: ({ improvementId }, result) => [
     { kind: "improvement" as const, id: improvementId },
@@ -358,6 +364,7 @@ export const dismissSuggestedFixOp = defineOperation({
   name: "improvements.fix.dismiss",
   capability: "improvements:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     improvementId: z.string().min(1),
     reason: z.string().max(1000).default(""),
@@ -455,6 +462,7 @@ export const triageFeedbackOp = defineOperation({
   name: "improvements.triage_feedback",
   capability: "improvements:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({}),
   entities: () => [{ kind: "improvementList" as const }, { kind: "inbox" as const }],
   run: async (ctx): Promise<FeedbackTriageResult> => {

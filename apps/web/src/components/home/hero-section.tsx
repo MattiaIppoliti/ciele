@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { Button } from "@agent-hub/ui";
 import { type CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
@@ -77,10 +77,11 @@ export function HeroSection() {
 
           {/* Keep the fade on static text. Animated shadow-root glyphs inside
               a background-clip:text ancestor can leave stray paint at the
-              headline's left edge when Scritto removes its exiting letters. */}
+              headline's left edge when Scritto removes its exiting letters.
+              The headline has no entrance of its own: it is the largest thing
+              on the page, and starting from opacity 0 made it the last seen. */}
           <h1
-            className="home-reveal-hero mx-auto mt-8 max-w-4xl text-5xl font-semibold text-balance md:max-w-5xl md:text-pretty md:text-6xl xl:max-w-6xl xl:text-7xl"
-            style={{ "--reveal-delay": "0.05s" } as CSSProperties}
+            className="mx-auto mt-8 max-w-4xl text-5xl font-semibold text-balance md:max-w-5xl md:text-pretty md:text-6xl xl:max-w-6xl xl:text-7xl"
           >
             <span className="from-foreground to-foreground/25 bg-gradient-to-b bg-clip-text text-transparent">
               Your organization&apos;s{" "}

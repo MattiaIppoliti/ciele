@@ -74,7 +74,7 @@ export function CrawlerConnectionCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <AnimatedIcon icon={Globe} size={16} iconClassName="text-primary" />
-          <h2 className="text-base font-semibold">Apify</h2>
+          <h2 className="text-sm font-semibold">Apify</h2>
         </div>
         {!editing && (
           <Button size="sm" onClick={() => setEditing(true)}>

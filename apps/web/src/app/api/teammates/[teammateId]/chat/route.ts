@@ -13,7 +13,8 @@ import {
   sessionMetadata,
   streamConversationTurn,
 } from "@agent-hub/agent";
-import { getSession, profileName } from "@/lib/auth";
+import { profileName } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { getRuntimeDb } from "@/lib/runtime-db";
 import { findVisibleTeammate } from "@/lib/teammates/access";
@@ -39,10 +40,8 @@ export const POST = withRequestDiagnostics("/api/teammates/[teammateId]/chat", "
   request: NextRequest,
   { params }: { params: Promise<{ teammateId: string }> }
 ) {
-  const session = await getSession();
-  if (!session?.organization) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
 
   const { teammateId } = await params;
   const body = (await request.json()) as {

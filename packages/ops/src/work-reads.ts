@@ -42,6 +42,7 @@ export const workDirectoryOp = defineOperation({
   name: "work.directory",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<WorkDirectory> => {
@@ -106,6 +107,7 @@ export const projectWorkspaceOp = defineOperation({
   name: "work.project",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id, includeArchived: z.boolean().optional() }),
   entities: () => [],
   run: async (ctx, input): Promise<ProjectWorkspace> => {
@@ -147,6 +149,7 @@ export const myTasksOp = defineOperation({
   name: "work.myTasks",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<MyTasks> => {
@@ -177,6 +180,7 @@ export const allTasksOp = defineOperation({
   name: "work.allTasks",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<TaskSet & { milestones: ProjectMilestone[] }> => {
@@ -220,6 +224,7 @@ export const workActivityOp = defineOperation({
   name: "work.activity",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ projectId: id.optional(), taskId: id.optional(), limit: z.number().int().min(1).max(500).optional() }),
   entities: () => [],
   run: async (ctx, input): Promise<WorkActivity[]> => {
@@ -247,6 +252,7 @@ export const workArchiveOp = defineOperation({
   name: "work.archive",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<{ projects: Project[]; tasks: Task[] }> => {

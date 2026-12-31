@@ -31071,6 +31071,22 @@
                                 },
                                 "windowHeight": {
                                   "type": "number"
+                                },
+                                "windowCorners": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "const": "square"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "rounded"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "extra-rounded"
+                                    }
+                                  ]
                                 }
                               }
                             },

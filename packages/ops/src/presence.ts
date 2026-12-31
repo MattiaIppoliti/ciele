@@ -21,6 +21,7 @@ export const touchPresenceOp = defineOperation({
   name: "presence.touch",
   capability: "member",
   effect: "read",
+  agents: { withheld: "Who has what open is between colleagues: no model learns where a Member is." },
   input: z.object({
     kind: z.literal("conversation"),
     id: z.string().min(1).max(100),

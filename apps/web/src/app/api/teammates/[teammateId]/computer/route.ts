@@ -1,14 +1,13 @@
 import { teammateComputer } from "@agent-hub/agent";
-import { getSession } from "@/lib/auth";
+import { consoleSession } from "@/lib/console-route";
 import { getDb } from "@/lib/data";
 import { findVisibleTeammate } from "@/lib/teammates/access";
 
 type Params = { params: Promise<{ teammateId: string }> };
 export const maxDuration = 300;
-async function context(params: Params["params"]) {
-  const session = await getSession();
-  if (!session?.organization)
-    return new Response("Unauthorized", { status: 401 });
+async function context(request: Request, params: Params["params"]) {
+  const session = await consoleSession(request);
+  if (session instanceof Response) return session;
   const db = await getDb();
   const { teammateId } = await params;
   const teammate = await findVisibleTeammate(
@@ -22,7 +21,7 @@ async function context(params: Params["params"]) {
   return { session, computer: teammateComputer({ db, teammate }) };
 }
 export async function GET(request: Request, { params }: Params) {
-  const ctx = await context(params);
+  const ctx = await context(request, params);
   if (ctx instanceof Response) return ctx;
   try {
     const query = new URL(request.url).searchParams;
@@ -68,7 +67,7 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 export async function POST(request: Request, { params }: Params) {
-  const ctx = await context(params);
+  const ctx = await context(request, params);
   if (ctx instanceof Response) return ctx;
   if (ctx.session.role !== "admin" && ctx.session.role !== "owner")
     return new Response("Admin required", { status: 403 });

@@ -23,19 +23,19 @@ async function requireSchedule(ctx: OperationContext, id: string) {
   } catch (error) { if (schemaLag(error)) throw new OperationError("invalid_input", "Apply the latest migration to use export schedules"); throw error; }
 }
 const entities = () => [{ kind: "exportSchedules" as const }];
-export const listExportSchedulesOp = defineOperation({ name: "exports.schedules.list", capability: "insights:view", effect: "read", input: z.object({}), entities: () => [], run: async ctx => {
+export const listExportSchedulesOp = defineOperation({ name: "exports.schedules.list", capability: "insights:view", effect: "read", agents: "offered", input: z.object({}), entities: () => [], run: async ctx => {
   try { return { available: true, items: await ctx.db.table("exportSchedules").list({ organizationId: ctx.organizationId }) }; }
   catch (error) { if (schemaLag(error)) return { available: false, items: [] }; throw error; }
 } });
-export const createExportScheduleOp = defineOperation({ name: "exports.schedules.create", capability: "exports:schedule", effect: "write", input: exportScheduleDefinition, entities, run: async (ctx, input) => {
+export const createExportScheduleOp = defineOperation({ name: "exports.schedules.create", capability: "exports:schedule", effect: "write", agents: "offered", input: exportScheduleDefinition, entities, run: async (ctx, input) => {
   await validateRecipients(ctx, input.recipientMemberIds);
   if (input.filters.assistantId) await requireAssistant(ctx, input.filters.assistantId);
   try { return await ctx.db.table("exportSchedules").insert({ ...input, organizationId: ctx.organizationId, createdBy: ctx.userId || null }); }
   catch (error) { if (schemaLag(error)) throw new OperationError("invalid_input", "Apply the latest migration to use export schedules"); throw error; }
 } });
-export const updateExportScheduleOp = defineOperation({ name: "exports.schedules.update", capability: "exports:schedule", effect: "write", input: z.object({ id: z.string().min(1), patch: exportSchedulePatch }), entities, run: async (ctx, { id, patch }) => {
+export const updateExportScheduleOp = defineOperation({ name: "exports.schedules.update", capability: "exports:schedule", effect: "write", agents: "offered", input: z.object({ id: z.string().min(1), patch: exportSchedulePatch }), entities, run: async (ctx, { id, patch }) => {
   await requireSchedule(ctx, id); await validateRecipients(ctx, patch.recipientMemberIds);
   if (patch.filters?.assistantId) await requireAssistant(ctx, patch.filters.assistantId);
   return ctx.db.table("exportSchedules").update(id, patch);
 } });
-export const deleteExportScheduleOp = defineOperation({ name: "exports.schedules.delete", capability: "exports:schedule", effect: "consequential", input: z.object({ id: z.string().min(1) }), entities, run: async (ctx, { id }) => { await requireSchedule(ctx, id); await ctx.db.table("exportSchedules").delete(id); } });
+export const deleteExportScheduleOp = defineOperation({ name: "exports.schedules.delete", capability: "exports:schedule", effect: "consequential", agents: "offered", input: z.object({ id: z.string().min(1) }), entities, run: async (ctx, { id }) => { await requireSchedule(ctx, id); await ctx.db.table("exportSchedules").delete(id); } });

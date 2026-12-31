@@ -531,7 +531,7 @@ function ChannelSettingsDialog({
               >
                 <SelectTrigger
                   id="channel-project"
-                  className="h-10 w-full"
+                  className="w-full"
                   aria-label="Project"
                 >
                   <SelectValue />

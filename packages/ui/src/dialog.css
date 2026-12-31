@@ -117,13 +117,10 @@
     [data-slot="textarea"],
     [data-slot="select-trigger"]
   ):not([data-slot="table-card"] *) {
-  border-radius: 12px;
+  border-radius: 8px;
   background-color: var(--modal-input);
   border-color: var(--modal-line);
   box-shadow: none;
-}
-.ui-modal :is([data-slot="input"], [data-slot="select-trigger"]):not([data-slot="table-card"] *) {
-  min-height: 44px;
 }
 .ui-modal
   :is(

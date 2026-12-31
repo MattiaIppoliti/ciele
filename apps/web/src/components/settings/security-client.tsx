@@ -164,7 +164,7 @@ function TwoFactor({ security }: { security: AccountSecurity }) {
         {dialog && (
           <div className="ui-modal-stack">
             <div className="ui-modal-header">
-              <h3 className="text-base font-semibold">{dialog.title}</h3>
+              <h3 className="text-sm font-semibold">{dialog.title}</h3>
             </div>
             {dialog.view === "code" ? (
               <CodePrompt key={dialog.title} dialog={dialog} onCancel={() => setDialog(null)} />

@@ -23,7 +23,7 @@ export default async function InsightsLayout({
       <header className="grid shrink-0 grid-cols-1 items-start gap-3 px-4 pt-5 pb-3 sm:px-6 @4xl:grid-cols-[minmax(0,1fr)_auto]">
         <InsightsNav showAdmin={showAdmin} exportsOnly={!can(member, INSIGHTS_CAPABILITY)} />
         {/* The active page's date-range chip lands here; see `SlotPortal`. */}
-        <PortalSlot id={INSIGHTS_RANGE_SLOT} className="flex h-9 min-w-0 items-start @4xl:justify-end" />
+        <PortalSlot id={INSIGHTS_RANGE_SLOT} className="flex h-8 min-w-0 items-start @4xl:justify-end" />
       </header>
       <RouteSlidingPanel className="touch-scroll-clearance min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</RouteSlidingPanel>
     </div>

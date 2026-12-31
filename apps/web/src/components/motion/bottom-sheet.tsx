@@ -307,7 +307,7 @@ export function BottomSheet({
                   {title ? (
                     <h2
                       id={titleId}
-                      className="pr-12 text-base font-semibold text-foreground"
+                      className="pr-12 text-sm font-semibold text-foreground"
                     >
                       {title}
                     </h2>

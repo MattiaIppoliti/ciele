@@ -3,7 +3,7 @@
 import * as React from "react";
 import { MessageCircle, X } from "lucide-react";
 import { UploadCloud } from "lucide-react";
-import type { Assistant, WidgetCorner, WidgetStyle } from "@agent-hub/core";
+import type { Assistant, WidgetCorner, WidgetStyle, WidgetWindowCorners } from "@agent-hub/core";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { onRadioKeyDown } from "@/lib/radio-keys";
@@ -27,6 +27,7 @@ import {
   WIDGET_STYLE_LIMITS,
   googleFontHref,
   resolveWidgetStyle,
+  windowCornerRadius,
 } from "@/lib/widget-style";
 import { cn } from "@/lib/utils";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
@@ -69,6 +70,17 @@ const CORNERS: Array<{ value: WidgetCorner; label: string }> = [
   { value: "bottom-left", label: "Bottom left" },
   { value: "top-right", label: "Top right" },
   { value: "top-left", label: "Top left" },
+];
+
+const WINDOW_CORNERS: Array<{
+  value: WidgetWindowCorners | undefined;
+  label: string;
+  hint: string;
+}> = [
+  { value: undefined, label: "Default", hint: "Rounded window, square side panel" },
+  { value: "square", label: "Square", hint: "Straight corners everywhere" },
+  { value: "rounded", label: "Rounded", hint: "16px, side panel included" },
+  { value: "extra-rounded", label: "Extra rounded", hint: "28px, side panel included" },
 ];
 
 export function StyleForm({
@@ -296,41 +308,16 @@ export function StyleForm({
           aria-label="Launcher corner"
           className="mt-4 grid gap-3 @lg:grid-cols-2"
         >
-          {CORNERS.map((corner) => {
-            const selected = resolved.corner === corner.value;
-            return (
-              <button
-                key={corner.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                // Roving tab stop, as a native radio group has: Tab lands on
-                // the checked corner, the arrow keys move and select.
-                tabIndex={selected ? 0 : -1}
-                disabled={!canEdit}
-                onClick={() => pickCorner(corner.value)}
-                onKeyDown={onRadioKeyDown}
-                className={cn(
-                  "bg-muted/50 flex items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-                  selected
-                    ? "border-ring ring-ring/30 ring-2"
-                    : "hover:bg-muted border-transparent"
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-4 shrink-0 items-center justify-center rounded-full border-2",
-                    selected ? "border-primary" : "border-muted-foreground/50"
-                  )}
-                >
-                  {selected ? (
-                    <span className="bg-primary size-2 rounded-full" />
-                  ) : null}
-                </span>
-                {corner.label}
-              </button>
-            );
-          })}
+          {CORNERS.map((corner) => (
+            <RadioCard
+              key={corner.value}
+              selected={resolved.corner === corner.value}
+              disabled={!canEdit}
+              onSelect={() => pickCorner(corner.value)}
+            >
+              {corner.label}
+            </RadioCard>
+          ))}
         </div>
       </TimelineSection>
 
@@ -347,7 +334,7 @@ export function StyleForm({
               }
               disabled={!canEdit}
             >
-              <SelectTrigger id={`${fieldId}-font-family`} size="sm" className="max-w-md">
+              <SelectTrigger id={`${fieldId}-font-family`} className="max-w-md">
                 <SelectValue>
                   {(v: string) => v || "Default (inherit)"}
                 </SelectValue>
@@ -391,7 +378,7 @@ export function StyleForm({
               }}
               disabled={!canEdit}
             >
-              <SelectTrigger id={`${fieldId}-font-size`} size="sm" className="max-w-md">
+              <SelectTrigger id={`${fieldId}-font-size`} className="max-w-md">
                 <SelectValue>
                   {(v: string) =>
                     Number(v) === WIDGET_STYLE_DEFAULTS.fontSize
@@ -437,10 +424,86 @@ export function StyleForm({
         </div>
       </TimelineSection>
 
+      {/* ── Window corners ─────────────────────────────────────────────── */}
+      <TimelineSection title="Window corners" boxed>
+
+        <p className="text-muted-foreground mt-1 text-sm">
+          A side panel with rounded corners leaves a small gap around itself.
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Window corners"
+          className="mt-3 grid gap-3 @lg:grid-cols-2"
+        >
+          {WINDOW_CORNERS.map((option) => (
+            <RadioCard
+              key={option.value ?? "default"}
+              selected={draft.windowCorners === option.value}
+              disabled={!canEdit}
+              onSelect={() => patch({ windowCorners: option.value })}
+            >
+              <span className="min-w-0 flex-1">
+                {option.label}
+                <span className="text-muted-foreground block text-xs">{option.hint}</span>
+              </span>
+              {/* The window's top left corner, at its real radius. */}
+              <span
+                aria-hidden
+                className="border-foreground/60 size-8 shrink-0 border-t-2 border-l-2"
+                style={{ borderTopLeftRadius: windowCornerRadius({ windowCorners: option.value }) }}
+              />
+            </RadioCard>
+          ))}
+        </div>
+      </TimelineSection>
+
       </SectionTimeline>
 
-      {formActions}
+      <div className="flex justify-end border-t pt-6">{formActions}</div>
     </div>
+  );
+}
+
+/** One option of a `role="radiogroup"`, drawn as a card. */
+function RadioCard({
+  selected,
+  disabled,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      // Roving tab stop, as a native radio group has: Tab lands on the checked
+      // option, the arrow keys move and select.
+      tabIndex={selected ? 0 : -1}
+      disabled={disabled}
+      onClick={onSelect}
+      onKeyDown={onRadioKeyDown}
+      className={cn(
+        "bg-muted/50 flex items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+        selected
+          ? "border-ring ring-ring/30 ring-2"
+          : "hover:bg-muted border-transparent"
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-4 shrink-0 items-center justify-center rounded-full border-2",
+          selected ? "border-primary" : "border-muted-foreground/50"
+        )}
+      >
+        {selected ? <span className="bg-primary size-2 rounded-full" /> : null}
+      </span>
+      {children}
+    </button>
   );
 }
 

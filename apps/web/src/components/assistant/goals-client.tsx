@@ -216,7 +216,7 @@ export function GoalsClient({
           <Card size="sm" className="gap-4 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">Questions your business depends on</h2>
+                <h2 className="text-sm font-semibold">Questions your business depends on</h2>
                 <p className="text-muted-foreground mt-1 text-sm">
                   Each one is asked again on a schedule against the latest publish.{" "}
                   <span className="tabular-nums">
@@ -385,7 +385,7 @@ export function GoalsClient({
 
         <TimelineSection title="How goals are checked">
           <Card size="sm" className="gap-3 p-4">
-            <h2 className="text-base font-semibold">Exact checks, no model grader</h2>
+            <h2 className="text-sm font-semibold">Exact checks, no model grader</h2>
             <ul className="text-muted-foreground grid gap-1.5 text-sm">
               <li>Every run checks that the answer is not the &ldquo;couldn&apos;t find an answer&rdquo; fallback.</li>
               <li>The expectations you add on a goal are checked on top of that.</li>

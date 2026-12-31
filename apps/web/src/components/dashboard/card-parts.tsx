@@ -8,7 +8,7 @@ import { formatCount } from "@/lib/format";
 export function CardCount({ count, more = false, label }: { count: number; more?: boolean; label: string }) {
   return (
     <p className="text-muted-foreground mb-3 text-sm">
-      <span className="text-foreground mr-1.5 text-3xl leading-none font-medium tabular-nums">
+      <span className="text-foreground mr-1.5 text-2xl leading-none font-medium tabular-nums">
         {formatCount(count)}
         {more && "+"}
       </span>
@@ -71,7 +71,7 @@ export function CardFigures({ figures }: { figures: { label: string; value: stri
       {figures.map((figure) => (
         <div key={figure.label} className="flex min-w-0 flex-col-reverse justify-end gap-1.5">
           <dt className="text-muted-foreground text-xs">{figure.label}</dt>
-          <dd className="text-3xl leading-none font-medium tabular-nums">{figure.value}</dd>
+          <dd className="text-2xl leading-none font-medium tabular-nums">{figure.value}</dd>
         </div>
       ))}
     </dl>

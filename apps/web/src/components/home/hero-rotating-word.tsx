@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import dynamic from "next/dynamic";
 import type { HeroRollingWordProps } from "./hero-rolling-word";
 
 /* The headline's rotating word is the public site's only above-the-fold use of
@@ -12,51 +11,54 @@ import type { HeroRollingWordProps } from "./hero-rolling-word";
 
    Nothing moves in the swap: the fallback is the same inline-grid, sized by the
    same invisible copies of every word, so the headline's line breaks and the
-   ghost beside it are settled before any JavaScript arrives. What a visitor
-   loses if the module is slow (or never arrives) is the roll, not the
-   sentence. */
-const HeroRollingWord = dynamic(
-  () =>
-    import("./hero-rolling-word").then(
-      (m) => m.HeroRollingWord
-    ),
-  { ssr: false, loading: () => null }
-);
-
-/* One flag for the page: the swap is a render-once affair, and a module-scope
-   store keeps it out of an effect's setState, which this repo's lint rules
-   refuse (see nav-panel for the same pattern). */
-let armed = false;
+   ghost beside it are settled before any JavaScript arrives. The swap waits for
+   the module itself: `next/dynamic` rendered nothing while it downloaded, and on
+   a phone the noun left the headline for a second or two. What a visitor loses
+   if the module is slow (or never arrives) is the roll, not the sentence. */
+let HeroRollingWord: React.ComponentType<HeroRollingWordProps> | null = null;
+let loading = false;
 const listeners = new Set<() => void>();
 
-function arm() {
-  if (armed) return;
-  armed = true;
-  for (const notify of listeners) notify();
+/* One store for the page: a module-scope one keeps the swap out of an effect's
+   setState, which this repo's lint rules refuse (see nav-panel for the same
+   pattern). */
+function load() {
+  if (loading) return;
+  loading = true;
+  import("./hero-rolling-word").then(
+    (m) => {
+      HeroRollingWord = m.HeroRollingWord;
+      for (const notify of listeners) notify();
+    },
+    () => {
+      loading = false;
+    },
+  );
 }
 
-function useArmed() {
-  React.useEffect(arm, []);
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
 
+function useRollingWord() {
+  React.useEffect(load, []);
   return React.useSyncExternalStore(
-    (onChange) => {
-      listeners.add(onChange);
-      return () => {
-        listeners.delete(onChange);
-      };
-    },
-    () => armed,
+    subscribe,
+    () => HeroRollingWord,
     // The server renders the resting word, never the animation.
-    () => false
+    () => null
   );
 }
 
 /** The headline noun, server-rendered first and then rolled by Scritto. */
 export function HeroRotatingWord(props: HeroRollingWordProps) {
-  const ready = useArmed();
+  const rolling = useRollingWord();
   const { words, suffix = "", className, foregroundColor } = props;
 
-  if (ready) return <HeroRollingWord {...props} />;
+  if (rolling) return React.createElement(rolling, props);
 
   return (
     <span className={`relative inline-grid ${className ?? ""}`}>

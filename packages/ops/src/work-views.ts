@@ -28,6 +28,7 @@ export const createSavedViewOp = defineOperation({
   name: "savedViews.create",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ projectId: id, name, layout, query: z.unknown() }),
   entities: ({ projectId }) => [{ kind: "project" as const, id: projectId }],
   run: async (ctx, input): Promise<SavedView> => {
@@ -47,6 +48,7 @@ export const updateSavedViewOp = defineOperation({
   name: "savedViews.update",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, patch: z.object({ name, layout, query: z.unknown() }).partial() }),
   entities: (_input, result: SavedView) => [{ kind: "project" as const, id: result.projectId }],
   run: async (ctx, input): Promise<SavedView> => {
@@ -63,6 +65,7 @@ export const deleteSavedViewOp = defineOperation({
   name: "savedViews.delete",
   capability: "member",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [{ kind: "projectList" as const }],
   run: async (ctx, input): Promise<void> => {
@@ -75,6 +78,7 @@ export const listFavoritesOp = defineOperation({
   name: "favorites.list",
   capability: "member",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async (ctx): Promise<WorkFavorite[]> =>
@@ -88,6 +92,7 @@ export const setFavoriteOp = defineOperation({
   name: "favorites.set",
   capability: "member",
   effect: "write",
+  agents: "offered",
   input: z
     .object({ projectId: id.optional(), taskId: id.optional(), on: z.boolean() })
     .refine((v) => Boolean(v.projectId) !== Boolean(v.taskId), "Star a Project or a Task, one of the two."),

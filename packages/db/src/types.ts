@@ -844,6 +844,8 @@ export interface Db {
   /**
    * Settles one claimed job only while its lease generation is still current.
    * False means another worker reclaimed the job; the stale result is ignored.
+   * `postponed` queues the job again and gives its attempt back: the work never
+   * started, so waiting must not use up the retries.
    */
   settleBackgroundJob(input: {
     id: string;
@@ -852,7 +854,7 @@ export interface Db {
     outcome:
       | { status: "succeeded" }
       | { status: "failed"; error: string }
-      | { status: "queued"; error: string; nextRunAt: string };
+      | { status: "queued" | "postponed"; error: string; nextRunAt: string };
   }): Promise<boolean>;
   /** Persist a worker checkpoint only while its claim still owns the job. */
   checkpointBackgroundJob(input: {

@@ -128,6 +128,7 @@ export const flowCatalogOp = defineOperation({
   name: "flows.catalog",
   capability: "flows:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: async () => ({
@@ -164,6 +165,7 @@ export const listFlowsOp = defineOperation({
   name: "flows.list",
   capability: "flows:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ assistantId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { assistantId }) => {
@@ -177,6 +179,7 @@ export const getFlowOp = defineOperation({
   capability: "flows:view",
   assistant: async (ctx, input) => (await ctx.db.getFlow((input as { id: string }).id))?.assistantId ?? null,
   effect: "read",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { id }) => redactFlowSecrets(await requireFlow(ctx, id)),
@@ -186,6 +189,7 @@ export const createFlowOp = defineOperation({
   name: "flows.create",
   capability: "flows:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ assistantId: z.string().min(1), input: flowInputSchema }),
   entities: ({ assistantId }) => [{ kind: "flows" as const, assistantId }],
   run: async (ctx, { assistantId, input }) => {
@@ -208,6 +212,7 @@ export const updateFlowOp = defineOperation({
   capability: "flows:edit",
   assistant: async (ctx, input) => (await ctx.db.getFlow((input as { id: string }).id))?.assistantId ?? null,
   effect: "write",
+  agents: "offered",
   input: z.object({ id: z.string().min(1), patch: flowPatchSchema }),
   entities: (_input, result: Flow) => [
     { kind: "flows" as const, assistantId: result.assistantId },
@@ -258,6 +263,7 @@ export const deleteFlowOp = defineOperation({
   capability: "flows:delete",
   assistant: async (ctx, input) => (await ctx.db.getFlow((input as { id: string }).id))?.assistantId ?? null,
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id: z.string().min(1) }),
   entities: (_input, result: Flow & { trashId: string }) => [
     { kind: "flows" as const, assistantId: result.assistantId },
@@ -289,6 +295,7 @@ export const draftFlowOp = defineOperation({
   name: "flows.draft",
   capability: "flows:edit",
   effect: "read",
+  agents: "offered",
   input: z.object({
     /** One sentence for the transcript: what changed and why. */
     summary: z.string().min(1).max(500),
@@ -342,6 +349,7 @@ export const proposeFlowOp = defineOperation({
   name: "flows.propose",
   capability: "flows:edit",
   effect: "read",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1),
     /** Why this belongs in its own Flow rather than the open one. */
@@ -379,6 +387,7 @@ export const listHttpFlowRunsOp = defineOperation({
   capability: "flows:view",
   assistant: async (ctx, input) => (await ctx.db.getFlow((input as { flowId: string }).flowId))?.assistantId ?? null,
   effect: "read",
+  agents: "offered",
   input: z.object({
     flowId: z.string().min(1),
     limit: z.number().int().min(1).max(100).default(20),
@@ -417,6 +426,7 @@ export const testFlowOp = defineOperation({
   capability: "flows:edit",
   assistant: async (_ctx, input) => (input as { assistantId: string }).assistantId,
   effect: "consequential",
+  agents: { withheld: "A test can send an email or create a case, so a person starts it from the builder." },
   input: z.object({
     assistantId: z.string().min(1),
     flowId: z.string().min(1).nullable(),
@@ -465,6 +475,7 @@ export const reorderFlowsOp = defineOperation({
   name: "flows.reorder",
   capability: "flows:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     assistantId: z.string().min(1),
     orderedIds: z.array(z.string().min(1)).max(500),

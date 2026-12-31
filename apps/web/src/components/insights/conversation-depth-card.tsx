@@ -75,7 +75,7 @@ function Panel({
   return (
     <div className="min-w-0">
       <p className="text-muted-foreground text-sm">{title}</p>
-      <p className="text-3xl font-semibold tracking-tight tabular-nums">{headline}</p>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">{headline}</p>
       <p className="text-muted-foreground mb-3 text-xs">{caption}</p>
       {empty ? (
         <EmptyState size="sm" className="min-h-44" title="No conversations in this range"  />

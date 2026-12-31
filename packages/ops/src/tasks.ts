@@ -353,6 +353,7 @@ export const getTaskOp = defineOperation({
   name: "tasks.get",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ id }),
   entities: () => [],
   run: async (ctx, input): Promise<TaskDetail> => {
@@ -391,6 +392,7 @@ export const createTaskOp = defineOperation({
   name: "tasks.create",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: taskCreateSchema,
   entities: (input, result: Task) => [
     ...taskEntities(input.projectId, result.id),
@@ -556,6 +558,7 @@ export const updateTaskOp = defineOperation({
   name: "tasks.update",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: taskUpdateSchema,
   entities: (input, result: Task) => [
     ...taskEntities(result.projectId, result.id),
@@ -691,6 +694,7 @@ export const bulkUpdateTasksOp = defineOperation({
   name: "tasks.bulkUpdate",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({
     ids: z.array(id).min(1).max(200),
     patch: taskFieldsSchema.pick({ status: true, priority: true, assigneeMemberId: true, dueDate: true }).partial(),
@@ -739,6 +743,7 @@ export const undoCompleteTaskOp = defineOperation({
   name: "tasks.undoComplete",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, status: z.enum(TASK_STATUSES).exclude(["done"]) }),
   entities: (input, result: Task) => taskEntities(result.projectId, input.id),
   run: async (ctx, input): Promise<Task> => {
@@ -765,6 +770,7 @@ export const archiveTaskOp = defineOperation({
   name: "tasks.archive",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, archived: z.boolean() }),
   entities: (input, result: Task) => taskEntities(result.projectId, input.id),
   run: async (ctx, input): Promise<Task> => {
@@ -802,6 +808,7 @@ export const deleteTaskOp = defineOperation({
   name: "tasks.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: (input, result: { deleted: number; improvementId: string | null }) => [
     { kind: "taskList" as const },
@@ -856,6 +863,7 @@ export const listTasksOp = defineOperation({
   name: "tasks.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({
     projectId: id.optional(),
     assigneeMemberId: id.optional(),

@@ -124,7 +124,7 @@ describe("removing a member revokes what they delegated (CYB-04)", () => {
 
   it("attributes a nested self-leave to the outer operation with its entities", async () => {
     const state = world([member("owner-1", "owner"), member("admin-2", "admin")]);
-    const composite = defineOperation({ name: "members.compositeLeave", capability: "member", effect: "consequential", input: z.object({}), entities: () => [{ kind: "members" as const }], run: async context => { await leaveOrganizationOp.run(context, {}); return "done"; } });
+    const composite = defineOperation({ name: "members.compositeLeave", capability: "member", effect: "consequential", agents: "offered", input: z.object({}), entities: () => [{ kind: "members" as const }], run: async context => { await leaveOrganizationOp.run(context, {}); return "done"; } });
     await expect(composite.run(ctx(state, { userId: "admin-2", role: "admin" }), {})).resolves.toBe("done");
     expect(state.audit).toHaveLength(1);
     expect(state.audit[0]).toMatchObject({ operation: "members.compositeLeave", entities: [{ kind: "members" }], outcome: "ok" });

@@ -177,8 +177,7 @@ export function CommandBar({
       >
         {/* x is never set: the bar stays exactly where it is */}
         <Liquid.Item className="cmd-slot cmd-field-slot" transition={transition}>
-          {/* the bar gives up the width the button is taking — see .cmd */}
-          <div className="cmd" data-has={has || undefined}>
+          <div className="cmd">
             <input
               ref={inputRef}
               disabled={disabled}

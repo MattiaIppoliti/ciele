@@ -37,6 +37,7 @@ export const listTaskLabelsOp = defineOperation({
   name: "taskLabels.list",
   capability: "projects:view",
   effect: "read",
+  agents: "offered",
   input: z.object({}),
   entities: () => [],
   run: (ctx): Promise<TaskLabel[]> =>
@@ -47,6 +48,7 @@ export const createTaskLabelOp = defineOperation({
   name: "taskLabels.create",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ name, color: z.enum(WORK_COLORS).default("gray") }),
   entities: labelEntities,
   run: async (ctx, input): Promise<TaskLabel> => {
@@ -66,6 +68,7 @@ export const updateTaskLabelOp = defineOperation({
   name: "taskLabels.update",
   capability: "projects:edit",
   effect: "write",
+  agents: "offered",
   input: z.object({ id, patch: taskLabelPatchSchema }),
   entities: labelEntities,
   run: async (ctx, input): Promise<TaskLabel> => {
@@ -79,6 +82,7 @@ export const deleteTaskLabelOp = defineOperation({
   name: "taskLabels.delete",
   capability: "projects:edit",
   effect: "consequential",
+  agents: "offered",
   input: z.object({ id }),
   entities: labelEntities,
   run: async (ctx, input): Promise<void> => {

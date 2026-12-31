@@ -1,11 +1,19 @@
 ---
 title: Visitor authentication
-description: Require Microsoft Entra sign-in before a Visitor can use an Assistant.
+description: Require sign-in before a Visitor can use an Assistant.
 ---
 
 Visitor authentication is optional. Anonymous Visitors receive a persistent Visitor ID from host-page local storage.
 
-The current product supports one Organization-level Microsoft Entra connection. An Assistant can require that connection before chat starts.
+An Organization has one sign-in connection. An Assistant can require that connection before chat starts.
+
+Ciele supports these providers:
+
+- [Microsoft Entra ID](/authentication/microsoft-entra-id)
+- [Okta, Auth0, Google Workspace and Clerk](/authentication/openid-connect)
+- [Any other provider that supports OpenID Connect](/authentication/openid-connect), for example Keycloak
+
+Ciele does not support SAML.
 
 ## Current identity boundary
 
@@ -19,9 +27,9 @@ Each person who signs in becomes a [Contact](/operations/contacts). The Contact 
 
 ## Require sign-in
 
-1. Configure Microsoft Entra in Organization settings.
-2. Open the Assistant.
-3. Select **Authentication**.
+1. Open the Assistant.
+2. Select **Authentication**.
+3. Connect and validate an identity provider.
 4. Enable the sign-in requirement.
 5. Save the draft.
 6. Test the sign-in flow in Preview.

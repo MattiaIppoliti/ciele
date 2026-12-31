@@ -129,7 +129,7 @@ export function AuditLogClient({
           value={view.actor || ANY_ACTOR}
           onValueChange={(value) => go({ actor: value === ANY_ACTOR ? "" : String(value ?? "") })}
         >
-          <SelectTrigger className="h-10 w-auto min-w-40 rounded-lg" aria-label="Filter by actor">
+          <SelectTrigger className="w-auto min-w-40 rounded-lg" aria-label="Filter by actor">
             <User className="size-4 shrink-0" aria-hidden />
             <SelectValue>
               {/* An element, not a bare string: a string becomes a rolling label
@@ -422,7 +422,7 @@ function EntryDetails({
     <div className="space-y-6 px-6 pt-2 pb-10">
       <div>
         <p className="text-muted-foreground text-sm">Entry details</p>
-        <h2 className="text-base font-semibold mt-1">
+        <h2 className="text-sm font-semibold mt-1">
           <ActionLabel entry={entry} />
         </h2>
         <p className="text-muted-foreground mt-1 font-mono text-xs">{entry.operation}</p>

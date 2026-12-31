@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/marketing/site-link";
 import { Button } from "@agent-hub/ui";
 
 /* How every marketing page signs off: one line, set as large as the page will

@@ -103,8 +103,8 @@ export function SettingsNavList({
           <NavIcon icon={ArrowLeft} />
           Back to app
         </button>
-        <p className="text-foreground px-2.5 pt-4 pb-3 text-lg font-semibold">All settings</p>
-        <div className="border-alpha-medium bg-alpha-lighter has-[:focus-visible]:ring-ring/50 flex h-9 items-center gap-2 rounded-lg border px-2.5 has-[:focus-visible]:ring-3">
+        <p className="text-foreground px-2.5 pt-4 pb-3 text-sm font-semibold">All settings</p>
+        <div className="border-alpha-medium bg-alpha-lighter has-[:focus-visible]:ring-ring/50 flex h-8 items-center gap-2 rounded-lg border px-2.5 has-[:focus-visible]:ring-3">
           <NavIcon icon={Search} className="text-muted-foreground" />
           <input
             ref={input}

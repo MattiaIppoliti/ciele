@@ -294,6 +294,7 @@ export async function orgMutation<T>(
     const op = defineOperation<undefined,T>({
       ...options.operation,
       capability: options.capability,
+      agents: { withheld: "Written inside one Server Action, so no catalogue can list it." },
       input: z.undefined(),
       entities: (_input,result) => typeof options.entities === "function" ? options.entities(result) : options.entities,
       run: () => fn(ctx),

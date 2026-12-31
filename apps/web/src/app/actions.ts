@@ -258,6 +258,7 @@ import {
 } from "@/lib/platform";
 import { getDb } from "@/lib/data";
 import { getWidgetDb } from "@/lib/widget-db";
+import { getRuntimeDb } from "@/lib/runtime-db";
 import { starterSkills, type StarterSkill } from "@/lib/composer/skills";
 import { discoverScopesKeepingCredentials } from "@/lib/application-discovery";
 import { saveSlackBotSettings } from "@/lib/slack/settings";
@@ -1015,7 +1016,12 @@ export async function setSsoConnectionAction(
   input: {
     provider: SsoProviderKind;
     clientId: string;
-    tenantId: string;
+    /** Entra only. */
+    tenantId?: string;
+    /** Domain or issuer URL, for every provider but Entra and Google. */
+    issuer?: string;
+    /** Google only: the Workspace domain. */
+    hostedDomain?: string;
     clientSecret: string;
     /** Opt-in identity claim to verify at sign-in (#662); omit for subject-only. */
     identityClaim?: string;
@@ -1142,20 +1148,21 @@ async function attachmentVisionModel(
   db: Db,
   organizationId: string,
   ids: { assistantId?: string; teammateId?: string }
-): Promise<{ provider: Provider; modelId: string } | null> {
+): Promise<{ provider: Provider; modelId: string; assistantId: string | null } | null> {
   if (ids.assistantId) {
     const assistant = await db.getAssistant(ids.assistantId);
     if (assistant && assistant.organizationId === organizationId) {
       return {
         provider: assistant.modelProvider,
         modelId: assistant.modelId,
+        assistantId: assistant.id,
       };
     }
   }
   if (ids.teammateId) {
     const teammate = await db.table("teammates").get(ids.teammateId);
     if (teammate && teammate.organizationId === organizationId) {
-      return { provider: teammate.modelProvider, modelId: teammate.modelId };
+      return { provider: teammate.modelProvider, modelId: teammate.modelId, assistantId: null };
     }
   }
   return null;
@@ -1204,9 +1211,11 @@ export async function readChatAttachmentAction(
     // Organization that standardised on one provider is not quietly billed on
     // another. Named here rather than defaulted to a constant, which would go
     // stale the first time the catalogue moves (#893).
+    const assistantId = asId(formData.get("assistantId"));
+    const teammateId = asId(formData.get("teammateId"));
     const preferred = await attachmentVisionModel(db, session.organization.id, {
-      assistantId: asId(formData.get("assistantId")),
-      teammateId: asId(formData.get("teammateId")),
+      assistantId,
+      teammateId,
     });
     if (preferred) {
       const connections = await db.listProviderConnections(
@@ -1216,7 +1225,21 @@ export async function readChatAttachmentAction(
       // their turns (ADR-0007), but resolving it costs a relay round trip on an
       // upload that is already paying for a model call, and an image read on
       // somebody else's behalf is the Organization's cost either way.
-      vision = createVisionReader(connections, preferred) ?? undefined;
+      vision =
+        createVisionReader({
+          db: getRuntimeDb(db),
+          organizationId: session.organization.id,
+          assistantId: preferred.assistantId,
+          connections,
+          preferred,
+          usage: {
+            surface: preferred.assistantId ? "preview" : "teammate",
+            spenders: {
+              memberId: session.userId,
+              ...(preferred.assistantId ? {} : { teammateId }),
+            },
+          },
+        }) ?? undefined;
     }
   }
 

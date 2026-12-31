@@ -42,6 +42,7 @@ export const ensureCieleAiOp = defineOperation({
   name: "cieleAi.ensure",
   capability: "member",
   effect: "write",
+  agents: { withheld: "Ciele AI's own row: it exists whenever Ciele AI is the one chatting." },
   input: z.object({}),
   entities: () => [{ kind: "teammateList" as const }],
   run: async (ctx): Promise<Teammate> => {

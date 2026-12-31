@@ -65,6 +65,7 @@ export const listImprovementValidationsOp = defineOperation({
   name: "improvements.validations.list",
   capability: "improvements:view",
   effect: "read",
+  agents: "offered",
   input: z.object({ improvementId: z.string().min(1) }),
   entities: () => [],
   run: async (ctx, { improvementId }): Promise<ImprovementValidationView> => {
@@ -98,6 +99,7 @@ export const recordImprovementValidationOp = defineOperation({
   name: "improvements.validations.record",
   capability: "improvements:edit",
   effect: "write",
+  agents: { withheld: "The record says a Member checked the customer widget. An agent may read it, never sign it." },
   input: evidenceSchema.extend({
     detail: z.string().trim().min(1).max(5000),
     result: z.enum(["pass", "fail"]),
@@ -127,6 +129,7 @@ export const requestImprovementReplayOp = defineOperation({
   capability: "improvements:edit",
   // Spends model credit on the Organization's account.
   effect: "consequential",
+  agents: { withheld: "A replay spends model credit on a Member's say-so." },
   input: evidenceSchema.extend({
     cases: z.array(replayCaseSchema).min(1).max(REPLAY_MAX_CASES),
   }),

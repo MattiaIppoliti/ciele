@@ -2,6 +2,7 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import { appendAgentLearning, messageText } from "@agent-hub/core";
 import { MemoryDocumentConflictError, type Db } from "@agent-hub/db";
+import { gatedCall, postponeRefused } from "./gated-call";
 import { getClassifierModel } from "./models";
 import {
   isSafeToPersist,
@@ -9,7 +10,6 @@ import {
   untrustedContentPolicy,
   wrapUntrustedContent,
 } from "./untrusted-content";
-import { meterUsage } from "./usage";
 
 /**
  * The Agent memory layer's writer (#771): what a Teammate learned, distilled
@@ -77,15 +77,6 @@ export async function distillAgentLearning(input: {
     .join("\n");
   if (!exchange) return { appended: false };
 
-  const connections = await db.listProviderConnections(organizationId);
-  // Organization connections only, never the Member's personal subscription:
-  // this runs unattended off the job ledger, and ADR-0007 as amended by #769
-  // allows a personal plan to power its owner's own turns, not background work.
-  const classifier = getClassifierModel(teammate.modelProvider, connections);
-  // No usable credential: the layer stays as it was, which is a correct
-  // outcome rather than a degraded one.
-  if (!classifier) return { appended: false };
-
   // The notebook as it stands, so the distiller can see a repeat and decline
   // it. Read again before the append below, which is what handles a race.
   const notebook = await db.getMemoryDocument(organizationId, {
@@ -94,10 +85,24 @@ export async function distillAgentLearning(input: {
   });
 
   const nonce = mintUntrustedNonce();
-  let result;
-  try {
-    result = await generateObject({
-      model: classifier.model,
+  const outcome = await gatedCall({
+    db,
+    organizationId,
+    // A Teammate turn attributes to no Assistant (#768): its id would be a
+    // dangling reference in a column that points at `assistants`.
+    assistantId: null,
+    model: (connections) => getClassifierModel(teammate.modelProvider, connections),
+    usage: {
+      conversationId,
+      stage: "agent_memory",
+      // Distillation runs after the turn, unattended, on the org connections:
+      // it is the platform's own housekeeping, not the Member's spend (#849).
+      spenders: { teammateId },
+      surface: "scheduled",
+    },
+  }, (model) =>
+    generateObject({
+      model,
       schema: LEARNING_SCHEMA,
       // The exchange is someone else's text going to a model whose output is
       // then written into a layer every later turn reads (#801, CYB-13). The
@@ -121,31 +126,15 @@ export async function distillAgentLearning(input: {
           nonce
         ),
       ].join("\n"),
-    });
-  } catch (error) {
-    console.error("[agent-memory] distillation failed:", error);
-    throw error;
+    })
+  );
+  // No usable credential: the layer stays as it was, which is a correct
+  // outcome rather than a degraded one.
+  if ("refused" in outcome) {
+    postponeRefused(outcome);
+    return { appended: false };
   }
-
-  await meterUsage(db, [
-    {
-      organizationId,
-      // A Teammate turn attributes to no Assistant (#768): its id would be a
-      // dangling reference in a column that points at `assistants`.
-      assistantId: null,
-      conversationId,
-      stage: "agent_memory",
-      provider: classifier.provider,
-      modelId: classifier.modelId,
-      credentialKind: classifier.credentialKind,
-      inputTokens: result.usage?.inputTokens ?? 0,
-      outputTokens: result.usage?.outputTokens ?? 0,
-      // Distillation runs after the turn, unattended, on the org connections:
-      // it is the platform's own housekeeping, not the Member's spend (#849).
-      spenders: { teammateId },
-      surface: "scheduled",
-    },
-  ]);
+  const { result } = outcome;
 
   const learning = result.object.learning.trim();
   if (!result.object.worthKeeping || !learning) return { appended: false };

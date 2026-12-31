@@ -6591,6 +6591,33 @@ export function describeDbContract(
         });
       });
 
+      it("postpones a claimed job without using up one of its attempts", async () => {
+        const job = await db.createBackgroundJob({
+          organizationId: (await newAssistant()).organizationId,
+          kind: "promote_memories",
+          payload: { kind: "promote_memories" },
+          maxAttempts: 1,
+          nextRunAt: "2026-07-09T10:00:00.000Z",
+        });
+        const claim = (now: string) =>
+          systemDb.claimBackgroundJobs({
+            kind: "promote_memories", workerId: "postpone", now,
+            staleBefore: "2026-07-09T09:45:00.000Z", limit: 50,
+          }).then((jobs) => jobs.find((claimed) => claimed.id === job.id));
+        const first = await claim("2026-07-09T10:01:00.000Z");
+        expect(await systemDb.settleBackgroundJob({
+          id: job.id, leaseToken: first!.leaseToken!, now: "2026-07-09T10:02:00.000Z",
+          outcome: { status: "postponed", error: "Daily AI budget reached", nextRunAt: "2026-07-10T00:00:00.000Z" },
+        })).toBe(true);
+        expect(await claim("2026-07-09T23:59:00.000Z")).toBeUndefined();
+        const second = await claim("2026-07-10T00:00:00.000Z");
+        expect(second).toMatchObject({ status: "running", attempts: 1 });
+        await systemDb.settleBackgroundJob({
+          id: job.id, leaseToken: second!.leaseToken!, now: "2026-07-10T00:01:00.000Z",
+          outcome: { status: "succeeded" },
+        });
+      });
+
       it("rejects settlement from a worker whose lease was reclaimed", async () => {
         const assistant = await newAssistant();
         const collection = await db.createCollection(assistant.id, {

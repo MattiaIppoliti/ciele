@@ -189,7 +189,7 @@ export function EvalLibrary({
         <TabsContent value="runs" className="*:space-y-6">
           {canEdit && (
             <section className="bg-content rounded-xl border p-5">
-              <h2 className="text-base font-semibold">New experiment</h2>
+              <h2 className="text-sm font-semibold">New experiment</h2>
               <p className="mb-5 mt-1 text-sm text-muted-foreground">Up to 24 evaluations per run.</p>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -337,7 +337,7 @@ export function EvalLibrary({
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="bg-content overflow-hidden rounded-xl border">
             <div className="border-b px-5 py-4">
-              <h2 className="text-base font-semibold">Datasets</h2>
+              <h2 className="text-sm font-semibold">Datasets</h2>
             </div>
             {datasets.map((dataset) => (
               <div
@@ -362,7 +362,7 @@ export function EvalLibrary({
             )}
           </section>
           <section className="h-fit bg-content rounded-xl border p-5">
-            <h2 className="text-base font-semibold">Upload dataset</h2>
+            <h2 className="text-sm font-semibold">Upload dataset</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               A JSON file containing an array of examples. Each example needs a unique ID
               and <code>inputs.question</code>. In <code>reference_outputs</code>{" "}
@@ -414,7 +414,7 @@ export function EvalLibrary({
         </TabsContent>
         <TabsContent value="models" className="*:space-y-6">
           <section className="bg-content rounded-xl border p-5">
-            <h2 className="text-base font-semibold">Model catalog</h2>
+            <h2 className="text-sm font-semibold">Model catalog</h2>
 
             {(canManageProviders || canManageCatalog) ? (
               <Link href="/settings/ai" className="mt-3 inline-flex items-center gap-1 text-sm text-primary hover:underline">

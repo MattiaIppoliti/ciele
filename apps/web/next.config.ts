@@ -112,6 +112,18 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
+      // The log-in page is rendered on request (its sign-up offer depends on the
+      // install) but is the same for everyone, so Vercel's CDN keeps it and a
+      // visitor does not wait for a cold function. Not with `?error=`: that page
+      // reads the session. Only Vercel reads this header, and it caches per
+      // deployment, after the middleware has sent signed-in people on.
+      {
+        source: "/login",
+        missing: [{ type: "query", key: "error" }],
+        headers: [
+          { key: "Vercel-CDN-Cache-Control", value: "max-age=3600, stale-while-revalidate=86400" },
+        ],
+      },
     ];
   },
   // The org-level knowledge hub moved from /knowledge to /library with its nav

@@ -48,7 +48,7 @@ flowchart TB
 
 A promotion job waits until the Conversation stays quiet for 15 minutes. A newer message supersedes an older pending job.
 
-Before it stores anything the job checks four things: the Organization toggle, the SSO subject, an available model, and the budget. Any one of them can stop the promotion.
+Before it stores anything the job checks four things: the Organization toggle, the SSO subject, an available model, and the budget. Any one of them can stop the promotion. When a budget that blocks is used up, the job waits for the next UTC day.
 
 Only the first turn of a later Conversation receives memories this way. After that the runtime reaches them through the `searchMemories` tool.
 

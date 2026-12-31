@@ -151,7 +151,7 @@ describe("the built-in Roles hold insights:view as the catalogue defines it", ()
 describe("Insights routes", () => {
   const routes = [
     { name: "GET /api/insights", call: () => readOverview(request("/api/insights")), read: mocks.overview, ok: 200 },
-    { name: "DELETE /api/insights", call: () => expireOverview(), read: mocks.expire, ok: 204 },
+    { name: "DELETE /api/insights", call: () => expireOverview(request("/api/insights")), read: mocks.expire, ok: 204 },
     { name: "GET /api/insights/dashboard", call: () => readDashboard(request("/api/insights/dashboard")), read: mocks.facts, ok: 200 },
     {
       name: "GET /api/insights/availability",
