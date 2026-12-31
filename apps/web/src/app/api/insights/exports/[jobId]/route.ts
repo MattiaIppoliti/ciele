@@ -1,8 +1,11 @@
 import { NextRequest } from "next/server";
 import { INSIGHTS_CAPABILITY } from "@/lib/insights/access";
 import { exportKindCapability, insightsExportRefusal } from "@/lib/insights/export-access";
-import { ANALYTICS_EXPORTS_BUCKET } from "@/lib/storage/exports";
+import { ANALYTICS_EXPORTS_BUCKET, FORMAT_CONTENT_TYPES } from "@/lib/storage/exports";
 import { serveAdminDownload } from "@/lib/storage/admin-download";
+import { requireMember } from "@/lib/authz";
+import { isPublicDemo } from "@/lib/demo/mode";
+import { renderExportArtifact } from "@/lib/exports/artifacts";
 
 /**
  * Download of a finished analytics export (#801, CYB-05).
@@ -23,6 +26,7 @@ export async function GET(
   { params }: { params: Promise<{ jobId: string }> }
 ) {
   const { jobId } = await params;
+  if (isPublicDemo()) return demoDownload(jobId);
   return serveAdminDownload(request, {
     objectKind: "analytics_export",
     capability: INSIGHTS_CAPABILITY,
@@ -41,6 +45,21 @@ export async function GET(
           ? null
           : await insightsExportRefusal({ organizationId, userId: session.userId, role: session.role }),
       };
+    },
+  });
+}
+
+/** The public demo has no file storage, so it makes the file from the sample data. */
+async function demoDownload(jobId: string): Promise<Response> {
+  const { db, session } = await requireMember();
+  const job = (await db.listExportJobs(session.organization.id)).find((item) => item.id === jobId);
+  if (!job || job.status !== "done") return new Response("Not found", { status: 404 });
+  const { body, format } = await renderExportArtifact(undefined, job);
+  return new Response(body as BodyInit, {
+    headers: {
+      "Content-Type": FORMAT_CONTENT_TYPES[format],
+      "Content-Disposition": `attachment; filename="${job.id}.${format}"`,
+      "Cache-Control": "no-store",
     },
   });
 }

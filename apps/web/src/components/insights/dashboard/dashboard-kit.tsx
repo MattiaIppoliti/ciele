@@ -190,6 +190,7 @@ export function DashboardFrame({
         {refreshing && <span className="text-muted-foreground hidden text-sm xl:inline">Updating…</span>}
         <div className="flex items-center gap-2">
           <DateRangeDropdown
+            compact
             from={filter.from}
             to={filter.to}
             onChange={(from, to) => setFilter({ ...filter, from, to })}
@@ -221,8 +222,8 @@ export function DashboardFrame({
               onChange={(assistantId) => setFilter({ ...filter, assistantId })}
             />
           )}
-          <Button size="sm" variant="outline" aria-label="Export CSV" onClick={exportCsv}>
-            <Download className="size-4" /> <span className="hidden lg:inline">Export CSV</span>
+          <Button size="sm" variant="outline" aria-label="Export CSV" title="Export CSV" onClick={exportCsv}>
+            <Download className="size-4" /> <span className="hidden 2xl:inline">Export CSV</span>
           </Button>
         </div>
       </SlotPortal>

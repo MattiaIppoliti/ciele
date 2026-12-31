@@ -167,11 +167,15 @@ export function TopBar({
           // The trail starts at the second level: the scope switcher is the
           // first, and the page is the rest of it. The bar outlives navigation,
           // so keying each item on its place animates a page in or out as you
-          // open or leave a detail.
-          <Breadcrumb className="min-w-0">
+          // open or leave a detail. When a page's own controls leave little
+          // room, the ancestors give way first and the page keeps its name.
+          <Breadcrumb className="@container/trail min-w-0 flex-1 overflow-hidden md:min-w-28">
             <BreadcrumbList className="flex-nowrap">
               {trail.map((crumb, index) => (
-                <BreadcrumbItem key={crumb.key}>
+                <BreadcrumbItem
+                  key={crumb.key}
+                  className={index < trail.length - 1 ? "shrink-[4] @max-[13rem]/trail:hidden" : undefined}
+                >
                   {index === 0 ? isSettingsPath(pathname) ? null : (
                     <span
                       aria-hidden
@@ -183,9 +187,13 @@ export function TopBar({
                     <BreadcrumbSeparator />
                   )}
                   {crumb.href ? (
-                    <BreadcrumbLink href={crumb.href}>{crumb.label}</BreadcrumbLink>
+                    <BreadcrumbLink href={crumb.href}>
+                      <span className="truncate">{crumb.label}</span>
+                    </BreadcrumbLink>
                   ) : (
-                    <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+                    <BreadcrumbPage>
+                      <span className="truncate">{crumb.label}</span>
+                    </BreadcrumbPage>
                   )}
                 </BreadcrumbItem>
               ))}

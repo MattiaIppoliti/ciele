@@ -210,6 +210,7 @@ import { resolveApplicationConnectionOwner } from "./application-connections";
 import { MemoryDocumentConflictError } from "./memory-conflict";
 import { restoreMockTrash, snapshotForTrash, type MockTrashItem } from "./mock-trash";
 import { TRASH_GONE, TRASH_HELD, TrashRefusal } from "./trash";
+import { HISTORY_DAYS } from "./public-demo-history";
 import { isPublicDemoStore, seedPublicDemo } from "./public-demo-seed";
 
 /** Link row: an improvement associated with an assistant message. */
@@ -224,28 +225,32 @@ export const DEMO_ORG: Organization = {
   id: "demo-org",
   name: isPublicDemoStore() ? "Acme" : "Acme Corp (demo)",
   logoUrl: null,
-  createdAt: "2026-01-01T00:00:00.000Z",
+  createdAt: isPublicDemoStore() ? new Date(Date.now() - (HISTORY_DAYS + 5) * 86_400_000).toISOString() : "2026-01-01T00:00:00.000Z",
 };
 
 export const DEMO_MEMBER: Member = {
   userId: "demo-user",
-  email: "demo@ciele.local",
   role: "owner",
-  username: "demo",
-  firstName: null,
-  lastName: null,
+  ...(isPublicDemoStore()
+    ? { email: "alex.reed@acme.example", username: "alex.reed", firstName: "Alex", lastName: "Reed" }
+    : { email: "demo@ciele.local", username: "demo", firstName: null, lastName: null }),
   avatarUrl: null,
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
 /** A handful of extra teammates so pickers (e.g. Improvement assignee) look real. */
-const DEMO_TEAMMATES: Member[] = [
+const DEMO_TEAMMATES = [
   { userId: "u-marco", email: "marco.ashford@example.com", role: "admin", username: "marco.ashford", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-02T00:00:00.000Z" },
   { userId: "u-martina", email: "martina.bergman@example.com", role: "editor", username: "martina.bergman", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-03T00:00:00.000Z" },
   { userId: "u-valeria", email: "valeria.ashby@example.com", role: "editor", username: "valeria.ashby", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-04T00:00:00.000Z" },
   { userId: "u-marianna", email: "marianna.norris@example.com", role: "viewer", username: "marianna.norris", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-05T00:00:00.000Z" },
   { userId: "u-andrea", email: "andrea.bell@example.com", role: "editor", username: "andrea.bell", firstName: null, lastName: null, avatarUrl: null, createdAt: "2026-01-06T00:00:00.000Z" },
-];
+].map((row) => {
+  if (!isPublicDemoStore()) return row;
+  // Acme's people have an address at Acme and a name, as real Members do.
+  const [first, last] = row.username.split(".").map((part) => part[0]!.toUpperCase() + part.slice(1));
+  return { ...row, email: `${row.username}@acme.example`, firstName: first!, lastName: last! };
+}) as Member[];
 
 interface MockPresence {
   organizationId: string;
@@ -900,9 +905,7 @@ function seedDashboardHistory(store: MockStore): void {
   const spend = (row: Omit<(typeof store.aiUsage)[number], "organizationId" | "credentialKind">) =>
     store.aiUsage.push({ organizationId: DEMO_ORG.id, credentialKind: "platform", ...row });
   const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
-  // The public demo also fills the period before the last month, so the
-  // Dashboard's change against it reads as growth and not as a cold start.
-  const DAYS = isPublicDemoStore() ? 62 : 35;
+  const DAYS = 35;
 
   for (let back = DAYS; back >= 1; back -= 1) {
     const dayMs = todayMs - back * 86_400_000;
@@ -918,7 +921,7 @@ function seedDashboardHistory(store: MockStore): void {
       ["Search knowledge", 30] as const,
       ["Basic Interaction", 22] as const,
       ["Assistant Information", 18 - 12 * drift] as const,
-      [isPublicDemoStore() ? "Delivery status" : "Socratic flow", 4 + 20 * drift] as const,
+      ["Socratic flow", 4 + 20 * drift] as const,
       ["Human Help Needed", 7 + 3 * Math.sin(back / 3)] as const,
       ["Default behavior", 9] as const,
     ];
@@ -1018,14 +1021,16 @@ function seedDashboardHistory(store: MockStore): void {
 
 function createStore(): MockStore {
   const store = emptyStore();
-  seedDashboardHistory(store);
   if (isPublicDemoStore()) {
     seedWorkDemo(store);
     seedPublicDemo(store, DEMO_ORG.id, DEMO_MEMBER.userId);
-    seedExportsDemo(store);
     seedPublications(store);
+    // The nightly rollup never runs here, and Usage reads closed days from it.
+    rollupUsage(store, HISTORY_DAYS);
+    store.usageRollupClosedThrough = utcDayBack(1);
     return store;
   }
+  seedDashboardHistory(store);
 
   seedAssistant(store, {
     id: "Vrp47KxooVPk",
@@ -1200,7 +1205,7 @@ function seedWorkDemo(store: MockStore): void {
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   store.taskComments.set("cmt-1", {
     id: "cmt-1", organizationId: org, projectId: "prj-web", taskId: "tsk-1", authorMemberId: "u-martina", authorTeammateId: null,
-    body: `Can you add the launch date before Friday, @[demo](member:${DEMO_MEMBER.userId})?`, mentions: [DEMO_MEMBER.userId],
+    body: `Can you add the launch date before Friday, @[${memberDisplayName(DEMO_MEMBER)}](member:${DEMO_MEMBER.userId})?`, mentions: [DEMO_MEMBER.userId],
     createdAt: ago(25), editedAt: null, deletedAt: null,
   });
   const notifications: [string, "mentioned" | "assigned" | "status_changed", string, string, string | null, number][] = [
@@ -1938,8 +1943,11 @@ function seedExportsDemo(store: MockStore) {
  * config), so the public widget works out of the box in demo mode.
  */
 function seedPublications(store: MockStore) {
-  const at = new Date().toISOString();
   for (const assistant of store.assistants.values()) {
+    // The public demo's customer Assistant is live since the last edit in its
+    // audit log; the one for the team went live yesterday.
+    const hours = !isPublicDemoStore() ? 0 : assistant.id === "Vrp47KxooVPk" ? 50 : 20;
+    const at = new Date(Date.now() - hours * 3_600_000).toISOString();
     const flows = sortFlows(
       [...store.flows.values()].filter((f) => f.assistantId === assistant.id)
     );
@@ -1956,7 +1964,7 @@ function seedPublications(store: MockStore) {
     store.publications.set(id, {
       id,
       assistantId: assistant.id,
-      version: 1,
+      version: hours === 50 ? 14 : 1,
       config: buildPublicationConfig(assistant, flows, collections),
       createdAt: at,
     });
@@ -3319,6 +3327,24 @@ function aggregateCrawls(
     row.units += pages;
   }
   return groups;
+}
+
+/**
+ * Recomputes the last `days` days from the raw ledger, same grouping as the SQL
+ * rollup, idempotent by construction. endDay = tomorrow includes today.
+ */
+function rollupUsage(store: MockStore, days: number): number {
+  const bounds = {
+    startDay: utcDayBack(Math.max(days, 1) - 1),
+    endDay: utcDayBack(-1),
+  };
+  const groups = aggregateLedger(store.aiUsage, bounds);
+  const crawls = aggregateCrawls(store.runtimeEvents, bounds);
+  const spenders = aggregateSpenders(store.aiUsage, bounds);
+  for (const [key, row] of groups) store.usageDaily.set(key, row);
+  for (const [key, row] of crawls) store.usageDaily.set(key, row);
+  for (const [key, row] of spenders) store.usageSpenderDaily.set(key, row);
+  return groups.size + crawls.size + spenders.size;
 }
 
 function usageDailyRowOf({
@@ -8865,20 +8891,7 @@ export const mockDb: Db = {
   },
 
   async rollupUsageDaily(days = 2) {
-    const store = getStore();
-    // Recompute the window from the raw ledger, same grouping as the SQL
-    // rollup, idempotent by construction. endDay = tomorrow includes today.
-    const bounds = {
-      startDay: utcDayBack(Math.max(days, 1) - 1),
-      endDay: utcDayBack(-1),
-    };
-    const groups = aggregateLedger(store.aiUsage, bounds);
-    const crawls = aggregateCrawls(store.runtimeEvents, bounds);
-    const spenders = aggregateSpenders(store.aiUsage, bounds);
-    for (const [key, row] of groups) store.usageDaily.set(key, row);
-    for (const [key, row] of crawls) store.usageDaily.set(key, row);
-    for (const [key, row] of spenders) store.usageSpenderDaily.set(key, row);
-    return groups.size + crawls.size + spenders.size;
+    return rollupUsage(getStore(), days);
   },
 
   async rollupUsageCatchUp(maxDays = 35) {
@@ -9177,7 +9190,9 @@ export const mockDb: Db = {
       if (
         c.organizationId !== organizationId ||
         Date.parse(c.checkedAt) < Date.parse(from) ||
-        Date.parse(c.checkedAt) >= Date.parse(to)
+        Date.parse(c.checkedAt) >= Date.parse(to) ||
+        // The public demo holds the checks of the hours to come as well.
+        Date.parse(c.checkedAt) > Date.now()
       )
         continue;
       const day = c.checkedAt.slice(0, 10),

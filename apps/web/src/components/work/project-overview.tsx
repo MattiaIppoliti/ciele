@@ -44,7 +44,7 @@ export function ProjectOverview({
   const [suggesting, setSuggesting] = useState(false);
   const top = tasks.filter((t) => !t.parentId);
   const overdue = top.filter((t) => isOverdue(t, dir.today)).length;
-  const daysLeft = project.dueDate ? daysBetween(dir.today, project.dueDate) : null;
+  const daysLeft = project.dueDate && project.status !== "completed" ? daysBetween(dir.today, project.dueDate) : null;
   const counts = TASK_STATUSES.map((status) => ({ status, count: top.filter((t) => t.status === status).length }));
   const comingUp = top
     .filter((t) => t.status !== "done" && t.dueDate && t.dueDate >= dir.today)

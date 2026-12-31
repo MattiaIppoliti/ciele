@@ -11,10 +11,10 @@ import {
   ContactRound,
   Compass,
   FlaskConical,
-  LayoutDashboard,
   LayoutGrid,
   Lock,
   MessageCircle,
+  Monitor,
   PenTool,
   Phone,
   Plane,
@@ -99,7 +99,7 @@ export interface GlobalNavItem {
 export const GLOBAL_NAV: GlobalNavItem[] = [
   // The cards each Member arranges. No Capability: every card asks for its own
   // page's. No API domain, it is a person's layout.
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+  { id: "dashboard", label: "Dashboard", icon: Monitor, href: "/dashboard" },
   {
     id: "assistants", capability: "assistants:view",
     label: "Assistants",

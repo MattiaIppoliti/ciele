@@ -15,13 +15,13 @@ import type { MockStore } from "./mock";
 
 /** Leases, claims, secrets and ledgers: no page shows them. */
 const INTERNAL = [
-  "actionApprovalRunClaims", "answerVerifierClaims", "apiIdempotency", "applicationOAuthNonces", "availabilityChecks", "backgroundJobs",
+  "actionApprovalRunClaims", "answerVerifierClaims", "apiIdempotency", "applicationOAuthNonces", "backgroundJobs",
   "compostClaims", "compostOptOut", "compostRuns", "conversationTurns", "cookieConsentRecords", "crawlFinalizeAttemptedAt",
   "crawlFinalizeClaims", "flowContinuations", "gateAdmissionClosed", "goalRuns", "localConnectorDevices",
   "localConnectorPairings", "localInferenceJobs", "mcpServerTokens", "memberPresence", "memoryErasedAt", "memoryExtractions", "objectAccessEvents",
   "orgBudgetReservations", "orgBudgetSpentEur", "outboundWebhookSecrets", "personalAiSubscriptionsAllowed", "platformEvalModels",
-  "retentionSweepEvents", "sourceIngestPayloads", "ssoSecrets", "turnConcurrencyLeases", "turnEffects", "usageDaily", "usageEvents",
-  "usageSpenderDaily", "webhookDeliveries", "webhookSubscriptions",
+  "retentionSweepEvents", "sourceIngestPayloads", "ssoSecrets", "turnConcurrencyLeases", "turnEffects", "usageEvents",
+  "webhookDeliveries", "webhookSubscriptions",
 ];
 
 /** A visitor meets these as an unused option or an empty list, and the page still reads well. */
@@ -60,6 +60,53 @@ describe("the public demo's sample data", () => {
     const empty = Object.entries(shared.__agentHubMock ?? {}).filter(([, rows]) => size(rows) === 0).map(([name]) => name);
     // Both ways: a collection that has rows now leaves the list too.
     expect(empty.sort()).toEqual([...INTERNAL, ...EMPTY_ON_PURPOSE].sort());
+  });
+
+  it("shows people by name, and two years that every page counts the same way", async () => {
+    const { DEMO_MEMBER, resetMockStore } = await import("./mock");
+    resetMockStore();
+    const store = shared.__agentHubMock as unknown as MockStore;
+    for (const { firstName, lastName, email } of store.members.values()) {
+      expect(firstName && lastName, email).toBeTruthy();
+      expect(email).toMatch(/@acme\.example$/);
+    }
+    expect(store.members.get(DEMO_MEMBER.userId)?.username).not.toBe("demo");
+
+    // Insights counts the answers in the chats, Observability the finished turns.
+    const answers = [...store.messages.values()].filter((row) => row.role === "assistant" && row.flowId && !row.id.endsWith("-w") && store.conversations.get(row.conversationId)?.metadata.origin !== "email" && store.conversations.get(row.conversationId)?.assistantId);
+    const turns = store.runtimeEvents.filter((row) => row.kind === "chat_turn" && row.surface === "widget");
+    expect(turns.length).toBe(answers.length);
+
+    // No month of the past two years is empty, on any of the four pages.
+    for (let month = 0; month < 24; month += 1) {
+      const inMonth = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / (30 * 86_400_000)) === month;
+      for (const [name, dates] of [
+        ["conversations", [...store.conversations.values()].map((row) => row.createdAt)],
+        ["turns", store.runtimeEvents.map((row) => row.createdAt!)],
+        ["spend", store.aiUsage.map((row) => row.createdAt!)],
+        ["verdicts", [...store.answerVerdicts.values()].map((row) => row.createdAt)],
+      ] as const) expect(dates.filter(inMonth).length, `${name}, month ${month}`).toBeGreaterThan(3);
+    }
+    const future = [...store.runtimeEvents, ...store.aiUsage, ...store.messages.values()].filter((row) => Date.parse(row.createdAt!) > Date.now());
+    expect(future).toEqual([]);
+  });
+
+  it("asks nobody to re-embed, and links every Import to rows that exist", async () => {
+    const { mockDb: db, resetMockStore } = await import("./mock");
+    resetMockStore();
+    const imports = await db.listApplicationImports("demo-org");
+    const connections = new Map((await db.listApplicationConnections("demo-org")).map((row) => [row.id, row.provider]));
+    expect([...connections.values()]).toEqual(expect.arrayContaining(["salesforce", "servicenow"]));
+    for (const assistantId of ["Vrp47KxooVPk", "GlQMYjuZ6xcO"]) {
+      expect(await db.listNullEmbeddingConceptIds(assistantId)).toEqual([]);
+      expect(imports.filter((row) => row.assistantIds.includes(assistantId)).length).toBeGreaterThan(1);
+    }
+    for (const row of imports) {
+      expect(connections.has(row.connectionId), row.name).toBe(true);
+      const mappings = await db.listApplicationSources(row.id);
+      expect(mappings.length, row.name).toBeGreaterThan(0);
+      for (const { sourceId } of mappings) expect(await db.getSource(sourceId!), row.name).toMatchObject({ kind: "application", collectionId: row.collectionId });
+    }
   });
 
   // The clocks count opening hours, so what is late depends on the weekday the demo runs on.

@@ -24,7 +24,6 @@ import { IconComponents } from "@pixilui/icons/react/components";
 import { IconContact } from "@pixilui/icons/react/contact";
 import { IconContactlessPay } from "@pixilui/icons/react/contactless-pay";
 import { IconCubes } from "@pixilui/icons/react/cubes";
-import { IconDashboard } from "@pixilui/icons/react/dashboard";
 import { IconDatabase } from "@pixilui/icons/react/database";
 import { IconDeploy } from "@pixilui/icons/react/deploy";
 import { IconDone } from "@pixilui/icons/react/done";
@@ -44,6 +43,7 @@ import { IconLifebuoy } from "@pixilui/icons/react/lifebuoy";
 import { IconLineChart } from "@pixilui/icons/react/line-chart";
 import { IconLock } from "@pixilui/icons/react/lock";
 import { IconMessageEdit } from "@pixilui/icons/react/message-edit";
+import { IconMonitor } from "@pixilui/icons/react/monitor";
 import { IconMoon } from "@pixilui/icons/react/moon";
 import { IconNotify } from "@pixilui/icons/react/notify";
 import { IconOcr } from "@pixilui/icons/react/ocr";
@@ -103,7 +103,6 @@ import {
   House,
   KeyRound,
   Layers,
-  LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
   ListChecks,
@@ -113,6 +112,7 @@ import {
   Megaphone,
   MessageCircle,
   MessageSquareText,
+  Monitor,
   Moon,
   MousePointerClick,
   Palette,
@@ -187,7 +187,6 @@ const NAV_ICONS = new Map<LucideIcon, Icon>([
   [House, IconHome],
   [KeyRound, IconKey],
   [Layers, IconStack],
-  [LayoutDashboard, IconDashboard],
   [LayoutGrid, IconComponents],
   [LifeBuoy, IconLifebuoy],
   [ListChecks, IconChecklist],
@@ -197,6 +196,7 @@ const NAV_ICONS = new Map<LucideIcon, Icon>([
   [Megaphone, IconAnnouncement],
   [MessageCircle, IconChat],
   [MessageSquareText, IconMessageEdit],
+  [Monitor, IconMonitor],
   [Moon, IconMoon],
   [MousePointerClick, IconClick],
   [Palette, IconTheming],

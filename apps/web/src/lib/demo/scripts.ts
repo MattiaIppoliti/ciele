@@ -68,6 +68,9 @@ const NORTHWIND = file("northwind", "Northwind contract.pdf");
 const BLUE_HARBOR = file("blue-harbor", "Blue Harbor contract.pdf");
 const INVOICES = file("invoices", "Invoice list.xlsx");
 const HANDBOOK = file("handbook", "Support handbook.docx", "Team handbook");
+const TIME_OFF = file("sp-time-off", "Time off policy.docx", "Team handbook");
+const EXPENSES = file("sp-expenses", "Travel and expenses.docx", "Team handbook");
+const LAPTOP = file("snow-laptop", "Request a laptop", "Team handbook");
 const PASSWORD = article("reset-your-password", "Reset your password");
 const PLANS = article("plans", "Plans and prices");
 const CHANGE_PLAN = article("change-plan", "Change your plan");
@@ -88,7 +91,7 @@ const CIELE: Scripts = {
   },
   "Show the escalated conversations": {
     steps: [look("Filtering the Inbox by escalated", "3 conversations")],
-    text: "Three conversations went to a person this week:\n\n1. **Blue Harbor team**, late scanners, the newest\n2. **Fern and Co**, refund after 30 days\n3. **Mei**, late scanners\n\nAll three are with the **Customer support** desk. You find them in the Inbox with the Escalated filter.",
+    text: "Three conversations went to a person this week:\n\n1. **Blue Harbor team**, late scanners, the newest\n2. **Fern and Co**, refund after 30 days\n3. **Mei Lin**, late scanners\n\nAll three are with the **Customer support** desk. You find them in the Inbox with the Escalated filter.",
     followUps: ["Which answers need fixing?", "What is blocking the website relaunch?"],
   },
   "Which answers need fixing?": {
@@ -129,7 +132,7 @@ const NORA: Scripts = {
       read("Support handbook.docx"),
       think("The handbook asks for a reply within 4 working hours. Mei has waited the longest."),
     ],
-    text: "Three escalations are open, oldest first:\n\n1. **Mei, late scanners.** Waiting the longest. Needs a new date and a shipping refund.\n2. **Fern and Co, refund after 30 days.** Needs a decision, our rules stop at day 30.\n3. **Blue Harbor team, late scanners.** The newest one. They have 24 scanners in their contract, so this one is large.\n\n**Next step:** answer Mei now. Our promise is 4 working hours.",
+    text: "Three escalations are open, oldest first:\n\n1. **Mei Lin, late scanners.** Waiting the longest. Needs a new date and a shipping refund.\n2. **Fern and Co, refund after 30 days.** Needs a decision, our rules stop at day 30.\n3. **Blue Harbor team, late scanners.** The newest one. They have 24 scanners in their contract, so this one is large.\n\n**Next step:** answer Mei now. Our promise is 4 working hours.",
     sources: [HANDBOOK],
     followUps: ["Draft a reply to Mei", "Find gaps in our help articles"],
   },
@@ -362,6 +365,24 @@ const ASSISTANT: Scripts = {
     text: "Of course. Our **Customer support** team replies within 4 working hours. Choose how you want to reach them.",
     helpDesk: "Contact support",
     followUps: ["How do I reset my password?", "What does the Business plan include?"],
+  },
+  "How many days off do I have?": {
+    steps: [search("time off", "1 concept found"), read("Time off policy.docx")],
+    text: "You have **26 days** a year, plus public holidays.\n\n- More than five days in a row? Ask at least **three weeks** before\n- Up to five unused days move to the next year and end on March 31",
+    sources: [TIME_OFF],
+    followUps: ["How do I claim an expense?", "How do I get a new laptop?"],
+  },
+  "How do I claim an expense?": {
+    steps: [search("expenses", "1 concept found"), read("Travel and expenses.docx")],
+    text: "Send it within **30 days**, with a photo of the receipt.\n\n- Meals on a trip are paid up to **€45** a day\n- A trip above **€800** needs a yes from your manager before you book",
+    sources: [EXPENSES],
+    followUps: ["How many days off do I have?", "How do I get a new laptop?"],
+  },
+  "How do I get a new laptop?": {
+    steps: [search("new laptop", "1 concept found"), read("Request a laptop")],
+    text: "1. Open the IT portal and choose **New equipment**\n2. Your manager approves the request the same day\n3. A new laptop arrives in **3 working days**, a replacement in one",
+    sources: [LAPTOP],
+    followUps: ["How do I claim an expense?", "How many days off do I have?"],
   },
 };
 

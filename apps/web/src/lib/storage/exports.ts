@@ -18,7 +18,7 @@ const FORMAT_EXTENSIONS: Record<ExportJobFormat, string> = {
 };
 
 /** Must stay within the bucket's `allowed_mime_types` (20260927140000_export_kinds_formats.sql). */
-const FORMAT_CONTENT_TYPES: Record<ExportJobFormat, string> = {
+export const FORMAT_CONTENT_TYPES: Record<ExportJobFormat, string> = {
   csv: "text/csv",
   json: "application/json",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

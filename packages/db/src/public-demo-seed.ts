@@ -26,6 +26,7 @@ import {
   chooseBranchPath,
   defaultChannelAvailability,
   defaultChannelConversationData,
+  estimateCostEur,
   flowActionSteps,
   flowRunFailure,
   flowRunState,
@@ -37,6 +38,8 @@ import {
 
 import type { MockStore } from "./mock";
 import { snapshotForTrash } from "./mock-trash";
+import { CUSTOMERS, HISTORY_DAYS, TEAMMATES_DAYS, seededRandom } from "./public-demo-history";
+import { seedPublicDemoLedger } from "./public-demo-ledger";
 
 /**
  * The invented company behind the public demo (`NEXT_PUBLIC_CIELE_DEMO=1`):
@@ -49,6 +52,10 @@ import { snapshotForTrash } from "./mock-trash";
  * there too; `scripts.test.ts` compares the two.
  *
  * Dates move with the day the store is built, contracts aside.
+ *
+ * And one figure has one origin: what Insights, Costs, Observability and Usage
+ * count comes from the Conversations here (`public-demo-ledger.ts`), so two
+ * pages can never tell two stories.
  */
 
 /** Whether this process is the public demo. The web app's twin is `lib/demo/mode.ts`. */
@@ -69,6 +76,7 @@ export function seedPublicDemo(store: MockStore, org: string, member: string): v
   seedAssistants(store, org);
   seedKnowledge(store, org, member);
   seedHelpDesks(store, org);
+  seedPeople(store, member);
   seedGovernance(store, org, member);
   seedInbox(store);
   seedImprovements(store, org, member);
@@ -79,18 +87,22 @@ export function seedPublicDemo(store: MockStore, org: string, member: string): v
   seedApplications(store, org, member);
   seedMeetings(store, org, member);
   seedWorkHistory(store, org, member);
+  seedPastProjects(store, org, member);
   seedInboxWork(store, org, member);
   seedContacts(store, org);
   seedEmail(store, org);
   seedFlowRuns(store, org);
+  seedExports(store, org, member);
   seedNotifications(store, org, member);
+  // Last: spend, turns and verdicts are counted from the rows above.
+  seedPublicDemoLedger(store, org, { support: SUPPORT, team: TEAM });
 }
 
 // ---------------------------------------------------------------------------
 // Assistants and Flows
 
 function seedAssistants(store: MockStore, org: string) {
-  const at = ago(24 * 40);
+  const at = ago(24 * (HISTORY_DAYS + 2));
   const base = {
     organizationId: org,
     ...MODEL,
@@ -102,7 +114,7 @@ function seedAssistants(store: MockStore, org: string) {
     tools: {},
     requireSignIn: false,
     createdAt: at,
-    updatedAt: ago(20),
+    updatedAt: ago(51),
   };
   store.assistants.set(SUPPORT, {
     ...base,
@@ -128,10 +140,12 @@ function seedAssistants(store: MockStore, org: string) {
     nickname: "Team Guide",
     description: "Helps people who work at Acme: time off, equipment, expenses and the support handbook.",
     welcomeMessage: "Hi! Ask me about working at Acme.",
-    suggestedQuestions: ["How do I reset my password?", "What does the Business plan include?", "Talk to a person"],
+    suggestedQuestions: ["How many days off do I have?", "How do I claim an expense?", "How do I get a new laptop?"],
     style: { brandColor: "#0f766e", position: "right" },
     helpDeskSettings: { aiRecommended: true, contactButtonLabel: "Ask the office", selectedIds: ["desk-support"] },
     quickReplies: [],
+    createdAt: ago(24 * 9),
+    updatedAt: ago(20.5),
   });
 
   /** Every step names its own settings, so a Branch and its Paths read as the builder saves them. */
@@ -229,7 +243,7 @@ const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").re
 /** [slug, title, body] of each article in the help centre. */
 const ARTICLES = [
   ["reset-your-password", "Reset your password", "Open the sign in page and choose Forgot password. Enter your work email and we send a reset link, which works for 30 minutes. If your company signs in with single sign on, ask your own IT team: Acme does not hold that password."],
-  ["plans", "Plans and prices", "Starter costs €12 per seat a month, for up to 10 seats. Business costs €30 per seat a month and adds unlimited warehouses, single sign on, the API and support replies within 4 hours. Enterprise adds a named contact and a 99.9% uptime agreement; the price is agreed with sales."],
+  ["plans", "Plans and prices", "Starter costs €12 per seat a month, for up to 10 seats and one warehouse, with a support reply on the next working day. Business costs €30 per seat a month and adds unlimited warehouses, single sign on, the API and support replies within 4 hours. Enterprise adds a named contact and a 99.9% uptime agreement; the price is agreed with sales."],
   ["change-plan", "Change your plan", "An account owner opens Settings, then Billing, and chooses Change plan. An upgrade starts at once and is charged for the days left in the period. A downgrade starts at the next renewal."],
   ["delivery-times", "Scanner delivery times", "Scanners arrive in 5 working days inside the EU. When a delivery is late, we refund the shipping cost and send a new date the same day."],
   ["refunds", "Refunds", "A first payment can be refunded in full for 30 days. Scanners can be returned within 30 days of delivery, unused and in their box."],
@@ -249,18 +263,13 @@ const FAQS = [
   ["faq-warranty", "How long is the scanner warranty?", "Scanners have a two year warranty. We replace a faulty one within 3 working days."],
 ] as const;
 
-function seedKnowledge(store: MockStore, org: string, member: string) {
-  const at = ago(24 * 12);
-  const collections = [
-    [`org-library-${org}`, "Knowledge Library", "Organization-wide knowledge added from the Knowledge hub"],
-    ["col-help", "Help center", "The public help articles and the FAQs"],
-    ["col-contracts", "Contracts and billing", "Customer contracts and the invoice list"],
-    ["col-handbook", "Team handbook", "How the support team works"],
-  ] as const;
-  for (const [id, name, description] of collections) {
-    store.collections.set(id, { id, organizationId: org, name, description, createdAt: at });
-  }
+/**
+ * No search in the demo reads a vector, but a passage without one is reported
+ * as "missing embeddings" with a Re-embed button that a visitor cannot use.
+ */
+const SAMPLE_EMBEDDING = [0];
 
+function knowledgeWriters(store: MockStore, at: string) {
   const addSource = (id: string, collectionId: string, name: string, kind: Source["kind"], assistants: string[], more: Partial<Source> = {}) => {
     store.sources.set(id, {
       id, collectionId, name, kind, status: "ready", error: "", config: {}, recrawlSchedule: "never",
@@ -273,12 +282,29 @@ function seedKnowledge(store: MockStore, org: string, member: string) {
   const addConcept = (id: string, collectionId: string, sourceId: string, path: string, frontmatter: Concept["frontmatter"], body: string) => {
     store.concepts.set(id, {
       id, collectionId, sourceId, generationId: `gen-${sourceId}`, path, frontmatter, body,
-      excluded: false, recrawlSchedule: null, summary: null, summaryGenerated: null, createdAt: at,
+      excluded: false, recrawlSchedule: null, createdAt: at,
+      // The first sentence, so a Document opens with a summary and not with "Summary unavailable".
+      summary: body.split(/(?<=\.) /)[0]!, summaryGenerated: { by: okfActor.process("document-summary"), at },
     });
     store.chunks.set(`chunk-${id}`, {
-      id: `chunk-${id}`, conceptId: id, collectionId, sourceId, content: `${frontmatter.title}\n\n${body}`, embedding: null,
+      id: `chunk-${id}`, conceptId: id, collectionId, sourceId, content: `${frontmatter.title}\n\n${body}`, embedding: SAMPLE_EMBEDDING,
     });
   };
+  return { addSource, addConcept };
+}
+
+function seedKnowledge(store: MockStore, org: string, member: string) {
+  const at = ago(24 * HISTORY_DAYS);
+  const { addSource, addConcept } = knowledgeWriters(store, at);
+  const collections = [
+    [`org-library-${org}`, "Knowledge Library", "Organization-wide knowledge added from the Knowledge hub"],
+    ["col-help", "Help center", "The public help articles and the FAQs"],
+    ["col-contracts", "Contracts and billing", "Customer contracts and the invoice list"],
+    ["col-handbook", "Team handbook", "How the team works: support rules, time off, expenses and equipment"],
+  ] as const;
+  for (const [id, name, description] of collections) {
+    store.collections.set(id, { id, organizationId: org, name, description, createdAt: at });
+  }
 
   addSource("src-help", "col-help", "Acme help center", "website", [SUPPORT, TEAM], {
     config: { url: "https://help.acme.example" }, recrawlSchedule: "weekly", lastCrawledAt: ago(30),
@@ -314,10 +340,10 @@ function seedKnowledge(store: MockStore, org: string, member: string) {
 // Help desks
 
 function seedHelpDesks(store: MockStore, org: string) {
-  const at = ago(24 * 38);
+  const at = ago(24 * (HISTORY_DAYS + 1));
   const desks = [
-    ["desk-support", "Customer support", "Accounts, orders, deliveries and refunds. The team replies within 4 working hours."],
-    ["desk-sales", "Sales", "Plans, prices, contracts and demos for new and current customers."],
+    ["desk-support", "Customer support", "Helps customers with their account, orders, scanner deliveries, invoices and refunds. Ask this desk when a delivery is late, a scanner is faulty, a warehouse has stopped or a payment looks wrong. The team replies within 4 working hours."],
+    ["desk-sales", "Sales", "Helps new and current customers choose a plan and agree a contract. Ask this desk about Enterprise prices, extra seats, a renewal, a change of contract or a demo for a team. Sales replies within one working day."],
   ] as const;
   for (const [id, name, description] of desks) {
     store.helpDesks.set(id, {
@@ -370,56 +396,90 @@ function seedHelpDesks(store: MockStore, org: string) {
 
 type Topic = "password" | "delivery" | "plans" | "refund" | "scanner" | "export";
 
-const TOPICS: Record<Topic, { question: string; answer: string; concept: string; title: string; source: string; flow: string }> = {
-  password: { question: "How do I reset my password?", answer: "Open the sign in page and choose **Forgot password**. We email you a reset link that works for 30 minutes.", concept: "concept-reset-your-password", title: "Reset your password", source: "Acme help center", flow: "Default behavior" },
-  delivery: { question: "My scanners have not arrived. When will they be here?", answer: "Scanners usually arrive within 5 working days. If yours are late, we refund the shipping cost and send you a new date the same day.", concept: "concept-delivery-times", title: "Scanner delivery times", source: "Acme help center", flow: "Delivery status" },
-  plans: { question: "What does the Business plan include?", answer: "Business costs €30 per seat a month. It adds unlimited warehouses, single sign on, the API and support replies within 4 hours.", concept: "concept-plans", title: "Plans and prices", source: "Acme help center", flow: "Plans and prices" },
-  refund: { question: "Can I get a refund after 30 days?", answer: "A first payment can be refunded in full for 30 days. I could not find a rule for later requests, so a person should check yours.", concept: "concept-refunds", title: "Refunds", source: "Acme help center", flow: "Default behavior" },
-  scanner: { question: "How do I connect a new scanner?", answer: "Hold the trigger for 5 seconds until the light turns blue, then choose **Add scanner** in the app and scan the code on the screen.", concept: "concept-connect-a-scanner", title: "Connect a scanner", source: "Acme help center", flow: "Scanner setup" },
-  export: { question: "Can I export my orders to Excel?", answer: "Yes. Open **Orders**, choose **Export** and pick CSV or Excel. The file arrives by email within a few minutes.", concept: "concept-faq-export", title: "Can I export my orders?", source: "Can I export my orders?", flow: "Default behavior" },
+const TOPICS: Record<Topic, { question: string; answer: string; concept: string; title: string; source: string; sourceId: string; flow: string }> = {
+  password: { question: "How do I reset my password?", answer: "Open the sign in page and choose **Forgot password**. We email you a reset link that works for 30 minutes.", concept: "concept-reset-your-password", title: "Reset your password", source: "Acme help center", sourceId: "src-help", flow: "Default behavior" },
+  delivery: { question: "My scanners have not arrived. When will they be here?", answer: "Scanners usually arrive within 5 working days. If yours are late, we refund the shipping cost and send you a new date the same day.", concept: "concept-delivery-times", title: "Scanner delivery times", source: "Acme help center", sourceId: "src-help", flow: "Delivery status" },
+  plans: { question: "What does the Business plan include?", answer: "Business costs €30 per seat a month. It adds unlimited warehouses, single sign on, the API and support replies within 4 hours.", concept: "concept-plans", title: "Plans and prices", source: "Acme help center", sourceId: "src-help", flow: "Plans and prices" },
+  refund: { question: "Can I get a refund after 30 days?", answer: "A first payment can be refunded in full for 30 days. I could not find a rule for later requests, so a person should check yours.", concept: "concept-refunds", title: "Refunds", source: "Acme help center", sourceId: "src-help", flow: "Default behavior" },
+  scanner: { question: "How do I connect a new scanner?", answer: "Hold the trigger for 5 seconds until the light turns blue, then choose **Add scanner** in the app and scan the code on the screen.", concept: "concept-connect-a-scanner", title: "Connect a scanner", source: "Acme help center", sourceId: "src-help", flow: "Scanner setup" },
+  export: { question: "Can I export my orders to Excel?", answer: "Yes. Open **Orders**, choose **Export** and pick CSV or Excel. The file arrives by email within a few minutes.", concept: "concept-faq-export", title: "Can I export my orders?", source: "Can I export my orders?", sourceId: "src-faq-export", flow: "Default behavior" },
 };
 
-/** The past week, written by hand: [topic, hours ago, name, city, rating, escalated]. */
-const WEEK: readonly [Topic, number, string | null, string, -1 | 0 | 1, boolean][] = [
+/** Other words for the same question: two visitors seldom write the same line. */
+const ALSO_ASKED: Record<Topic, readonly string[]> = {
+  password: ["I forgot my password. What now?", "I cannot sign in, my password does not work.", "Where can I change my password?"],
+  delivery: ["My order is late. Can you give me the new date?", "How long does a scanner order take?", "I ordered 6 scanners last week. Where are they?"],
+  plans: ["How much is Business for 15 people?", "Which plan has single sign on?", "Do I need Business to add a second warehouse?"],
+  refund: ["We want to cancel. Do we get our money back?", "Can I return two scanners we do not need?", "How do refunds work?"],
+  scanner: ["The scanner does not connect to the app.", "The light on my scanner stays red. What do I do?", "How do I add a second scanner?"],
+  export: ["How do I download my order list?", "I need last month's orders as a CSV file.", "Can I get my orders in a spreadsheet?"],
+};
+
+/** What a visitor asks next, and the answer from the same help center. */
+const NEXT_QUESTION: Record<Topic, readonly [question: string, answer: string]> = {
+  password: ["We use single sign on. Is it the same for us?", "No. With single sign on your company holds the password, so ask your own IT team."],
+  delivery: ["And if they do not arrive by then?", "Then we refund the shipping cost and send you a new date the same day."],
+  plans: ["Can I change plan in the middle of the month?", "Yes. An upgrade starts at once and you pay for the days left in the period. A downgrade starts at the next renewal."],
+  refund: ["Does the box have to be unopened?", "The scanners must be unused and in their box. You have 30 days from the delivery."],
+  scanner: ["The light is blue now. Where is Add scanner?", "In the Acme app. Choose **Add scanner** and scan the code on the screen."],
+  export: ["Does it include the orders of last year?", "I could not find a limit on the dates in our help pages. Pick the period before you export and check the file."],
+};
+
+/** The devices people write from, and the page they had open. */
+const DEVICES = [
+  ["Windows", "Google Chrome", "1920x1080"], ["macOS", "Safari", "1512x982"], ["Windows", "Microsoft Edge", "1536x864"],
+  ["iOS", "Safari", "390x844"], ["Android", "Google Chrome", "412x915"], ["macOS", "Google Chrome", "1728x1117"], ["Windows", "Firefox", "1920x1200"],
+] as const;
+const PAGE: Record<Topic, string> = { password: "login", delivery: "orders", plans: "pricing", refund: "support", scanner: "support/scanners", export: "orders" };
+
+/** [topic, hours ago, name, city, rating, escalated] of one visitor chat. */
+type Chat = [Topic, number, string | null, string, -1 | 0 | 1, boolean];
+
+/** The past week, written by hand. */
+const WEEK: readonly Chat[] = [
   ["delivery", 2, "Blue Harbor team", "Rotterdam", -1, true],
   ["password", 5, null, "Dublin", 1, false],
-  ["plans", 9, "Priya", "London", 1, false],
+  ["plans", 9, "Priya Raman", "London", 1, false],
   ["refund", 21, "Fern and Co", "Bristol", -1, true],
   ["delivery", 27, null, "Lyon", 0, false],
-  ["password", 33, "Jonas", "Hamburg", 1, false],
+  ["password", 33, "Lukas Weber", "Hamburg", 1, false],
   ["scanner", 50, null, "Madrid", 1, false],
-  ["delivery", 56, "Mei", "Milan", 0, true],
+  ["delivery", 56, "Mei Lin", "Milan", 0, true],
   ["export", 74, null, "Porto", 1, false],
-  ["plans", 80, null, "Vienna", 0, false],
-  ["password", 101, null, "Paris", 0, false],
-  ["refund", 128, "Omar", "Leeds", 0, false],
+  ["plans", 98, null, "Vienna", 0, false],
+  ["password", 126, null, "Paris", 0, false],
+  ["refund", 153, "Omar Haddad", "Leeds", 0, false],
 ];
 
-function answerTrace(id: string, topic: (typeof TOPICS)[Topic]): StoredTurnTrace {
+function answerTrace(id: string, topic: (typeof TOPICS)[Topic], n: number): StoredTurnTrace {
   return {
     searchCount: 1,
     steps: [
       { id: `${id}-s1`, kind: "step", stage: "classify", label: "Classifying intent", status: "done", detail: `Matched flow “${topic.flow}”` },
-      { id: `${id}-s2`, kind: "tool", tool: "searchKnowledge", label: `Searching knowledge for “${topic.title}”`, input: { queries: [topic.title] }, status: "done", detail: "3 concepts found", durationMs: 380 },
+      { id: `${id}-s2`, kind: "tool", tool: "searchKnowledge", label: `Searching knowledge for “${topic.title}”`, input: { queries: [topic.title] }, status: "done", detail: `${2 + (n % 3)} concepts found`, durationMs: 310 + ((n * 83) % 340) },
       { id: `${id}-s3`, kind: "tool", tool: "readyToAnswer", label: "Getting ready to answer…", input: { status: "answer" }, status: "done", detail: "Ready to answer", result: { status: "answer" }, durationMs: 0 },
     ],
   };
 }
 
-function addVisitorConversation(
-  store: MockStore,
-  id: string,
-  [topicKey, hours, name, city, feedback, escalated]: (typeof WEEK)[number]
-) {
+/** Which topic a Conversation is about. Its title is the visitor's own words. */
+const topicOfConversation = new Map<string, Topic>();
+
+function addVisitorConversation(store: MockStore, id: string, [topicKey, hours, name, city, feedback, escalated]: Chat, n: number, wording: number, goesOn: boolean) {
   const topic = TOPICS[topicKey];
+  topicOfConversation.set(id, topicKey);
+  const question = wording === 0 ? topic.question : ALSO_ASKED[topicKey][wording - 1]!;
+  const [os, browser, resolution] = DEVICES[n % DEVICES.length]!;
+  // Six to thirty seconds to answer, as a real turn with a search takes.
+  const answering = (6 + ((n * 7) % 24)) / 3600;
   const conversation: Conversation = {
     id, assistantId: SUPPORT, teammateId: null, subjectType: "visitor", subjectId: `visitor-${id}`,
-    collectionId: "col-help", title: topic.question,
+    collectionId: "col-help", title: question,
     metadata: {
       ...(name ? { userName: name, userRole: "Customer" } : {}),
-      launchUrl: "https://acme.example/support", os: "Windows", browser: "Google Chrome", language: "en-GB", city,
-      resolution: "1920x1080", escalated,
-      ...(escalated ? { escalationHelpDesk: "Customer support", escalationHelpDeskId: "desk-support", escalationSummary: `The customer asked: ${topic.question}` } : {}),
+      launchUrl: `https://acme.example/${PAGE[topicKey]}`, os, browser, language: "en-GB", city, resolution, escalated,
+      preflight: { spokenLanguage: "en", escalationIntent: escalated, endedAtFrustration: feedback === -1 || (escalated && n % 2 === 0) ? 2 : n % 4 === 0 ? 1 : 0 },
+      ...(escalated ? { escalationHelpDesk: "Customer support", escalationHelpDeskId: "desk-support", escalationSummary: `The customer asked: ${question}` } : {}),
     },
     sessionState: {}, sessionVersion: 0, pinned: false, createdAt: ago(hours + 0.05), updatedAt: ago(hours),
   };
@@ -427,35 +487,84 @@ function addVisitorConversation(
   const flowId = `flow-support-${slug(topic.flow)}`;
   // The Scanner setup Flow waits ten minutes and then writes again.
   const waited = topicKey === "scanner" ? 1 / 6 : 0;
-  if (waited) conversation.createdAt = ago(hours + 0.05 + waited);
+  const start = hours + 0.05 + waited;
+  if (waited) conversation.createdAt = ago(start);
+  const asks = (key: string, at: number, text: string): StoredMessage => ({
+    id: `${id}-${key}`, conversationId: id, role: "user", content: [{ type: "text", text }], flowId: null, flowName: null, feedback: 0, trace: null, createdAt: ago(at),
+  });
+  const answers = (key: string, at: number, text: string, rating: -1 | 0 | 1, more: StoredMessage["content"] = []): StoredMessage => ({
+    id: `${id}-${key}`, conversationId: id, role: "assistant",
+    content: [
+      { type: "text", action: "search_knowledge", text },
+      { type: "sources", action: "search_knowledge", sources: [{ conceptId: topic.concept, conceptTitle: topic.title, collectionName: "Help center", sourceName: topic.source, sourceId: topic.sourceId }] },
+      ...more,
+    ],
+    flowId, flowName: topic.flow, feedback: rating, trace: answerTrace(`${id}-${key}`, topic, n), createdAt: ago(at),
+  });
   const messages: StoredMessage[] = [
-    { id: `${id}-q`, conversationId: id, role: "user", content: [{ type: "text", text: topic.question }], flowId: null, flowName: null, feedback: 0, trace: null, createdAt: ago(hours + 0.05 + waited) },
-    {
-      id: `${id}-a`, conversationId: id, role: "assistant",
-      content: [
-        { type: "text", action: "search_knowledge", text: topic.answer },
-        { type: "sources", action: "search_knowledge", sources: [{ conceptId: topic.concept, conceptTitle: topic.title, collectionName: "Help center", sourceName: topic.source }] },
-        ...(escalated ? [{ type: "help_desk", action: "suggest_help_desk", label: "Contact support" }] : []),
-      ],
-      flowId, flowName: topic.flow, feedback, trace: answerTrace(id, topic), createdAt: ago(hours + 0.045 + waited),
-    },
-    ...(waited
-      ? [{ id: `${id}-w`, requestId: `wait-${id}`, conversationId: id, role: "assistant" as const, content: [{ type: "text", action: "custom_message", text: SCANNER_CHECK }], flowId, flowName: topic.flow, feedback: 0 as const, trace: null, createdAt: ago(hours + 0.045) }]
-      : []),
+    asks("q", start, question),
+    answers("a", start - answering, topic.answer, feedback, escalated ? [{ type: "help_desk", action: "suggest_help_desk", label: "Contact support" }] : []),
   ];
+  if (goesOn) {
+    // They read the answer for a minute or two and ask the next thing.
+    const again = start - answering - (50 + ((n * 31) % 110)) / 3600;
+    const [next, reply] = NEXT_QUESTION[topicKey];
+    messages.push(asks("q2", again, next), answers("a2", again - answering, reply, 0));
+    conversation.updatedAt = ago(Math.min(hours, again - answering));
+  }
+  if (waited) {
+    messages.push({ id: `${id}-w`, requestId: `wait-${id}`, conversationId: id, role: "assistant", content: [{ type: "text", action: "custom_message", text: SCANNER_CHECK }], flowId, flowName: topic.flow, feedback: 0, trace: null, createdAt: ago(start - answering - waited) });
+  }
   for (const message of messages) store.messages.set(message.id, message);
 }
 
+/**
+ * Hours ago of each older Conversation, newest first, back through two
+ * years. The gaps get wider with age: Acme has more customers now than then.
+ */
+const PAST = ((): number[] => {
+  const hours: number[] = [];
+  for (let at = 8 * 24; at < (HISTORY_DAYS - 6) * 24; at += 12.5 + Math.max(0, hours.length - 46) * 0.02) hours.push(at);
+  return hours;
+})();
+
+/**
+ * When the n-th older Conversation took place, in hours ago. Customers write on
+ * working days between 7 and 20, and only now and then at the weekend.
+ */
+function pastHours(i: number): number {
+  const at = new Date(Date.now() - PAST[i]! * HOUR);
+  const handled = HANDLED.some(([number]) => number === i + 1);
+  while ((at.getUTCDay() === 0 || at.getUTCDay() === 6) && (handled || i % 4 !== 0)) at.setUTCDate(at.getUTCDate() - 1);
+  at.setUTCHours(handled ? 10 : 7 + ((i * 47) % 13), (i * 29) % 60, (i * 17) % 60, 0);
+  // Never inside this week: a scripted answer counts the twelve chats in it.
+  while (Date.now() - at.getTime() < 7.1 * 24 * HOUR) at.setUTCDate(at.getUTCDate() - 1);
+  return (Date.now() - at.getTime()) / HOUR;
+}
+
 function seedInbox(store: MockStore) {
-  WEEK.forEach((row, i) => addVisitorConversation(store, `conv-week-${i + 1}`, row));
-  // The five weeks before, so Insights has a line to draw. All older than seven
+  const seen = new Map<Topic, number>();
+  WEEK.forEach((row, i) => {
+    // The first of each topic asks in the words the articles use, the next ones in their own.
+    const wording = seen.get(row[0]) ?? 0;
+    seen.set(row[0], wording + 1);
+    addVisitorConversation(store, `conv-week-${i + 1}`, row, i, wording, false);
+  });
+  // The weeks before, so Insights has a line to draw. All older than seven
   // days: "this week" in a scripted answer means the twelve above.
   const topics = Object.keys(TOPICS) as Topic[];
-  const cities = ["London", "Berlin", "Lisbon", "Oslo", "Turin", "Ghent", "Prague"];
-  for (let i = 0; i < 84; i += 1) {
-    const hours = 8 * 24 + i * 7.7;
+  for (let i = 0; i < PAST.length; i += 1) {
     const rating = i % 9 === 4 ? -1 : i % 3 === 0 ? 1 : 0;
-    addVisitorConversation(store, `conv-past-${i + 1}`, [topics[(i * 5 + (i >> 2)) % topics.length], hours, null, cities[i % cities.length], rating, i % 7 === 3]);
+    const escalated = i % 7 === 3;
+    const customer = CUSTOMERS[(i * 3 + (i >> 4)) % CUSTOMERS.length]!;
+    addVisitorConversation(
+      store, `conv-past-${i + 1}`, [topics[(i * 5 + (i >> 2)) % topics.length]!, pastHours(i), escalated || i % 5 === 2 ? customer[0] : null, customer[3], rating, escalated],
+      i, (i * 3 + (i >> 1)) % 4, !escalated && (i % 5 === 0 || i % 5 === 2)
+    );
+    const row = store.conversations.get(`conv-past-${i + 1}`)!;
+    row.metadata.language = customer[4];
+    // Somebody who gave a name is the same visitor each time they come back.
+    if (row.metadata.userName) row.subjectId = `visitor-${slug(customer[0])}`;
   }
 }
 
@@ -467,8 +576,8 @@ function seedImprovements(store: MockStore, org: string, member: string) {
   const rows: Row[] = [
     ["Say what happens with a refund after 30 days", "Two customers asked this week. The help article stops at 30 days, so the answer sends everybody to a person.", "to_do", "high", ["refunds"], "u-martina", "conv-week-4-a", 20],
     ["Give a delivery date, not only the general rule", "Customers with a late order want their own date. The answer repeats the 5 working days.", "to_do", "high", ["deliveries"], null, "conv-week-1-a", 2],
-    ["Explain passwords for single sign on", "The answer sends people to a reset link that does not work when their company manages the password.", "in_progress", "medium", ["accounts"], "u-andrea", "conv-week-11-a", 98],
-    ["Add the yearly price to the plans answer", "People ask for the price of a year right after the price of a month.", "in_review", "low", ["plans"], "u-valeria", "conv-week-10-a", 78],
+    ["Explain passwords for single sign on", "The answer sends people to a reset link that does not work when their company manages the password.", "in_progress", "medium", ["accounts"], "u-andrea", "conv-week-11-a", 124],
+    ["Add the yearly price to the plans answer", "People ask for the price of a year right after the price of a month.", "in_review", "low", ["plans"], "u-valeria", "conv-week-10-a", 96],
     ["Shorten the scanner instructions", "Now three steps instead of a paragraph.", "done", "medium", ["scanners"], "u-martina", "conv-week-7-a", 49],
   ];
   rows.forEach(([title, description, status, priority, tags, assigneeId, messageId, hours], i) => {
@@ -498,8 +607,16 @@ function seedImprovements(store: MockStore, org: string, member: string) {
 // ---------------------------------------------------------------------------
 // Teammates
 
+/** Hours since a Routine's last slot: today or yesterday at `hour` UTC, or the last such `weekday`. */
+function hoursSinceSlot(hour: number, weekday?: number): number {
+  const at = new Date();
+  at.setUTCHours(hour, 1, 0, 0);
+  while (at.getTime() > Date.now() || (weekday !== undefined && at.getUTCDay() !== weekday)) at.setUTCDate(at.getUTCDate() - 1);
+  return (Date.now() - at.getTime()) / HOUR;
+}
+
 function seedTeammates(store: MockStore, org: string, member: string) {
-  const at = ago(24 * 30);
+  const at = ago(24 * (TEAMMATES_DAYS + 1));
   const people: Pick<Teammate, "id" | "name" | "title" | "roleDescription" | "collectionIds" | "systemKind">[] = [
     { id: "tm-ciele", name: "Ciele AI", title: "", roleDescription: "", collectionIds: [], systemKind: "ciele_ai" },
     { id: "tm-nora", name: "Nora", title: "Support", roleDescription: "Follows escalations, drafts replies to customers and keeps the help articles complete.", collectionIds: ["col-help", "col-handbook"], systemKind: null },
@@ -525,8 +642,8 @@ function seedTeammates(store: MockStore, org: string, member: string) {
     store.teammateGrants.set(id, { id, organizationId: org, teammateId, domain, grantedBy: member, createdAt: at });
   }
   const routines = [
-    ["rtn-iris", "tm-iris", "Write the weekly report: what was finished, what is late and what needs a decision.", "weekly", 8, 80],
-    ["rtn-nora", "tm-nora", "List the escalations nobody has answered yet, oldest first.", "daily", 7, 9],
+    ["rtn-iris", "tm-iris", "Write the weekly report: what was finished, what is late and what needs a decision.", "weekly", 8, hoursSinceSlot(8, 1)],
+    ["rtn-nora", "tm-nora", "List the escalations nobody has answered yet, oldest first.", "daily", 7, hoursSinceSlot(7)],
   ] as const;
   for (const [id, teammateId, instruction, cadence, hour, hours] of routines) {
     store.teammateRoutines.set(id, {
@@ -537,8 +654,8 @@ function seedTeammates(store: MockStore, org: string, member: string) {
 
   // The visitor's own past chats, so the sidebar and a reopened thread have content.
   const chats = [
-    ["chat-leo", "tm-leo", 26, "Which contracts renew next year?", "One contract ends next year: **Blue Harbor**, on May 31, 2027. It renews for 12 months unless they cancel 30 days before.\n\nNorthwind runs until February 29, 2028.", [["concept-blue-harbor", "Blue Harbor contract.pdf"], ["concept-northwind", "Northwind contract.pdf"]]],
-    ["chat-nora", "tm-nora", 52, "What do we promise when a delivery is late?", "An apology, a new date the same day and a refund of the shipping cost.\n\nThe handbook also asks us to reply within 4 working hours.", [["concept-delivery-times", "Scanner delivery times"], ["concept-handbook", "Support handbook.docx"]]],
+    ["chat-leo", "tm-leo", 26, "Which contracts renew next year?", "One contract ends next year: **Blue Harbor**, on May 31, 2027. It renews for 12 months unless they cancel 30 days before.\n\nNorthwind runs until February 29, 2028.", [["concept-blue-harbor", "Blue Harbor contract.pdf", "Contracts and billing"], ["concept-northwind", "Northwind contract.pdf", "Contracts and billing"]]],
+    ["chat-nora", "tm-nora", 52, "What do we promise when a delivery is late?", "An apology, a new date the same day and a refund of the shipping cost.\n\nThe handbook also asks us to reply within 4 working hours.", [["concept-delivery-times", "Scanner delivery times", "Help center"], ["concept-handbook", "Support handbook.docx", "Team handbook"]]],
     ["chat-iris", "tm-iris", 78, "What is due this week in Support operations?", "One task is due soon: **OPS-1, Draft the weekend rota**. OPS-2, the refund macro, follows a few days later and is already in progress.", []],
   ] as const;
   for (const [id, teammateId, hours, question, answer, sources] of chats) {
@@ -551,7 +668,7 @@ function seedTeammates(store: MockStore, org: string, member: string) {
       id: `${id}-a`, conversationId: id, role: "assistant",
       content: [
         { type: "text", action: "search_knowledge", text: answer },
-        ...(sources.length > 0 ? [{ type: "sources", action: "search_knowledge", sources: sources.map(([conceptId, conceptTitle]) => ({ conceptId, conceptTitle, collectionName: "Contracts and billing", sourceName: conceptTitle })) }] : []),
+        ...(sources.length > 0 ? [{ type: "sources", action: "search_knowledge", sources: sources.map(([conceptId, conceptTitle, collectionName]) => ({ conceptId, conceptTitle, collectionName, sourceName: conceptId === "concept-delivery-times" ? "Acme help center" : conceptTitle })) }] : []),
       ],
       flowId: null, flowName: null, feedback: 0,
       trace: { searchCount: 1, steps: [{ id: `${id}-s`, kind: "tool", tool: "searchKnowledge", label: `Searching knowledge for “${question}”`, input: { queries: [question] }, status: "done", detail: `${Math.max(1, sources.length)} concepts found`, durationMs: 420 }] },
@@ -643,8 +760,10 @@ function seedExtras(store: MockStore, org: string, member: string) {
   }
 
   store.connections.set("conn-google", {
-    id: "conn-google", organizationId: org, type: "api_key", provider: "google", displayName: "Google (demo)",
-    encryptedKey: null, keyHint: "demo", config: {}, createdBy: member, createdAt: at, preferredForEmbedding: false,
+    id: "conn-google", organizationId: org, type: "api_key", provider: "google", displayName: "Google Gemini",
+    // Not a key. A connection without a readable one shows its models as unavailable, and the
+    // demo never calls them: its gate answers every chat and its Db refuses to start a run.
+    encryptedKey: "plain:sample", keyHint: "demo", config: {}, createdBy: member, createdAt: at, preferredForEmbedding: false,
   });
 
   const memories = [
@@ -671,7 +790,10 @@ function seedExtras(store: MockStore, org: string, member: string) {
 
   const alerts = [
     ["alert-crawl", "crawl", "Two pages of the help center did not load", "The weekly crawl of https://help.acme.example read 6 of 8 pages. The other two answered too slowly.", "active", 30, null],
-    ["alert-crm", "integration", "CRM access expired", "The access of the CRM connection ran out. It was connected again and the sync restarted.", "resolved", 90, 82],
+    ["alert-crm", "integration", "Zendesk access expired", "The sign in to Zendesk ran out. Marco connected it again.", "resolved", 90, 82],
+    ["alert-crawl-old", "crawl", "The help center crawl failed", "https://help.acme.example did not answer. The next crawl worked.", "resolved", 24 * 41, 24 * 40],
+    ["alert-ingest", "ingestion", "A document could not be read", "The file “Returns form.pdf” is a scan with no text. A new version was uploaded.", "resolved", 24 * 133, 24 * 131],
+    ["alert-limit", "provider", "The AI provider refused requests", "Google Gemini answered with a rate limit for 12 minutes. The answers work again.", "resolved", 24 * 78, 24 * 78 - 1],
   ] as const;
   for (const [id, type, title, detail, status, hours, resolved] of alerts) {
     store.alerts.set(id, {
@@ -688,6 +810,9 @@ function seedExtras(store: MockStore, org: string, member: string) {
   if (macro) store.tasks.set(macro.id, { ...macro, conversationId: "conv-week-4", improvementId: "imp-1" });
 }
 
+/** The second model answers in fewer words. */
+const evaluationTokens = (i: number, c: number) => ({ inputTokens: 4180 + ((i * 397) % 760), outputTokens: 236 + ((i * 53) % 90) - c * 64 });
+
 function seedEvaluation(store: MockStore, org: string) {
   const at = ago(46);
   const examples = (["password", "delivery", "plans", "scanner", "export"] as const).map((topic) => ({
@@ -697,7 +822,7 @@ function seedEvaluation(store: MockStore, org: string) {
   }));
   const candidates = [
     { provider: "google" as const, modelId: "gemini-3.5-flash" },
-    { provider: "openai" as const, modelId: "gpt-5.4-mini" },
+    { provider: "google" as const, modelId: "gemini-2.5-flash-lite" },
   ];
   store.evaluationDatasets.set("eval-questions", { id: "eval-questions", organizationId: org, name: "Common customer questions", examples, createdAt: at, updatedAt: at });
   store.evaluationRuns.set("eval-run-1", {
@@ -707,8 +832,8 @@ function seedEvaluation(store: MockStore, org: string) {
       examples.map((example, i) => ({
         exampleId: example.id, candidate, answer: TOPICS[example.id.slice(3) as Topic].answer,
         flowId: `flow-support-${slug(TOPICS[example.id.slice(3) as Topic].flow)}`, flowName: TOPICS[example.id.slice(3) as Topic].flow,
-        sourceUrls: ["https://help.acme.example"], latencyMs: 1500 + i * 210 + c * 640, inputTokens: 4200 + i * 130, outputTokens: 240 + i * 18,
-        costEur: c === 0 ? 0.0021 : 0.0034, accuracy: !(c === 1 && i === 3), autonomous: true, error: null,
+        sourceUrls: ["https://help.acme.example"], latencyMs: (c === 0 ? 1900 : 1240) + ((i * 370) % 890), ...evaluationTokens(i, c),
+        costEur: estimateCostEur(candidate.provider, candidate.modelId, evaluationTokens(i, c).inputTokens, evaluationTokens(i, c).outputTokens), accuracy: !(c === 1 && i === 3), autonomous: true, error: null,
       }))
     ),
     error: null, createdAt: at, updatedAt: ago(45.9),
@@ -760,40 +885,124 @@ function seedTrash(store: MockStore, org: string, member: string) {
   }
 }
 
-/** The two contracts come from a shared Drive folder, so Library > Applications shows a sync. */
+/** What Acme reads from other platforms: [id, provider, name, account, OAuth scopes]. */
+const CONNECTIONS = [
+  ["app-salesforce", "salesforce", "Salesforce", "acme.my.salesforce.com", ["api", "refresh_token"], 402],
+  ["app-servicenow", "servicenow", "ServiceNow", "acme.service-now.com", ["useraccount"], 318],
+  ["app-sharepoint", "sharepoint", "SharePoint", "acme.sharepoint.com", ["Sites.Read.All"], 275],
+  ["app-confluence", "confluence", "Confluence", "acme.atlassian.net", ["read:confluence-content.all"], 231],
+  ["app-zendesk", "zendesk", "Zendesk", "acme.zendesk.com", ["hc:read"], 188],
+  ["app-drive", "google_drive", "Google Drive", "alex.reed@acme.example", ["drive.readonly"], HISTORY_DAYS],
+] as const;
+
+type RemoteDocument = readonly [id: string, title: string, body: string];
+/** The Imports on those connections, each with the documents its last sync left in the Library. */
+const IMPORTS: readonly {
+  id: string; connection: (typeof CONNECTIONS)[number][0]; name: string; collection: string; assistants: string[];
+  scope: readonly [id: string, label: string, kind: string]; synced: number; skipped?: string; documents: readonly RemoteDocument[];
+}[] = [
+  {
+    id: "imp-salesforce", connection: "app-salesforce", name: "Customer support articles", collection: "col-help", assistants: [SUPPORT],
+    scope: ["Support", "Support", "category"], synced: 5,
+    documents: [
+      ["sf-replace-scanner", "Replace a faulty scanner", "Open Devices, choose the scanner and then Report a fault. We send a replacement within 3 working days, with a label for the old one. Send the faulty scanner back within 14 days."],
+      ["sf-add-warehouse", "Add a warehouse", "An account owner opens Settings, then Warehouses, and chooses Add warehouse. Enter the address and the opening hours. Starter includes one warehouse, Business has no limit."],
+      ["sf-invoice-copy", "Get a copy of an invoice", "Open Settings, then Billing. Every invoice of the past 24 months is there as a PDF. To send new invoices to another address, change the billing email on the same page."],
+      ["sf-late-order", "An order shows as late", "An order turns late when its shipping date has passed and no scan was recorded. Check that the parcel was scanned at the packing table, then choose Refresh status."],
+    ],
+  },
+  {
+    id: "imp-servicenow", connection: "app-servicenow", name: "IT knowledge base", collection: "col-handbook", assistants: [TEAM],
+    scope: ["kb-it", "IT", "knowledge_base"], synced: 6,
+    documents: [
+      ["snow-laptop", "Request a laptop", "Open the IT portal and choose New equipment. Your manager approves the request the same day. A new laptop arrives in 3 working days, a replacement in one."],
+      ["snow-vpn", "Connect to the VPN", "Install the VPN app from the IT portal and sign in with your Acme account. Use it on every network outside the office. If it does not connect, restart the app first."],
+      ["snow-phishing", "Report a suspicious email", "Do not open links or files. Choose Report in your mail app and IT checks the message within one hour. If you already typed your password, call the IT desk now."],
+    ],
+  },
+  {
+    id: "imp-sharepoint", connection: "app-sharepoint", name: "Policies and benefits", collection: "col-handbook", assistants: [TEAM],
+    scope: ["site-people", "People", "site"], synced: 7, skipped: "Password protected file",
+    documents: [
+      ["sp-time-off", "Time off policy.docx", "Everybody has 26 days off a year plus public holidays. Ask for more than five days in a row at least three weeks before. Up to five unused days move to the next year and end on March 31."],
+      ["sp-expenses", "Travel and expenses.docx", "Send expenses within 30 days, with a photo of the receipt. Meals on a trip are paid up to €45 a day. A trip above €800 needs approval from your manager before you book."],
+      ["sp-equipment", "Home office equipment.docx", "Acme pays up to €400 for a desk, a chair or a screen in your first year. Order from the approved shops and keep the invoice."],
+    ],
+  },
+  {
+    id: "imp-confluence", connection: "app-confluence", name: "Product release notes", collection: "col-help", assistants: [SUPPORT, TEAM],
+    scope: ["space-prod", "Product", "space"], synced: 5.5,
+    documents: [
+      ["cf-release-48", "Release 4.8", "Orders can be split over two warehouses. The export to Excel keeps your column order. Scanners show their battery level in the device list."],
+      ["cf-release-47", "Release 4.7", "The packing table works without a connection for up to 30 minutes and sends the scans later. Single sign on supports a second identity provider."],
+    ],
+  },
+  {
+    id: "imp-zendesk", connection: "app-zendesk", name: "Troubleshooting guides", collection: "col-help", assistants: [SUPPORT],
+    scope: ["cat-trouble", "Troubleshooting", "category"], synced: 4,
+    documents: [
+      ["zd-light-red", "The scanner light is red", "A red light means that the battery is almost empty or the scanner is too far from its base. Charge it for 10 minutes and stand within 30 metres of the base."],
+      ["zd-label-printer", "Labels print too light", "Open the printer, clean the print head with a dry cloth and set the darkness to 12. If the label is still light, change the ribbon."],
+      ["zd-login-loop", "The sign in page opens again and again", "The browser blocks cookies for acme.example. Allow them, close every Acme tab and sign in again."],
+    ],
+  },
+];
+
+/** The platforms Acme reads from, so Applications shows real connections, syncs and documents. */
 function seedApplications(store: MockStore, org: string, member: string) {
-  const at = ago(24 * 12);
-  const synced = ago(7);
-  const connections = [
-    ["app-drive", "google_drive", "Google Drive", member],
-    ["app-zendesk", "zendesk", "Zendesk", null],
-  ] as const;
-  for (const [id, provider, name, owner] of connections) {
+  for (const [id, provider, name, account, scopes, days] of CONNECTIONS) {
+    const at = ago(24 * days);
+    const owner = provider === "google_drive" ? member : null;
     store.applicationConnections.set(id, {
       id, organizationId: org, ownerType: owner ? "member" : "organization", ownerMemberId: owner, provider, name,
-      status: "connected", sealedCredentials: "", scopes: [], providerAccountId: null, metadata: {}, error: "",
-      lastConnectedAt: at, createdAt: at, updatedAt: at,
+      status: "connected", sealedCredentials: "", scopes: [...scopes], providerAccountId: account, metadata: {}, error: "",
+      // Zendesk was connected again when its access ran out: the resolved Alert.
+      lastConnectedAt: ago(provider === "zendesk" ? 82 : 24 * Math.min(days, 9)), createdAt: at, updatedAt: at,
     });
   }
-  store.applicationImports.set("imp-contracts", {
-    id: "imp-contracts", organizationId: org, connectionId: "app-drive", collectionId: "col-contracts", name: "Customer contracts",
-    config: { selectedScopes: [{ id: "folder-contracts", label: "Contracts", kind: "folder" }] }, cadence: "daily", enabled: true,
-    status: "ready", checkpoint: {}, error: "", lastSyncedAt: synced, nextSyncAt: ago(-17), reservedBytes: 0, assistantIds: [],
-    createdAt: at, updatedAt: synced,
-  });
-  const contracts = ["src-northwind", "src-blue-harbor"];
-  for (const sourceId of contracts) {
-    const source = store.sources.get(sourceId);
-    if (source) store.sources.set(sourceId, { ...source, kind: "application" });
-    store.applicationSources.set(`imp-contracts:${sourceId}`, {
-      id: `map-${sourceId}`, importId: "imp-contracts", sourceId, remoteId: sourceId, canonicalUrl: null, revision: "1", contentHash: sourceId,
-      contentBytes: 4200, remoteMimeType: "application/pdf", remoteUpdatedAt: at, lastSeenAt: synced, removedAt: null, createdAt: at, updatedAt: at,
+
+  const addImport = (id: string, connectionId: string, collectionId: string, name: string, [scopeId, label, kind]: readonly [string, string, string], assistantIds: string[], at: string, syncedHours: number, sourceIds: string[], skipped?: string) => {
+    const synced = ago(syncedHours);
+    const provider = store.applicationConnections.get(connectionId)!.provider;
+    store.applicationImports.set(id, {
+      id, organizationId: org, connectionId, collectionId, name, config: { selectedScopes: [{ id: scopeId, label, kind }] }, cadence: "daily", enabled: true,
+      status: "ready", checkpoint: {}, error: "", lastSyncedAt: synced, nextSyncAt: ago(syncedHours - 24), reservedBytes: 0, assistantIds, createdAt: at, updatedAt: synced,
     });
+    let bytes = 0;
+    for (const sourceId of sourceIds) {
+      const source = store.sources.get(sourceId)!;
+      store.sources.set(sourceId, { ...source, kind: "application", config: { applicationProvider: provider, applicationImportId: id, remoteId: sourceId } });
+      const contentBytes = [...store.concepts.values()].filter((row) => row.sourceId === sourceId).reduce((sum, row) => sum + row.body.length, 0);
+      bytes += contentBytes;
+      store.applicationSources.set(`${id}:${sourceId}`, {
+        id: `map-${sourceId}`, importId: id, sourceId, remoteId: sourceId, canonicalUrl: null, revision: "1", contentHash: sourceId, contentBytes,
+        remoteMimeType: source.name.endsWith(".pdf") ? "application/pdf" : source.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "text/html",
+        remoteUpdatedAt: source.updatedAt, lastSeenAt: synced, removedAt: null, createdAt: at, updatedAt: source.updatedAt,
+      });
+    }
+    store.applicationSyncRuns.set(`sync-${id}`, {
+      id: `sync-${id}`, importId: id, status: "succeeded", discovered: sourceIds.length + (skipped ? 1 : 0), upserted: 0, unchanged: sourceIds.length, deleted: 0,
+      skipped: skipped ? 1 : 0, failed: 0, enqueued: 0, providerCalls: sourceIds.length + 1, bytes, durationMs: 900 + sourceIds.length * 640,
+      skippedReasons: skipped ? [{ remoteId: `${id}-skipped`, reason: skipped }] : [], error: "", startedAt: synced, completedAt: synced,
+    });
+  };
+
+  // Linked to no Assistant, so an Assistant's page also has an Import to link.
+  addImport("imp-contracts", "app-drive", "col-contracts", "Customer contracts", ["folder-contracts", "Contracts", "folder"], [], store.sources.get("src-northwind")!.createdAt, 7, ["src-northwind", "src-blue-harbor"]);
+  for (const item of IMPORTS) {
+    const connection = store.applicationConnections.get(item.connection)!;
+    item.documents.forEach(([id, title, body], i) => {
+      const at = ago(24 * (12 + i * 17) + item.synced);
+      const { addSource, addConcept } = knowledgeWriters(store, at);
+      addSource(`src-${id}`, item.collection, title, "application", item.assistants);
+      addConcept(`concept-${id}`, item.collection, `src-${id}`, `${connection.provider}/${id}.md`, {
+        type: "Document", title, description: `Imported from ${connection.name}`,
+        generated: { by: okfActor.process("okf-ingest-passthrough"), at },
+        sources: [{ id, resource: `${connection.name} · ${item.scope[1]}`, title }],
+      }, body);
+    });
+    addImport(item.id, item.connection, item.collection, item.name, item.scope, item.assistants, connection.createdAt, item.synced, item.documents.map(([id]) => `src-${id}`), item.skipped);
   }
-  store.applicationSyncRuns.set("sync-contracts", {
-    id: "sync-contracts", importId: "imp-contracts", status: "succeeded", discovered: 2, upserted: 0, unchanged: 2, deleted: 0, skipped: 0,
-    failed: 0, enqueued: 0, providerCalls: 3, bytes: 8400, durationMs: 2100, skippedReasons: [], error: "", startedAt: synced, completedAt: synced,
-  });
 }
 
 /**
@@ -855,7 +1064,28 @@ function seedMeetings(store: MockStore, org: string, member: string) {
   ]);
 }
 
+/** What each Task asks for, and how many days ago it was written. */
+const TASK_NOTES: Record<string, [description: string, daysAgo: number]> = {
+  "tsk-1": ["One page: who the new site is for, what changes and the launch date. Waits for the pricing copy.", 14],
+  "tsk-2": ["Check that the three plans and their prices match the help center.", 12],
+  "tsk-3": ["Four links in the footer lead to pages of the old site.", 6],
+  "tsk-4": ["A new first screen for the home page, for wide screens and for phones.", 20],
+  "tsk-5": ["Ask partners for a logo we may show. Not needed for the launch.", 18],
+  "tsk-6": ["Choose one of Jonas's warehouse photos.", 5],
+  "tsk-7": ["Who answers on Saturday and Sunday, 10:00 to 16:00.", 0.375],
+  "tsk-8": ["A saved reply for refunds after 30 days. Use the words of the help article.", 3],
+  "tsk-9": ["Write down which requests are urgent, who takes them and what we tell the customer.", 3],
+};
+
 function seedWorkHistory(store: MockStore, org: string, member: string) {
+  for (const project of store.projects.values()) {
+    const createdAt = `${project.startDate}T09:00:00.000Z`;
+    store.projects.set(project.id, { ...project, createdAt, updatedAt: ago(26) });
+  }
+  for (const [id, [description, daysAgo]] of Object.entries(TASK_NOTES)) {
+    const task = store.tasks.get(id)!;
+    store.tasks.set(id, { ...task, description, createdAt: ago(24 * daysAgo), updatedAt: ago(24 * Math.min(daysAgo, 2)), completedAt: task.status === "done" ? ago(120) : null });
+  }
   const activity = [
     ["act-1", "tsk-4", "task.completed", "u-valeria", null, {}, 120],
     ["act-2", "tsk-2", "task.status", "u-martina", null, { from: "in_progress", to: "in_review" }, 52],
@@ -879,6 +1109,58 @@ function seedWorkHistory(store: MockStore, org: string, member: string) {
   });
 }
 
+/** The Projects the team already finished, so a board is not the first thing they ever planned. */
+function seedPastProjects(store: MockStore, org: string, member: string) {
+  const day = (days: number) => ago(24 * days).slice(0, 10);
+  const projects = [
+    {
+      id: "prj-help", key: "HLP", name: "Help center rewrite", icon: "book", color: "amber", leadId: "u-valeria", start: 164, end: 101,
+      description: "Shorter articles, one answer each, so customers and the assistant find them.",
+      tasks: [
+        ["List the 40 most asked questions", "u-andrea", 158], ["Agree the style of an article", "u-valeria", 151], ["Rewrite the delivery articles", "u-martina", 137],
+        ["Rewrite the billing articles", "u-valeria", 126], ["Add screenshots of the scanner app", "u-andrea", 113], ["Remove the old help center", "u-marco", 102],
+      ],
+    },
+    {
+      id: "prj-live", key: "CHT", name: "Live chat for support", icon: "message", color: "purple", leadId: member, start: 92, end: 38,
+      description: "A person answers in the chat when the assistant cannot.",
+      tasks: [
+        ["Choose who answers, and when", member, 88], ["Set the support hours", "u-martina", 79], ["Write the quick texts", "u-andrea", 68],
+        ["Test the chat with five customers", "u-martina", 52], ["Train the team", "u-valeria", 44], ["Turn it on for everybody", "u-marco", 38],
+      ],
+    },
+  ] as const;
+  for (const project of projects) {
+    store.projects.set(project.id, {
+      id: project.id, organizationId: org, name: project.name, description: project.description, archived: false, createdBy: member,
+      createdAt: ago(24 * (project.start + 3)), updatedAt: ago(24 * project.end), key: project.key, status: "completed", leadId: project.leadId,
+      startDate: day(project.start), dueDate: day(project.end - 2), color: project.color, icon: project.icon, visibility: "organization",
+    });
+    project.tasks.forEach(([title, assigneeMemberId, done], i) => {
+      const id = `tsk-${project.key.toLowerCase()}-${i + 1}`;
+      store.tasks.set(id, {
+        ...store.tasks.get("tsk-4")!, id, projectId: project.id, seq: i + 1, title, description: "", assigneeMemberId, startDate: null, dueDate: day(done - 1),
+        estimateMinutes: null, priority: "medium", rank: `${String.fromCharCode(65 + i)}V`, completedAt: ago(24 * done),
+        createdBy: project.leadId, createdAt: ago(24 * (project.start + 2) - i), updatedAt: ago(24 * done),
+      });
+      store.workActivity.set(`act-${id}`, {
+        id: `act-${id}`, organizationId: org, projectId: project.id, taskId: id, actorMemberId: assigneeMemberId, actorTeammateId: null, verb: "task.completed",
+        data: { taskKey: `${project.key}-${i + 1}`, taskTitle: title }, createdAt: ago(24 * done),
+      });
+    });
+    store.taskCounters.set(project.id, project.tasks.length + 1);
+  }
+}
+
+/** When each colleague joined, in days ago. Their names and addresses are in `mock.ts`. */
+function seedPeople(store: MockStore, member: string) {
+  const joined: Record<string, number> = { [member]: 735, "u-marco": 734, "u-martina": 733, "u-andrea": 516, "u-valeria": 343, "u-marianna": 129 };
+  for (const [id, days] of Object.entries(joined)) {
+    const person = store.members.get(id);
+    if (person) store.members.set(id, { ...person, createdAt: ago(24 * days) });
+  }
+}
+
 function seedGovernance(store: MockStore, org: string, member: string) {
   const at = ago(24 * 20);
   const open = (id: string, opensHour = 9, closesHour = 18) => ({ enabled: true, ranges: [{ id, opensHour, opensMinute: 0, closesHour, closesMinute: 0 }] });
@@ -891,17 +1173,32 @@ function seedGovernance(store: MockStore, org: string, member: string) {
     createdAt: at, updatedAt: at,
   });
 
-  const entries = [
-    ["aud-1", "members.updateRole", "u-marco", "valeria.ashby@example.com", "Editor role", { Role: { before: "Viewer", after: "Editor" } }, 150],
-    ["aud-2", "helpDesks.update", member, "Support", null, {}, 98],
-    ["aud-3", "assistants.update", member, "Acme Support", null, {}, 51],
-    ["aud-4", "apiKeys.revoke", "u-marco", "Old reporting key", null, {}, 27],
-  ] as const;
-  for (const [id, operation, memberId, targetLabel, targetDetail, changes, hours] of entries) {
+  /** Newest first, inside the 180 days an audit record is kept. */
+  const entries: [operation: string, memberId: string, label: string, detail: string | null, changes: Record<string, { before: string; after: string }>, hours: number][] = [
+    ["assistants.publish", "u-martina", "Acme Team Guide", "Version 1", {}, 20],
+    ["apiKeys.revoke", "u-marco", "Old reporting key", null, {}, 27],
+    ["flows.update", "u-martina", "Delivery status", "Acme Support", {}, 49],
+    ["assistants.publish", member, "Acme Support", "Version 14", {}, 50],
+    ["assistants.update", member, "Acme Support", null, {}, 51],
+        ["helpDesks.update", member, "Customer support", null, {}, 98],
+    ["members.updateRole", "u-marco", "valeria.ashby@acme.example", "Editor role", { Role: { before: "Viewer", after: "Editor" } }, 150],
+    ["assistants.create", "u-martina", "Acme Team Guide", null, {}, 24 * 9],
+    ["flows.create", "u-martina", "Late reply alert", "Acme Support", {}, 24 * 11],
+    ["audit.export", "u-marco", "Audit log", null, {}, 24 * 16],
+    ["assistants.publish", "u-martina", "Acme Support", "Version 13", {}, 24 * 21],
+    ["knowledge.websites.create", "u-valeria", "Acme help center", null, {}, 24 * 34],
+    ["assistants.publish", "u-martina", "Acme Support", "Version 12", {}, 24 * 88],
+    ["contacts.merge", "u-andrea", "Contacts", null, {}, 24 * 104],
+    ["members.updateRole", "u-marco", "andrea.bell@acme.example", "Editor role", { Role: { before: "Support Agent", after: "Editor" } }, 24 * 121],
+    ["organization.update", member, "Acme", null, {}, 24 * 139],
+    ["trash.delete", "u-valeria", "Price list 2024.pdf", null, {}, 24 * 162],
+  ];
+  for (const [i, [operation, memberId, targetLabel, targetDetail, changes, hours]] of entries.entries()) {
+    const id = `aud-${i + 1}`;
     const person = store.members.get(memberId);
     store.auditEntries.set(id, {
       id, organizationId: org, createdAt: ago(hours), operation, effect: "consequential", entities: [], memberId,
-      memberName: person?.username ?? null, memberEmail: person?.email ?? null, apiKeyId: null, teammateId: null, agentAuthor: null,
+      memberName: person ? memberDisplayName(person) : null, memberEmail: person?.email ?? null, apiKeyId: null, teammateId: null, agentAuthor: null,
       surface: "console", outcome: "ok", targetLabel, targetDetail, changes,
     });
   }
@@ -912,11 +1209,21 @@ function seedGovernance(store: MockStore, org: string, member: string) {
 
 /** Past Conversations a person answered: [number, name, city, operator, reply, hours to the reply, hours to the close, rating, comment]. */
 const HANDLED: readonly [number, string, string, string, string, number, number, number, string | null][] = [
-  [4, "Omar", "Leeds", "u-martina", "Hi Omar, your payment is older than 30 days, so I cannot refund it. I cancelled the renewal for you.", 0.6, 1, 3, null],
-  [11, "Fern and Co", "Bristol", "u-andrea", "Hi, this scanner needs the latest version of the app. Please update it and scan the code again.", 40, 41, 2, "The answer was right, but it took two days."],
+  [4, "Omar Haddad", "Leeds", "u-martina", "Hi Omar, your payment is older than 30 days, so I cannot refund it. I cancelled the renewal for you.", 0.6, 1, 3, null],
+  [11, "Fern and Co", "Bristol", "u-andrea", "Hi, this scanner needs the latest version of the app. Please update it and scan the code again.", 23, 24, 2, "The answer was right, but it took a day."],
   [39, "Blue Harbor team", "Rotterdam", "u-andrea", "Hi, your first scanners left our warehouse today. We refunded the shipping cost.", 1, 2, 5, "Fast and friendly."],
-  [46, "Northwind operations", "Hamburg", "u-martina", "Hi, your 120 seats keep their price until February 2028. Nothing changes for you.", 40, 42, 4, null],
+  [46, "Northwind operations", "Hamburg", "u-martina", "Hi, your 120 seats keep their price until February 2028. Nothing changes for you.", 23, 25, 4, null],
 ];
+
+/** What a person writes when a chat about this topic reaches them. */
+const REPLIES: Record<Topic, string> = {
+  password: "your company signs in with single sign on, so your own IT team holds that password. I sent them the steps.",
+  delivery: "I asked the carrier and your scanners arrive tomorrow before noon. We refunded the shipping cost.",
+  plans: "Business is the right plan for your team. I sent a quote to your email.",
+  refund: "I checked your account and refunded the last payment. It reaches your bank in 3 to 5 days.",
+  scanner: "the scanner needed the latest update. I started it from here, please try again in ten minutes.",
+  export: "the export was too large for one file. I split it by month and sent it to your email.",
+};
 
 const hoursSince = (iso: string) => (Date.now() - Date.parse(iso)) / HOUR;
 
@@ -926,7 +1233,6 @@ function seedInboxWork(store: MockStore, org: string, member: string) {
     store.taskLabels.set(id, { id, organizationId: org, name, color, createdAt: at, updatedAt: at });
   }
   const label: Record<Topic, string[]> = { delivery: ["lbl-delivery"], refund: ["lbl-billing"], plans: ["lbl-billing"], password: [], scanner: [], export: [] };
-  const topicOf = (conversation: Conversation) => (Object.keys(TOPICS) as Topic[]).find((topic) => TOPICS[topic].question === conversation.title)!;
   const nameOf = (id: string) => memberDisplayName(store.members.get(id)!);
 
   const edit = (id: string, patch: Partial<Conversation>) => {
@@ -936,7 +1242,7 @@ function seedInboxWork(store: MockStore, org: string, member: string) {
   const triage = (id: string, patch: Partial<ConversationTriage>) => {
     const conversation = store.conversations.get(id)!;
     const assigned = patch.assigneeMemberId ? { assignedAt: patch.openedAt ?? patch.closedAt ?? conversation.updatedAt, assignedBy: patch.assigneeMemberId } : {};
-    edit(id, { triage: { ...NO_TRIAGE, labelIds: label[topicOf(conversation)], ...assigned, ...patch } });
+    edit(id, { triage: { ...NO_TRIAGE, labelIds: label[topicOfConversation.get(id)!], ...assigned, ...patch } });
   };
   /** Adds what was said after the first answer. A person's line carries who wrote it. */
   const say = (id: string, lines: readonly [role: StoredMessage["role"], hours: number, text: string, author?: string][]) => {
@@ -1013,26 +1319,47 @@ function seedInboxWork(store: MockStore, org: string, member: string) {
   clock("conv-week-8", "first_reply", ago(56), null);
   clock("conv-week-8", "solve", ago(56), null);
 
-  triage("conv-week-12", { status: "closed", closedAt: ago(120), priority: "low", assigneeMemberId: "u-martina" });
+  triage("conv-week-12", { status: "closed", closedAt: ago(148), priority: "low", assigneeMemberId: "u-martina" });
   const ratings = [["conv-week-2", 5], ["conv-week-3", 5, "Quick and clear, thank you."], ["conv-week-6", 4], ["conv-week-7", 5], ["conv-week-9", 4]] as const;
   for (const [id, csatScore, csatComment] of ratings) edit(id, { metadata: { csatScore, ...(csatComment ? { csatComment } : {}) } });
 
   // The weeks before: every escalation is closed, and about a third of the visitors rated the chat.
   const handled = new Map(HANDLED.map((row) => [`conv-past-${row[0]}`, row]));
   const past = [...store.conversations.values()].filter((row) => row.id.startsWith("conv-past-"));
-  past.forEach((row, i) => {
-    if (i % 3 === 0 && !handled.has(row.id)) edit(row.id, { metadata: { csatScore: row.metadata.escalated ? 3 : [5, 4, 5, 5, 3, 4][(i / 3) % 6] } });
-    if (!row.metadata.escalated) return;
+  const random = seededRandom(0x0de5_c0de);
+  /** Two years of requests: a person joins, answers and closes, and one in eight waits too long. */
+  const answerOld = (row: Conversation) => {
+    const { escalated, userName } = row.metadata;
+    if (random() < 0.34) {
+      const roll = random();
+      edit(row.id, { metadata: { csatScore: escalated ? 2 + Math.floor(roll * 4) : roll < 0.12 ? 2 : roll < 0.24 ? 3 : roll < 0.55 ? 4 : 5 } });
+    }
+    if (!escalated) return;
     const started = hoursSince(row.updatedAt);
-    const [, name, city, operator, reply, replyAfter, closeAfter, csatScore, csatComment] = handled.get(row.id) ?? [];
+    const operators = ["u-martina", "u-valeria", "u-andrea", "u-marco"].filter((id) => Date.parse(store.members.get(id)!.createdAt!) < Date.parse(row.updatedAt));
+    const operator = operators[Math.floor(random() * operators.length)] ?? member;
+    const reply = random() < 0.12 ? 6 + random() * 5 : 0.2 + random() * 1.8;
+    const close = reply + 0.3 + random() * 3;
+    triage(row.id, { status: "closed", closedAt: ago(started - close), priority: random() < 0.2 ? "high" : "medium", assigneeMemberId: operator });
+    edit(row.id, { metadata: { ...live, escalatedAt: row.updatedAt } });
+    clock(row.id, "first_reply", row.updatedAt, ago(started - reply));
+    clock(row.id, "solve", row.updatedAt, ago(started - close));
+    say(row.id, [
+      ["system", started - reply + 0.05, `${nameOf(operator)} joined the conversation`, operator],
+      ["operator", started - reply, `Hi ${userName!.split(" ")[0]}, ${REPLIES[topicOfConversation.get(row.id)!]}`, operator],
+    ]);
+  };
+  past.forEach((row) => {
+    if (!handled.has(row.id)) return answerOld(row);
+    const started = hoursSince(row.updatedAt);
+    const [, name, city, operator, reply, replyAfter, closeAfter, csatScore, csatComment] = handled.get(row.id)!;
     triage(row.id, {
-      status: "closed", closedAt: ago(started - (closeAfter ?? 3)), priority: "medium", assigneeMemberId: operator ?? (i % 2 ? "u-martina" : "u-andrea"),
+      status: "closed", closedAt: ago(started - closeAfter), priority: "medium", assigneeMemberId: operator,
     });
-    if (!operator) return;
     edit(row.id, { metadata: { ...live, userName: name, userRole: "Customer", city, escalatedAt: row.updatedAt, csatScore, ...(csatComment ? { csatComment } : {}) } });
-    clock(row.id, "first_reply", row.updatedAt, ago(started - replyAfter!));
-    clock(row.id, "solve", row.updatedAt, ago(started - closeAfter!));
-    say(row.id, [["system", started - replyAfter! + 0.05, `${nameOf(operator)} joined the conversation`, operator], ["operator", started - replyAfter!, reply!, operator]]);
+    clock(row.id, "first_reply", row.updatedAt, ago(started - replyAfter));
+    clock(row.id, "solve", row.updatedAt, ago(started - closeAfter));
+    say(row.id, [["system", started - replyAfter + 0.05, `${nameOf(operator)} joined the conversation`, operator], ["operator", started - replyAfter, reply, operator]]);
   });
 
   const notes = [
@@ -1049,14 +1376,25 @@ function seedInboxWork(store: MockStore, org: string, member: string) {
 
 /** The people who left an email with a help desk. Nobody signs in at Acme, so every email here was typed. */
 function seedContacts(store: MockStore, org: string) {
+  const lastWrote = new Map<string, string>();
+  for (const row of store.messages.values()) {
+    if (row.role === "user" && row.createdAt > (lastWrote.get(row.conversationId) ?? "")) lastWrote.set(row.conversationId, row.createdAt);
+  }
   const people = [
     ["ct-blue-harbor", "Blue Harbor team", "operations@blueharbor.example", [["Company", "Blue Harbor"], ["Plan", "Business, 40 seats"], ["Renewal", "May 31, 2027"]], ["conv-week-1", "conv-past-39"]],
     ["ct-fern", "Fern and Co", "accounts@fernandco.example", [["Company", "Fern and Co"], ["Plan", "Business, 12 seats"]], ["conv-week-4", "conv-past-11"]],
-    ["ct-mei", "Mei", "mei@lumastore.example", [["Company", "Luma Store"]], ["conv-week-8"]],
+    ["ct-mei", "Mei Lin", "mei@lumastore.example", [["Company", "Luma Store"]], ["conv-week-8"]],
     ["ct-northwind", "Northwind operations", "operations@northwind.example", [["Company", "Northwind"], ["Plan", "Business, 120 seats"]], ["conv-past-46"]],
-    ["ct-omar", "Omar", "omar@haddadtools.example", [], ["conv-past-4"]],
+    ["ct-omar", "Omar Haddad", "omar@haddadtools.example", [["Company", "Haddad Tools"]], ["conv-past-4"]],
   ] as const;
-  for (const [id, name, email, fields, conversationIds] of people) {
+  // Everybody else who asked for a person in the past two years, newest first.
+  const asked = [...store.conversations.values()].filter((row) => row.metadata.escalated);
+  const regulars = CUSTOMERS.flatMap(([name, company, plan]) => {
+    const theirs = asked.filter((row) => row.metadata.userName === name).map((row) => row.id);
+    const [first, last] = [name.split(" ")[0]!.toLowerCase(), slug(company)];
+    return theirs.length ? [[`ct-${last}`, name, `${first}@${last}.example`, [["Company", company], ["Plan", plan]], theirs] as const] : [];
+  });
+  for (const [id, name, email, fields, conversationIds] of [...people, ...regulars]) {
     const seen = conversationIds.map((conversationId) => store.conversations.get(conversationId)!);
     const first = seen.at(-1)!.createdAt;
     store.contacts.set(id, {
@@ -1064,7 +1402,7 @@ function seedContacts(store: MockStore, org: string) {
     });
     store.contactIdentities.set(JSON.stringify([org, "email", email]), { organizationId: org, kind: "email", value: email, contactId: id, verified: false });
     for (const conversation of seen) {
-      const wrote = [...store.messages.values()].filter((row) => row.conversationId === conversation.id && row.role === "user").map((row) => row.createdAt).sort().at(-1)!;
+      const wrote = lastWrote.get(conversation.id)!;
       store.contactConversations.set(conversation.id, {
         conversationId: conversation.id, organizationId: org, contactId: id, assistantId: SUPPORT, matchedBy: "typed_email",
         firstSeenAt: conversation.createdAt, lastSeenAt: wrote,
@@ -1127,7 +1465,7 @@ function seedFlowRuns(store: MockStore, org: string) {
       finishedAt: new Date(Date.parse(createdAt) + durationMs + pausedMs).toISOString(),
     });
   };
-  const answers = [...store.messages.values()].filter((row) => row.id.endsWith("-a") && row.flowId && hoursSince(row.createdAt) < 24 * 29);
+  const answers = [...store.messages.values()].filter((row) => /-a2?$/.test(row.id) && row.flowId && hoursSince(row.createdAt) < 24 * 29);
   answers.forEach((answer, n) => {
     const flow = store.flows.get(answer.flowId!)!;
     const taken: Record<string, string> = {};
@@ -1141,7 +1479,7 @@ function seedFlowRuns(store: MockStore, org: string) {
       taken[step.id] = path.id;
       return [{ ...done, detail: `Path taken: ${path.label}` }];
     });
-    add(`run-${answer.conversationId}`, flow, answer.conversationId, answer.createdAt, steps, steps.some((step) => step.type === "wait") ? 600_000 : 0);
+    add(`run-${answer.id}`, flow, answer.conversationId, answer.createdAt, steps, steps.some((step) => step.type === "wait") ? 600_000 : 0);
   });
   const alert = store.flows.get("flow-support-late-reply-alert")!;
   for (const target of store.responseTargets.values()) {
@@ -1150,6 +1488,22 @@ function seedFlowRuns(store: MockStore, org: string) {
     add(`run-${target.id}`, alert, target.conversationId, target.dueAt, [
       { path: "0", type: "send_email", state: failed ? "failed" : "succeeded", durationMs: failed ? 5200 : 640, ...(failed ? { detail: "The email could not be sent." } : {}) },
     ]);
+  }
+}
+
+/** Two finished exports. The file is made from the same rows when somebody downloads it (`/api/insights/exports`). */
+function seedExports(store: MockStore, org: string, member: string) {
+  const day = (back: number) => ago(24 * back).slice(0, 10);
+  const jobs = [
+    ["export-demo-done", "Last 30 days", "insights_overview", "csv", 30, 0.71],
+    ["export-demo-year", "Conversations of the year", "insights_overview", "xlsx", HISTORY_DAYS, 24 * 5],
+  ] as const;
+  for (const [id, name, kind, format, days, hours] of jobs) {
+    store.exportJobs.set(id, {
+      id, organizationId: org, kind, status: "done", format, params: { name, kind, from: day(days - 1 + Math.floor(hours / 24)), to: day(Math.floor(hours / 24)), aggregate: days > 90 ? "monthly" : "daily" },
+      storagePath: `org/${org}/exports/${id}.${format}`, error: "", attempts: 1, maxAttempts: 3, lockedAt: null, lockedBy: null,
+      requestedBy: member, createdAt: ago(hours), updatedAt: ago(hours - 0.01),
+    });
   }
 }
 

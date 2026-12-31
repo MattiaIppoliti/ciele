@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDb } from "@agent-hub/db";
+import { getDb } from "@/lib/data";
 import type { AuditLogEntry, AuditLogFilter } from "@agent-hub/core";
 import type { ExportJob } from "@agent-hub/core";
 import {
@@ -26,13 +27,15 @@ function filterFromParams(params: Record<string, unknown>): InsightsFilter {
  * The concrete render step wired into the cron worker. Every kind reads the
  * same overview for the job's filter snapshot and keeps a different slice of
  * it, so an export always agrees with the Insights page for the same filters.
+ * Without a client it reads the sample data: the public demo stores no file and
+ * renders one when somebody downloads it.
  */
 export async function renderExportArtifact(
-  client: SupabaseClient,
+  client: SupabaseClient | undefined,
   job: ExportJob
 ): Promise<ExportArtifact> {
   if (job.kind === "audit_log") {
-    const db = createDb(client);
+    const db = client ? createDb(client) : await getDb();
     const rows: AuditLogEntry[] = [];
     const filter: AuditLogFilter = {};
     for (const key of ["memberId", "domain", "from", "to"] as const) if (typeof job.params[key] === "string") filter[key] = job.params[key];

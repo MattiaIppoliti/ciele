@@ -53,7 +53,7 @@ function Picker({ mode, from, to, onChange, label, disabled, className, compact,
     <PopoverTrigger render={<button type="button" disabled={disabled} aria-label={`${label}: ${text}`}
       data-size={size} className={cn("date-picker-trigger", className)} />}>
       <CalendarIcon className="size-4 shrink-0" aria-hidden />
-      <span className={cn("truncate", compact && "hidden lg:inline")}>{text}</span>
+      <span className={cn("truncate", compact && "hidden xl:inline")}>{text}</span>
     </PopoverTrigger>
     <PopoverContent aria-label={label} className="date-picker-popover w-auto p-0" align="start">
       {open && <PickerPanel mode={mode} from={from} to={to} label={label} allowClear={allowClear}

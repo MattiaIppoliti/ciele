@@ -94,7 +94,7 @@ const TASKS: Record<string, SampleTask[]> = {
     { title: "Write the refund macro", description: "Say what happens with a refund after 30 days.", like: "tsk-8" },
   ],
   "project:prj-web": [
-    { title: "Ask Valeria for two hero photos", description: "The new hero is done and still needs its picture.", due: 2, like: "tsk-6" },
+    { title: "Ask Jonas for the warehouse photos", description: "The new hero is done and still needs its picture.", due: 2, like: "tsk-6" },
     { title: "Tell current customers that their price stays", description: "Northwind and Blue Harbor keep their price until the end of their contracts.", due: 5 },
     { title: "Test the site on a phone", description: "Check the menu, the pricing page and the forms before the content freeze.", due: 7 },
   ],
@@ -102,6 +102,14 @@ const TASKS: Record<string, SampleTask[]> = {
     { title: "Agree the escalation rules", description: "Say which requests are urgent and who decides about a refund.", like: "tsk-9" },
     { title: "Ask who can cover the weekend", description: "The support hours include Saturday and Sunday from 10:00 to 16:00.", due: 3, like: "tsk-7" },
     { title: "Read the macros again every quarter", description: "Prices and delivery times change, and a macro does not follow them." },
+  ],
+  "project:prj-help": [
+    { title: "Read the articles again before the relaunch", description: "The prices and the links have to match the new website.", due: 14 },
+    { title: "Check what customers searched and did not find", description: "The conversations of the last three months show which article is missing.", due: 7 },
+  ],
+  "project:prj-live": [
+    { title: "Ask the team how the chat goes", description: "It has been on for a few weeks. Are the quick texts still right?", due: 5 },
+    { title: "Look at the chats that waited longest", description: "Mostly at the weekend, when fewer people answer.", due: 7 },
   ],
   "improvement:imp-1": [
     { title: "Confirm the rule for refunds after 30 days", description: "Ask the support lead to approve the suggested answer.", due: 1 },

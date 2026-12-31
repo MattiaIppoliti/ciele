@@ -86,7 +86,7 @@ export function ScopeSwitcher() {
               className="text-muted-foreground"
             />
           )}
-          <span className="truncate">
+          <span className="truncate whitespace-nowrap">
             <RollInText text={scoped ? scoped.title : "All Assistants"} />
           </span>
           <NavIcon

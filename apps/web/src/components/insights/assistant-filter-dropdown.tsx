@@ -7,6 +7,7 @@ import { LayoutGrid, Search } from "lucide-react";
 import { Check } from "lucide-react";
 import { Button } from "@agent-hub/ui";
 import { Popover, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
+import { cn } from "@/lib/utils";
 import { canAutoFocus } from "@/lib/auto-focus";
 
 const OPTION_CLASS =
@@ -59,6 +60,7 @@ export function AssistantFilterDropdown({
             size="sm"
             variant="outline"
             aria-label={`Assistant: ${selected?.title ?? "All"}`}
+            title={selected?.title ?? "All Assistants"}
             className="max-w-56"
           />
         }
@@ -68,7 +70,8 @@ export function AssistantFilterDropdown({
         ) : (
           <LayoutGrid className="size-4 shrink-0" aria-hidden />
         )}
-        <span className="truncate"><RollInText text={selected ? selected.title : "All Assistants"} /></span>
+        {/* With nothing chosen the icon says it, so the page title keeps the room. */}
+        <span className={cn("truncate", !selected && "hidden 2xl:inline")}><RollInText text={selected ? selected.title : "All Assistants"} /></span>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0" align="start">
         {/* The input draws no outline of its own, so the row shows focus. */}
