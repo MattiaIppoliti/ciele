@@ -1,10 +1,10 @@
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@agent-hub/ui";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { startTopupCheckoutAction } from "@/app/(admin)/settings/billing/actions";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { formatCount, formatEur } from "@/lib/format";
@@ -56,7 +56,7 @@ export async function CreditPacksCard({
   const dates = await serverDates();
   if (packs.length === 0) return null;
   return (
-    <Card className="mt-6">
+    <SettingsGroup>
       <CardHeader>
         <CardTitle>Top-up credits</CardTitle>
         <CardDescription>
@@ -123,6 +123,6 @@ export async function CreditPacksCard({
           </div>
         ) : null}
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

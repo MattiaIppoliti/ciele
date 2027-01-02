@@ -8,7 +8,7 @@ import { Button, Hint, Input, Label } from "@agent-hub/ui";
 import { updateProfileAction } from "@/app/actions";
 import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
-import { SettingsCard, SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsRow, SettingsRowList, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SidebarPreview } from "@/components/settings/sidebar-preview";
 import { navItem } from "@/components/shell/nav";
 import {
@@ -49,10 +49,10 @@ function GroupCard({ group, name, dispatch }: {
 
   if (order.length === 0) return null;
   return (
-    <SettingsCard>
+    <SettingsRowList>
       <p className="sr-only" aria-live="polite">{moved}</p>
       <p id={`${fieldId}-hint`} className="sr-only">Use the up and down arrow keys to move.</p>
-      <div className="flex flex-col gap-2 px-5 py-4 @md/settings:flex-row @md/settings:items-center @md/settings:justify-between">
+      <div className="flex flex-col gap-2 py-3 @md/settings:flex-row @md/settings:items-center @md/settings:justify-between">
         <Label htmlFor={fieldId}>Group name</Label>
         <Input
           id={fieldId}
@@ -73,8 +73,8 @@ function GroupCard({ group, name, dispatch }: {
         {group.items.map((item, index) => {
           const Icon = item.id === "support" ? LifeBuoy : navItem(item.id).icon;
           return (
-            <SortableItem key={item.id} value={item.id} className="bg-card last:rounded-b-xl">
-              <div data-pxi="" className="flex min-h-12 items-center gap-2 py-2 pr-5 pl-3">
+            <SortableItem key={item.id} value={item.id} className="bg-card">
+              <div data-pxi="" className="flex min-h-12 items-center gap-2 py-2 -ml-1.5">
                 <Hint label="Drag to move">
                   <SortableHandle
                     aria-label={`Move ${item.label}`}
@@ -110,7 +110,7 @@ function GroupCard({ group, name, dispatch }: {
           );
         })}
       </SortableList>
-    </SettingsCard>
+    </SettingsRowList>
   );
 }
 
@@ -148,7 +148,7 @@ export function SidebarSettingsClient({ saved: initial, access }: {
             title="Groups"
             description="Rename a group, move its pages and hide the ones you do not use. Your role decides which pages are listed."
           >
-            <div id="sidebar.groups" data-setting-row className="scroll-my-24 space-y-4">
+            <div id="sidebar.groups" data-setting-row className="scroll-my-24 space-y-8">
               {resolveSidebar(draft, access).map((group) => (
                 <GroupCard key={group.id} group={group} name={draft.groups[group.id]?.label ?? ""} dispatch={dispatch} />
               ))}
@@ -171,7 +171,7 @@ export function SidebarSettingsClient({ saved: initial, access }: {
             Reset to default
           </Button>
         </SettingsSections>
-        <div className="mt-8 hidden @3xl/settings:block">
+        <div className="mt-6 hidden @3xl/settings:block">
           <div className="sticky top-6">
             <SidebarPreview prefs={draft} access={access} />
           </div>

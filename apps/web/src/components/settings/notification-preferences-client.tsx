@@ -66,7 +66,7 @@ export function NotificationPreferencesClient({
         return shown.length ? (
           <SettingsSection key={card.title} title={card.title} rows>
             {/* The switches carry their own names; on a phone the column's name sits beside each. */}
-            <div aria-hidden className="text-muted-foreground hidden justify-end gap-4 px-5 py-2 text-xs font-medium @md/settings:flex">
+            <div aria-hidden className="text-muted-foreground hidden justify-end gap-4 py-2 text-xs font-medium @md/settings:flex">
               {CHANNELS.map(({ key, label }) => (
                 <span key={key} className="w-12 text-center">{label}</span>
               ))}
@@ -101,7 +101,7 @@ export function NotificationPreferencesClient({
               save({ ...prefs, emailCadence }, { emailCadence });
             }}
           >
-            <SelectTrigger id="notifications-delivery" className="w-44">
+            <SelectTrigger id="notifications-delivery" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

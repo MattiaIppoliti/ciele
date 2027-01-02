@@ -6,9 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@agent-hub/ui";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import Link from "next/link";
 import { UsageGauge } from "@/components/usage-gauge";
-import { cn } from "@/lib/utils";
 import type { PlanCatalogEntry } from "@agent-hub/agent";
 import {
   planDisplayName as titleCase,
@@ -111,7 +111,7 @@ export function PlanSummaryCard({
   const name = tier ? tier.name : titleCase(plan);
 
   return (
-    <Card className="mt-6">
+    <SettingsGroup>
       <CardHeader>
         <CardTitle>{name} plan</CardTitle>
         <CardDescription>
@@ -171,7 +171,7 @@ export function PlanSummaryCard({
           and never blocked by one.
         </p>
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }
 
@@ -217,7 +217,7 @@ export function PlanUpgradeCard({
   if (options.length === 0 && !paying) return null;
 
   return (
-    <Card className="mt-6 scroll-mt-6" id={id}>
+    <SettingsGroup className="scroll-mt-6" id={id}>
       <CardHeader>
         <CardTitle>
           {paying
@@ -238,7 +238,7 @@ export function PlanUpgradeCard({
         {options.map((tier) => (
           <div
             key={tier.slug}
-            className="border-border flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4"
+            className="border-alpha-medium flex flex-wrap items-start justify-between gap-4 border-t pt-4 first:border-t-0 first:pt-0"
           >
             <div className="text-sm">
               {/* No `capitalize` here: the tier name arrives capitalized, and
@@ -281,7 +281,7 @@ export function PlanUpgradeCard({
           </form>
         ) : null}
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }
 
@@ -309,7 +309,7 @@ export function CheckoutNotice({ outcome }: { outcome: CheckoutOutcome }) {
         ? "border-emerald-500/40"
         : "";
   return (
-    <Card className={cn("mt-6", tone)}>
+    <Card className={tone}>
       <CardContent className="text-sm">{copy[outcome]}</CardContent>
     </Card>
   );

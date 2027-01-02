@@ -47,13 +47,13 @@ export function MemoryHistory({
   }
 
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-alpha-medium border-alpha-medium divide-y border-y">
       {changes.map((change) => {
         const { entry, before, after } = change;
         return (
           <li
             key={entry.id}
-            className="flex items-start gap-3 px-3 py-2.5 text-sm"
+            className="flex items-start gap-3 py-3 text-sm"
           >
             <div className="min-w-0 flex-1">
               <p className="font-medium">

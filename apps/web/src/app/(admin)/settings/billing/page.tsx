@@ -1,11 +1,4 @@
 import { serverDates } from "@/lib/server-dates";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@agent-hub/ui";
 import { settingsTabPage } from "@/lib/settings/require-tab";
 import { selfServeTiers } from "@/lib/plan-pricing";
 import { getEnterpriseCapabilities } from "@agent-hub/agent";
@@ -106,7 +99,7 @@ export default settingsTabPage("billing", async function BillingPage(
     >
         {outcome ? <CheckoutNotice outcome={outcome} /> : null}
       <SettingsSections>
-      <SettingsSection title="Plan">
+      <SettingsSection title="Plan" rows>
 
         <ActivationStatusCard
           activation={activation}
@@ -143,7 +136,8 @@ export default settingsTabPage("billing", async function BillingPage(
         ) : null}
 
       </SettingsSection>
-      <SettingsSection title="Credits and payment">
+      {(credits && subscription) || account ? (
+      <SettingsSection title="Credits and payment" rows>
         {/* A buffer is only worth offering where there is an allowance to
             buffer: a pending or unsubscribed organization is sent to the
             ladder above instead. */}
@@ -160,16 +154,9 @@ export default settingsTabPage("billing", async function BillingPage(
         {account ? <BillingAccountCard account={account} /> : null}
 
       </SettingsSection>
-      <SettingsSection title="Your data">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your data is yours</CardTitle>
-            <CardDescription>
-              Whatever happens to a plan, nothing you have configured is
-              deleted.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground space-y-2 text-sm">
+      ) : null}
+      <SettingsSection title="Your data is yours" description="Whatever happens to a plan, nothing you have configured is deleted." form>
+          <div className="text-muted-foreground space-y-2 text-sm">
             <p>
               Your assistants, knowledge and history are kept while the organization is inactive. Activating turns answering back on.
             </p>
@@ -184,8 +171,7 @@ export default settingsTabPage("billing", async function BillingPage(
               </a>
               .
             </p>
-          </CardContent>
-        </Card>
+          </div>
       </SettingsSection>
       </SettingsSections>
     </SettingsPanel>

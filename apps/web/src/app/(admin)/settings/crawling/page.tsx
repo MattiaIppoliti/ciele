@@ -1,5 +1,5 @@
 import { CrawlerConnectionCard } from "@/components/settings/crawler-connection-card";
-import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { settingsTabPage } from "@/lib/settings/require-tab";
 import { websiteCrawlerCapabilities } from "@agent-hub/agent";
@@ -19,7 +19,6 @@ export default settingsTabPage("crawling", async function CrawlingSettingsPage({
       description={`Connect ${session.organization.name}'s own crawler account. Website Sources that run on Apify then use your token and bill your Apify account.`}
     >
       <SettingsSections>
-      <SettingsSection title="Apify connection">
       <CrawlerConnectionCard
         connection={
           connection
@@ -32,7 +31,6 @@ export default settingsTabPage("crawling", async function CrawlingSettingsPage({
         }
         platformFallback={websiteCrawlerCapabilities().apifyConfigured}
       />
-      </SettingsSection>
       </SettingsSections>
     </SettingsPanel>
   );

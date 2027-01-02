@@ -215,7 +215,7 @@ export function BrandingClient({ organization, wideLogoUrl, socialImageUrl }: {
             </SettingsRow>
           </SettingsSection>
         </SettingsSections>
-        <div className="@3xl/settings:mt-8">
+        <div className="@3xl/settings:mt-6">
           <div className="@3xl/settings:sticky @3xl/settings:top-6">
             <BrandingPreview
               name={organization.name}

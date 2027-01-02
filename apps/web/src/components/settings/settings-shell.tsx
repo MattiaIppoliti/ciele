@@ -74,7 +74,7 @@ export function SettingsShell({
           className="touch-scroll-clearance h-full overflow-y-auto overscroll-contain"
         >
           <SettingsPhoneMenu session={session} />
-          <div className="px-5 pt-8 sm:px-8 sm:pt-12">{children}</div>
+          <div className="px-4 pt-5 sm:px-6">{children}</div>
         </div>
         {confirmDeleteModal}
       </SettingsSessionContext.Provider>

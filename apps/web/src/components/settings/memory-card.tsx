@@ -1,12 +1,9 @@
 "use client";
-
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
 import { toast } from "@/lib/toast";
 import { updateMemoryEnabledAction } from "@/app/actions";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
-import { ScanTextIcon } from "@/components/ui/icons/scan-text";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -47,10 +44,9 @@ export function MemoryCard({
   }
 
   return (
-    <Card className="mt-8">
+    <SettingsGroup>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <AnimatedIcon icon={ScanTextIcon} size={18} />
+        <CardTitle>
           Long-term memory
         </CardTitle>
         <CardDescription>
@@ -77,6 +73,6 @@ export function MemoryCard({
           />
         </div>
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

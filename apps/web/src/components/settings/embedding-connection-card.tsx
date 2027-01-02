@@ -1,16 +1,12 @@
 "use client";
-
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { RollInText } from "@/components/motion/roll-in-text";
-
 import { useState, useTransition } from "react";
-import { Boxes } from "lucide-react";
 import { toast } from "@/lib/toast";
 import type { ProviderConnection } from "@agent-hub/core";
 import { updateEmbeddingConnectionAction } from "@/app/actions";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
   Button,
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -75,17 +71,16 @@ export function EmbeddingConnectionCard({
   }
 
   return (
-    <Card className="mt-6">
+    <SettingsGroup>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <AnimatedIcon icon={Boxes} className="size-4" />
+        <CardTitle>
           Embedding connection
         </CardTitle>
         <CardDescription>
           The connection that indexes your knowledge. Pin one if you use more than one provider.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-4">
         <Select
           value={selected}
           onValueChange={(value) => setSelected(value ?? AUTOMATIC)}
@@ -122,6 +117,6 @@ export function EmbeddingConnectionCard({
           </Button>
         )}
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsField } from "@/components/settings/settings-rows";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -232,9 +233,9 @@ export function RoleEditorClient({
         </p>
       )}
 
-      <section className="space-y-4">
+      <section className="space-y-5">
         {mode === "create" && (
-          <div className="space-y-1.5">
+          <SettingsField>
             <Label htmlFor="role-start">Start from</Label>
             <Select
               value={startChoice}
@@ -255,9 +256,9 @@ export function RoleEditorClient({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </SettingsField>
         )}
-        <div className="space-y-1.5">
+        <SettingsField>
           <Label htmlFor="role-name">Name</Label>
           <Input
             id="role-name"
@@ -268,8 +269,8 @@ export function RoleEditorClient({
             placeholder="Content reviewer"
             className="sm:w-96"
           />
-        </div>
-        <div className="space-y-1.5">
+        </SettingsField>
+        <SettingsField>
           <Label htmlFor="role-description">Description</Label>
           <Textarea
             id="role-description"
@@ -280,7 +281,7 @@ export function RoleEditorClient({
             placeholder="What members with this role do"
             rows={2}
           />
-        </div>
+        </SettingsField>
         <fieldset className="space-y-2" disabled={readOnly}>
           <legend className="text-sm font-medium">Available on</legend>
           <label className="flex items-start gap-2 text-sm">
@@ -307,8 +308,8 @@ export function RoleEditorClient({
         </fieldset>
       </section>
 
-      <section className="rounded-xl border">
-        <div className="flex flex-wrap items-center gap-3 border-b p-3">
+      <section className="border-alpha-medium border-y">
+        <div className="flex flex-wrap items-center border-alpha-medium gap-3 border-b py-3">
           <SearchField
             className="flex-1"
             value={query}
@@ -325,7 +326,7 @@ export function RoleEditorClient({
             </Button>
           )}
         </div>
-        <ul className="divide-y">
+        <ul className="divide-alpha-medium divide-y">
           {views.map((view) => {
             const expanded = open.has(view.bundle) || query.trim().length > 0;
             const offered = CAPABILITY_CATALOG.filter(
@@ -333,7 +334,7 @@ export function RoleEditorClient({
             ).length;
             return (
               <li key={view.bundle}>
-                <div className="flex items-center gap-3 px-3 py-2.5">
+                <div className="flex items-center gap-3 py-2.5">
                   <Checkbox
                     checked={view.state === "on"}
                     indeterminate={view.state === "some"}
@@ -365,14 +366,14 @@ export function RoleEditorClient({
                   </button>
                 </div>
                 {expanded && (
-                  <ul className="bg-muted/30 border-t">
+                  <ul className="pb-2">
                     {view.capabilities.map((capability) => {
                       const on = selected.has(capability.id);
                       const keptOnBy = on ? heldOnBy(capability.id, selected) : [];
                       const notOffered = !capabilityOffered(capability, levels);
                       const why = notOffered ? "Organization only" : unavailable(capability.id);
                       return (
-                        <li key={capability.id} className="flex items-start gap-3 py-2.5 pr-3 pl-10">
+                        <li key={capability.id} className="flex items-start gap-3 py-2.5 pl-7">
                           <Checkbox
                             checked={on}
                             onCheckedChange={() => clickCapability(capability.id)}
@@ -401,7 +402,7 @@ export function RoleEditorClient({
               </li>
             );
           })}
-          {views.length === 0 && <li className="text-muted-foreground p-4 text-sm">No capability matches “{query}”.</li>}
+          {views.length === 0 && <li className="text-muted-foreground py-4 text-sm">No capability matches “{query}”.</li>}
         </ul>
       </section>
 

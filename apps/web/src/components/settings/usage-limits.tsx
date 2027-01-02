@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@agent-hub/ui";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import Link from "next/link";
 import { UsageGauge, type UsageGaugeRing } from "@/components/usage-gauge";
 import {
@@ -120,11 +121,11 @@ export function UsageLimitsBlock({
   ownCredentialsOnly: boolean;
 }) {
   return (
-    <section className="mt-6">
+    <SettingsGroup>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">
+        <h3 className="text-sm font-medium">
           Your usage limits
-        </h2>
+        </h3>
         <p className="text-muted-foreground text-sm">
           Plan:{" "}
           <Link
@@ -135,7 +136,7 @@ export function UsageLimitsBlock({
           </Link>
         </p>
       </div>
-      <p className="text-muted-foreground mt-1 text-sm">
+      <p className="text-muted-foreground text-sm">
         Each meter has a period cap and a weekly cap. Only work on platform keys counts.
       </p>
 
@@ -200,7 +201,7 @@ export function UsageLimitsBlock({
 
         {budget ? <DailyBudgetCard budget={budget} /> : null}
       </div>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -213,7 +214,7 @@ export function UsageLimitsBlock({
  */
 export function UnmeteredNotice({ plan }: { plan?: string }) {
   return (
-    <Card className="mt-6">
+    <SettingsGroup>
       <CardHeader>
         <CardTitle>No usage limits</CardTitle>
         <CardDescription>
@@ -237,6 +238,6 @@ export function UnmeteredNotice({ plan }: { plan?: string }) {
           would cost.
         </p>
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

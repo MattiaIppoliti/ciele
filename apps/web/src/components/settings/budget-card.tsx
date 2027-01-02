@@ -1,16 +1,13 @@
 ﻿"use client";
-
+import { SettingsField, SettingsGroup } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
-import { Gauge } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
   updateCompostOptOutAction,
   updateOrgBudgetAction,
 } from "@/app/actions";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { Button } from "@agent-hub/ui";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -113,10 +110,9 @@ export function BudgetCard({
   }
 
   return (
-    <Card className="mt-8">
+    <SettingsGroup>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <AnimatedIcon icon={Gauge} size={18} />
+        <CardTitle>
           Daily AI budget
         </CardTitle>
         <CardDescription>
@@ -128,7 +124,7 @@ export function BudgetCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-4">
-        <div className="grid min-w-0 flex-[1_1_12rem] gap-1.5">
+        <SettingsField className="flex-[1_1_12rem]">
           <Label htmlFor="budget-limit">Daily token limit</Label>
           <Input
             id="budget-limit"
@@ -140,8 +136,8 @@ export function BudgetCard({
             onChange={(e) => setLimit(e.target.value)}
             disabled={!canManage || isPending}
           />
-        </div>
-        <div className="grid min-w-0 flex-[1_1_12rem] gap-1.5">
+        </SettingsField>
+        <SettingsField className="flex-[1_1_12rem]">
           <Label htmlFor="budget-euro-limit">Daily euro limit</Label>
           <Input
             id="budget-euro-limit"
@@ -153,8 +149,8 @@ export function BudgetCard({
             onChange={(e) => setEuroLimit(e.target.value)}
             disabled={!canManage || isPending}
           />
-        </div>
-        <div className="grid min-w-0 flex-[1_1_12rem] gap-1.5">
+        </SettingsField>
+        <SettingsField className="flex-[1_1_12rem]">
           <Label>At the limit</Label>
           <Select
             value={mode}
@@ -169,14 +165,14 @@ export function BudgetCard({
               <SelectItem value="block">Pause AI answers</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </SettingsField>
         {canManage && (
           <Button loading={isPending} onClick={save} disabled={!dirty || isPending}>
             <RollInText text={isPending ? "Saving…" : "Save budget"} />
           </Button>
         )}
       </CardContent>
-      <CardContent className="border-t pt-6">
+      <CardContent className="border-alpha-medium mt-1 border-t pt-5">
         <div className="flex items-start justify-between gap-4">
           <div className="grid gap-1">
             <Label htmlFor="compost-toggle" className="text-sm font-medium">
@@ -195,6 +191,6 @@ export function BudgetCard({
           />
         </div>
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

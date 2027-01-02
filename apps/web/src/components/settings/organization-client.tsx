@@ -9,10 +9,9 @@ import { readTwoFactorRequirementAction, setTwoFactorRequirementAction } from "@
 import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsRow, SettingsDemoNote, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { Switch } from "@/components/ui/switch";
 import { actionErrorMessage } from "@/lib/action-error";
-import { Badge } from "@agent-hub/ui";
 import { Input } from "@agent-hub/ui";
 import {
   Select,
@@ -103,9 +102,7 @@ export function OrganizationClient({
   return (
     <div className="space-y-6">
       {demo && (
-        <Badge variant="secondary" className="text-muted-foreground mt-6">
-          Demo mode, changes only last for this session
-        </Badge>
+        <SettingsDemoNote>Demo mode, changes only last for this session</SettingsDemoNote>
       )}
 
       <SettingsSections>

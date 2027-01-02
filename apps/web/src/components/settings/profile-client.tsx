@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsRow, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsRow, SettingsDemoNote, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
 import type { Profile } from "@agent-hub/core";
 import { toast } from "@/lib/toast";
@@ -10,7 +10,6 @@ import { SettingsSaveBar } from "@/components/settings/form-actions";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { Badge } from "@agent-hub/ui";
 import { Input } from "@agent-hub/ui";
 import { Switch } from "@/components/ui/switch";
 
@@ -145,9 +144,7 @@ export function ProfileClient({
   return (
     <div className="space-y-6">
       {demo && (
-        <Badge variant="secondary" className="text-muted-foreground mt-6">
-          Demo mode, changes only last for this session
-        </Badge>
+        <SettingsDemoNote>Demo mode, changes only last for this session</SettingsDemoNote>
       )}
 
       <SettingsSections>

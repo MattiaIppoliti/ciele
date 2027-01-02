@@ -2,7 +2,7 @@
 
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
-import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsDemoNote, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useMemo, useState, useTransition } from "react";
 import type { OrgApiKey } from "@agent-hub/core";
 import { Ban, BookOpen, ChevronDown, KeyRound, Plus, Trash2, TriangleAlert } from "lucide-react";
@@ -237,51 +237,39 @@ export function ApiKeysClient({
   const dialog = pending ? { ...CONFIRM[pending.action], name: pending.key.name } : null;
 
   return (
-    <div className={`mt-8 ${isPending ? "opacity-70" : ""}`}>
+    <div className={isPending ? "opacity-70" : undefined}>
+      {demo && <SettingsDemoNote>Demo mode, API keys are not persisted</SettingsDemoNote>}
       <SettingsSections>
-        <SettingsSection title="API keys">
-          <div className="space-y-4">
+        <SettingsSection
+          title="API keys"
+          action={
             <Button
               size="sm"
               variant="outline"
-              render={
-                <a
-                  href={apiDocumentationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
+              render={<a href={apiDocumentationUrl} target="_blank" rel="noopener noreferrer" />}
             >
               <BookOpen className="size-4" /> API Documentation
             </Button>
-            {demo && (
-              <Badge variant="secondary" className="text-muted-foreground">
-                Demo mode, API keys are not persisted
-              </Badge>
-            )}
-
-            <Table
-              title="API keys"
-              data={keys}
-              columns={columns}
-              getRowId={(key) => key.id}
-              emptyState="No API keys yet, you'll need one to call the API, CLI or MCP server."
-              noun="API key"
-              rowMenu={(key) => ({
-                title: key.name,
-                actions: [key.revokedAt
-                  ? { label: "Delete key", icon: Trash2, destructive: true, onSelect: () => setPending({ key, action: "delete" }) }
-                  : { label: "Revoke key", icon: Ban, destructive: true, onSelect: () => setPending({ key, action: "revoke" }) }],
-              })}
-            />
-          </div>
+          }
+        >
+          <Table
+            title="API keys"
+            data={keys}
+            columns={columns}
+            getRowId={(key) => key.id}
+            emptyState="No API keys yet, you'll need one to call the API, CLI or MCP server."
+            noun="API key"
+            rowMenu={(key) => ({
+              title: key.name,
+              actions: [key.revokedAt
+                ? { label: "Delete key", icon: Trash2, destructive: true, onSelect: () => setPending({ key, action: "delete" }) }
+                : { label: "Revoke key", icon: Ban, destructive: true, onSelect: () => setPending({ key, action: "revoke" }) }],
+            })}
+          />
         </SettingsSection>
 
-        <SettingsSection title="Create key" boxed>
-          <p className="text-muted-foreground text-sm">
-            The secret is shown only once. Store it somewhere safe.
-          </p>
-          <form onSubmit={handleCreate} className="mt-3 flex flex-wrap gap-2">
+        <SettingsSection title="Create key" description="The secret is shown only once. Store it somewhere safe." form>
+          <form onSubmit={handleCreate} className="flex flex-wrap gap-2">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}

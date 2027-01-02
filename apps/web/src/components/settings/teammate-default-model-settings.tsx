@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsField, SettingsGroup } from "@/components/settings/settings-rows";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Label } from "@agent-hub/ui";
@@ -34,18 +35,18 @@ export function TeammateDefaultModelSettings({ teammates, models }: {
       toast.show({ message: actionErrorMessage(error, "Could not save the default model."), state: "error" });
     } finally { setSaving(false); }
   }
-  return <section className="mt-4 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-sm font-semibold">Teammate default model</h2>
+  return <SettingsGroup>
+    <h3 className="text-sm font-medium">Teammate default model</h3>
 
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-1.5"><Label>Teammate</Label><Select value={teammateId} onValueChange={setTeammateId} disabled={saving || !teammates.length}>
+      <SettingsField><Label>Teammate</Label><Select value={teammateId} onValueChange={setTeammateId} disabled={saving || !teammates.length}>
         <SelectTrigger aria-label="Default model Teammate"><SelectValue placeholder="No editable Teammates" /></SelectTrigger>
         <SelectContent>{teammates.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
-      </Select></div>
-      <div className="space-y-1.5"><Label>Model</Label><Select value={current} onValueChange={value => { void save(value); }} disabled={saving || !teammate || !models.length}>
+      </Select></SettingsField>
+      <SettingsField><Label>Model</Label><Select value={current} onValueChange={value => { void save(value); }} disabled={saving || !teammate || !models.length}>
         <SelectTrigger aria-label="Teammate default runtime model"><SelectValue placeholder="No connected models" /></SelectTrigger>
         <SelectContent>{current && !models.some(item => modelSelector(item) === current) && <SelectItem value={current} disabled>{teammate?.modelId} · Unavailable</SelectItem>}{models.map(item => <SelectItem key={modelSelector(item)} value={modelSelector(item)}>{item.label} · {item.providerName}</SelectItem>)}</SelectContent>
-      </Select></div>
+      </Select></SettingsField>
     </div>
-  </section>;
+  </SettingsGroup>;
 }

@@ -1,14 +1,12 @@
 "use client";
-
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { EmptyState } from "@/components/ui/empty-state";
-
 import { useId, useRef, useState, useTransition } from "react";
 import type { Memory, MemorySubjectSummary } from "@agent-hub/core";
-import { Trash2, UserRound } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
   Button,
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -124,11 +122,10 @@ export function MemorySubjectsCard({
   }
 
   return (
-    <Card className="mt-8">
+    <SettingsGroup>
       {confirmDeleteModal}
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <UserRound className="size-[18px]" />
+        <CardTitle>
           Remembered users
         </CardTitle>
         <CardDescription>
@@ -148,14 +145,14 @@ export function MemorySubjectsCard({
               type="search"
               autoComplete="off"
               spellCheck={false}
-              className="mb-4 max-w-sm"
+              className="mb-2 max-w-sm"
             />
             {visible.length === 0 && (
               <p className="text-muted-foreground text-sm">No matching users.</p>
             )}
-            <div className="grid gap-2">
+            <div className="divide-alpha-medium divide-y [&>:last-child>button:last-child]:pb-0">
               {visible.map((s, index) => (
-                <div key={s.subjectId} className="rounded-lg border">
+                <div key={s.subjectId}>
                   <button
                     type="button"
                     aria-expanded={openSubject === s.subjectId}
@@ -163,7 +160,7 @@ export function MemorySubjectsCard({
                     onClick={() =>
                       openSubject === s.subjectId ? close() : open(s.subjectId)
                     }
-                    className="press-control hover:bg-muted/50 flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                    className="press-text flex w-full items-center justify-between gap-3 py-3 text-left"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">
@@ -181,7 +178,7 @@ export function MemorySubjectsCard({
                     </span>
                   </button>
                   {openSubject === s.subjectId && (
-                    <div id={`${panelId}-${index}`} className="border-t px-4 py-3">
+                    <div id={`${panelId}-${index}`} className="pb-4">
                       {isLoading && memories.length === 0 ? (
                         <p role="status" className="text-muted-foreground text-sm">
                           Loading…
@@ -233,6 +230,6 @@ export function MemorySubjectsCard({
           </>
         )}
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

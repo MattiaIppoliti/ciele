@@ -1,11 +1,10 @@
 "use client";
-
+import { SettingsField, SettingsGroup } from "@/components/settings/settings-rows";
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Layers3, Search, Trash2 } from "lucide-react";
-import { Badge, Button, Card, Input, Label } from "@agent-hub/ui";
+import { CheckCircle2, Search, Trash2 } from "lucide-react";
+import { Badge, Button, Input, Label } from "@agent-hub/ui";
 import { modelSelector, type PlatformEvalModel } from "@agent-hub/core";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -113,21 +112,20 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
   }
 
   return (
-    <Card size="sm" className="mt-8 gap-0 p-4">
+    <SettingsGroup className="gap-0">
       {confirmDeleteModal}
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <AnimatedIcon icon={Layers3} size={16} />
+          <h3 className="text-sm font-medium">
             Ciele model catalog
-          </h2>
+          </h3>
 
         </div>
         <Badge variant="outline" className="shrink-0 rounded-full">Platform admin</Badge>
       </div>
 
       <form onSubmit={addModel} className="mt-5 space-y-4">
-        <div className="space-y-1.5">
+        <SettingsField>
           <Label htmlFor="catalog-provider">Provider</Label>
           <Select value={provider} onValueChange={(value) => {
             setProvider(value as CatalogProvider);
@@ -141,9 +139,9 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
               <SelectItem value="google">Google</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </SettingsField>
 
-        <div className="space-y-1.5">
+        <SettingsField>
           <Label htmlFor="catalog-search">Model</Label>
           <div className="relative">
             <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -165,7 +163,7 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
           <p id="catalog-search-help" className="text-xs text-muted-foreground">
             Verified models only.
           </p>
-        </div>
+        </SettingsField>
 
         {catalogStatus === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading available models…</p>}
         {catalogStatus === "error" && (
@@ -255,6 +253,6 @@ export function PlatformModelCatalogCard({ models }: { models: PlatformEvalModel
           </div>
         ) : <p className="mt-2 text-sm text-muted-foreground">No models added yet.</p>}
       </div>
-    </Card>
+    </SettingsGroup>
   );
 }

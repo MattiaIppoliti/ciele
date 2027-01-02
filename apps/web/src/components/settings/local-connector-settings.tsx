@@ -1,14 +1,13 @@
 "use client";
-
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
-
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MonitorDown, PlugZap, RotateCw } from "lucide-react";
+import { MonitorDown, RotateCw } from "lucide-react";
 import { LoaderCircle } from "lucide-react";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { Button, Card, Popover, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@agent-hub/ui";
 import {
   Select,
   SelectContent,
@@ -43,7 +42,6 @@ import type {
   LocalSubscriptionProvider,
   LocalSubscriptionStatus,
 } from "@agent-hub/agent/client";
-
 import { RollInText } from "@/components/motion/roll-in-text";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { useDates } from "@/components/date-format-provider";
@@ -192,7 +190,7 @@ function ProviderRow({
         ? "Available"
         : "Unavailable";
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 py-3">
       <ProviderBrandIcon provider={provider} className="text-muted-foreground size-6" />
       <div className="min-w-48 flex-1">
         <p className="font-medium">{label}</p>
@@ -643,13 +641,12 @@ export function LocalConnectorSettings({
   const upgradeRequired = status ? connectorNeedsUpgrade(status.version) : false;
 
   return (
-    <div className="space-y-6">
-      <Card size="sm" className="gap-0 p-4">
+    <div className="divide-alpha-medium divide-y">
+      <SettingsGroup className="gap-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <PlugZap className="text-primary size-4" />
-              <h2 className="text-sm font-semibold">Local AI accounts</h2>
+              <h3 className="text-sm font-medium">Local AI accounts</h3>
               {localTest && (
                 <StatusPill status="warning" primaryText="Local test" />
               )}
@@ -690,7 +687,7 @@ export function LocalConnectorSettings({
 
         {!status && !checking ? (
           localTest ? (
-            <div className="mt-4 divide-y rounded-xl border">
+            <div className="divide-alpha-medium mt-2 divide-y">
               {localTest.statuses.map((subscription) => (
                 <ProviderRow
                   key={subscription.provider}
@@ -739,7 +736,7 @@ export function LocalConnectorSettings({
             </div>
           )
         ) : (
-          <div className="mt-4 divide-y rounded-xl border">
+          <div className="divide-alpha-medium mt-2 divide-y">
             {status?.providers.map((providerStatus) => {
               const busy = busyProvider === providerStatus.provider;
               return (
@@ -774,14 +771,14 @@ export function LocalConnectorSettings({
             })}
           </div>
         )}
-      </Card>
+      </SettingsGroup>
 
       {status && anyConnected && (
         <>
-          <section>
-            <h2 className="mb-2 text-sm font-semibold">Chat settings</h2>
-            <Card size="sm" className="gap-0 divide-y py-0">
-              <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+          <SettingsGroup className="gap-1">
+            <h3 className="text-sm font-medium">Chat settings</h3>
+            <div className="divide-alpha-medium divide-y">
+              <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
                 <div className="flex-1">
                   <p className="font-medium">Default model</p>
                   <p className="text-muted-foreground text-xs">
@@ -799,7 +796,7 @@ export function LocalConnectorSettings({
                   }
                 />
               </div>
-              <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
                 <div className="flex-1">
                   <p className="font-medium">Follow-up behavior</p>
                   <p className="text-muted-foreground text-xs">
@@ -826,13 +823,13 @@ export function LocalConnectorSettings({
                   </SelectContent>
                 </Select>
               </div>
-            </Card>
-          </section>
+            </div>
+          </SettingsGroup>
         </>
       )}
 
       {status && (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 py-4">
           <Button
             variant="ghost"
             size="sm"

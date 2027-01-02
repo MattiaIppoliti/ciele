@@ -122,7 +122,7 @@ export function AuditLogClient({
   }
 
   const table = (
-    <div className="space-y-4 pt-6 pb-16">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <ActionFilter selected={view.actions} options={actionOptions} onChange={(actions) => go({ actions })} />
         <Select
@@ -273,7 +273,8 @@ export function AuditLogClient({
   );
 
   return (
-    <WorkspacePanel
+    // The settings column has the page gutter already; the panel's own would indent the table twice.
+    <div className="-mx-4 *:px-4!"><WorkspacePanel
       open={selected !== null}
       onClose={() => setSelected(null)}
       label="Entry details"
@@ -282,7 +283,7 @@ export function AuditLogClient({
       detail={selected ? <EntryDetails entry={selected} names={names} links={links} /> : null}
     >
       {table}
-    </WorkspacePanel>
+    </WorkspacePanel></div>
   );
 }
 

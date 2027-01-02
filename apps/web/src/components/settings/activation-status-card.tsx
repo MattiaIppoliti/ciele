@@ -1,8 +1,8 @@
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { CircleCheck, Clock } from "lucide-react";
 import {
   Button,
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -47,7 +47,7 @@ export function ActivationStatusCard({
 }) {
   if (activation.state === "pending") {
     return (
-      <Card className="mt-6 border-amber-500/40">
+      <SettingsGroup>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Clock className="size-4 text-amber-500" />
@@ -99,13 +99,13 @@ export function ActivationStatusCard({
             Prefer to self-host? The open-source edition is the same product, free, and you can move your work either way.
           </p>
         </CardContent>
-      </Card>
+      </SettingsGroup>
     );
   }
 
   if (!subscription) {
     return (
-      <Card className="mt-6">
+      <SettingsGroup>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CircleCheck className="size-4 text-emerald-500" />
@@ -124,13 +124,13 @@ export function ActivationStatusCard({
           </Link>
           .
         </CardContent>
-      </Card>
+      </SettingsGroup>
     );
   }
 
   const comped = subscription.status === "comped";
   return (
-    <Card className="mt-6">
+    <SettingsGroup>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CircleCheck className="size-4 text-emerald-500" />
@@ -184,6 +184,6 @@ export function ActivationStatusCard({
           </Button>
         </div>
       </CardContent>
-    </Card>
+    </SettingsGroup>
   );
 }

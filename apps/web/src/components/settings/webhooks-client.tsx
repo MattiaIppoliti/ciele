@@ -1,12 +1,12 @@
 "use client";
-
 import { useDates } from "@/components/date-format-provider";
 import { useEffect, useId, useState, useTransition } from "react";
 import {
   OUTBOUND_WEBHOOK_EVENTS, isOutboundWebhookEventType,
   type OutboundWebhookEventType, type OutboundWebhookSubscription, type WebhookDelivery,
 } from "@agent-hub/core";
-import { Badge, Card, CardContent, Button, Input, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@agent-hub/ui";
+import { Badge, CardContent, Button, Input, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@agent-hub/ui";
+import { SettingsGroup, SettingsSection } from "@/components/settings/settings-rows";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
@@ -86,9 +86,9 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
     setDraft((current) => current ? { ...current, eventTypes: current.eventTypes.includes(type) ? current.eventTypes.filter((event) => event !== type) : [...current.eventTypes, type] } : null);
   }
 
-  return <div className="space-y-4">
+  return <SettingsSection title="Subscriptions" rows={subscriptions.length > 0} action={<Button size="sm" disabled={!available || pending || secret !== null} onClick={() => edit()}>Add subscription</Button>}>
     {!available && <p role="status" className="text-muted-foreground text-sm">Webhook setup is unavailable until the deployment update finishes.</p>}
-    {secret && <Card size="sm"><CardContent className="space-y-3" aria-label="New signing secret">
+    {secret && <SettingsGroup><CardContent className="space-y-3" aria-label="New signing secret">
       <p className="text-sm font-medium">Save this signing secret. Ciele shows it only once.</p>
       <code className="block break-all rounded-lg bg-muted p-3 text-xs select-all">{secret}</code>
       <div className="flex gap-2">
@@ -98,10 +98,10 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
         }}>Copy secret</Button>
         <Button size="sm" variant="ghost" onClick={() => setSecret(null)}>Done</Button>
       </div>
-    </CardContent></Card>}
-    {available && subscriptions.length === 0 && <EmptyState size="sm" title="No webhook subscriptions yet" />}
-    {subscriptions.length > 0 && <Card size="sm"><ul className="divide-y">
-      {subscriptions.map((subscription, index) => <RollRow key={subscription.id} index={index}><li className="space-y-3 p-4">
+    </CardContent></SettingsGroup>}
+    {available && subscriptions.length === 0 && <EmptyState size="sm" className="rounded-xl border" title="No webhook subscriptions yet" />}
+    {subscriptions.length > 0 && <ul className="divide-alpha-medium divide-y">
+      {subscriptions.map((subscription, index) => <RollRow key={subscription.id} index={index}><li className="space-y-3 py-4">
         <div><p className="text-sm font-medium"><RollInText text={subscription.name} /> <Badge tone={subscription.paused ? "gray" : "green"}><RollInText text={subscription.paused ? "Paused" : "Active"} /></Badge></p>
           <p className="text-muted-foreground break-all text-xs"><RollInText text={subscription.url} /></p>
           <p className="text-muted-foreground mt-1 text-xs"><RollInText text={subscription.eventTypes.join(", ")} /></p></div>
@@ -120,9 +120,8 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
           } })}>Delete</Button>
         </div>
       </li></RollRow>)}
-    </ul></Card>}
-    <Button size="sm" disabled={!available || pending || secret !== null} onClick={() => edit()}>Add subscription</Button>
-    {log && <Card size="sm"><CardContent className="space-y-3" aria-label="Webhook deliveries">
+    </ul>}
+    {log && <SettingsGroup><CardContent className="space-y-3" aria-label="Webhook deliveries">
       <div className="flex items-center justify-between"><h3 className="text-sm font-medium">Last 100 deliveries</h3><Button size="sm" variant="ghost" disabled={pending} onClick={() => showLog(log.id)}>Refresh</Button></div>
       {log.waitingFor && <p role="status" className="text-muted-foreground text-sm">Waiting for the test delivery…</p>}
       {log.deliveries.length === 0 && !log.waitingFor && <EmptyState size="sm" title="No deliveries yet" />}
@@ -130,7 +129,7 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
         <p><RollInText text={delivery.event.type} /> · <RollInText text={delivery.status} /></p>
         <p className="text-muted-foreground"><RollInText text={`${delivery.attempts} attempts · ${delivery.lastStatusCode === null ? "No HTTP response" : `HTTP ${delivery.lastStatusCode}`} · ${delivery.lastAttemptAt ? `${dates.dateTime(delivery.lastAttemptAt)} UTC` : "Not attempted"}`} /></p>
       </li></RollRow>)}</ul>
-    </CardContent></Card>}
+    </CardContent></SettingsGroup>}
     <Dialog open={draft !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent><DialogHeader><DialogTitle><RollInText text={draft?.id ? "Edit subscription" : "Add subscription"} /></DialogTitle></DialogHeader>
         {draft && <form onSubmit={(event) => { event.preventDefault(); save(draft); }}>
@@ -145,5 +144,5 @@ export function WebhooksClient({ subscriptions, available }: { subscriptions: Ou
       </DialogContent>
     </Dialog>
     {confirmDeleteModal}
-  </div>;
+  </SettingsSection>;
 }

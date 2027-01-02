@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsField, SettingsGroup } from "@/components/settings/settings-rows";
 import { useDates } from "@/components/date-format-provider";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
@@ -64,17 +65,17 @@ export function DefaultModelSettings({ assistants, canEdit }: {
     } catch (cause) { setSelected(current ? modelSelector(current) : ""); toast.show({ message: actionErrorMessage(cause, "Could not save the default model."), state: "error" }); }
     finally { setSaving(false); }
   }
-  return <section className="mt-8 rounded-xl border bg-card p-4 shadow-light">
-    <h2 className="text-sm font-semibold">Default model</h2>
+  return <SettingsGroup>
+    <h3 className="text-sm font-medium">Assistant default model</h3>
 
     <div className="grid gap-4 @xl/settings:grid-cols-3">
-      <div className="space-y-1.5"><Label>Assistant</Label><Select value={assistantId} onValueChange={value => { resetContext(); setAssistantId(value); }} disabled={saving || !assistants.length}><SelectTrigger aria-label="Default model Assistant"><SelectValue placeholder="Choose an Assistant" /></SelectTrigger><SelectContent>{assistants.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-1.5"><Label>Stage</Label><Select value={stage} onValueChange={value => { resetContext(); setStage(value as EvaluationStage); }} disabled={saving}><SelectTrigger aria-label="Default model stage"><SelectValue /></SelectTrigger><SelectContent>{stages.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-1.5"><Label>Model</Label><Select value={models.some(item => modelSelector(item) === selected) ? selected : ""} onValueChange={value => { setSelected(value); void save(value); }} disabled={!canEdit || loading || saving || !models.length}><SelectTrigger aria-label="Default runtime model"><SelectValue placeholder={loading ? "Loading…" : models.length ? "Choose a model" : "No connected models"} /></SelectTrigger><SelectContent>{models.map(item => <SelectItem key={modelSelector(item)} value={modelSelector(item)}>{item.label}{recommended && modelSelector(recommended.candidate) === modelSelector(item) ? " · Recommended" : ""}</SelectItem>)}</SelectContent></Select></div>
+      <SettingsField><Label>Assistant</Label><Select value={assistantId} onValueChange={value => { resetContext(); setAssistantId(value); }} disabled={saving || !assistants.length}><SelectTrigger aria-label="Default model Assistant"><SelectValue placeholder="Choose an Assistant" /></SelectTrigger><SelectContent>{assistants.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></SettingsField>
+      <SettingsField><Label>Stage</Label><Select value={stage} onValueChange={value => { resetContext(); setStage(value as EvaluationStage); }} disabled={saving}><SelectTrigger aria-label="Default model stage"><SelectValue /></SelectTrigger><SelectContent>{stages.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></SettingsField>
+      <SettingsField><Label>Model</Label><Select value={models.some(item => modelSelector(item) === selected) ? selected : ""} onValueChange={value => { setSelected(value); void save(value); }} disabled={!canEdit || loading || saving || !models.length}><SelectTrigger aria-label="Default runtime model"><SelectValue placeholder={loading ? "Loading…" : models.length ? "Choose a model" : "No connected models"} /></SelectTrigger><SelectContent>{models.map(item => <SelectItem key={modelSelector(item)} value={modelSelector(item)}>{item.label}{recommended && modelSelector(recommended.candidate) === modelSelector(item) ? " · Recommended" : ""}</SelectItem>)}</SelectContent></Select></SettingsField>
     </div>
-    {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
-    <div className="mt-5">
-      <h3 className="text-sm font-medium">Recent runs · {stages.find(item => item.value === stage)?.label}</h3>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="mt-2">
+      <h4 className="text-sm font-medium">Recent runs · {stages.find(item => item.value === stage)?.label}</h4>
       {loading ? <p className="mt-2 text-sm text-muted-foreground">Loading…</p> : !context?.recentRuns.length ?
         <p className="mt-2 text-sm text-muted-foreground">No runs yet.</p> :
         <div className="mt-2"><Table key={`${assistantId}:${stage}`} noun="model result"
@@ -93,5 +94,5 @@ export function DefaultModelSettings({ assistants, canEdit }: {
           ]} emptyState="No model results yet." /></div>}
 
     </div>
-  </section>;
+  </SettingsGroup>;
 }

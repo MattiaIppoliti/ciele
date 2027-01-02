@@ -99,9 +99,9 @@ export function MemoryClient({
   }
 
   return (
-    <div className="mt-6">
+    <div>
       <SettingsSections>
-      <SettingsSection title="Your profile" boxed>
+      <SettingsSection title="Your profile" form>
       <div className="space-y-2">
         <Label htmlFor="memory-body" className="sr-only">Your profile</Label>
         <Textarea
@@ -138,6 +138,7 @@ export function MemoryClient({
       </SettingsSection>
 
       <SettingsSection title="History">
+        <div className={changes.length ? undefined : "rounded-xl border"}>
         <MemoryHistory
           changes={changes}
           teammateNames={teammateNames}
@@ -154,6 +155,7 @@ export function MemoryClient({
             </Button>
           )}
         />
+        </div>
       </SettingsSection>
       </SettingsSections>
       {confirmDeleteModal}

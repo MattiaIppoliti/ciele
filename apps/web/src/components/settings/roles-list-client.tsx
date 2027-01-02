@@ -169,7 +169,7 @@ export function RolesListClient({
   ];
 
   return (
-    <div className={`mt-8 space-y-4 ${isPending ? "opacity-70" : ""}`}>
+    <div className={`mt-6 space-y-4 ${isPending ? "opacity-70" : ""}`}>
       {canManage && (
         <div className="flex justify-end gap-2">
           <Button size="sm" variant="outline" onClick={() => setDefaultsOpen(true)}>

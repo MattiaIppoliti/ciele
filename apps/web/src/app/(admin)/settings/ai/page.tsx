@@ -67,7 +67,7 @@ export default async function AiSettingsPage() {
         description="Applies to every organization."
       >
         <SettingsSections>
-          <SettingsSection title="Platform">{platformCards}</SettingsSection>
+          <SettingsSection title="Platform" rows>{platformCards}</SettingsSection>
         </SettingsSections>
       </SettingsPanel>
     );
@@ -121,11 +121,11 @@ export default async function AiSettingsPage() {
 
     >
       <SettingsSections>
-      <SettingsSection title="Default models">
+      <SettingsSection title="Default models" rows>
         <DefaultModelSettings assistants={assistantOptions} canEdit={canManage} />
         <TeammateDefaultModelSettings teammates={teammates.filter(teammate => role !== null && canEditTeammate(teammate, { userId: session.userId, role })).map(teammate => ({ id: teammate.id, name: teammate.name, modelProvider: teammate.modelProvider, modelId: teammate.modelId }))} models={evaluationModelsForStage(availableModels, "answer", "anthropic")} />
       </SettingsSection>
-      <SettingsSection title="Provider connections">
+      <SettingsSection title="Provider connections" rows>
       <AiSettingsClient
           connections={connections.map((c) => ({ ...c, encryptedKey: null }))}
           canManage={canManage}
@@ -143,7 +143,7 @@ export default async function AiSettingsPage() {
           canManage={canManage}
         />
       </SettingsSection>
-      <SettingsSection title="Budget">
+      <SettingsSection title="Budget" rows>
         <BudgetCard
           dailyTokenLimit={budget?.dailyTokenLimit ?? null}
           dailyEuroLimit={budget?.dailyEuroLimit ?? null}
@@ -154,11 +154,11 @@ export default async function AiSettingsPage() {
           canManage={canManage}
         />
       </SettingsSection>
-      <SettingsSection title="Memory">
+      <SettingsSection title="Memory" rows>
         <MemoryCard memoryEnabled={memoryEnabled} canManage={canManage} />
         <MemorySubjectsCard subjects={memorySubjects} canEdit={canManage} />
       </SettingsSection>
-        {owner ? <SettingsSection title="Platform">{platformCards}</SettingsSection> : null}
+        {owner ? <SettingsSection title="Platform" rows>{platformCards}</SettingsSection> : null}
       </SettingsSections>
     </SettingsPanel>
   );

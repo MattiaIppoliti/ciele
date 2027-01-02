@@ -294,6 +294,15 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* Settings is flat like the lists: a panel there is the page's own ground inside
+   a hairline, with no sheen. Only a card standing alone is lit. */
+[data-settings] {
+  --card: var(--content);
+  --card-sheen-line: transparent;
+  --card-sheen-glow: transparent;
+  --card-sheen-shade: transparent;
+}
+
 /* Card sheen: a soft light source just above the box, offset right of center,
    plus a brighter top hairline under it. Same geometry in both themes; only
    the three sheen colors change. The light theme pushes the white to full
@@ -2688,7 +2697,8 @@ html[data-app-surface="admin"][data-squircle-ready] .canvas-toolbar .bar-tool::b
 @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
   [data-settings] :is([data-slot="button"], [data-slot="select-trigger"], [role="combobox"], nav a, [role="option"]) { min-height: 44px; }
   [data-settings] :is(input:not([type="checkbox"], [type="radio"]), textarea) { font-size: 16px; min-height: 44px; }
-  .provider-connections > [data-slot="card"] > div:first-child { align-items: flex-start; gap: 12px; }
+  .provider-connections > [data-slot="settings-group"] > div:first-child { align-items: flex-start; gap: 12px; }
+  .provider-connections > [data-slot="settings-group"] > div:first-child:has(.provider-connect-actions) + p { margin-top: 12px; }
   .provider-connect-actions { width: 100%; }
   .provider-connect-actions [data-slot="button"] { flex: 1 1 140px; }
 }

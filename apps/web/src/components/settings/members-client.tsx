@@ -2,7 +2,7 @@
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
 
 import { TableCategory, type TableCategoryTone } from "@/components/ui/table-editable-cell";
-import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsDemoNote, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { useMemo, useState, useTransition } from "react";
 import type { Invite, Member, MemberAssistantScope, Role } from "@agent-hub/core";
 import { ArrowRight, Plus, ShieldOff, Trash2 } from "lucide-react";
@@ -31,7 +31,6 @@ import {
   type RoleChoice,
 } from "@/lib/member-rows";
 import {
-  Badge,
   Button,
   CopyFeedbackIcon,
   Hint,
@@ -424,11 +423,9 @@ export function MembersClient({
   ];
 
   return (
-    <div className={`mt-8 ${isPending ? "opacity-70" : ""}`}>
+    <div className={isPending ? "opacity-70" : undefined}>
       {demo && (
-        <Badge variant="secondary" className="text-muted-foreground">
-          Demo mode, members are not persisted
-        </Badge>
+        <SettingsDemoNote>Demo mode, members are not persisted</SettingsDemoNote>
       )}
 
       <SettingsSections>
@@ -461,14 +458,14 @@ export function MembersClient({
 
       {/* Invite, admins only; editors get a read-only roster. */}
       {canInvite && (
-        <SettingsSection title="Invite people" boxed>
+        <SettingsSection title="Invite people" form>
           <p className="text-muted-foreground text-sm">
             Creates a join link for each address. Separate several with commas,
             spaces or new lines. Leave it empty for one link you share yourself.
             A link works for 7 days, and a link with an address works only for
             the account with that address.
           </p>
-          <form onSubmit={handleInvite} className="mt-3 flex flex-wrap items-center gap-2">
+          <form onSubmit={handleInvite} className="flex flex-wrap items-center gap-2">
             <Input
               value={inviteEmails}
               onChange={(e) => setInviteEmails(e.target.value)}
@@ -522,21 +519,22 @@ export function MembersClient({
           {inviteProblem && (
             // Read with the field through `aria-describedby`; an alert here
             // would interrupt on every keystroke of an address still being typed.
-            <p id="invite-emails-problem" className="text-destructive mt-2 text-sm">
+            <p id="invite-emails-problem" className="text-destructive text-sm">
               {inviteProblem}
             </p>
           )}
         </SettingsSection>
       )}
-      <SettingsSection title="Roles" boxed>
-        <p className="text-muted-foreground text-sm">
-          {roles.length} roles decide what each member can do. Edit the built-in ones or create your own.
-        </p>
-        <Button variant="outline" className="mt-3" render={<Link href="/settings/roles" />}>
-          Open Roles
-          <ArrowRight className="size-4" />
-        </Button>
-      </SettingsSection>
+      <SettingsSection
+        title="Roles"
+        description={`${roles.length} roles decide what each member can do. Edit the built-in ones or create your own.`}
+        action={
+          <Button variant="outline" size="sm" render={<Link href="/settings/roles" />}>
+            Open Roles
+            <ArrowRight className="size-4" />
+          </Button>
+        }
+      />
       </SettingsSections>
       {confirmDeleteModal}
       {assistantAccess && scopeFor && (

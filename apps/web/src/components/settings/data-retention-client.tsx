@@ -1,15 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import {
-  ClipboardList,
-  Clock,
-  Lightbulb,
-  MessageSquareText,
-  MessagesSquare,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { Clock, TriangleAlert } from "lucide-react";
 import type { Organization, RetentionDataType, RetentionUnit } from "@agent-hub/core";
 import { Badge } from "@agent-hub/ui";
 import { updateOrganizationAction } from "@/app/actions";
@@ -37,13 +29,6 @@ import {
 } from "@/lib/settings/data-retention";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-
-const ICONS: Record<RetentionDataType, LucideIcon> = {
-  conversations: MessagesSquare,
-  messages: MessageSquareText,
-  improvements: Lightbulb,
-  audit: ClipboardList,
-};
 
 const UNITS: Array<{ value: RetentionUnit; label: string }> = [
   { value: "days", label: "Days" },
@@ -106,7 +91,7 @@ export function DataRetentionClient({
   }
 
   return (
-    <div className="space-y-6 pt-8">
+    <div className="space-y-6 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {demo ? (
           <Badge variant="secondary" className="text-muted-foreground">
@@ -121,19 +106,19 @@ export function DataRetentionClient({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-xl border">
+      <div className="border-alpha-medium border-b">
         {/* Captions for the eye only: the rows are not table rows and every
             control below names itself, so a lone `row` with no table around
             it was an ARIA error rather than structure. */}
         <div
           aria-hidden
-          className="text-muted-foreground bg-muted/40 hidden grid-cols-[minmax(0,1fr)_15rem_9rem] gap-4 border-b px-4 py-3 text-xs font-medium tracking-wide uppercase sm:grid"
+          className="text-muted-foreground border-alpha-medium hidden grid-cols-[minmax(0,1fr)_15rem_9rem] gap-4 border-b pb-2 text-xs font-medium sm:grid"
         >
           <span>Data type</span>
           <span>Keep for</span>
           <span>Auto-delete</span>
         </div>
-        <div className="divide-y">
+        <div className="divide-alpha-medium divide-y">
           {RETENTION_ROWS.map((spec) => (
             <RetentionRow
               key={spec.type}
@@ -171,19 +156,15 @@ function RetentionRow({
   dirty: boolean;
   onChange: (patch: Partial<RetentionFormState[RetentionDataType]>) => void;
 }) {
-  const Icon = ICONS[spec.type];
   const error = rowError(row);
   const amountId = `retention-${spec.type}-amount`;
   const errorId = `retention-${spec.type}-error`;
   return (
-    <div className="px-4 py-4">
+    <div className="py-4">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_15rem_9rem] sm:items-start">
-        <div className="flex min-w-0 gap-3">
-          <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
-            <Icon className="size-4" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 font-semibold">
+        <div className="min-w-0">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-medium">
               {spec.title}
               {dirty && (
                 <span
@@ -245,7 +226,7 @@ function RetentionRow({
 
         <div>
           {spec.alwaysOn ? (
-            <p className="text-sm font-semibold">Always on</p>
+            <p className="text-sm font-medium">Always on</p>
           ) : (
             <Switch
               checked={row.enabled}

@@ -1,11 +1,12 @@
 "use client";
 import { useId, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { defaultChannelAvailability, type BusinessHours, type BusinessHoursInput } from "@agent-hub/core";
-import { Badge, Button, Card, Input, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@agent-hub/ui";
+import { Badge, Button, Input, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@agent-hub/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AvailabilityScheduler } from "@/components/help-desks/availability-scheduler";
+import { SettingsGroup, SettingsSection } from "@/components/settings/settings-rows";
 import { RollInText, RollRow } from "@/components/motion/roll-in-text";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
 import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
@@ -36,18 +37,19 @@ export function BusinessHoursClient({ items, available, defaultTimezone }: { ite
     setError(null); setEditing({ id: schedule?.id ?? null, draft, initial: JSON.stringify(draft) });
   };
   const patch = (value: Partial<BusinessHoursInput>) => setEditing(current => current ? { ...current, draft: { ...current.draft, ...value } } : null);
-  return <div className="space-y-5">
-    <div className="space-y-2"><Label htmlFor={`${fieldId}-default-zone`}>Default timezone</Label><Select value={defaultTimezone} disabled={!available || pending} onValueChange={zone => startTransition(async () => {
+  return <><SettingsSection title="Timezone" form>
+    <div className="flex flex-col gap-3 @md/settings:flex-row @md/settings:items-center @md/settings:justify-between @md/settings:gap-6"><div className="min-w-0 space-y-1"><Label htmlFor={`${fieldId}-default-zone`} className="leading-5">Default timezone</Label><p className="text-muted-foreground text-sm leading-relaxed">Starting timezone for new schedules, channel availability and Flow Schedule conditions.</p></div><div className="min-w-0 @md/settings:w-72 @md/settings:shrink-0"><Select value={defaultTimezone} disabled={!available || pending} onValueChange={zone => startTransition(async () => {
       const result = await setDefaultTimezoneAction(zone);
       if (!result.ok) toast.error(result.error); else toast.success("Default timezone saved");
-    })}><SelectTrigger id={`${fieldId}-default-zone`}><SelectValue /></SelectTrigger><SelectContent>{zones.map(zone => <SelectItem key={zone.value} value={zone.value}>{zone.label}</SelectItem>)}</SelectContent></Select><p className="text-muted-foreground text-xs">Starting timezone for new schedules, channel availability and Flow Schedule conditions.</p></div>
-    <Button size="sm" disabled={!available || pending} onClick={() => edit()}>Add schedule</Button>
+    })}><SelectTrigger id={`${fieldId}-default-zone`}><SelectValue /></SelectTrigger><SelectContent>{zones.map(zone => <SelectItem key={zone.value} value={zone.value}>{zone.label}</SelectItem>)}</SelectContent></Select></div></div>
+  </SettingsSection>
+  <SettingsSection title="Schedules" rows={items.length > 0} action={<Button size="sm" disabled={!available || pending} onClick={() => edit()}>Add schedule</Button>}>
     {!available && <p className="text-muted-foreground text-sm">Business hours aren&apos;t available yet. Try again in a few minutes.</p>}
-    {available && !items.length && <EmptyState size="sm" title="No schedules yet" />}
-    {items.map((schedule, index) => <RollRow key={schedule.id} index={index}><Card size="sm" className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium"><RollInText text={schedule.name} /> {schedule.isDefault && <Badge tone="gray"><RollInText text="Default" /></Badge>}</p><p className="text-muted-foreground text-xs"><RollInText text={schedule.timezone} /></p></div><div className="flex gap-2"><Button size="sm" variant="outline" disabled={pending} onClick={() => edit(schedule)}>Edit</Button><Button size="sm" variant="destructive" disabled={pending} onClick={() => confirmDelete({ title: `Delete ${schedule.name}?`, description: "Channels and Flows that use this schedule must select another one first.", onConfirm: async () => {
+    {available && !items.length && <EmptyState size="sm" className="rounded-xl border" title="No schedules yet" />}
+    {items.map((schedule, index) => <RollRow key={schedule.id} index={index}><SettingsGroup className="flex-row flex-wrap items-center justify-between py-4"><div><p className="text-sm font-medium"><RollInText text={schedule.name} /> {schedule.isDefault && <Badge tone="gray"><RollInText text="Default" /></Badge>}</p><p className="text-muted-foreground text-xs"><RollInText text={schedule.timezone} /></p></div><div className="flex gap-2"><Button size="sm" variant="outline" disabled={pending} onClick={() => edit(schedule)}>Edit</Button><Button size="sm" variant="destructive" disabled={pending} onClick={() => confirmDelete({ title: `Delete ${schedule.name}?`, description: "Channels and Flows that use this schedule must select another one first.", onConfirm: async () => {
       const result = await deleteBusinessHoursAction(schedule.id);
       if (!result.ok) toast.error(result.error); else toast.success("Schedule deleted");
-    } })}>Delete</Button></div></Card></RollRow>)}
+    } })}>Delete</Button></div></SettingsGroup></RollRow>)}
     <Dialog open={Boolean(editing)} onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>{editing?.id ? "Edit schedule" : "Add schedule"}</DialogTitle></DialogHeader><DialogBody>
       {editing && <form id={`${fieldId}-form`} className="space-y-5" onSubmit={event => {
         event.preventDefault(); startTransition(async () => {
@@ -73,5 +75,5 @@ export function BusinessHoursClient({ items, available, defaultTimezone }: { ite
       </form>}
     </DialogBody><DialogFooter><Button variant="ghost" disabled={pending} onClick={close}>Cancel</Button><Button type="submit" form={`${fieldId}-form`} disabled={pending}>Save schedule</Button></DialogFooter></DialogContent></Dialog>
     {confirmDeleteModal}
-  </div>;
+  </SettingsSection></>;
 }

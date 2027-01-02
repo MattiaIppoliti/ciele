@@ -22,7 +22,7 @@ import {
   UnmeteredNotice,
   UsageLimitsBlock,
 } from "@/components/settings/usage-limits";
-import { SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
+import { SettingsGroup, SettingsSection, SettingsSections } from "@/components/settings/settings-rows";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { UsagePies } from "@/components/settings/usage-pies";
 import { UsageSpendersBlock } from "@/components/settings/usage-spenders";
@@ -159,7 +159,8 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
       description={<>{session.organization.name}&apos;s last {USAGE_WINDOW_DAYS} days. 1 credit = 1 cent of estimated cost.</>}
     >
       <SettingsSections>
-      <SettingsSection title="Overview">
+      <SettingsSection title="Overview" rows>
+        <SettingsGroup>
         <UsagePies
           byResource={METERS.map((meter) => ({
             key: meter.resource,
@@ -171,6 +172,7 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
             { key: "own", label: "Your credentials", credits: summary.own.credits },
           ]}
         />
+        </SettingsGroup>
 
         {limitsView ? (
           <UsageLimitsBlock
@@ -184,21 +186,23 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
           <>
             <UnmeteredNotice plan={view?.plan} />
             {dailyBudget ? (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <SettingsGroup className="grid gap-4 sm:grid-cols-2">
                 <DailyBudgetCard budget={dailyBudget} />
-              </div>
+              </SettingsGroup>
             ) : null}
           </>
         )}
 
       </SettingsSection>
-      <SettingsSection title="Top spenders">
-        <UsageSpendersBlock sections={spenderSections} />
-      </SettingsSection>
-      <SettingsSection title="Breakdown">
+      {spenderSections.length > 0 && (
+        <SettingsSection title="Top spenders" rows>
+          <UsageSpendersBlock sections={spenderSections} />
+        </SettingsSection>
+      )}
+      <SettingsSection title="Breakdown" rows>
 
         {operationRows.length > 0 ? (
-          <Card className="mt-6">
+          <SettingsGroup>
             <CardHeader>
               <CardTitle>Other work</CardTitle>
               <CardDescription>
@@ -208,13 +212,14 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
             <CardContent>
               <UsageOperationsTable rows={operationRows} />
             </CardContent>
-          </Card>
+          </SettingsGroup>
         ) : null}
 
-        <h2 className="text-sm font-semibold mt-8">
+        <SettingsGroup>
+        <h3 className="text-sm font-medium">
           Last {USAGE_WINDOW_DAYS} days
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-3">
           {METERS.map((meter) => {
             const usage = summary.byResource[meter.resource];
             return (
@@ -248,8 +253,9 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
             );
           })}
         </div>
+        </SettingsGroup>
 
-        <Card className="mt-4">
+        <SettingsGroup>
           <CardHeader>
             <CardTitle>Platform vs your own credentials</CardTitle>
             <CardDescription>
@@ -270,9 +276,9 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
               {formatCount(summary.own.pages)} pages
             </p>
           </CardContent>
-        </Card>
+        </SettingsGroup>
 
-        <Card className="mt-4">
+        <SettingsGroup>
           <CardHeader>
             <CardTitle>Daily breakdown</CardTitle>
             <CardDescription>
@@ -283,7 +289,7 @@ export default settingsTabPage("usage", async function UsageSettingsPage({ sessi
           <CardContent>
             <DailyUsageTable rows={rows} />
           </CardContent>
-        </Card>
+        </SettingsGroup>
       </SettingsSection>
       </SettingsSections>
     </SettingsPanel>

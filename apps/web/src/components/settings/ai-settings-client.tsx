@@ -1,6 +1,6 @@
 "use client";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { StatusBadge as StatusPill } from "@/components/spaceui/status-badge";
-
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -21,7 +21,7 @@ import type {
   ProviderConnection,
   ProviderConnectionProvider,
 } from "@agent-hub/core";
-import { CloudCog, Key, Plus, Server, Trash2, User } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "@/lib/toast";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
@@ -38,7 +38,6 @@ import {
 } from "@/app/actions";
 import { DialogBody, DialogSection, Badge } from "@agent-hub/ui";
 import { Button } from "@agent-hub/ui";
-import { Card } from "@agent-hub/ui";
 import {
   Dialog,
   DialogContent,
@@ -401,13 +400,10 @@ export function AiSettingsClient({
   }
 
   return (
-    <div className="provider-connections mt-8 space-y-8">
-      <Card size="sm" data-animate-group className="gap-0 p-4">
+    <div className="provider-connections divide-alpha-medium divide-y">
+      <SettingsGroup className="gap-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AnimatedIcon icon={Key} size={16} iconClassName="text-primary" />
-            <h2 className="text-sm font-semibold">API keys</h2>
-          </div>
+          <h3 className="text-sm font-medium">API keys</h3>
           {canManage && (
             <Button variant="outline" size="sm" onClick={() => setDialog("key")}>
               <AnimatedIcon icon={Plus} size={16} /> Connect
@@ -419,14 +415,14 @@ export function AiSettingsClient({
           AI Gateway key serves Anthropic, OpenAI, and Google models through
           your own Vercel AI Gateway account.
         </p>
-        <div className="mt-3 space-y-2">
+        <div className="divide-alpha-medium mt-3 divide-y [&>:last-child]:pb-0">
           {byokConnections.length === 0 && (
             <p className="text-muted-foreground text-sm">No keys connected.</p>
           )}
           {byokConnections.map((c) => (
             <div
               key={c.id}
-              className="flex items-center gap-3 rounded-xl border px-4 py-2.5"
+              className="flex items-center gap-3 py-2.5"
             >
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                 {c.displayName || CONNECTION_PROVIDER_LABELS[c.provider]}
@@ -455,20 +451,13 @@ export function AiSettingsClient({
             </div>
           ))}
         </div>
-      </Card>
+      </SettingsGroup>
 
-      <Card size="sm" data-animate-group className="gap-0 p-4">
+      <SettingsGroup className="gap-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AnimatedIcon
-              icon={Server}
-              size={16}
-              iconClassName="text-primary"
-            />
-            <h2 className="text-sm font-semibold">
+          <h3 className="text-sm font-medium">
               OpenAI-compatible endpoints
-            </h2>
-          </div>
+            </h3>
           {canManage && (
             <Button variant="outline" size="sm" onClick={() => setDialog("compat")}>
               <AnimatedIcon icon={Plus} size={16} /> Connect
@@ -479,7 +468,7 @@ export function AiSettingsClient({
           Any OpenAI-compatible server, like Ollama, vLLM or LM Studio. The API
           key is optional.
         </p>
-        <div className="mt-3 space-y-2">
+        <div className="divide-alpha-medium mt-3 divide-y [&>:last-child]:pb-0">
           {openAiCompatibleConnections.length === 0 && (
             <p className="text-muted-foreground text-sm">
               No endpoints connected.
@@ -490,7 +479,7 @@ export function AiSettingsClient({
             return (
               <div
                 key={c.id}
-                className="flex items-center gap-3 rounded-xl border px-4 py-2.5"
+                className="flex items-center gap-3 py-2.5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
@@ -530,18 +519,11 @@ export function AiSettingsClient({
             );
           })}
         </div>
-      </Card>
+      </SettingsGroup>
 
-      <Card size="sm" data-animate-group className="gap-0 p-4">
+      <SettingsGroup className="gap-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AnimatedIcon
-              icon={CloudCog}
-              size={16}
-              iconClassName="text-primary"
-            />
-            <h2 className="text-sm font-semibold">Keyless enterprise auth</h2>
-          </div>
+          <h3 className="text-sm font-medium">Keyless enterprise auth</h3>
           {canManage && (
             <div className="provider-connect-actions flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => setDialog("vertex")}>
@@ -568,7 +550,7 @@ export function AiSettingsClient({
           Keyless access to enterprise cloud APIs, billed to your cloud account.
           Not for personal subscriptions.
         </p>
-        <div className="mt-3 space-y-2">
+        <div className="divide-alpha-medium mt-3 divide-y [&>:last-child]:pb-0">
           {federatedConnections.length === 0 && (
             <p className="text-muted-foreground text-sm">
               No keyless provider connections configured.
@@ -585,7 +567,7 @@ export function AiSettingsClient({
             return (
               <div
                 key={c.id}
-                className="flex items-center gap-3 rounded-xl border px-4 py-2.5"
+                className="flex items-center gap-3 py-2.5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
@@ -637,21 +619,14 @@ export function AiSettingsClient({
             );
           })}
         </div>
-      </Card>
+      </SettingsGroup>
 
-      <Card size="sm" data-animate-group className="gap-0 p-4">
+      <SettingsGroup className="gap-0">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <AnimatedIcon
-                icon={User}
-                size={16}
-                iconClassName="text-primary"
-              />
-              <h2 className="text-sm font-semibold">
+            <h3 className="text-sm font-medium">
                 Personal AI subscriptions
-              </h2>
-            </div>
+              </h3>
             <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
               Let Members use their own ChatGPT or Claude subscription in their
               Preview. It never serves visitors or other Members.
@@ -669,7 +644,7 @@ export function AiSettingsClient({
             aria-label="Allow personal AI subscriptions"
           />
         </div>
-      </Card>
+      </SettingsGroup>
 
       {personalSubscriptionsOn && (
         <LocalConnectorSettings
@@ -688,21 +663,21 @@ export function AiSettingsClient({
       )}
 
       {legacySubscriptions.length > 0 && (
-        <Card size="sm" className="gap-0 bg-muted/30 p-4">
+        <SettingsGroup className="gap-0">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">Retired subscriptions</h2>
+              <h3 className="text-sm font-medium">Retired subscriptions</h3>
               <p className="text-muted-foreground mt-1 text-sm">
                 Ciele no longer uses hosted Claude or ChatGPT subscription
                 tokens. Use an API key instead.
               </p>
             </div>
           </div>
-          <div className="mt-3 space-y-2">
+          <div className="divide-alpha-medium mt-3 divide-y [&>:last-child]:pb-0">
             {legacySubscriptions.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center gap-3 rounded-xl border bg-background px-4 py-2.5"
+                className="flex items-center gap-3 py-2.5"
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {c.displayName || CONNECTION_PROVIDER_LABELS[c.provider]}
@@ -731,7 +706,7 @@ export function AiSettingsClient({
               </div>
             ))}
           </div>
-        </Card>
+        </SettingsGroup>
       )}
 
       <Dialog {...dialogProps("key")}>

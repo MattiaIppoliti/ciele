@@ -113,7 +113,7 @@ export function UsagePies({
   byFunding: UsageSlice[];
 }) {
   return (
-    <div className="mt-4 grid gap-4 @md/settings:grid-cols-2">
+    <div className="grid gap-4 @md/settings:grid-cols-2">
       <Donut
         title="Credits by resource"
 

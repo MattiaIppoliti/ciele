@@ -316,8 +316,8 @@ never carry them. A component that hard-codes a color, a px gap or a font opts o
 
   | Title of | Classes |
   |---|---|
-  | A page | `SectionHeading` (`text-display`) |
-  | One entity, a document, a settings page | `text-2xl font-semibold` |
+  | A page, a settings tab | `SectionHeading`, `SettingsPanel` (`text-display`) |
+  | One entity, a document | `text-2xl font-semibold` |
   | A dialog or a confirm | `DialogTitle`, `ModalHeader` (`text-lg font-semibold`), no override |
   | A section, a card, a panel | `text-sm font-semibold` (`CardTitle` already is) |
   | A sub section or a tile | `text-sm font-medium` |
@@ -579,8 +579,9 @@ inside the work views; elsewhere the table above still holds.
   drawer on the same inset, opened by the desktop's panel toggle, never a hamburger.
 - **Page body.** A list or dashboard page fills the workspace on one gutter, `px-4 sm:px-6` (24px from
   `sm`) with `pt-5` above its first row, so tabs, toolbars, tables and the breadcrumb share a left
-  edge. No centred `max-w-*` column on a list or a dashboard; only prose, a settings form and the
-  page of one entity (an Assistant, a desk, a Task) are capped. A panel that holds rows is flat (`bg-content rounded-xl border`, rows split by hairlines);
+  edge. No centred `max-w-*` column on a list or a dashboard; only prose, a settings tab and the
+  page of one entity (an Assistant, a desk, a Task) are capped, and a settings tab still starts at
+  the gutter. A panel that holds rows is flat (`bg-content rounded-xl border`, rows split by hairlines);
   the card sheen is for a card that stands alone.
 - **Sidebar.** Resizable by a handle that sits on the panel's left border (`gap={SHELL_GAP}`), not
   in the gap before it. Dragged below the icon threshold it becomes a rail: the Organization's
@@ -632,8 +633,17 @@ inside the work views; elsewhere the table above still holds.
   list), never a second primary button.
 - **Settings is its own area.** On `/settings/*` the app sidebar gives its place to the Settings list
   (`settings-sidebar.tsx`): Back to app, Quick search (`/`), the groups My settings, Admin and
-  Features, Log out. The page is one centred column (`SettingsPanel`, `wide` for tables) of titled
-  sections (`SettingsSection`), and a setting is a `SettingsRow`: its name and helper text come from
+  Features, Log out. The page is one column from the page gutter (`SettingsPanel`, `wide` for
+  tables; the left edge never moves between tabs) of titled sections (`SettingsSection`). Settings
+  and form fields lie open on the page (`rows`, `form`): a hairline under the title and one between
+  rows, no box. A section with several blocks (providers, plans, limits) holds `SettingsGroup`s, open too,
+  so all text on a page starts on one vertical line: no icon before a block's title, no box in a box.
+  The spacing is theirs too: 40px between sections, 20px on each side of a hairline between blocks, 16px
+  from a block's title to its content, 10px from a label to its control (`SettingsField`).
+  Only tables, a grid of tiles and a callout have a border, and they are flat: `[data-settings]`
+  takes the sheen off every card. A section's add button is its `action`, at the right of the title, never
+  above or below the list. Cards bring no top margin, the section spaces them. A setting is a
+  `SettingsRow`: its name and helper text come from
   `settings-index.ts`, the same entry Quick search reads, so a new setting is added there first.
   Back to app returns to the last console page (`return-path.ts`); the save bar is `SettingsSaveBar`.
 - **Document pages.** An entity with a long body (a Project, a Skill) is edited as a document, not

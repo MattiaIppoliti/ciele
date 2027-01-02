@@ -103,7 +103,7 @@ function TwoFactor({ security }: { security: AccountSecurity }) {
         apps.map((app) => {
           const name = app.name ?? "Authenticator app";
           return (
-            <div key={app.id} className="flex items-center gap-3 px-5 py-4">
+            <div key={app.id} className="flex items-center gap-3 py-4">
               <Smartphone aria-hidden className="text-muted-foreground size-5 shrink-0" />
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-sm leading-5 font-medium">{name}</p>
@@ -282,7 +282,7 @@ function DeviceRow({ session, ending, onEnd }: { session: SignedInDevice; ending
   const label = deviceLabel(session.userAgent);
   const Icon = /iPhone|iPad|Android/.test(label) ? Smartphone : Monitor;
   return (
-    <div className="flex items-center gap-3 px-5 py-4">
+    <div className="flex items-center gap-3 py-4">
       <Icon aria-hidden className="text-muted-foreground size-5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-center gap-2 text-sm leading-5 font-medium">

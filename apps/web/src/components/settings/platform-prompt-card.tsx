@@ -1,13 +1,10 @@
 ﻿"use client";
-
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { useState, useTransition } from "react";
-import { ShieldCheck } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { updatePlatformPromptAction } from "@/app/actions";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { Badge } from "@agent-hub/ui";
 import { Button } from "@agent-hub/ui";
-import { Card } from "@agent-hub/ui";
 import { Textarea } from "@/components/ui/textarea";
 import { RollInText } from "@/components/motion/roll-in-text";
 import { useSettingsDirty } from "@/components/settings/settings-dirty";
@@ -42,13 +39,12 @@ export function PlatformPromptCard({
   }
 
   return (
-    <Card size="sm" className="mt-10 gap-0 p-4">
+    <SettingsGroup className="gap-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <AnimatedIcon icon={ShieldCheck} size={16} />
+          <h3 className="text-sm font-medium">
             Platform system prompt
-          </h2>
+          </h3>
           <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
             Applied to every assistant above its own style. Only you can see it. Leave empty for the default.
           </p>
@@ -73,6 +69,6 @@ export function PlatformPromptCard({
           <RollInText text={isPending ? "Saving…" : "Save platform prompt"} />
         </Button>
       </div>
-    </Card>
+    </SettingsGroup>
   );
 }

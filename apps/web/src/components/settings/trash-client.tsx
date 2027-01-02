@@ -149,7 +149,7 @@ export function TrashClient({ items, now }: { items: TrashEntry[]; now: string }
   ];
 
   return (
-    <div className="mt-8">
+    <div className="mt-6">
       <Table
         title="Trash"
         data={items}

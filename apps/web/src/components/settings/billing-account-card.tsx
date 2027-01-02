@@ -1,7 +1,8 @@
 import { EmptyState } from "@/components/ui/empty-state";
+import { SettingsGroup } from "@/components/settings/settings-rows";
 import { CreditCard } from "lucide-react";
 import type { BillingAccountSnapshot } from "@agent-hub/agent";
-import { Card, CardContent, CardHeader, CardTitle } from "@agent-hub/ui";
+import { CardContent, CardHeader, CardTitle } from "@agent-hub/ui";
 import { BillingInvoicesTable } from "./billing-invoices-table";
 import { openBillingPortalAction } from "@/app/(admin)/settings/billing/actions";
 import { PendingSubmitButton } from "@/components/settings/pending-submit-button";
@@ -28,7 +29,7 @@ export async function BillingAccountCard({
   const dates = await serverDates();
   return (
     <>
-      <Card className="mt-4">
+      <SettingsGroup>
         <CardHeader>
           <CardTitle>Next invoice</CardTitle>
         </CardHeader>
@@ -39,10 +40,10 @@ export async function BillingAccountCard({
           </Field>
           <Field label="Cancels">{formatBillingDate(account.cancelAt, dates)}</Field>
         </CardContent>
-      </Card>
+      </SettingsGroup>
 
-      <Card className="mt-4">
-        <CardHeader className="flex-row items-center justify-between gap-4">
+      <SettingsGroup>
+        <CardHeader className="flex items-center justify-between gap-4">
           <CardTitle>Payment method</CardTitle>
           {/* The portal is where a card is replaced; we never see one. */}
           <form action={openBillingPortalAction}>
@@ -82,9 +83,9 @@ export async function BillingAccountCard({
             </p>
           )}
         </CardContent>
-      </Card>
+      </SettingsGroup>
 
-      <Card className="mt-4">
+      <SettingsGroup>
         <CardHeader>
           <CardTitle>Invoices</CardTitle>
         </CardHeader>
@@ -95,7 +96,7 @@ export async function BillingAccountCard({
             <BillingInvoicesTable rows={invoiceRows(account.invoices, dates)} />
           )}
         </CardContent>
-      </Card>
+      </SettingsGroup>
     </>
   );
 }

@@ -1,10 +1,8 @@
 "use client";
-
+import { SettingsField, SettingsSection } from "@/components/settings/settings-rows";
 import { RollInText } from "@/components/motion/roll-in-text";
-
 import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Globe } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
   deleteCrawlerConnectionAction,
@@ -12,7 +10,7 @@ import {
 } from "@/app/actions";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import { useConfirmDelete } from "@/components/ui/confirm-delete-modal";
-import { Badge, Button, Card, Hint, Input, Label } from "@agent-hub/ui";
+import { Badge, Button, Hint, Input, Label } from "@agent-hub/ui";
 
 /**
  * Settings → Crawling: the Organization's own Apify account. The token is
@@ -69,31 +67,29 @@ export function CrawlerConnectionCard({
   }
 
   return (
-    <Card size="sm" data-animate-group className="mt-8 gap-0 p-4">
+    <SettingsSection
+      title="Apify connection"
+      description={
+        <>
+          The managed crawler for file downloads, login-protected sites and large
+          crawls. Find the token in Apify Console → Settings → API &amp;
+          Integrations.{" "}
+          {platformFallback
+            ? "Without one, Apify crawls run on the platform's account."
+            : "Without one, Apify is not available to this organization."}
+        </>
+      }
+      action={!editing && (
+        <Button size="sm" onClick={() => setEditing(true)}>
+          <AnimatedIcon icon={Plus} size={16} />
+          {connection ? "Replace token" : "Connect"}
+        </Button>
+      )}
+      form
+    >
       {confirmDeleteModal}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <AnimatedIcon icon={Globe} size={16} iconClassName="text-primary" />
-          <h2 className="text-sm font-semibold">Apify</h2>
-        </div>
-        {!editing && (
-          <Button size="sm" onClick={() => setEditing(true)}>
-            <AnimatedIcon icon={Plus} size={16} />
-            {connection ? "Replace token" : "Connect"}
-          </Button>
-        )}
-      </div>
-      <p className="text-muted-foreground mt-1 text-sm">
-        The managed crawler for file downloads, login-protected sites and large
-        crawls. Find the token in Apify Console → Settings → API &amp;
-        Integrations.{" "}
-        {platformFallback
-          ? "Without one, Apify crawls run on the platform's account."
-          : "Without one, Apify is not available to this organization."}
-      </p>
-
       {connection && !editing && (
-        <div className="mt-3 flex items-center gap-3 rounded-xl border px-4 py-2.5">
+        <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
             API token
             <span className="text-muted-foreground ml-2 font-mono text-xs">
@@ -123,12 +119,12 @@ export function CrawlerConnectionCard({
         </div>
       )}
       {!connection && !editing && (
-        <p className="text-muted-foreground mt-3 text-sm">No account connected.</p>
+        <p className="text-muted-foreground text-sm">No account connected.</p>
       )}
 
       {editing && (
-        <form onSubmit={save} className="mt-3 grid gap-3">
-          <div className="grid gap-1.5">
+        <form onSubmit={save} className="grid gap-4">
+          <SettingsField>
             <Label htmlFor="apify-token">API token</Label>
             <Input
               id="apify-token"
@@ -139,8 +135,8 @@ export function CrawlerConnectionCard({
               onChange={(e) => setToken(e.target.value)}
               required
             />
-          </div>
-          <div className="grid gap-1.5">
+          </SettingsField>
+          <SettingsField>
             <Label htmlFor="apify-account">
               User ID <span className="text-muted-foreground">(optional)</span>
             </Label>
@@ -151,7 +147,7 @@ export function CrawlerConnectionCard({
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
             />
-          </div>
+          </SettingsField>
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -167,6 +163,6 @@ export function CrawlerConnectionCard({
           </div>
         </form>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

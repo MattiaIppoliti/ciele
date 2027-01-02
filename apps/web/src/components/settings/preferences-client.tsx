@@ -62,7 +62,7 @@ function DateFormatRow({ today }: { today: string }) {
   return (
     <SettingsRow setting="preferences.date-format" htmlFor="preferences-date-format" description={`Today shows as ${day}.`}>
       <Select value={dateFormat} onValueChange={(value) => setDateFormat(parseDateFormat(value))}>
-        <SelectTrigger id="preferences-date-format" className="w-40">
+        <SelectTrigger id="preferences-date-format" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -82,7 +82,7 @@ function StartPageRow() {
   return (
     <SettingsRow setting="preferences.start-page" htmlFor="preferences-start-page">
       <Select value={startPage} onValueChange={(value) => setStartPage(parseStartPage(value))}>
-        <SelectTrigger id="preferences-start-page" className="w-40">
+        <SelectTrigger id="preferences-start-page" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

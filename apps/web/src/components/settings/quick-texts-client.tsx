@@ -3,6 +3,9 @@
 import { useState, useTransition } from "react";
 import type { QuickText } from "@agent-hub/core";
 import { Button, Input } from "@agent-hub/ui";
+import { SettingsSection } from "@/components/settings/settings-rows";
+import { Textarea } from "@/components/ui/textarea";
+import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/lib/toast";
 import {
   createQuickTextAction,
@@ -58,15 +61,21 @@ export function QuickTextsClient({
   }
 
   return (
-    <div className="space-y-4">
-      {quickTexts.length === 0 && (
-        <p className="text-muted-foreground text-sm">No Quick Texts yet.</p>
+    <SettingsSection
+      title="Saved replies"
+      rows={quickTexts.length > 0 || draft !== null}
+      action={canEdit && (
+        <Button variant="primary" size="sm" disabled={draft !== null} onClick={() => setDraft(EMPTY)}>
+          New Quick Text
+        </Button>
       )}
-      <ul className="divide-y rounded-xl border">
+    >
+      {quickTexts.length === 0 && !draft && <EmptyState size="sm" className="rounded-xl border" title="No Quick Texts yet" />}
+      {quickTexts.length > 0 && <ul className="divide-alpha-medium divide-y">
         {quickTexts.map((quickText) => (
-          <li key={quickText.id} className="flex items-start gap-3 px-4 py-3">
+          <li key={quickText.id} className="flex items-start gap-3 py-4">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-medium wrap-anywhere">
                 {quickText.title}
                 {quickText.folder && (
                   <span className="text-muted-foreground font-normal"> · {quickText.folder}</span>
@@ -98,17 +107,11 @@ export function QuickTextsClient({
             )}
           </li>
         ))}
-      </ul>
-
-      {canEdit && !draft && (
-        <Button variant="primary" size="sm" onClick={() => setDraft(EMPTY)}>
-          New Quick Text
-        </Button>
-      )}
+      </ul>}
 
       {draft && (
         <form
-          className="space-y-3 rounded-xl border p-4"
+          className="space-y-3 py-4"
           onSubmit={(event) => {
             event.preventDefault();
             save(draft);
@@ -129,7 +132,7 @@ export function QuickTextsClient({
             aria-label="Folder"
             maxLength={80}
           />
-          <textarea
+          <Textarea
             value={draft.body}
             onChange={(event) => setDraft({ ...draft, body: event.target.value })}
             placeholder="Hi {{user.name}}, thanks for waiting…"
@@ -137,7 +140,6 @@ export function QuickTextsClient({
             rows={5}
             maxLength={4000}
             required
-            className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" type="button" onClick={() => setDraft(null)}>
@@ -154,6 +156,6 @@ export function QuickTextsClient({
           </div>
         </form>
       )}
-    </div>
+    </SettingsSection>
   );
 }
